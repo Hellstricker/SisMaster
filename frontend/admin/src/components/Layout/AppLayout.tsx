@@ -31,7 +31,7 @@ export default function AppLayout() {
   return (
     <div className={styles.shell}>
       <header className={styles.header}>
-        <span className={styles.logo}>{AREA_ARBITROS ? 'SisMaster · Árbitros' : 'SisMaster'}</span>
+        <Link className={styles.logo} to="/" aria-label="Ir para o início">{AREA_ARBITROS ? 'SisMaster · Árbitros' : 'SisMaster'}</Link>
         <div className={acesso.direita}>
           <button
             className={styles.themeBtn}
@@ -62,6 +62,7 @@ export default function AppLayout() {
               {aberto && (
                 <div className={acesso.menu} role="menu">
                   <div className={acesso.menuQuem}>{usuario.nome}<span>{ROTULO_PERFIL[usuario.perfil]}</span></div>
+                  <Link className={acesso.menuItem} to="/" onClick={() => setAberto(false)}>{AREA_ARBITROS ? 'Jogos do dia' : 'Associações (início)'}</Link>
                   {!AREA_ARBITROS && (
                     <Link className={acesso.menuItem} to="/usuarios" onClick={() => setAberto(false)}>Usuários e perfis</Link>
                   )}

@@ -25,6 +25,7 @@
   font-weight: 600;
   color: var(--accent);
   letter-spacing: -0.3px;
+  text-decoration: none;
 }
 
 .themeBtn {
