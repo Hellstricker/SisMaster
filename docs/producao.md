@@ -39,10 +39,27 @@ Pode ser preciso `chmod +x scripts/producao/*.sh` na primeira vez.
 
 ```bash
 ./scripts/producao/implantar.sh              # backup, git pull, build, sobe e confere
-./scripts/producao/implantar.sh v1.0         # ou uma versão (tag) específica
+./scripts/producao/implantar.sh v1.0.0       # ou uma versão (tag) específica
 ```
 
 Se a conferência falhar, o script imprime o comando para voltar à versão anterior. As migrations do banco são aplicadas sozinhas quando a API sobe; por isso o backup vem antes. Se a versão nova já tiver alterado o banco, voltar só o código não basta: restaure também o backup.
+
+## Versões
+
+O sistema usa `MAIOR.MENOR.CORREÇÃO` (o número está no arquivo `VERSION`; o histórico, em `CHANGELOG.md`):
+
+- **CORREÇÃO** (1.0.1): conserta algo sem mudar o comportamento nem o banco.
+- **MENOR** (1.1.0): funcionalidade nova compatível (mesmo com migration que só acrescenta).
+- **MAIOR** (2.0.0): muda algo que quebra o que existia ou exige ação manual.
+
+Cada publicação sai de uma tag `vX.Y.Z`. Para publicar uma versão:
+
+1. No computador de desenvolvimento: rodar `scriptserificar.ps1` inteiro (precisa terminar "TUDO VERDE").
+2. Atualizar `VERSION` e acrescentar a versão no topo do `CHANGELOG.md`; commitar.
+3. `git tag vX.Y.Z` e `git push && git push --tags`.
+4. No servidor: `./scripts/producao/implantar.sh vX.Y.Z`.
+
+Voltar atrás é implantar a tag anterior. O sistema mostra a versão no menu do usuário do admin ("SisMaster v1.0.0 (commit)") e em `/api/versao`.
 
 ## Restaurar o banco de verdade (emergência)
 

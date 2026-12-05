@@ -15,6 +15,15 @@ export default function AppLayout() {
   const navigate = useNavigate();
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
+  const [versao, setVersao] = useState<string | null>(null);
+
+  // Versão do sistema no ar (para dizer ao suporte exatamente o que está rodando).
+  useEffect(() => {
+    fetch(`${import.meta.env.VITE_API_URL ?? ''}/api/versao`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(v => { if (v?.versao) setVersao(`v${v.versao} (${v.commit})`); })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!aberto) return;
@@ -68,6 +77,7 @@ export default function AppLayout() {
                   )}
                   <Link className={acesso.menuItem} to="/minha-conta" onClick={() => setAberto(false)}>Minha conta e senha</Link>
                   <button className={acesso.menuItem} onClick={deslogar}>Sair</button>
+                  {versao && <div className={styles.versao} data-testid="versao">SisMaster {versao}</div>}
                 </div>
               )}
             </div>

@@ -53,3 +53,11 @@
   flex: 1;
   padding: 0;
 }
+
+.versao {
+  padding: 8px 14px 4px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-secondary);
+}

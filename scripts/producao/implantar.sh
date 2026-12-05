@@ -13,13 +13,16 @@ ANTES="$(git rev-parse --short HEAD)"
 BASE="https://${DOMINIO}"
 case "${DOMINIO}" in :*) BASE="http://localhost${DOMINIO}" ;; esac
 
-echo "Versão atual: $ANTES"
+VERSAO_ANTES="$(cat VERSION 2>/dev/null || echo '?')"
+echo "Versão atual: $VERSAO_ANTES ($ANTES)"
 echo "1/4 backup antes de atualizar"
 ./scripts/producao/backup.sh
 
 echo "2/4 buscando a versão nova"
 if [ -n "${1:-}" ]; then git fetch --tags --quiet; git checkout --quiet "$1"; else git pull --ff-only; fi
-echo "Versão nova: $(git rev-parse --short HEAD)"
+# A API mostra estes dois valores em /api/versao e no menu do admin.
+export SISMASTER_VERSAO="$(cat VERSION 2>/dev/null || echo desconhecida)" SISMASTER_COMMIT="$(git rev-parse --short HEAD)"
+echo "Versão nova: $SISMASTER_VERSAO ($SISMASTER_COMMIT)"
 
 echo "3/4 construindo e subindo"
 "${COMPOSE[@]}" up -d --build
