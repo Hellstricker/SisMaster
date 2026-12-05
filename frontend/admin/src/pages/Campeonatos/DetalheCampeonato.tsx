@@ -188,9 +188,15 @@ export default function DetalheCampeonato() {
                   </div>
                 </div>
                 <div className={styles.tempActions}>
-                  <span className={`${styles.pill} ${STATUS_PILL[t.status]}`}>
-                    {STATUS_LABEL[t.status]}
-                  </span>
+                  {t.status === 'InscricoesAbertas' && t.inscricoesHabilitadas === false ? (
+                    <span className={`${styles.pill} ${styles.pillEncerradaInsc}`} title="As inscrições estão desabilitadas: novas fichas não são aceitas">
+                      Inscrições desabilitadas
+                    </span>
+                  ) : (
+                    <span className={`${styles.pill} ${STATUS_PILL[t.status]}`}>
+                      {STATUS_LABEL[t.status]}
+                    </span>
+                  )}
                   {btnLabel && (
                     <button className={styles.btnAction} onClick={() => acao(t)}>
                       {btnLabel}

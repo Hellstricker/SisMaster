@@ -343,7 +343,9 @@ export default function DetalheTemporada() {
               {temporada.dataInicioCompeticao && ` · Competição: ${formatarData(temporada.dataInicioCompeticao)}${temporada.dataFimCompeticao ? ` – ${formatarData(temporada.dataFimCompeticao)}` : ''}`}
             </p>
           </div>
-          <span className={`${styles.pill} ${PILL[status]}`}>{ROTULO[status]}</span>
+          {status === 'InscricoesAbertas' && !habilitadas
+            ? <span className={`${styles.pill} ${styles.pillEncerradaInsc}`} title="Novas fichas não são aceitas">Inscrições desabilitadas</span>
+            : <span className={`${styles.pill} ${PILL[status]}`}>{ROTULO[status]}</span>}
         </div>
 
         <div className={styles.steps}>

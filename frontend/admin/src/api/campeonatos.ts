@@ -10,6 +10,8 @@ export interface Temporada {
   id: string;
   ano: number;
   status: StatusTemporada;
+  /** Liga/desliga a aceitação de inscrições, independente do status. */
+  inscricoesHabilitadas?: boolean;
   dataInicioInscricoes: string;
   dataFimInscricoes: string;
   /** Datas de realização do campeonato (opcionais). */

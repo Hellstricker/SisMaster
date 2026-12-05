@@ -9,6 +9,9 @@ set -a; . "${ENV_FILE:-./.env}"; set +a
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.prod.yml)
 SIGLA="${SITE_ASSOCIACAO_SIGLA:-ABABAS}"
 ANTES="$(git rev-parse --short HEAD)"
+# Endereço para conferir: com domínio, o HTTPS público; só por IP (DOMINIO=":80"), o próprio servidor por HTTP.
+BASE="https://${DOMINIO}"
+case "${DOMINIO}" in :*) BASE="http://localhost${DOMINIO}" ;; esac
 
 echo "Versão atual: $ANTES"
 echo "1/4 backup antes de atualizar"
@@ -23,8 +26,10 @@ echo "3/4 construindo e subindo"
 
 echo "4/4 conferindo (até 2 minutos)"
 for _ in $(seq 1 24); do
-  if curl -fsS "https://${DOMINIO}/api/publico/associacoes/${SIGLA}" >/dev/null 2>&1; then
-    echo "OK: o site respondeu em https://${DOMINIO}"
+  # 200 = associação existe; 404 = a API respondeu, só não há associação com essa sigla ainda (servidor novo): ambos provam que subiu.
+  codigo=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' "${BASE}/api/publico/associacoes/${SIGLA}" || true)
+  if [ "$codigo" = "200" ] || [ "$codigo" = "404" ]; then
+    echo "OK: o site respondeu em ${BASE} (HTTP $codigo)"
     exit 0
   fi
   sleep 5

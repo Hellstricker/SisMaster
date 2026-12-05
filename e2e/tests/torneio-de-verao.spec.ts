@@ -124,6 +124,22 @@ test('Torneio de Verão: regras da temporada, coringa e ajuste do relógio', asy
     expect(dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadaId}`)).categorias[0].exigenciasDeIdade).toEqual([]);
   });
 
+  await test.step('com as inscrições desabilitadas, a lista de temporadas e o detalhe não dizem "abertas"', async () => {
+    const campeonatoId = dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadaId}`)).campeonatoId;
+    await chamar(request, token, 'PATCH', `/api/campeonatos/${campeonatoId}/temporadas/${temporadaId}/inscricoes-habilitadas`, { habilitadas: false });
+
+    await page.goto(`/admin/campeonatos/${campeonatoId}`);
+    await expect(page.getByText('Inscrições desabilitadas')).toBeVisible();
+    await expect(page.getByText('Inscrições abertas', { exact: true })).toHaveCount(0);
+
+    await page.goto(`/admin/temporadas/${temporadaId}`);
+    await expect(page.getByText('Inscrições desabilitadas').first()).toBeVisible();
+
+    await chamar(request, token, 'PATCH', `/api/campeonatos/${campeonatoId}/temporadas/${temporadaId}/inscricoes-habilitadas`, { habilitadas: true });
+    await page.goto(`/admin/campeonatos/${campeonatoId}`);
+    await expect(page.getByText('Inscrições abertas', { exact: true })).toBeVisible();
+  });
+
   await test.step('monta o jogo: 4 atletas por equipe, um coringa na casa, súmula iniciada', async () => {
     const tc = dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadaId}`)).categorias[0].id;
     await chamar(request, token, 'PATCH', `/api/temporadas/${temporadaId}/taxa-inscricao`, { taxa: 100 });
