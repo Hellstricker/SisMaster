@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR;
 using SisMaster.WebApi.Core.Autorizacao;
 using SisMaster.WebApi.Core.Usuarios;
 using SisMaster.WebApps.WebApi.Seguranca;
+using SisMaster.WebApps.WebApi.Domain.Auditoria;
 using SisMaster.WebApps.WebApi.Domain.Sumula;
 using SisMaster.WebApps.WebApi.Hubs.Dtos;
 
@@ -13,10 +14,13 @@ public class SumulaHub : Hub
     private readonly ISumulaRepository _partidaRepository;
     private readonly IResolvedorDeAssociacao _resolvedor;
 
-    public SumulaHub(ISumulaRepository partidaRepository, IResolvedorDeAssociacao resolvedor)
+    private readonly IAuditoria _auditoria;
+
+    public SumulaHub(ISumulaRepository partidaRepository, IResolvedorDeAssociacao resolvedor, IAuditoria auditoria)
     {
         _partidaRepository = partidaRepository;
         _resolvedor = resolvedor;
+        _auditoria = auditoria;
     }
 
     /// <summary>
@@ -123,6 +127,32 @@ public class SumulaHub : Hub
         await Clients.Group($"partida-{partidaId}").SendAsync("CronometroAtualizado", MapCronometroDto(partida));
     }
 
+    /// <summary>Correção manual do relógio e do shot clock (só parado). Vai só para a auditoria, não para a súmula.</summary>
+    [Authorize(Policy = Politicas.Arbitragem)]
+    public async Task AjustarRelogio(string partidaIdStr, double segundosJogo, double segundosShotClock, string? motivo = null)
+    {
+        if (!Guid.TryParse(partidaIdStr, out var partidaId)) return;
+        await GarantirAcessoAsync(partidaId);
+
+        var partida = await _partidaRepository.ObterPorIdAsync(partidaId);
+        if (partida is null) return;
+
+        var antesJogo = partida.CronometroSegundosRestantes;
+        var antesShot = partida.ShotClockSegundosRestantes;
+        try { partida.AjustarRelogio(segundosJogo, segundosShotClock); }
+        catch (SisMaster.Core.DomainObjects.DomainException ex) { throw new HubException(ex.Message); }
+
+        _auditoria.Registrar("AjustarRelogio", "Sumula", partida.Id,
+            $"Período {(int)partida.PeriodoAtual}: jogo {Formatar(antesJogo)} → {Formatar(segundosJogo)}; shot clock {antesShot:0.#} → {segundosShotClock:0.#}"
+            + (string.IsNullOrWhiteSpace(motivo) ? "" : $". Motivo: {motivo.Trim()}"));
+        _partidaRepository.Atualizar(partida);
+        await _partidaRepository.UnitOfWork.Commit();
+
+        await Clients.Group($"partida-{partidaId}").SendAsync("CronometroAtualizado", MapCronometroDto(partida));
+    }
+
+    private static string Formatar(double segundos) => $"{(int)(segundos / 60)}:{segundos % 60:00.0}";
+
     [Authorize(Policy = Politicas.Arbitragem)]
     public async Task AlternarPosse(string partidaIdStr)
     {
@@ -176,7 +206,8 @@ public class SumulaHub : Hub
         ShotClockSegundosAoIniciar = partida.ShotClockSegundosAoIniciar,
         PosseCasa = partida.PosseCasa,
         PeriodoAtual = (int)partida.PeriodoAtual,
-        FaltasCasa = partida.FaltasDeEquipeParaExibir(LadoTime.Casa),
+        DuracaoDoPeriodoSegundos = partida.DuracaoDoPeriodoAtualSegundos,
+        FaltasCasa =partida.FaltasDeEquipeParaExibir(LadoTime.Casa),
         FaltasVisitante = partida.FaltasDeEquipeParaExibir(LadoTime.Visitante),
         AgoraMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
     };
@@ -187,7 +218,7 @@ public class SumulaHub : Hub
 
     public static EstadoPartidaDto MapEstadoDto(Sumula partida)
     {
-        var ultimo = partida.Eventos.LastOrDefault();
+        var ultimo = partida.Eventos.OrderBy(e => e.RegistradoEm).LastOrDefault();
         return new EstadoPartidaDto
         {
             PartidaId = partida.Id,
@@ -204,7 +235,8 @@ public class SumulaHub : Hub
                 JogadorId = ultimo.JogadorId,
                 Tipo = ultimo.Tipo.ToString(),
                 PeriodoAtual = (int)ultimo.Periodo,
-                TempoJogoSegundos = ultimo.TempoJogoSegundos
+                TempoJogoSegundos = ultimo.TempoJogoSegundos,
+                BonusDoCoringa = ultimo.BonusDoCoringa
             }
         };
     }

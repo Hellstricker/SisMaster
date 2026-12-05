@@ -114,6 +114,8 @@ public class Time : Entity
 
         if (relacionados.Count(r => r.Titular) > RegrasDeRelacao.Titulares)
             throw new DomainException($"No máximo {RegrasDeRelacao.Titulares} titulares");
+        if (relacionados.Count(r => r.Coringa) > 1)
+            throw new DomainException("Só pode haver um jogador coringa por equipe");
         if (capitaoAtletaId is not null && relacionados.All(r => r.AtletaId != capitaoAtletaId))
             throw new DomainException("O capitão precisa estar entre os relacionados");
     }

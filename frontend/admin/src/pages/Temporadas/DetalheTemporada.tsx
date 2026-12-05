@@ -6,7 +6,7 @@ import {
   type ResumoTemporada, type TemporadaDetalhe, type TipoDesconto,
   adicionarCategoria, alterarDatas, alterarInscricoesHabilitadas, configurarBonificacao, definirDesconto,
   definirPublico,
-  definirTaxaInscricao, definirValorCategoria, gerarCobrancas, obterResumo, obterTemporada, removerCategoria, removerDesconto,
+  definirComposicaoPorIdade, definirRegrasDeJogo, definirTaxaInscricao, definirValorCategoria, gerarCobrancas, obterResumo, obterTemporada, removerCategoria, removerDesconto,
 } from '../../api/temporadas';
 import DataInput, { dataValida, ddmmParaIso } from '../../components/DataInput/DataInput';
 import { listarEquipesInscritas } from '../../api/equipesInscritas';
@@ -41,6 +41,11 @@ const dinheiro = (v: number | null) => (v == null ? '' : v.toFixed(2).replace('.
 
 type Modal = 'avanco' | 'categoria' | 'desconto' | null;
 
+/** "2x50, 1x60" = 2 atletas com 50+ e 1 com 60+ (da maior idade para a menor, como o servidor guarda). */
+function textoDeComposicao(ex: { idadeMinima: number; quantidade: number }[] | undefined) {
+  return (ex ?? []).map(e => `${e.quantidade}x${e.idadeMinima}`).join(', ');
+}
+
 export default function DetalheTemporada() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -61,7 +66,12 @@ export default function DetalheTemporada() {
   const [erroDatas, setErroDatas] = useState('');
   const [taxa, setTaxa] = useState('');
   const [bonif, setBonif] = useState('');
+  const [quarto, setQuarto] = useState('10');
+  const [prorrog, setProrrog] = useState('5');
+  const [minAtl, setMinAtl] = useState('5');
+  const [maxAtl, setMaxAtl] = useState('15');
   const [valores, setValores] = useState<Record<string, string>>({});
+  const [composicoes, setComposicoes] = useState<Record<string, string>>({});
 
   // modais
   const [catalogo, setCatalogo] = useState<Categoria[]>([]);
@@ -81,8 +91,13 @@ export default function DetalheTemporada() {
       } else setEquipesInscritas(null);
       setDatas({ inscIni: isoParaDdmm(t.dataInicioInscricoes), inscFim: isoParaDdmm(t.dataFimInscricoes), compIni: isoParaDdmm(t.dataInicioCompeticao), compFim: isoParaDdmm(t.dataFimCompeticao) });
       setTaxa(dinheiro(t.taxaInscricao));
+      setQuarto(String(t.duracaoDoQuartoMinutos ?? 10));
+      setProrrog(String(t.duracaoDaProrrogacaoMinutos ?? 5));
+      setMinAtl(String(t.minimoAtletasPorEquipe ?? 5));
+      setMaxAtl(String(t.maximoAtletasPorEquipe ?? 15));
       setBonif(String(t.valorBonificacaoPorAtleta ?? 0).replace('.', ','));
       setValores(Object.fromEntries(t.categorias.map(c => [c.categoriaId, dinheiro(c.valor)])));
+      setComposicoes(Object.fromEntries(t.categorias.map(c => [c.categoriaId, textoDeComposicao(c.exigenciasDeIdade)])));
       setErro('');
     } catch {
       setErro('Não foi possível carregar a temporada.');
@@ -180,6 +195,16 @@ export default function DetalheTemporada() {
     void executar(() => definirTaxaInscricao(temporada.id, n), 'Taxa salva.');
   }
 
+  function salvarRegrasDeJogo() {
+    if (!temporada) return;
+    const q = Number(quarto), p = Number(prorrog), mi = Number(minAtl), ma = Number(maxAtl);
+    if (!Number.isInteger(mi) || !Number.isInteger(ma) || mi < 1 || ma > 30 || ma < mi)
+      return setAviso({ tipo: 'erro', texto: 'Informe o mínimo e o máximo de atletas por equipe (de 1 a 30, máximo não menor que o mínimo).' });
+    if (!Number.isInteger(q) || q < 1 || q > 20 || !Number.isInteger(p) || p < 1 || p > 20)
+      return setAviso({ tipo: 'erro', texto: 'Informe as durações em minutos inteiros, de 1 a 20.' });
+    void executar(() => definirRegrasDeJogo(temporada.id, q, p, mi, ma), 'Regras de jogo salvas.');
+  }
+
   function salvarBonificacao() {
     if (!temporada) return;
     const n = bonif.trim() === '' ? 0 : paraNumero(bonif);
@@ -194,6 +219,19 @@ export default function DetalheTemporada() {
     if (n !== null && (Number.isNaN(n) || n < 0)) return setAviso({ tipo: 'erro', texto: `Valor inválido para ${nome}.` });
     if (n === atual) return;
     void executar(() => definirValorCategoria(temporada.id, categoriaId, n), `Valor de ${nome} salvo.`);
+  }
+
+  function salvarComposicao(categoriaId: string, nome: string, atual: string) {
+    if (!temporada) return;
+    const texto = composicoes[categoriaId] ?? '';
+    if (texto.trim() === atual) return;
+    const exigencias: { idadeMinima: number; quantidade: number }[] = [];
+    for (const parte of texto.split(',').map(p => p.trim()).filter(Boolean)) {
+      const m = /^(\d+)\s*[x×]\s*(\d+)$/i.exec(parte);
+      if (!m) return setAviso({ tipo: 'erro', texto: `Composição de ${nome}: use o formato "2x50, 1x60" (quantidade x idade).` });
+      exigencias.push({ quantidade: Number(m[1]), idadeMinima: Number(m[2]) });
+    }
+    void executar(() => definirComposicaoPorIdade(temporada.id, categoriaId, exigencias), `Composição de ${nome} salva.`);
   }
 
   async function abrirNovaCategoria() {
@@ -399,6 +437,24 @@ export default function DetalheTemporada() {
           </div>
         </div>
 
+        {/* Regras de jogo */}
+        <div className={styles.card}>
+          <div className={styles.sectionHeader}>
+            <div><h2 className={styles.h2}>Regras de jogo</h2><p className={styles.dica}>Valem para as súmulas criadas daqui em diante; as já criadas mantêm a duração com que nasceram.</p></div>
+          </div>
+          <div className={styles.linha}>
+            <div className={styles.field}><label htmlFor="quarto">Duração do quarto (minutos)</label>
+              <input id="quarto" className={styles.input} inputMode="numeric" value={quarto} onChange={e => setQuarto(e.target.value)} disabled={encerrada} /></div>
+            <div className={styles.field}><label htmlFor="prorrog">Duração da prorrogação (minutos)</label>
+              <input id="prorrog" className={styles.input} inputMode="numeric" value={prorrog} onChange={e => setProrrog(e.target.value)} disabled={encerrada} /></div>
+            <div className={styles.field}><label htmlFor="minAtl">Mínimo de atletas por equipe</label>
+              <input id="minAtl" className={styles.input} inputMode="numeric" value={minAtl} onChange={e => setMinAtl(e.target.value)} disabled={encerrada} /></div>
+            <div className={styles.field}><label htmlFor="maxAtl">Máximo de atletas por equipe</label>
+              <input id="maxAtl" className={styles.input} inputMode="numeric" value={maxAtl} onChange={e => setMaxAtl(e.target.value)} disabled={encerrada} /></div>
+            <button className={styles.btnSecondary} onClick={salvarRegrasDeJogo} disabled={encerrada || salvando}>Salvar</button>
+          </div>
+        </div>
+
         {/* Financeiro */}
         <div className={styles.card}>
           <div className={styles.sectionHeader}>
@@ -467,7 +523,14 @@ export default function DetalheTemporada() {
               return (
                 <tr key={c.id}>
                   <td><b>{c.nome}</b></td>
-                  <td className={styles.mudo}>{regra}</td>
+                  <td className={styles.mudo}>{regra}
+                    <input className={styles.input} placeholder="Composição por equipe: ex. 2x50, 1x60" disabled={encerrada}
+                      value={composicoes[c.categoriaId] ?? ''} aria-label={`Composição de idade de ${c.nome}`}
+                      title="Opcional: N atletas com idade a partir de X (quantidade x idade). Cada atleta conta para uma exigência só."
+                      onChange={e => setComposicoes(v => ({ ...v, [c.categoriaId]: e.target.value }))}
+                      onBlur={() => salvarComposicao(c.categoriaId, c.nome, textoDeComposicao(c.exigenciasDeIdade))}
+                      onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
+                  </td>
                   <td className={styles.num}>{pedidos}</td>
                   <td className={styles.num}>{eq}</td>
                   <td className={styles.num}>{fs}</td>

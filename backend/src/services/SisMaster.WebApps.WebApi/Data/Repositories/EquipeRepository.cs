@@ -54,9 +54,9 @@ public class EquipeRepository : IEquipeRepository
     {
         var linhas = await _context.Atletas.AsNoTracking()
             .Where(a => a.EquipeId == equipeId)
-            .Select(a => new { a.Id, a.InscricaoCategoria.Inscricao.Pessoa.Nome })
+            .Select(a => new { a.Id, a.InscricaoCategoria.Inscricao.Pessoa.Nome, a.InscricaoCategoria.Inscricao.Pessoa.Nascimento })
             .ToListAsync(ct);
-        return linhas.OrderBy(l => l.Nome).Select(l => new AtletaDoElenco(l.Id, l.Nome)).ToList();
+        return linhas.OrderBy(l => l.Nome).Select(l => new AtletaDoElenco(l.Id, l.Nome, l.Nascimento)).ToList();
     }
 
     public async Task<ElencosDaTemporada> ObterElencosAsync(Guid temporadaId, CancellationToken ct = default)

@@ -45,7 +45,7 @@ public interface IEquipeRepository : IRepository<Equipe>
 }
 
 /// <summary>Um atleta do elenco para consulta (convocação da súmula).</summary>
-public sealed record AtletaDoElenco(Guid AtletaId, string Nome);
+public sealed record AtletaDoElenco(Guid AtletaId, string Nome, DateOnly? Nascimento = null);
 
 /// <summary>Quantos jogos já iniciados o atleta teve pela equipe (nome da equipe como estava na súmula).</summary>
 public sealed record ParticipacaoDoAtleta(Guid EquipeId, string EquipeNome, int Jogos);

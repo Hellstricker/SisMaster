@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import CampoData from '@/components/CampoData';
-import { type AtletaDoElenco, ATLETAS_PARA_RODIZIO, MAXIMO_DE_ATLETAS, MINIMO_DE_ATLETAS } from '@/lib/equipe';
+import { type AtletaDoElenco, ATLETAS_PARA_RODIZIO } from '@/lib/equipe';
 import { brl } from '@/lib/detalhe';
 import { cpfValido, dataCurta, dataParaIso, mascaraCpf, mascaraTelefone, maiorDeIdade, type Preparo } from '@/lib/inscricao';
 import { chamarApi, lerSessao, type SessaoDoSite } from '@/lib/sessao';
@@ -16,6 +16,8 @@ export interface DadosDoTorneio {
   ano: number;
   fimInscricoes: string;
   taxa: number | null;
+  minimoAtletas: number;
+  maximoAtletas: number;
   categorias: { id: string; nome: string; idadeMinima: number; sexo: 'Masculino' | 'Feminino' | null }[];
 }
 
@@ -113,7 +115,7 @@ export default function AssistenteDeEquipe({ t }: { t: DadosDoTorneio }) {
     else if (elenco.some(x => x.cpf === a.cpf) || (joga && eu.cpf === a.cpf)) m = 'Este CPF já está no elenco.';
     else if (elenco.some(x => x.email.toLowerCase() === a.email.toLowerCase()) || (joga && sessao!.usuario.email.toLowerCase() === a.email.toLowerCase())) m = 'Este e-mail já está no elenco: cada atleta precisa do próprio e-mail.';
     else if (!maiorDeIdade(iso!)) m = 'Atleta menor de 18 anos: a inscrição é feita pela diretoria, com a autorização do responsável legal. Fale com a diretoria.';
-    else if (total >= MAXIMO_DE_ATLETAS) m = `O elenco já tem ${MAXIMO_DE_ATLETAS} atletas (o máximo).`;
+    else if (total >= t.maximoAtletas) m = `O elenco já tem ${t.maximoAtletas} atletas (o máximo).`;
     setErroAtleta(m);
     setErro('');
     if (m) return;
@@ -126,7 +128,7 @@ export default function AssistenteDeEquipe({ t }: { t: DadosDoTorneio }) {
     let m = '';
     if (passo === 1) m = validarResponsavel();
     if (passo === 2 && nome.trim().length < 3) m = 'Informe o nome da equipe (mínimo 3 letras).';
-    if (passo === 3 && total < MINIMO_DE_ATLETAS) m = `A equipe precisa de pelo menos ${MINIMO_DE_ATLETAS} atletas (hoje: ${total}).`;
+    if (passo === 3 && total < t.minimoAtletas) m = `A equipe precisa de pelo menos ${t.minimoAtletas} atletas (hoje: ${total}).`;
     if (m) return setErro(m);
     setPasso(p => p + 1);
   }
@@ -159,7 +161,7 @@ export default function AssistenteDeEquipe({ t }: { t: DadosDoTorneio }) {
         <h1>Equipe enviada!</h1>
         <div className="proto" data-testid="protocolo-equipe">Protocolo #{enviada.protocolo}</div>
         <p className="muted">{total} convite{total === 1 ? '' : 's'} enviado{total === 1 ? '' : 's'} por e-mail. Guarde o número do protocolo.</p>
-        <p>Cada atleta confirma a própria participação pelo link do e-mail. Quando pelo menos {MINIMO_DE_ATLETAS} confirmarem, a diretoria analisa a equipe e você é avisado por e-mail.</p>
+        <p>Cada atleta confirma a própria participação pelo link do e-mail. Quando pelo menos {t.minimoAtletas} confirmarem, a diretoria analisa a equipe e você é avisado por e-mail.</p>
         <Link className="btn primary block" href={`/minhas-inscricoes/equipes/${enviada.id}`}>Acompanhar minha equipe</Link>
         <Link className="btn block" href="/">Voltar ao início</Link>
       </div>
@@ -209,7 +211,7 @@ export default function AssistenteDeEquipe({ t }: { t: DadosDoTorneio }) {
             <div className="f"><label htmlFor="e-nome">Nome da equipe</label><input id="e-nome" type="text" maxLength={100} placeholder="Ex.: Tubarões do Verão" value={nome} onChange={e => setNome(e.target.value)} /><span className="hint">Não pode repetir o nome de outra equipe do torneio.</span></div>
             <div className="f"><label htmlFor="e-cat">Categoria</label>
               <select id="e-cat" value={categoriaId} onChange={e => setCategoriaId(e.target.value)}>{t.categorias.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select></div>
-            {categoria && <p className="aviso info"><b>{categoria.nome}:</b> a partir de {categoria.idadeMinima} anos (idade em {t.ano}) · {categoria.sexo ? `só ${categoria.sexo.toLowerCase()}` : 'categoria mista'} · de {MINIMO_DE_ATLETAS} a {MAXIMO_DE_ATLETAS} atletas ({ATLETAS_PARA_RODIZIO} permitem o rodízio).</p>}
+            {categoria && <p className="aviso info"><b>{categoria.nome}:</b> a partir de {categoria.idadeMinima} anos (idade em {t.ano}) · {categoria.sexo ? `só ${categoria.sexo.toLowerCase()}` : 'categoria mista'} · de {t.minimoAtletas} a {t.maximoAtletas} atletas ({ATLETAS_PARA_RODIZIO} permitem o rodízio).</p>}
             <div className="acoes"><button className="btn" onClick={() => setPasso(1)}>Voltar</button><button className="btn primary" onClick={continuar}>Continuar</button></div>
           </>
         )}
@@ -218,7 +220,7 @@ export default function AssistenteDeEquipe({ t }: { t: DadosDoTorneio }) {
           <>
             <h1>Elenco</h1>
             <p className="muted">
-              <b data-testid="contagem">{total} atleta{total === 1 ? '' : 's'}</b> · mínimo {MINIMO_DE_ATLETAS} · máximo {MAXIMO_DE_ATLETAS} · {total >= ATLETAS_PARA_RODIZIO ? '✔ rodízio' : `rodízio exige ${ATLETAS_PARA_RODIZIO}`}
+              <b data-testid="contagem">{total} atleta{total === 1 ? '' : 's'}</b> · mínimo {t.minimoAtletas} · máximo {t.maximoAtletas} · {total >= ATLETAS_PARA_RODIZIO ? '✔ rodízio' : `rodízio exige ${ATLETAS_PARA_RODIZIO}`}
               {joga && ' (você já está contado)'}
             </p>
             <fieldset className="novo-atleta">

@@ -308,6 +308,7 @@ export function desfazerWO(jogoId: string, motivo: string): Promise<void> {
 export interface AtletaElenco {
   atletaId: string;
   nome: string;
+  nascimento?: string | null;
 }
 
 export interface JogadorRelacionado {
@@ -316,6 +317,7 @@ export interface JogadorRelacionado {
   nome: string;
   numero: string;
   titular: boolean;
+  coringa?: boolean;
   /** Período em que foi acrescentado depois do início do jogo (nulo = relacionado desde o começo). */
   chegouNoPeriodo: number | null;
 }
@@ -348,7 +350,7 @@ export interface DadosRelacao {
   tecnico: string | null;
   auxiliarTecnico: string | null;
   capitaoAtletaId: string | null;
-  jogadores: { atletaId: string; numero: string; titular: boolean }[];
+  jogadores: { atletaId: string; numero: string; titular: boolean; coringa?: boolean }[];
 }
 
 export function obterPreparoSumula(jogoId: string): Promise<PreparoSumula> {

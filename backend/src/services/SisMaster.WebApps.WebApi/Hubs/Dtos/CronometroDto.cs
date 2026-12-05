@@ -14,6 +14,9 @@ public class CronometroDto
     public bool PosseCasa { get; set; }
     public int PeriodoAtual { get; set; }
 
+    /// <summary>Duração do período atual (quarto ou prorrogação), em segundos.</summary>
+    public int DuracaoDoPeriodoSegundos { get; set; }
+
     /// <summary>Faltas de equipe do período atual, no máximo 5 (zeram quando o período muda).</summary>
     public int FaltasCasa { get; set; }
     public int FaltasVisitante { get; set; }

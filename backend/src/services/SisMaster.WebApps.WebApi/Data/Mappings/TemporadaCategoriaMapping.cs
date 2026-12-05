@@ -15,6 +15,8 @@ public class TemporadaCategoriaMapping : IEntityTypeConfiguration<TemporadaCateg
         builder.Property(tc => tc.Nome).HasMaxLength(100).IsRequired();
         builder.Property(tc => tc.IdadeMinima).IsRequired();
         builder.Property(tc => tc.AceitaAbaixoIdadeMinima).IsRequired();
+        builder.Property(tc => tc.ComposicaoPorIdade).HasMaxLength(200);
+        builder.Ignore(tc => tc.Exigencias);
         builder.Property(tc => tc.Sexo).HasConversion<string>().HasMaxLength(20);
         builder.Property(tc => tc.MinimoPeriodosEmQuadra).IsRequired();
         builder.Property(tc => tc.MinimoPeriodosForaQuadra).IsRequired();

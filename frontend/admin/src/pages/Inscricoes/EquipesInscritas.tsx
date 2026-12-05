@@ -17,7 +17,6 @@ import { formatarData, formatarMoeda } from '../../utils/formatacao';
 import Modal from './Modal';
 import styles from './Inscricoes.module.css';
 
-const MINIMO = 5;
 const SITUACOES: SituacaoEquipeInscrita[] = ['AguardandoConfirmacoes', 'EmAnalise', 'Aprovada', 'Recusada'];
 const ROTULO: Record<SituacaoEquipeInscrita, string> = {
   AguardandoConfirmacoes: 'Aguardando confirmações', EmAnalise: 'Em análise', Aprovada: 'Aprovada', Recusada: 'Recusada',
@@ -115,7 +114,7 @@ export default function EquipesInscritas() {
             <tbody>
               {lista.map(e => {
                 const pendente = e.situacao === 'AguardandoConfirmacoes' || e.situacao === 'EmAnalise';
-                const aprovavel = pendente && e.confirmados >= MINIMO;
+                const aprovavel = pendente && e.confirmados >= e.minimo;
                 return (
                   <tr key={e.id} data-equipe={e.nome}>
                     <td><b>{e.nome}</b><div className={styles.mutado}>#{e.protocolo} · enviada em {formatarData(e.enviadaEm)}</div></td>
@@ -127,7 +126,7 @@ export default function EquipesInscritas() {
                       <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'atletas', equipe: e })}>Ver atletas e taxas</button>{' '}
                       {pendente && (
                         <>
-                          <button className={`${styles.btnPrimary} ${styles.btnSm}`} disabled={!aprovavel} title={aprovavel ? '' : `Precisa de ${MINIMO} atletas confirmados`}
+                          <button className={`${styles.btnPrimary} ${styles.btnSm}`} disabled={!aprovavel} title={aprovavel ? '' : `Precisa de ${e.minimo} atletas confirmados`}
                             onClick={() => setModal({ tipo: 'aprovar', equipe: e })}>Aprovar</button>{' '}
                           <button className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} onClick={() => setModal({ tipo: 'recusar', equipe: e })}>Recusar</button>
                         </>
@@ -307,7 +306,7 @@ function ModalAprovarEquipe({ equipe, onFechar, onConfirmar }: { equipe: EquipeI
   return (
     <Modal titulo="Aprovar equipe" erro={erro} salvando={salvando} rotuloConfirmar="Aprovar equipe" onConfirmar={() => void confirmar()} onFechar={onFechar}>
       <p className={styles.modalTexto}>
-        A equipe <b>{equipe.nome}</b> tem <b>{equipe.confirmados} atletas confirmados</b> (mínimo {MINIMO}).
+        A equipe <b>{equipe.nome}</b> tem <b>{equipe.confirmados} atletas confirmados</b> (mínimo {equipe.minimo}).
         {equipe.emAberto > 0 ? ` Os convites sem resposta (${equipe.emAberto}) seguem abertos até o prazo.` : ''}
       </p>
       <div className={`${styles.banner} ${styles.bannerOn}`}>Aprovar não cobra nada. Os atletas confirmados passam a <b>aguardar a taxa</b>; cada atleta entra no elenco quando a sua taxa é registrada.</div>

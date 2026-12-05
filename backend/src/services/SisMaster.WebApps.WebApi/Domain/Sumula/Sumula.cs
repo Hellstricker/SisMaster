@@ -32,6 +32,10 @@ public class Sumula : Entity, IAggregateRoot
     public DateTime? ShotClockIniciadoEm { get; private set; }
     public double ShotClockSegundosAoIniciar { get; private set; }
 
+    // Duração dos períodos, copiada da temporada ao criar a súmula (mudar a regra depois não altera súmulas existentes)
+    public int DuracaoDoQuartoSegundos { get; private set; } = 600;
+    public int DuracaoDaProrrogacaoSegundos { get; private set; } = 300;
+
     // Posse
     public bool PosseCasa { get; private set; }
 
@@ -47,10 +51,16 @@ public class Sumula : Entity, IAggregateRoot
     protected Sumula() { }
 
     /// <summary>Cria a súmula de um jogo, com os dois times ainda sem relação (estado EmPreparacao).</summary>
-    public Sumula(Guid jogoId, Guid equipeCasaId, string nomeCasa, string? corCasa, Guid equipeVisitanteId, string nomeVisitante, string? corVisitante)
+    public Sumula(Guid jogoId, Guid equipeCasaId, string nomeCasa, string? corCasa, Guid equipeVisitanteId, string nomeVisitante, string? corVisitante,
+        int duracaoDoQuartoMinutos = 10, int duracaoDaProrrogacaoMinutos = 5)
     {
         if (equipeCasaId == equipeVisitanteId)
             throw new DomainException("Casa e visitante não podem ser a mesma equipe");
+
+        Validacoes.ValidarMinimoMaximo(duracaoDoQuartoMinutos, 1, 20, "Duração do quarto inválida");
+        Validacoes.ValidarMinimoMaximo(duracaoDaProrrogacaoMinutos, 1, 20, "Duração da prorrogação inválida");
+        DuracaoDoQuartoSegundos = duracaoDoQuartoMinutos * 60;
+        DuracaoDaProrrogacaoSegundos = duracaoDaProrrogacaoMinutos * 60;
 
         JogoId = jogoId;
         var casa = new Time(Id, LadoTime.Casa, equipeCasaId, nomeCasa, corCasa);
@@ -62,7 +72,7 @@ public class Sumula : Entity, IAggregateRoot
 
         Status = StatusSumula.EmPreparacao;
         PeriodoAtual = Periodo.Primeiro;
-        CronometroSegundosRestantes = 600; // 10 minutos
+        CronometroSegundosRestantes = DuracaoDoQuartoSegundos;
         ShotClockSegundosRestantes = 24;
         PosseCasa = true;
     }
@@ -161,6 +171,37 @@ public class Sumula : Entity, IAggregateRoot
         }
     }
 
+    /// <summary>Duração do período atual, em segundos (exposta para as telas da mesa).</summary>
+    public int DuracaoDoPeriodoAtualSegundos => DuracaoDoPeriodo;
+
+    /// <summary>
+    /// Correção manual do relógio (só com ele parado). O tempo é decrescente: não pode ficar com mais tempo do que a ação mais
+    /// recente do período já registrou (menor tempo restante entre os eventos e trocas do período). Adiantar é sempre permitido.
+    /// </summary>
+    public void AjustarRelogio(double segundosJogo, double segundosShotClock)
+    {
+        if (Status is StatusSumula.EmPreparacao or StatusSumula.Encerrada)
+            throw new DomainException("O relógio só pode ser ajustado com a súmula em andamento");
+        if (CronometroAtivo)
+            throw new DomainException("Pause o relógio para ajustar");
+        if (segundosJogo < 0 || segundosJogo > DuracaoDoPeriodo)
+            throw new DomainException($"O tempo de jogo deve ficar entre 0:00 e {DuracaoDoPeriodo / 60}:{DuracaoDoPeriodo % 60:00}");
+        if (segundosShotClock < 1 || segundosShotClock > 24)
+            throw new DomainException("O shot clock deve estar entre 1 e 24 segundos");
+
+        var tempos = _eventos.Where(e => e.Periodo == PeriodoAtual).Select(e => e.TempoJogoSegundos)
+            .Concat(_substituicoes.Where(s => s.Periodo == PeriodoAtual).Select(s => s.TempoJogoSegundos)).ToList();
+        if (tempos.Count > 0)
+        {
+            var limite = tempos.Min();
+            if (Math.Ceiling(segundosJogo) > limite)
+                throw new DomainException($"Existe uma ação registrada aos {limite / 60}:{limite % 60:00}. O relógio não pode ficar com mais tempo que isso; desfaça a ação para voltar mais");
+        }
+
+        CronometroSegundosRestantes = segundosJogo;
+        ShotClockSegundosRestantes = segundosShotClock;
+    }
+
     public void AlternarPosse()
     {
         // Só troca a posse: o shot clock continua como está (o mesário reinicia pelos botões 24/14 quando a regra mandar).
@@ -178,7 +219,7 @@ public class Sumula : Entity, IAggregateRoot
             Periodo.Quarto => Periodo.Prorrogacao,
             _ => throw new DomainException("Não é possível avançar além da prorrogação")
         };
-        CronometroSegundosRestantes = PeriodoAtual == Periodo.Prorrogacao ? 300 : 600;
+        CronometroSegundosRestantes = DuracaoDoPeriodo;
         ShotClockSegundosRestantes = 24;
         Status = StatusSumula.Intervalo;
     }
@@ -265,7 +306,7 @@ public class Sumula : Entity, IAggregateRoot
         if (periodoDoEvento < Periodo.Primeiro || periodoDoEvento > PeriodoAtual)
             throw new DomainException("Período do evento inválido");
 
-        var evento = new EventoSumula(Id, jogadorId, tipo, periodoDoEvento, tempoSegundos, eventoId);
+        var evento = new EventoSumula(Id, jogadorId, tipo, periodoDoEvento, tempoSegundos, eventoId, bonusDoCoringa: jogador.Coringa);
         _eventos.Add(evento);
 
         AplicarEvento(evento, jogador.TimeId, 1);
@@ -279,7 +320,7 @@ public class Sumula : Entity, IAggregateRoot
         if (!_eventos.Any())
             throw new DomainException("Não há eventos para desfazer");
 
-        var ultimo = _eventos.Last();
+        var ultimo = _eventos.OrderBy(e => e.RegistradoEm).Last();
         var jogador = ObterJogador(ultimo.JogadorId) ?? throw new DomainException("Jogador do último evento não encontrado");
         _eventos.Remove(ultimo);
         AplicarEvento(ultimo, jogador.TimeId, -1);
@@ -288,7 +329,7 @@ public class Sumula : Entity, IAggregateRoot
     // ---------- quadra e substituições ----------
 
     /// <summary>Duração do período atual em segundos (10 min; 5 min na prorrogação).</summary>
-    private int DuracaoDoPeriodo => PeriodoAtual == Periodo.Prorrogacao ? 300 : 600;
+    private int DuracaoDoPeriodo => PeriodoAtual == Periodo.Prorrogacao ? DuracaoDaProrrogacaoSegundos : DuracaoDoQuartoSegundos;
 
     /// <summary>O relógio do período atual ainda não correu: trocas feitas agora valem como início do período.</summary>
     public bool RelogioNoInicio => !CronometroAtivo && CronometroSegundosRestantes >= DuracaoDoPeriodo;
@@ -457,7 +498,7 @@ public class Sumula : Entity, IAggregateRoot
         var trocasNovas = new List<Substituicao>();
         foreach (var t in trocas)
         {
-            var duracao = t.Periodo == Periodo.Prorrogacao ? 300 : 600;
+            var duracao = t.Periodo == Periodo.Prorrogacao ? DuracaoDaProrrogacaoSegundos : DuracaoDoQuartoSegundos;
             var s = new Substituicao(Id, trocasNovas.Count + 1, t.JogadorSaiId, t.JogadorEntraId, t.Periodo, t.TempoJogoSegundos, t.TempoJogoSegundos >= duracao);
             _substituicoes.Add(s);
             trocasNovas.Add(s);

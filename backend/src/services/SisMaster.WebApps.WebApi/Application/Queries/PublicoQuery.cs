@@ -93,6 +93,8 @@ public class PublicoQuery
                 t.Ano,
                 Publico = t.Publico.ToString(),
                 t.TaxaInscricao,
+                t.MinimoAtletasPorEquipe,
+                t.MaximoAtletasPorEquipe,
                 InicioInscricoes = t.DataInicioInscricoes,
                 FimInscricoes = t.DataFimInscricoes,
                 DiasRestantes = (t.DataFimInscricoes.Date - hoje).Days,

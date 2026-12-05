@@ -22,4 +22,5 @@ public class UltimoEventoDto
     public string Tipo { get; set; } = string.Empty;
     public int PeriodoAtual { get; set; }
     public int TempoJogoSegundos { get; set; }
+    public int BonusDoCoringa { get; set; }
 }

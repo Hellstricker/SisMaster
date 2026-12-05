@@ -13,6 +13,8 @@ public class InscricaoDeEquipeMapping : IEntityTypeConfiguration<InscricaoDeEqui
         builder.ToTable("InscricoesDeEquipe");
         builder.HasKey(i => i.Id);
 
+        builder.Property(i => i.MinimoAtletas).IsRequired().HasDefaultValue(5);
+        builder.Property(i => i.MaximoAtletas).IsRequired().HasDefaultValue(15);
         builder.Property(i => i.ContaId).HasMaxLength(450).IsRequired();
         builder.Property(i => i.ResponsavelNome).HasMaxLength(150).IsRequired();
         builder.Property(i => i.ResponsavelEmail).HasMaxLength(150).IsRequired();

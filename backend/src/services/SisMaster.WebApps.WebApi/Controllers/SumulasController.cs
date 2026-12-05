@@ -105,6 +105,7 @@ public class SumulasController : MainController
                 Tipo = e.Tipo.ToString(),
                 Periodo = (int)e.Periodo,
                 e.TempoJogoSegundos,
+                e.BonusDoCoringa,
                 e.RegistradoEm
             }),
             Estatisticas = estatisticas
@@ -283,7 +284,7 @@ public class SumulasController : MainController
             t.CapitaoId,
             Jogadores = t.Jogadores
                 .OrderBy(j => int.TryParse(j.Numero, out var n) ? n : 0).ThenBy(j => j.Numero)
-                .Select(j => new { j.Id, j.Numero, j.Nome, j.Titular })
+                .Select(j => new { j.Id, j.Numero, j.Nome, j.Titular, j.Coringa })
         };
 
         return CustomResponse(new

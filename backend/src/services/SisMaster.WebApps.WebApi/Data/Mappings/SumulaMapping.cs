@@ -27,6 +27,8 @@ public class SumulaMapping : IEntityTypeConfiguration<Sumula>
         builder.Property(p => p.ShotClockIniciadoEm);
         builder.Property(p => p.ShotClockSegundosAoIniciar).IsRequired();
         builder.Property(p => p.PosseCasa).IsRequired();
+        builder.Property(p => p.DuracaoDoQuartoSegundos).IsRequired().HasDefaultValue(600);
+        builder.Property(p => p.DuracaoDaProrrogacaoSegundos).IsRequired().HasDefaultValue(300);
         builder.Property(p => p.CodigoExterno).HasMaxLength(50);
         builder.Property(p => p.ImportadaEm);
         builder.HasIndex(p => p.CodigoExterno).IsUnique().HasFilter("[CodigoExterno] IS NOT NULL");
@@ -82,6 +84,7 @@ public class EventoSumulaMapping: IEntityTypeConfiguration<EventoSumula>
         builder.Property(e => e.Tipo).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(e => e.Periodo).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(e => e.TempoJogoSegundos).IsRequired();
+        builder.Property(e => e.BonusDoCoringa).IsRequired().HasDefaultValue(0);
         builder.Property(e => e.RegistradoEm).IsRequired();
 
         builder.Ignore(e => e.Notificacoes);

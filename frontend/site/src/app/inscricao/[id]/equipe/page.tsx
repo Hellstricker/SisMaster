@@ -22,6 +22,8 @@ export default async function Pagina({ params }: { params: Promise<{ id: string 
           ano: aberta.ano,
           fimInscricoes: aberta.fimInscricoes,
           taxa: aberta.taxaInscricao,
+          minimoAtletas: aberta.minimoAtletasPorEquipe ?? 5,
+          maximoAtletas: aberta.maximoAtletasPorEquipe ?? 15,
           categorias: aberta.categorias.map(c => ({ id: c.id, nome: c.nome, idadeMinima: c.idadeMinima, sexo: c.sexo as 'Masculino' | 'Feminino' | null })),
         }}
       />

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { type TemporadaAberta } from '@/lib/api';
 import { brl } from '@/lib/detalhe';
 import { dataCurta } from '@/lib/inscricao';
-import { ATLETAS_PARA_RODIZIO, MAXIMO_DE_ATLETAS, MINIMO_DE_ATLETAS } from '@/lib/equipe';
+import { ATLETAS_PARA_RODIZIO } from '@/lib/equipe';
 
 /** O primeiro passo de um torneio aberto: participar como responsável de uma equipe ou como atleta ainda sem equipe. */
 export default function ComoParticipar({ t }: { t: TemporadaAberta }) {
@@ -21,7 +21,7 @@ export default function ComoParticipar({ t }: { t: TemporadaAberta }) {
           <span className="ico" aria-hidden="true">🏀</span>
           <h3>Sou responsável por uma equipe</h3>
           <ul>
-            <li>Você monta o elenco (de {MINIMO_DE_ATLETAS} a {MAXIMO_DE_ATLETAS} atletas) e cadastra cada atleta.</li>
+            <li>Você monta o elenco (de {t.minimoAtletasPorEquipe} a {t.maximoAtletasPorEquipe} atletas) e cadastra cada atleta.</li>
             <li>Cada atleta recebe um convite por e-mail e confirma, ele mesmo, a participação e as autorizações.</li>
             <li>Você acompanha quem já confirmou e fala com a diretoria.</li>
           </ul>

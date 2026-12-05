@@ -594,7 +594,7 @@
         const info = infoJogador(j.id);
         const f = faltasDe(j.id), fora = f >= 5;
         el.className = 'player-item' + (info && !info.emQuadra ? ' banco' : '') + (fora ? ' fora' : '');
-        el.innerHTML = `<span class="player-num">#${j.numero}</span><span class="player-nome">${j.nome}</span>` +
+        el.innerHTML = `<span class="player-num">#${j.numero}</span><span class="player-nome">${j.nome}${j.coringa ? ' ★' : ''}</span>` +
           `<span class="marca">${info?.emQuadra && !fora ? '<span class="tag-q">QUADRA</span>' : ''}${info?.capitao ? '<span class="tag-c">C</span>' : ''}${fora ? '<span class="tag-fora">FORA</span>' : ''}</span>${badgeFaltas(f)}`;
         el.onclick = () => {
           if (fora) { toast(`#${j.numero} tem 5 faltas e está fora do jogo: não aceita lançamentos`, true); return; }
@@ -810,7 +810,7 @@
     const label = TIPO_LABELS[ev.tipo] || ev.tipo;
     const all = [...jogadoresPorTime.casa, ...jogadoresPorTime.visitante];
     const j = all.find(x => x.id?.toLowerCase() === ev.jogadorId?.toLowerCase());
-    bar.innerHTML = `Último: <strong>${label}</strong>${j ? ` — #${j.numero} ${j.nome}` : ''}`;
+    bar.innerHTML = `Último: <strong>${label}${ev.bonusDoCoringa ? ' +1 coringa' : ''}</strong>${j ? ` — #${j.numero} ${j.nome}` : ''}`;
     btn.classList.add('visible'); btn.disabled = false;
   }
 

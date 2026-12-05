@@ -22,6 +22,9 @@ interface LinhaAtleta {
   selecionado: boolean;
   numero: string;
   titular: boolean;
+  coringa: boolean;
+  /** Data de nascimento (só para avisar se o coringa é o mais velho). */
+  nascimento: string | null;
   /** Período em que foi acrescentado depois do início do jogo (nulo = relacionado desde o começo). */
   chegouNoPeriodo: number | null;
 }
@@ -48,9 +51,19 @@ function formDoTime(t: TimePreparo): FormTime {
     atletas: t.elenco.map(a => {
       const j = porAtleta.get(a.atletaId);
       // A camisa começa vazia: nunca vem de outro jogo.
-      return { atletaId: a.atletaId, nome: a.nome, selecionado: !!j, numero: j?.numero ?? '', titular: j?.titular ?? false, chegouNoPeriodo: j?.chegouNoPeriodo ?? null };
+      return { atletaId: a.atletaId, nome: a.nome, selecionado: !!j, numero: j?.numero ?? '', titular: j?.titular ?? false, coringa: j?.coringa ?? false, nascimento: a.nascimento ?? null, chegouNoPeriodo: j?.chegouNoPeriodo ?? null };
     }),
   };
+}
+
+/** Aviso (não bloqueia) quando o coringa não é o atleta mais velho entre os relacionados. */
+function avisoDoCoringa(f: FormTime): string | null {
+  const sel = f.atletas.filter(a => a.selecionado);
+  const c = sel.find(a => a.coringa);
+  if (!c) return null;
+  if (!c.nascimento) return `${c.nome} é o coringa, mas não há data de nascimento para conferir se é o mais velho.`;
+  const maisVelho = sel.filter(a => a.nascimento && a.nascimento < c.nascimento!).sort((a, b) => a.nascimento!.localeCompare(b.nascimento!))[0];
+  return maisVelho ? `O coringa deve ser o atleta mais velho da equipe: ${maisVelho.nome} é mais velho que ${c.nome}. Você pode manter assim.` : null;
 }
 
 /** Erro de camisa por atleta (índice → mensagem). */
@@ -144,7 +157,7 @@ export default function PrepararSumula() {
         tecnico: f.tecnico.trim() || null,
         auxiliarTecnico: f.auxiliar.trim() || null,
         capitaoAtletaId: f.capitaoAtletaId,
-        jogadores: f.atletas.filter(a => a.selecionado).map(a => ({ atletaId: a.atletaId, numero: a.numero, titular: a.titular })),
+        jogadores: f.atletas.filter(a => a.selecionado).map(a => ({ atletaId: a.atletaId, numero: a.numero, titular: a.titular, coringa: a.coringa })),
       });
     }
   }
@@ -289,8 +302,9 @@ export default function PrepararSumula() {
               )}
 
               <div className={`${styles.atleta} ${styles.cabecalho}`}>
-                <span /><span>Atleta do elenco</span><span>Camisa</span><span title="Titular (os que começam em quadra)">Tit.</span><span title="Capitão">Cap.</span>
+                <span /><span>Atleta do elenco</span><span>Camisa</span><span title="Titular (os que começam em quadra)">Tit.</span><span title="Capitão">Cap.</span><span title="Jogador coringa: a cesta de campo vale +1 (não vale para lance livre). Não pode ser trocado depois que o jogo começa.">Cor.</span>
               </div>
+              {avisoDoCoringa(f) && <p className={base.info} role="status">⚠ {avisoDoCoringa(f)}</p>}
               {f.atletas.length === 0 && <p className={base.info}>A equipe não tem atletas no elenco.</p>}
               {f.atletas.map((a, i) => (
                 <div key={a.atletaId} className={`${styles.atleta} ${a.selecionado ? '' : styles.fora}`}>
@@ -299,7 +313,7 @@ export default function PrepararSumula() {
                     onChange={e => atualiza(f.lado, x => ({
                       ...x,
                       capitaoAtletaId: !e.target.checked && x.capitaoAtletaId === a.atletaId ? null : x.capitaoAtletaId,
-                      atletas: x.atletas.map(y => (y.atletaId === a.atletaId ? { ...y, selecionado: e.target.checked, titular: e.target.checked ? y.titular : false } : y)),
+                      atletas: x.atletas.map(y => (y.atletaId === a.atletaId ? { ...y, selecionado: e.target.checked, titular: e.target.checked ? y.titular : false, coringa: e.target.checked ? y.coringa : false } : y)),
                     }))} />
                   <span className={styles.nomeAtleta}>{a.nome}</span>
                   {podeAcrescentar && !a.selecionado ? (
@@ -307,7 +321,7 @@ export default function PrepararSumula() {
                       <input type="text" inputMode="numeric" maxLength={2} placeholder="Camisa" aria-label={`Camisa de ${a.nome}`}
                         className={styles.camisa} disabled={salvando || cheio} value={camisaNova[a.atletaId] ?? ''}
                         onChange={e => setCamisaNova(p => ({ ...p, [a.atletaId]: e.target.value.replace(/\D/g, '') }))} />
-                      <button className={`${base.btnPrimary} ${base.btnSm}`} style={{ gridColumn: 'span 2' }}
+                      <button className={`${base.btnPrimary} ${base.btnSm}`} style={{ gridColumn: 'span 3' }}
                         disabled={salvando || cheio || !CAMISA_VALIDA.test(camisaNova[a.atletaId] ?? '')}
                         title={cheio ? `Máximo de ${regras.maximo} relacionados` : 'Acrescenta o atleta à súmula (entra no banco)'}
                         onClick={() => acao(async () => {
@@ -327,6 +341,10 @@ export default function PrepararSumula() {
                   <input type="radio" name={`cap-${idx}`} checked={a.selecionado && f.capitaoAtletaId === a.atletaId} aria-label={`${a.nome} capitão`}
                     disabled={desabilitado || !a.selecionado}
                     onChange={() => atualiza(f.lado, x => ({ ...x, capitaoAtletaId: a.atletaId }))} />
+                  <input type="radio" name={`cor-${idx}`} checked={a.selecionado && a.coringa} aria-label={`${a.nome} coringa`}
+                    disabled={desabilitado || !a.selecionado} title="Jogador coringa (clique de novo em outro para trocar)"
+                    onClick={() => { if (a.coringa) atualiza(f.lado, x => ({ ...x, atletas: x.atletas.map(y => ({ ...y, coringa: false })) })); }}
+                    onChange={() => atualiza(f.lado, x => ({ ...x, atletas: x.atletas.map(y => ({ ...y, coringa: y.atletaId === a.atletaId })) }))} />
                   </>)}
                   {a.chegouNoPeriodo != null && <span className={styles.tagChegada} title="Acrescentado depois do início do jogo">chegou no {a.chegouNoPeriodo}º período</span>}
                   {erros[i] && <div className={styles.erroLinha}>{erros[i]}</div>}

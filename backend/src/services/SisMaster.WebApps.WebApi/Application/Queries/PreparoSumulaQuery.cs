@@ -48,10 +48,10 @@ public class PreparoSumulaQuery
                     t.Tecnico,
                     t.AuxiliarTecnico,
                     CapitaoAtletaId = capitao?.AtletaId,
-                    Elenco = elenco.Select(a => new { a.AtletaId, a.Nome }),
+                    Elenco = elenco.Select(a => new { a.AtletaId, a.Nome, Nascimento = a.Nascimento?.ToString("yyyy-MM-dd") }),
                     Jogadores = t.Jogadores
                         .OrderBy(j => int.TryParse(j.Numero, out var n) ? n : 0).ThenBy(j => j.Numero)
-                        .Select(j => new { j.Id, j.AtletaId, j.Nome, j.Numero, j.Titular, j.ChegouNoPeriodo }),
+                        .Select(j => new { j.Id, j.AtletaId, j.Nome, j.Numero, j.Titular, j.Coringa, j.ChegouNoPeriodo }),
                     Pendencias = t.Pendencias()
                 });
             }

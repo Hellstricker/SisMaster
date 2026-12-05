@@ -36,6 +36,10 @@ public class InscricaoDeEquipe : Entity, IAggregateRoot
     public Guid TemporadaId { get; private set; }
     public Guid TemporadaCategoriaId { get; private set; }
 
+    /// <summary>Limites de atletas da temporada, guardados ao inscrever (mudar a regra depois não afeta equipes já inscritas).</summary>
+    public int MinimoAtletas { get; private set; } = MinimoDeAtletas;
+    public int MaximoAtletas { get; private set; } = MaximoDeAtletas;
+
     /// <summary>Conta do site do responsável (Identidade).</summary>
     public string ContaId { get; private set; } = string.Empty;
     public string ResponsavelNome { get; private set; } = string.Empty;
@@ -61,7 +65,8 @@ public class InscricaoDeEquipe : Entity, IAggregateRoot
     protected InscricaoDeEquipe() { }
 
     public InscricaoDeEquipe(Guid temporadaId, Guid temporadaCategoriaId, string contaId, string responsavelNome, string responsavelEmail,
-        string? responsavelTelefone, string nome, string protocolo, Guid codigoDeEnvio, DateTime dataEnvio)
+        string? responsavelTelefone, string nome, string protocolo, Guid codigoDeEnvio, DateTime dataEnvio,
+        int minimoAtletas = MinimoDeAtletas, int maximoAtletas = MaximoDeAtletas)
     {
         Validacoes.ValidarSeVazio(contaId, "Conta inválida");
         Validacoes.ValidarSeVazio(responsavelNome, "Informe o nome do responsável");
@@ -70,6 +75,8 @@ public class InscricaoDeEquipe : Entity, IAggregateRoot
         Validacoes.ValidarSeVazio(protocolo, "Protocolo inválido");
         Validacoes.ValidarSeVerdadeiro(codigoDeEnvio == Guid.Empty, "Código de envio inválido");
 
+        MinimoAtletas = minimoAtletas;
+        MaximoAtletas = maximoAtletas;
         TemporadaId = temporadaId;
         TemporadaCategoriaId = temporadaCategoriaId;
         ContaId = contaId;
@@ -88,13 +95,13 @@ public class InscricaoDeEquipe : Entity, IAggregateRoot
     public int ConvitesEmAberto => _convites.Count(c => c.Status == StatusDoConvite.Enviado);
 
     /// <summary>"Aguardando confirmações" enquanto faltam atletas confirmados ou há convite sem resposta; "Em análise" quando só falta a diretoria.</summary>
-    public bool AguardandoConfirmacoes => Status == StatusInscricaoDeEquipe.Pendente && (Confirmados < MinimoDeAtletas || ConvitesEmAberto > 0);
+    public bool AguardandoConfirmacoes => Status == StatusInscricaoDeEquipe.Pendente && (Confirmados < MinimoAtletas || ConvitesEmAberto > 0);
 
     /// <summary>Cria o convite e devolve o código secreto (só vai por e-mail; o banco guarda apenas o hash).</summary>
     public (ConviteDeAtleta Convite, string Codigo) Convidar(string nome, string cpfSomenteDigitos, DateOnly nascimento, Sexo sexo, string email, DateTime agora, bool ehResponsavel = false)
     {
         Validacoes.ValidarSeVerdadeiro(Status != StatusInscricaoDeEquipe.Pendente && Status != StatusInscricaoDeEquipe.Aprovada, "Esta inscrição de equipe não aceita mais atletas");
-        Validacoes.ValidarSeVerdadeiro(Ativos.Count() >= MaximoDeAtletas, $"O elenco pode ter no máximo {MaximoDeAtletas} atletas");
+        Validacoes.ValidarSeVerdadeiro(Ativos.Count() >= MaximoAtletas, $"O elenco pode ter no máximo {MaximoAtletas} atletas");
         Validacoes.ValidarSeVerdadeiro(Ativos.Any(c => c.Cpf == cpfSomenteDigitos), "Este CPF já está no elenco");
         Validacoes.ValidarSeVerdadeiro(Ativos.Any(c => string.Equals(c.Email, email.Trim(), StringComparison.OrdinalIgnoreCase)), "Este e-mail já está no elenco: cada atleta precisa do próprio e-mail");
 
@@ -125,7 +132,7 @@ public class InscricaoDeEquipe : Entity, IAggregateRoot
     public void Aprovar(Guid equipeId, string? justificativaExcecao, DateTime agora)
     {
         Validacoes.ValidarSeVerdadeiro(Status != StatusInscricaoDeEquipe.Pendente, "Só é possível aprovar uma equipe pendente");
-        Validacoes.ValidarSeVerdadeiro(Confirmados < MinimoDeAtletas, $"A equipe precisa de pelo menos {MinimoDeAtletas} atletas confirmados para ser aprovada");
+        Validacoes.ValidarSeVerdadeiro(Confirmados < MinimoAtletas, $"A equipe precisa de pelo menos {MinimoAtletas} atletas confirmados para ser aprovada");
         Status = StatusInscricaoDeEquipe.Aprovada;
         EquipeId = equipeId;
         DecididaEm = agora;

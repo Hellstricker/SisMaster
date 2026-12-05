@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import CampoData from '@/components/CampoData';
 import { brl } from '@/lib/detalhe';
-import { type AtletaDaEquipe, type AtletaDoElenco, type DetalheDaEquipe, CLASSE_EQUIPE, MAXIMO_DE_ATLETAS, ROTULO_CONVITE, ROTULO_EQUIPE } from '@/lib/equipe';
+import { type AtletaDaEquipe, type AtletaDoElenco, type DetalheDaEquipe, CLASSE_EQUIPE, ROTULO_CONVITE, ROTULO_EQUIPE } from '@/lib/equipe';
 import { cpfValido, dataCurta, dataParaIso, mascaraCpf, maiorDeIdade } from '@/lib/inscricao';
 import { chamarApi, lerSessao, type SessaoDoSite } from '@/lib/sessao';
 
@@ -158,8 +158,8 @@ export default function MinhaEquipe({ id }: { id: string }) {
           <div style={{ marginTop: 12 }}>
             {!aberto ? (
               <div className="linha">
-                <button className="btn sm" id="adicionar-atleta" disabled={ativos.length >= MAXIMO_DE_ATLETAS} onClick={() => setAberto(true)}>Adicionar atleta</button>
-                <span className="small muted">Máximo de {MAXIMO_DE_ATLETAS} atletas.</span>
+                <button className="btn sm" id="adicionar-atleta" disabled={ativos.length >= d.maximo} onClick={() => setAberto(true)}>Adicionar atleta</button>
+                <span className="small muted">Máximo de {d.maximo} atletas.</span>
               </div>
             ) : (
               <fieldset className="novo-atleta">

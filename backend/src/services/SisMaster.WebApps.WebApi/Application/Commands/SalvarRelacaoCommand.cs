@@ -12,6 +12,9 @@ public class RelacionadoDto
     /// <summary>"0", "00" ou "1" a "99".</summary>
     public string Numero { get; set; } = string.Empty;
     public bool Titular { get; set; }
+
+    /// <summary>Jogador coringa do time neste jogo (no máximo um).</summary>
+    public bool Coringa { get; set; }
 }
 
 /// <summary>

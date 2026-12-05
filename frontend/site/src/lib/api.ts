@@ -29,6 +29,9 @@ export interface TemporadaAberta {
   publico: 'Associados' | 'Aberto';
   /** Taxa de inscrição por atleta (nulo = ainda não definida). */
   taxaInscricao: number | null;
+  /** Tamanho do elenco de uma equipe nesta temporada. */
+  minimoAtletasPorEquipe: number;
+  maximoAtletasPorEquipe: number;
   diasRestantes: number;
   categorias: CategoriaAberta[];
 }

@@ -264,8 +264,28 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<DateTime>("DataInicioInscricoes")
                         .HasColumnType("datetime2");
 
+                    b.Property<int>("DuracaoDaProrrogacaoMinutos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(5);
+
+                    b.Property<int>("DuracaoDoQuartoMinutos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(10);
+
                     b.Property<bool>("InscricoesHabilitadas")
                         .HasColumnType("bit");
+
+                    b.Property<int>("MaximoAtletasPorEquipe")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(15);
+
+                    b.Property<int>("MinimoAtletasPorEquipe")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(5);
 
                     b.Property<int>("Publico")
                         .ValueGeneratedOnAdd()
@@ -304,6 +324,10 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
                     b.Property<Guid>("CategoriaId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ComposicaoPorIdade")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<int>("IdadeMinima")
                         .HasColumnType("int");
@@ -970,6 +994,11 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int>("BonusDoCoringa")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<Guid>("JogadorId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1015,6 +1044,9 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
                     b.Property<int?>("ChegouNoPeriodo")
                         .HasColumnType("int");
+
+                    b.Property<bool>("Coringa")
+                        .HasColumnType("bit");
 
                     b.Property<string>("Nome")
                         .IsRequired()
@@ -1104,6 +1136,16 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
                     b.Property<double>("CronometroSegundosRestantes")
                         .HasColumnType("float");
+
+                    b.Property<int>("DuracaoDaProrrogacaoSegundos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(300);
+
+                    b.Property<int>("DuracaoDoQuartoSegundos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(600);
 
                     b.Property<int>("FaltasCasa")
                         .HasColumnType("int");
@@ -1320,6 +1362,16 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<string>("JustificativaExcecao")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("MaximoAtletas")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(15);
+
+                    b.Property<int>("MinimoAtletas")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(5);
 
                     b.Property<string>("MotivoRecusa")
                         .HasMaxLength(500)

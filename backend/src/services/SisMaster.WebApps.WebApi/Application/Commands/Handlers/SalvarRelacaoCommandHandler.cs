@@ -39,7 +39,7 @@ public class SalvarRelacaoCommandHandler : IRequestHandler<SalvarRelacaoCommand,
             {
                 if (!elenco.TryGetValue(j.AtletaId, out var atleta))
                     throw new DomainException($"O atleta informado não pertence ao elenco de {time.Nome}");
-                relacionados.Add(new RelacionadoNovo(atleta.AtletaId, atleta.Nome, j.Numero?.Trim() ?? string.Empty, j.Titular));
+                relacionados.Add(new RelacionadoNovo(atleta.AtletaId, atleta.Nome, j.Numero?.Trim() ?? string.Empty, j.Titular, j.Coringa));
             }
 
             var (removidos, adicionados) = sumula.SalvarRelacao(request.Lado, request.Tecnico, request.AuxiliarTecnico, relacionados, request.CapitaoAtletaId);

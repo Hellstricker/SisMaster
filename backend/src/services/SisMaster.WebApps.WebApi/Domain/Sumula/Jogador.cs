@@ -16,6 +16,9 @@ public class Jogador : Entity
     public string Numero { get; private set; } = string.Empty;
     public bool Titular { get; private set; }
 
+    /// <summary>Jogador coringa do time neste jogo: a cesta de campo dele vale +1 (o "bônus do coringa"). Definido na preparação e travado ao iniciar.</summary>
+    public bool Coringa { get; private set; }
+
     /// <summary>Usado só pela importação de um jogo realizado, que ajusta os titulares aos do feed.</summary>
     internal void DefinirTitular(bool titular) => Titular = titular;
 
@@ -28,7 +31,7 @@ public class Jogador : Entity
     protected Jogador() { }
 
     /// <summary>Atleta acrescentado depois do início do jogo (chegou atrasado).</summary>
-    internal Jogador(Guid timeId, RelacionadoNovo r, int periodo, bool noInicio) : this(timeId, r)
+    internal Jogador(Guid timeId, RelacionadoNovo r, int periodo, bool noInicio) : this(timeId, r with { Coringa = false })
     {
         ChegouNoPeriodo = periodo;
         ChegouNoInicio = noInicio;
@@ -41,8 +44,9 @@ public class Jogador : Entity
         Nome = r.Nome;
         Numero = r.Numero;
         Titular = r.Titular;
+        Coringa = r.Coringa;
     }
 }
 
 /// <summary>Dados de um atleta que está sendo relacionado (ainda sem identidade na súmula).</summary>
-public sealed record RelacionadoNovo(Guid AtletaId, string Nome, string Numero, bool Titular);
+public sealed record RelacionadoNovo(Guid AtletaId, string Nome, string Numero, bool Titular, bool Coringa = false);

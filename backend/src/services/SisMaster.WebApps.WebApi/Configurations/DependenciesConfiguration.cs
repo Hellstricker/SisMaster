@@ -105,6 +105,8 @@ public static class DependenciesConfiguration
         services.AddScoped<IRequestHandler<RegistrarPagamentoTaxaCommand, FluentValidation.Results.ValidationResult>, RegistrarPagamentoTaxaCommandHandler>();
         services.AddScoped<IRequestHandler<RegistrarPagamentoSaldoCommand, FluentValidation.Results.ValidationResult>, RegistrarPagamentoSaldoCommandHandler>();
         services.AddScoped<IRequestHandler<DefinirTaxaInscricaoCommand, FluentValidation.Results.ValidationResult>, DefinirTaxaInscricaoCommandHandler>();
+        services.AddScoped<IRequestHandler<DefinirComposicaoPorIdadeCommand, FluentValidation.Results.ValidationResult>, DefinirComposicaoPorIdadeCommandHandler>();
+        services.AddScoped<IRequestHandler<DefinirRegrasDeJogoCommand, FluentValidation.Results.ValidationResult>, DefinirRegrasDeJogoCommandHandler>();
         services.AddScoped<IRequestHandler<DefinirDescontoCommand, FluentValidation.Results.ValidationResult>, DefinirDescontoCommandHandler>();
         services.AddScoped<IRequestHandler<RemoverDescontoCommand, FluentValidation.Results.ValidationResult>, RemoverDescontoCommandHandler>();
         services.AddScoped<IRequestHandler<GerarCobrancasCommand, FluentValidation.Results.ValidationResult>, GerarCobrancasCommandHandler>();

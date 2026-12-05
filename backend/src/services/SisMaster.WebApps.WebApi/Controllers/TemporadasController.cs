@@ -48,6 +48,10 @@ public class TemporadasController : MainController
             t.InscricoesHabilitadas,
             t.ValorBonificacaoPorAtleta,
             t.TaxaInscricao,
+            t.DuracaoDoQuartoMinutos,
+            t.DuracaoDaProrrogacaoMinutos,
+            t.MinimoAtletasPorEquipe,
+            t.MaximoAtletasPorEquipe,
             Publico = t.Publico.ToString(),
             Descontos = t.Descontos
                 .Select(d => new
@@ -67,6 +71,7 @@ public class TemporadasController : MainController
                 tc.IdadeMinima,
                 tc.Sexo,
                 tc.AceitaAbaixoIdadeMinima,
+                ExigenciasDeIdade = tc.Exigencias.Select(e => new { e.IdadeMinima, e.Quantidade }),
                 tc.MinimoPeriodosEmQuadra,
                 tc.MinimoPeriodosForaQuadra,
                 tc.Valor
@@ -129,6 +134,14 @@ public class TemporadasController : MainController
         return CustomResponse(result);
     }
 
+    [HttpPatch("{id:guid}/regras-de-jogo")]
+    public async Task<ActionResult> DefinirRegrasDeJogo(Guid id, [FromBody] DefinirRegrasDeJogoCommand command, CancellationToken ct)
+    {
+        command.TemporadaId = id;
+        var result = await _mediator.EnviarComando(command);
+        return CustomResponse(result);
+    }
+
     [HttpPut("{id:guid}/descontos")]
     public async Task<ActionResult> DefinirDesconto(Guid id, [FromBody] DefinirDescontoCommand command, CancellationToken ct)
     {
@@ -153,6 +166,15 @@ public class TemporadasController : MainController
 
     [HttpPatch("{id:guid}/categorias/{categoriaId:guid}/elegibilidade")]
     public async Task<ActionResult> ConfigurarElegibilidade(Guid id, Guid categoriaId, [FromBody] ConfigurarElegibilidadeCategoriaCommand command, CancellationToken ct)
+    {
+        command.TemporadaId = id;
+        command.CategoriaId = categoriaId;
+        var result = await _mediator.EnviarComando(command);
+        return CustomResponse(result);
+    }
+
+    [HttpPut("{id:guid}/categorias/{categoriaId:guid}/composicao-por-idade")]
+    public async Task<ActionResult> DefinirComposicaoPorIdade(Guid id, Guid categoriaId, [FromBody] DefinirComposicaoPorIdadeCommand command, CancellationToken ct)
     {
         command.TemporadaId = id;
         command.CategoriaId = categoriaId;

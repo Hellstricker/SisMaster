@@ -619,6 +619,104 @@ public class SumulaTests
     }
 
     [Fact]
+    public void Sumula_nasce_com_a_duracao_do_quarto_da_temporada()
+    {
+        var s = new Sumula(Guid.NewGuid(), Guid.NewGuid(), "A", null, Guid.NewGuid(), "B", null, duracaoDoQuartoMinutos: 7, duracaoDaProrrogacaoMinutos: 3);
+        s.CronometroSegundosRestantes.Should().Be(420);
+        s.DuracaoDoPeriodoAtualSegundos.Should().Be(420);
+    }
+
+    [Fact]
+    public void Ajustar_relogio_so_com_relogio_parado_e_dentro_da_duracao()
+    {
+        var s = Iniciada();
+        s.IniciarCronometro();
+        s.Invoking(x => x.AjustarRelogio(500, 24)).Should().Throw<DomainException>().WithMessage("*Pause*");
+        s.PausarCronometro();
+        s.Invoking(x => x.AjustarRelogio(601, 24)).Should().Throw<DomainException>();
+        s.Invoking(x => x.AjustarRelogio(300, 25)).Should().Throw<DomainException>();
+        s.AjustarRelogio(351.4, 12);
+        s.CronometroSegundosRestantes.Should().Be(351.4);
+        s.ShotClockSegundosRestantes.Should().Be(12);
+    }
+
+    [Fact]
+    public void Ajustar_relogio_nao_volta_alem_da_acao_mais_recente_do_periodo()
+    {
+        var s = Iniciada();
+        var j = Casa(s)[0];
+        s.RegistrarEvento(j.Id, TipoEvento.Ponto2, 351);
+
+        s.Invoking(x => x.AjustarRelogio(352, 24)).Should().Throw<DomainException>().WithMessage("*5:51*");
+        s.Invoking(x => x.AjustarRelogio(351.4, 24)).Should().Throw<DomainException>();
+        s.AjustarRelogio(351, 24);
+        s.AjustarRelogio(340, 24);
+        s.CronometroSegundosRestantes.Should().Be(340);
+    }
+
+    private static Sumula IniciadaComCoringaNaCasa(out Jogador coringa)
+    {
+        var s = Nova();
+        var rel = Relacao(8);
+        rel[2] = rel[2] with { Coringa = true };
+        s.SalvarRelacao(LadoTime.Casa, "Prof. Carlos", null, rel, rel[0].AtletaId);
+        Completar(s, LadoTime.Visitante, 8);
+        s.Iniciar();
+        coringa = s.TimeDoLado(LadoTime.Casa).Jogadores.Single(j => j.Coringa);
+        return s;
+    }
+
+    [Fact]
+    public void Cesta_de_campo_do_coringa_vale_mais_um_no_placar_e_nas_estatisticas()
+    {
+        var s = IniciadaComCoringaNaCasa(out var coringa);
+
+        var dois = s.RegistrarEvento(coringa.Id, TipoEvento.Ponto2, 500);
+        dois.PontosGerados.Should().Be(3);
+        dois.BonusDoCoringa.Should().Be(1);
+        var tres = s.RegistrarEvento(coringa.Id, TipoEvento.Ponto3, 480);
+        tres.PontosGerados.Should().Be(4);
+        s.PlacarCasa.Should().Be(7);
+    }
+
+    [Fact]
+    public void Lance_livre_do_coringa_e_cesta_de_quem_nao_e_coringa_nao_ganham_bonus()
+    {
+        var s = IniciadaComCoringaNaCasa(out var coringa);
+        var outro = s.TimeDoLado(LadoTime.Casa).Jogadores.First(j => !j.Coringa);
+
+        s.RegistrarEvento(coringa.Id, TipoEvento.LanceLivre, 500).BonusDoCoringa.Should().Be(0);
+        s.RegistrarEvento(outro.Id, TipoEvento.Ponto2, 490).BonusDoCoringa.Should().Be(0);
+        s.PlacarCasa.Should().Be(3);
+    }
+
+    [Fact]
+    public void Desfazer_a_cesta_do_coringa_tira_o_bonus_junto()
+    {
+        var s = IniciadaComCoringaNaCasa(out var coringa);
+        s.RegistrarEvento(coringa.Id, TipoEvento.Ponto3, 500);
+        s.PlacarCasa.Should().Be(4);
+
+        s.DesfazerUltimoEvento();
+
+        s.PlacarCasa.Should().Be(0);
+    }
+
+    [Fact]
+    public void So_um_coringa_por_equipe_e_nao_da_para_trocar_depois_de_iniciar()
+    {
+        var s = Nova();
+        var rel = Relacao(8);
+        rel[1] = rel[1] with { Coringa = true };
+        rel[2] = rel[2] with { Coringa = true };
+        s.Invoking(x => x.SalvarRelacao(LadoTime.Casa, null, null, rel, rel[0].AtletaId)).Should().Throw<DomainException>().WithMessage("*coringa*");
+
+        var iniciada = IniciadaComCoringaNaCasa(out _);
+        var rel2 = Relacao(8);
+        iniciada.Invoking(x => x.SalvarRelacao(LadoTime.Casa, null, null, rel2, rel2[0].AtletaId)).Should().Throw<DomainException>();
+    }
+
+    [Fact]
     public void Alternar_posse_nao_mexe_no_shot_clock()
     {
         var s = Iniciada();

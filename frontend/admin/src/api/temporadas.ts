@@ -12,6 +12,8 @@ export interface TemporadaCategoria {
   aceitaAbaixoIdadeMinima: boolean;
   minimoPeriodosEmQuadra: number;
   minimoPeriodosForaQuadra: number;
+  /** Composição de idade exigida de cada equipe (vazia = sem exigência). */
+  exigenciasDeIdade: { idadeMinima: number; quantidade: number }[];
   valor: number | null;
 }
 
@@ -44,6 +46,10 @@ export interface TemporadaDetalhe {
   inscricoesHabilitadas: boolean;
   valorBonificacaoPorAtleta: number;
   taxaInscricao: number | null;
+  duracaoDoQuartoMinutos: number;
+  duracaoDaProrrogacaoMinutos: number;
+  minimoAtletasPorEquipe: number;
+  maximoAtletasPorEquipe: number;
   /** Só associados (padrão) ou aberto a qualquer pessoa: em aberto, participar não cria vínculo de associado. */
   publico: 'Associados' | 'Aberto';
   descontos: Desconto[];
@@ -68,6 +74,14 @@ export function definirValorCategoria(temporadaId: string, categoriaId: string, 
 
 export function definirPublico(temporadaId: string, publico: 'Associados' | 'Aberto'): Promise<void> {
   return enviar('PATCH', `/api/temporadas/${temporadaId}/publico`, { publico }, 'Erro ao definir o público da temporada');
+}
+
+export function definirRegrasDeJogo(temporadaId: string, duracaoDoQuartoMinutos: number, duracaoDaProrrogacaoMinutos: number, minimoAtletasPorEquipe: number, maximoAtletasPorEquipe: number): Promise<void> {
+  return enviar('PATCH', `/api/temporadas/${temporadaId}/regras-de-jogo`, { duracaoDoQuartoMinutos, duracaoDaProrrogacaoMinutos, minimoAtletasPorEquipe, maximoAtletasPorEquipe }, 'Erro ao salvar as regras de jogo');
+}
+
+export function definirComposicaoPorIdade(temporadaId: string, categoriaId: string, exigencias: { idadeMinima: number; quantidade: number }[]): Promise<void> {
+  return enviar('PUT', `/api/temporadas/${temporadaId}/categorias/${categoriaId}/composicao-por-idade`, { exigencias }, 'Erro ao salvar a composição de idade');
 }
 
 export function definirTaxaInscricao(temporadaId: string, taxa: number | null): Promise<void> {

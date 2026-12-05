@@ -73,10 +73,10 @@ public class InscricaoDeEquipeServico
             atletas.Add(d.Responsavel ?? throw new DomainException("Informe os seus dados de atleta"));
         atletas.AddRange(d.Atletas);
 
-        if (atletas.Count < InscricaoDeEquipe.MinimoDeAtletas)
-            throw new DomainException($"A equipe precisa de pelo menos {InscricaoDeEquipe.MinimoDeAtletas} atletas");
-        if (atletas.Count > InscricaoDeEquipe.MaximoDeAtletas)
-            throw new DomainException($"A equipe pode ter no máximo {InscricaoDeEquipe.MaximoDeAtletas} atletas");
+        if (atletas.Count < temporada.MinimoAtletasPorEquipe)
+            throw new DomainException($"A equipe precisa de pelo menos {temporada.MinimoAtletasPorEquipe} atletas");
+        if (atletas.Count > temporada.MaximoAtletasPorEquipe)
+            throw new DomainException($"A equipe pode ter no máximo {temporada.MaximoAtletasPorEquipe} atletas");
 
         var hoje = DateOnly.FromDateTime(agora);
         var cpfs = new List<string>();
@@ -92,7 +92,7 @@ public class InscricaoDeEquipeServico
 
         var numero = await _equipes.ContarProtocolosAsync(temporada.Id, ct) + 1;
         var inscricao = new InscricaoDeEquipe(temporada.Id, categoria.Id, contaId, d.ResponsavelNome, contaEmail, d.ResponsavelTelefone, nome,
-            $"E{temporada.Ano}-{numero:D4}", d.CodigoDeEnvio, DateTime.UtcNow);
+            $"E{temporada.Ano}-{numero:D4}", d.CodigoDeEnvio, DateTime.UtcNow, temporada.MinimoAtletasPorEquipe, temporada.MaximoAtletasPorEquipe);
 
         var envios = new List<(AtletaConvidado Atleta, string Codigo)>();
         for (var i = 0; i < atletas.Count; i++)
@@ -119,7 +119,7 @@ public class InscricaoDeEquipeServico
         foreach (var (a, codigo) in envios) await EnviarConviteAsync(inscricao, temporada, a.Nome, a.Email, codigo, ct);
         await AvisarResponsavelAsync(inscricao, $"Inscrição da equipe recebida — #{inscricao.Protocolo}",
             $"Recebemos a inscrição da equipe {inscricao.Nome} ({categoria.Nome}) no {temporada.Campeonato?.Nome} {temporada.Ano}.\n\nProtocolo: #{inscricao.Protocolo}\n\n" +
-            $"Cada atleta recebeu um e-mail com o link para confirmar a participação (vale por {InscricaoDeEquipe.DiasParaConfirmar} dias). Quando pelo menos {InscricaoDeEquipe.MinimoDeAtletas} confirmarem, a diretoria analisa a equipe.", ct);
+            $"Cada atleta recebeu um e-mail com o link para confirmar a participação (vale por {InscricaoDeEquipe.DiasParaConfirmar} dias). Quando pelo menos {inscricao.MinimoAtletas} confirmarem, a diretoria analisa a equipe.", ct);
         return inscricao;
     }
 
@@ -227,6 +227,19 @@ public class InscricaoDeEquipeServico
     }
 
     /// <summary>O detalhe de uma inscrição de equipe, com a situação da taxa de cada atleta. O responsável só vê o primeiro nome, a situação e o e-mail de quem convidou.</summary>
+    /// <summary>A composição de idade que a categoria exige e o que falta no elenco atual (só para a diretoria).</summary>
+    private static object? ComposicaoDoElenco(InscricaoDeEquipe i, Temporada? temporada)
+    {
+        var categoria = temporada?.Categorias.FirstOrDefault(c => c.Id == i.TemporadaCategoriaId);
+        if (categoria is null || categoria.Exigencias.Count == 0) return null;
+        var idades = i.Ativos.Where(c => c.Nascimento is not null).Select(c => temporada!.Ano - c.Nascimento!.Value.Year);
+        return new
+        {
+            Exigencias = categoria.Exigencias.Select(e => new { e.IdadeMinima, e.Quantidade }),
+            Faltas = categoria.FaltasDeComposicao(idades)
+        };
+    }
+
     public async Task<object> DetalharAsync(InscricaoDeEquipe i, bool paraResponsavel, CancellationToken ct)
     {
         var temporada = await _temporadas.ObterPorIdAsync(i.TemporadaId, ct);
@@ -259,10 +272,11 @@ public class InscricaoDeEquipeServico
             Campeonato = temporada?.Campeonato?.Nome, Ano = temporada?.Ano,
             Categoria = temporada?.Categorias.FirstOrDefault(c => c.Id == i.TemporadaCategoriaId)?.Nome,
             Taxa = temporada?.TaxaInscricao,
+            Composicao = paraResponsavel ? null : ComposicaoDoElenco(i, temporada),
             Situacao = Situacao(i), i.MotivoRecusa, i.EquipeId, i.JustificativaExcecao,
             Responsavel = new { Nome = i.ResponsavelNome, Email = i.ResponsavelEmail, Telefone = i.ResponsavelTelefone },
             EnviadaEm = RelogioLocal.DeUtc(i.DataEnvio), DecididaEm = RelogioLocal.DeUtc(i.DecididaEm),
-            Minimo = InscricaoDeEquipe.MinimoDeAtletas, Maximo = InscricaoDeEquipe.MaximoDeAtletas,
+            Minimo = i.MinimoAtletas, Maximo = i.MaximoAtletas,
             Confirmados = i.Confirmados, EmAberto = i.ConvitesEmAberto,
             Atletas = i.Convites.Where(c => c.Status != StatusDoConvite.Removido).OrderBy(c => c.EhResponsavel ? 0 : 1).ThenBy(c => c.Nome).Select(Atleta).ToList()
         };
@@ -283,7 +297,7 @@ public class InscricaoDeEquipeServico
                 Categoria = temporada.Categorias.FirstOrDefault(c => c.Id == i.TemporadaCategoriaId)?.Nome,
                 Responsavel = i.ResponsavelNome, ResponsavelEmail = i.ResponsavelEmail, ResponsavelTelefone = i.ResponsavelTelefone,
                 Situacao = Situacao(i), EnviadaEm = RelogioLocal.DeUtc(i.DataEnvio),
-                Confirmados = i.Confirmados, EmAberto = i.ConvitesEmAberto, i.EquipeId
+                Confirmados = i.Confirmados, EmAberto = i.ConvitesEmAberto, i.EquipeId, Minimo = i.MinimoAtletas
             }).ToList()
         };
     }
@@ -300,8 +314,8 @@ public class InscricaoDeEquipeServico
         var inscricao = await _equipes.ObterPorIdAsync(id, ct) ?? throw new DomainException("Inscrição de equipe não encontrada");
         var temporada = await _temporadas.ObterPorIdAsync(inscricao.TemporadaId, ct) ?? throw new DomainException("Temporada não encontrada");
         if (inscricao.Status != StatusInscricaoDeEquipe.Pendente) throw new DomainException("Só é possível aprovar uma equipe pendente");
-        if (inscricao.Confirmados < InscricaoDeEquipe.MinimoDeAtletas)
-            throw new DomainException($"A equipe precisa de pelo menos {InscricaoDeEquipe.MinimoDeAtletas} atletas confirmados para ser aprovada");
+        if (inscricao.Confirmados < inscricao.MinimoAtletas)
+            throw new DomainException($"A equipe precisa de pelo menos {inscricao.MinimoAtletas} atletas confirmados para ser aprovada");
         if (await _elencos.ExisteNomeNaTemporadaAsync(inscricao.TemporadaId, inscricao.Nome, null, ct))
             throw new DomainException("Já existe uma equipe com este nome na temporada");
 
@@ -317,8 +331,10 @@ public class InscricaoDeEquipeServico
             if (motivos.Count > 0) comExcecao.Add($"{ficha.Pessoa.Nome}: {string.Join("; ", motivos)}");
             aprovacoes.Add((ficha, pedido));
         }
+        var faltasDeComposicao = categoria.FaltasDeComposicao(aprovacoes.Select(a => temporada.Ano - a.Ficha.Pessoa.Nascimento.Year));
+        comExcecao.AddRange(faltasDeComposicao);
         if (comExcecao.Count > 0 && string.IsNullOrWhiteSpace(justificativaExcecao))
-            throw new DomainException($"Há atleta fora do esperado para a categoria ({string.Join(" | ", comExcecao)}). Informe a justificativa para aprovar mesmo assim");
+            throw new DomainException($"Há pendência de elegibilidade ou composição da equipe ({string.Join(" | ", comExcecao)}). Informe a justificativa para aprovar mesmo assim");
 
         var equipe = new Equipe(categoria.Id, inscricao.Nome, null);
         _elencos.Adicionar(equipe);
@@ -378,7 +394,8 @@ public class InscricaoDeEquipeServico
 
         var equipe = await _elencos.ObterPorIdAsync(equipeId, ct);
         if (equipe is null) return;
-        if (equipe.Atletas.Count >= InscricaoDeEquipe.MaximoDeAtletas) throw new DomainException($"O elenco da equipe {equipe.Nome} já tem {InscricaoDeEquipe.MaximoDeAtletas} atletas");
+        var maximo = inscricao.MaximoAtletas;
+        if (equipe.Atletas.Count >= maximo) throw new DomainException($"O elenco da equipe {equipe.Nome} já tem {maximo} atletas");
         _elencos.AdicionarAtleta(equipe.AdicionarAtleta(pedido.Id));
     }
 

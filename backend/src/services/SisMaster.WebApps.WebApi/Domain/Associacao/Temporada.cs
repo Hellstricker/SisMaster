@@ -28,6 +28,16 @@ public class Temporada : Entity
 
     public bool Aberta => Publico == TipoDePublico.Aberto;
 
+    /// <summary>Duração de cada um dos 4 períodos, em minutos (padrão FIBA: 10).</summary>
+    public int DuracaoDoQuartoMinutos { get; private set; } = 10;
+
+    /// <summary>Duração da prorrogação, em minutos (padrão FIBA: 5).</summary>
+    public int DuracaoDaProrrogacaoMinutos { get; private set; } = 5;
+
+    /// <summary>Tamanho do elenco de uma equipe inscrita (padrão 5 a 15).</summary>
+    public int MinimoAtletasPorEquipe { get; private set; } = 5;
+    public int MaximoAtletasPorEquipe { get; private set; } = 15;
+
     public Campeonato Campeonato { get; private set; } = null!;
 
     private List<TemporadaCategoria> _categorias = [];
@@ -212,6 +222,22 @@ public class Temporada : Entity
         Publico = publico;
     }
 
+    /// <summary>Regras de jogo da temporada. Quem já tem súmula criada não muda de duração: a súmula guarda a duração com que nasceu.</summary>
+    public void DefinirRegrasDeJogo(int duracaoDoQuartoMinutos, int duracaoDaProrrogacaoMinutos, int minimoAtletasPorEquipe = 5, int maximoAtletasPorEquipe = 15)
+    {
+        if (Status == StatusTemporada.Encerrada)
+            throw new DomainException("Temporada encerrada não aceita alteração das regras de jogo");
+        Validacoes.ValidarMinimoMaximo(duracaoDoQuartoMinutos, 1, 20, "A duração do quarto deve ficar entre 1 e 20 minutos");
+        Validacoes.ValidarMinimoMaximo(duracaoDaProrrogacaoMinutos, 1, 20, "A duração da prorrogação deve ficar entre 1 e 20 minutos");
+        Validacoes.ValidarMinimoMaximo(minimoAtletasPorEquipe, 1, 30, "O mínimo de atletas por equipe deve ficar entre 1 e 30");
+        if (maximoAtletasPorEquipe < minimoAtletasPorEquipe || maximoAtletasPorEquipe > 30)
+            throw new DomainException("O máximo de atletas por equipe deve ser de pelo menos o mínimo e no máximo 30");
+        MinimoAtletasPorEquipe = minimoAtletasPorEquipe;
+        MaximoAtletasPorEquipe = maximoAtletasPorEquipe;
+        DuracaoDoQuartoMinutos = duracaoDoQuartoMinutos;
+        DuracaoDaProrrogacaoMinutos = duracaoDaProrrogacaoMinutos;
+    }
+
     public void DefinirTaxaInscricao(decimal? taxa)
     {
         if (Status == StatusTemporada.Encerrada)
@@ -312,6 +338,15 @@ public class Temporada : Entity
         var tc = _categorias.FirstOrDefault(c => c.CategoriaId == categoriaId)
             ?? throw new DomainException("Categoria não está vinculada a esta temporada");
         tc.ConfigurarElegibilidade(idadeMinima, sexo, aceitaAbaixoIdadeMinima);
+    }
+
+    public void DefinirComposicaoPorIdadeDaCategoria(Guid categoriaId, IEnumerable<ExigenciaDeIdade> exigencias)
+    {
+        if (Status == StatusTemporada.Encerrada)
+            throw new DomainException("Temporada encerrada não aceita alteração de regras");
+        var tc = _categorias.FirstOrDefault(c => c.CategoriaId == categoriaId)
+            ?? throw new DomainException("Categoria não está vinculada a esta temporada");
+        tc.DefinirComposicaoPorIdade(exigencias);
     }
 
     public void DefinirValorCategoria(Guid categoriaId, decimal? valor)

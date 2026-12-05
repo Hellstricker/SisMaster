@@ -25,6 +25,11 @@ public class TemporadaCategoria : Entity
     /// <summary>Valor cobrado por inscrição. Nulo = "a definir".</summary>
     public decimal? Valor { get; private set; }
 
+    /// <summary>Composição de idade exigida de cada equipe (opcional): ex. "60x1;50x2". Nulo = sem exigência.</summary>
+    public string? ComposicaoPorIdade { get; private set; }
+
+    public IReadOnlyList<ExigenciaDeIdade> Exigencias => ExigenciaDeIdade.Ler(ComposicaoPorIdade);
+
     public Temporada Temporada { get; private set; } = null!;
     public Categoria Categoria { get; private set; } = null!;
 
@@ -67,6 +72,39 @@ public class TemporadaCategoria : Entity
         IdadeMinima = idadeMinima;
         Sexo = sexo;
         AceitaAbaixoIdadeMinima = aceitaAbaixoIdadeMinima;
+    }
+
+    /// <summary>Define a composição de idade das equipes desta categoria. Lista vazia = sem exigência.</summary>
+    public void DefinirComposicaoPorIdade(IEnumerable<ExigenciaDeIdade> exigencias)
+    {
+        var lista = exigencias.ToList();
+        foreach (var e in lista)
+        {
+            Validacoes.ValidarMinimoMaximo(e.IdadeMinima, 1, 120, "Idade da exigência inválida");
+            Validacoes.ValidarMinimoMaximo(e.Quantidade, 1, 30, "A quantidade de atletas da exigência deve ficar entre 1 e 30");
+        }
+        if (lista.Select(e => e.IdadeMinima).Distinct().Count() != lista.Count)
+            throw new DomainException("Há duas exigências com a mesma idade");
+        ComposicaoPorIdade = lista.Count == 0 ? null : ExigenciaDeIdade.Serializar(lista.OrderByDescending(e => e.IdadeMinima));
+    }
+
+    /// <summary>
+    /// O que falta no elenco para cumprir a composição de idade (vazio = cumpre ou não há exigência). Cada atleta conta para uma
+    /// exigência só: das maiores idades para as menores, usa-se os atletas mais velhos ainda não aproveitados.
+    /// </summary>
+    public IReadOnlyList<string> FaltasDeComposicao(IEnumerable<int> idadesDoElenco)
+    {
+        var faltas = new List<string>();
+        var livres = idadesDoElenco.OrderByDescending(i => i).ToList();
+        foreach (var e in Exigencias.OrderByDescending(x => x.IdadeMinima))
+        {
+            var usados = livres.Where(i => i >= e.IdadeMinima).Take(e.Quantidade).ToList();
+            foreach (var u in usados) livres.Remove(u);
+            var falta = e.Quantidade - usados.Count;
+            if (falta > 0)
+                faltas.Add($"{Nome}: faltam {falta} atleta{(falta == 1 ? "" : "s")} com {e.IdadeMinima}+ (a equipe exige {e.Quantidade})");
+        }
+        return faltas;
     }
 
     public void DefinirValor(decimal? valor)

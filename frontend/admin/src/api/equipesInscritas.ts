@@ -16,6 +16,7 @@ export interface EquipeInscrita {
   confirmados: number;
   emAberto: number;
   equipeId: string | null;
+  minimo: number;
 }
 
 export interface EquipesInscritasDaTemporada {
@@ -53,6 +54,8 @@ export interface DetalheEquipeInscrita {
   maximo: number;
   confirmados: number;
   emAberto: number;
+  /** Composição de idade exigida pela categoria e o que falta no elenco (nulo = sem exigência). */
+  composicao: { exigencias: { idadeMinima: number; quantidade: number }[]; faltas: string[] } | null;
   atletas: AtletaInscrito[];
 }
 
