@@ -3,7 +3,7 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
-## Próxima versão (ainda não publicada) — endurecimento de segurança
+## 1.0.1 — endurecimento de segurança
 
 Migration: não.
 
