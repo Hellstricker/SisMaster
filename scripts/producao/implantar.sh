@@ -9,6 +9,16 @@ set -a; . "${ENV_FILE:-./.env}"; set +a
 COMPOSE=(docker compose -f docker-compose.yml -f docker-compose.prod.yml)
 SIGLA="${SITE_ASSOCIACAO_SIGLA:-ABABAS}"
 ANTES="$(git rev-parse --short HEAD)"
+# Sem domínio (DOMINIO=":80") o sistema trafega senhas, tokens e CPF em HTTP puro, sem criptografia, e muitos navegadores do celular
+# nem abrem. Só segue com isso se for escolha consciente (SISMASTER_PERMITIR_HTTP=1 no .env).
+case "${DOMINIO}" in :*)
+  if [ "${SISMASTER_PERMITIR_HTTP:-0}" != "1" ]; then
+    echo "RECUSADO: DOMINIO=\"${DOMINIO}\" serviria o sistema em HTTP puro (sem HTTPS)."
+    echo "Defina DOMINIO com o endereço do site (ex.: sismasterababas.com.br) e APP_URL=https://<DOMINIO> no .env."
+    echo "Para aceitar HTTP de propósito (só teste interno): SISMASTER_PERMITIR_HTTP=1 no .env."
+    exit 1
+  fi ;;
+esac
 # Endereço para conferir: com domínio, o HTTPS público; só por IP (DOMINIO=":80"), o próprio servidor por HTTP.
 BASE="https://${DOMINIO}"
 case "${DOMINIO}" in :*) BASE="http://localhost${DOMINIO}" ;; esac

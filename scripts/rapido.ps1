@@ -57,8 +57,8 @@ function Aguardar-Pronto {
         foreach ($c in @($corpo, $corpoNovo)) {
             try {
                 $r = Invoke-RestMethod -Uri $login -Method Post -Body $c -ContentType application/json -TimeoutSec 5
-                $h = @{ Authorization = "Bearer $($r.accessToken)" }
-                if ((Invoke-WebRequest -Uri "http://localhost:$portaApi/api/associacoes" -Headers $h -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200) { return }
+                # Rota pública: com a senha temporária do primeiro acesso a API recusa tudo (403).
+                if ($r.accessToken -and (Invoke-WebRequest -Uri "http://localhost:$portaApi/api/versao" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200) { return }
             } catch { }
         }
         Start-Sleep -Seconds 2

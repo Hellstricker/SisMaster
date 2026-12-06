@@ -8,6 +8,7 @@ using SisMaster.Identidade.Api.Email;
 using SisMaster.Identidade.Api.Services;
 using SisMaster.WebApi.Core.Autorizacao;
 using SisMaster.WebApi.Core.Controllers;
+using SisMaster.WebApi.Core.Email;
 
 namespace SisMaster.Identidade.Api.Controllers;
 
@@ -241,7 +242,7 @@ public class CadastroController : MainController
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Falha ao enviar o e-mail de confirmação para {Email}", user.Email);
+            _log.LogError(ex, "Falha ao enviar o e-mail de confirmação para {Email}", Mascarar.Email(user.Email));
         }
     }
 
@@ -256,7 +257,7 @@ public class CadastroController : MainController
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Falha ao avisar {Email} de cadastro repetido", existente.Email);
+            _log.LogError(ex, "Falha ao avisar {Email} de cadastro repetido", Mascarar.Email(existente.Email));
         }
     }
 

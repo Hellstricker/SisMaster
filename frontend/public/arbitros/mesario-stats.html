@@ -403,6 +403,11 @@
   let selectedAcaoLabel = '';
   let selectedJogadorId = null;
   let selectedJogadorDesc = '';
+
+  // Nomes de atleta e de equipe vêm de cadastros do público: nunca entram em innerHTML sem passar por aqui.
+  function esc(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
   let jogadoresPorTime  = { casa: [], visitante: [] };
   let nomeCasaVal = '—', nomeVisitVal = '—';
   let clockState  = null;
@@ -594,7 +599,7 @@
         const info = infoJogador(j.id);
         const f = faltasDe(j.id), fora = f >= 5;
         el.className = 'player-item' + (info && !info.emQuadra ? ' banco' : '') + (fora ? ' fora' : '');
-        el.innerHTML = `<span class="player-num">#${j.numero}</span><span class="player-nome">${j.nome}${j.coringa ? ' ★' : ''}</span>` +
+        el.innerHTML = `<span class="player-num">#${j.numero}</span><span class="player-nome">${esc(j.nome)}${j.coringa ? ' ★' : ''}</span>` +
           `<span class="marca">${info?.emQuadra && !fora ? '<span class="tag-q">QUADRA</span>' : ''}${info?.capitao ? '<span class="tag-c">C</span>' : ''}${fora ? '<span class="tag-fora">FORA</span>' : ''}</span>${badgeFaltas(f)}`;
         el.onclick = () => {
           if (fora) { toast(`#${j.numero} tem 5 faltas e está fora do jogo: não aceita lançamentos`, true); return; }
@@ -615,7 +620,7 @@
     selectedAcaoLabel = label;
     selectedJogadorId = null;
 
-    document.getElementById('actionSummary').innerHTML = `<strong>${label}</strong>`;
+    document.getElementById('actionSummary').innerHTML = `<strong>${esc(label)}</strong>`;
     document.getElementById('confirmStrip').hidden = true;
     document.querySelectorAll('.player-item').forEach(i => i.classList.remove('selected'));
     document.getElementById('main').classList.add('panel-open');
@@ -631,7 +636,7 @@
     document.querySelectorAll('.player-item').forEach(i => i.classList.remove('selected'));
     el.classList.add('selected');
 
-    document.getElementById('confirmDesc').innerHTML = `<strong>${selectedAcaoLabel}</strong> — ${desc}`;
+    document.getElementById('confirmDesc').innerHTML = `<strong>${esc(selectedAcaoLabel)}</strong> — ${esc(desc)}`;
     document.getElementById('confirmStrip').hidden = false;
   }
 
@@ -693,11 +698,11 @@
     const lado = subLado === 'casa' ? rodizio.casa : rodizio.visitante;
     const nomes = { casa: rodizio.casa.nome, visitante: rodizio.visitante.nome };
     document.getElementById('subLados').innerHTML = ['casa', 'visitante'].map(l =>
-      `<button class="lado-btn ${subLado === l ? 'sel' : ''}" onclick="escolherLado('${l}')">${nomes[l]}</button>`).join('');
+      `<button class="lado-btn ${subLado === l ? 'sel' : ''}" onclick="escolherLado('${l}')">${esc(nomes[l])}</button>`).join('');
     const opt = (j, tipo) => {
       const f = faltasDe(j.id);
       const bloq = tipo === 'entra' && f >= 5;   // com 5 faltas só pode sair
-      return `<div class="opt ${bloq ? 'bloq' : ''} ${(tipo === 'sai' ? subSai : subEntra) === j.id ? 'sel' : ''}" ${bloq ? '' : `onclick="escolher('${tipo}','${j.id}')"`}><span class="n">#${j.numero}</span>${j.nome}${j.capitao ? ' <span class="tag-c">C</span>' : ''} ${badgeFaltas(f)}${bloq ? '<span class="motivo">5 faltas: não pode entrar</span>' : ''}</div>`;
+      return `<div class="opt ${bloq ? 'bloq' : ''} ${(tipo === 'sai' ? subSai : subEntra) === j.id ? 'sel' : ''}" ${bloq ? '' : `onclick="escolher('${tipo}','${j.id}')"`}><span class="n">#${j.numero}</span>${esc(j.nome)}${j.capitao ? ' <span class="tag-c">C</span>' : ''} ${badgeFaltas(f)}${bloq ? '<span class="motivo">5 faltas: não pode entrar</span>' : ''}</div>`;
     };
     const emQuadra = lado.jogadores.filter(j => j.emQuadra);
     const completa = emQuadra.length >= 5;
@@ -751,12 +756,12 @@
           const e = j.periodos[p - 1];
           return e ? `<td><span class="ce ${e}">${({ Completo: 'Q', Fora: 'F', Parcial: '½', Ausente: '–' })[e]}</span></td>` : '<td><span class="ce fut">·</span></td>';
         }).join('');
-        return `<tr><td class="l"><b>#${j.numero}</b> ${j.nome}${j.capitao ? ' <span class="tag-c">C</span>' : ''}${j.emQuadra ? ' <span class="tag-q">QUADRA</span>' : ''}</td>${cels}<td>${j.completosEmQuadra}</td><td>${j.completosFora}</td><td>${lado.exigeRodizio ? (j.cumpre ? '<span class="ok-tag">cumpre</span>' : '<span class="no-tag">falta</span>') : '—'}</td></tr>`;
+        return `<tr><td class="l"><b>#${j.numero}</b> ${esc(j.nome)}${j.capitao ? ' <span class="tag-c">C</span>' : ''}${j.emQuadra ? ' <span class="tag-q">QUADRA</span>' : ''}</td>${cels}<td>${j.completosEmQuadra}</td><td>${j.completosFora}</td><td>${lado.exigeRodizio ? (j.cumpre ? '<span class="ok-tag">cumpre</span>' : '<span class="no-tag">falta</span>') : '—'}</td></tr>`;
       }).join('');
       const resumo = lado.exigeRodizio
         ? `<b>${lado.cumprem} de ${lado.relacionados}</b> cumpriram o rodízio até agora${rodizio.valorBonificacaoPorAtleta > 0 ? ' · bonificação prevista: <b>' + lado.bonificacaoPrevista.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '</b> ponto(s)' : ''}.`
         : `Menos de 7 relacionados: o rodízio não é exigido e não há bonificação.`;
-      return `<h4 style="margin-top:8px">${lado.nome}</h4><div class="resumo-rod">${resumo}</div>
+      return `<h4 style="margin-top:8px">${esc(lado.nome)}</h4><div class="resumo-rod">${resumo}</div>
         <table class="grade"><thead><tr><th class="l">Atleta</th>${cabP}<th>Q</th><th>F</th><th>Rodízio</th></tr></thead><tbody>${linhas}</tbody></table>`;
     };
     document.getElementById('rodCorpo').innerHTML =
@@ -801,7 +806,7 @@
     const bar = document.getElementById('lastEvent');
     const btn = document.getElementById('btnUndo');
     if (fila.length) {
-      bar.innerHTML = `Último (<strong>aguardando envio</strong>): ${fila[fila.length - 1].rotulo}`;
+      bar.innerHTML = `Último (<strong>aguardando envio</strong>): ${esc(fila[fila.length - 1].rotulo)}`;
       btn.classList.add('visible'); btn.disabled = false;
       return;
     }
@@ -810,7 +815,7 @@
     const label = TIPO_LABELS[ev.tipo] || ev.tipo;
     const all = [...jogadoresPorTime.casa, ...jogadoresPorTime.visitante];
     const j = all.find(x => x.id?.toLowerCase() === ev.jogadorId?.toLowerCase());
-    bar.innerHTML = `Último: <strong>${label}${ev.bonusDoCoringa ? ' +1 coringa' : ''}</strong>${j ? ` — #${j.numero} ${j.nome}` : ''}`;
+    bar.innerHTML = `Último: <strong>${esc(label)}${ev.bonusDoCoringa ? ' +1 coringa' : ''}</strong>${j ? ` — #${j.numero} ${esc(j.nome)}` : ''}`;
     btn.classList.add('visible'); btn.disabled = false;
   }
 

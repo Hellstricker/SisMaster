@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using SisMaster.Core.Enums;
 using SisMaster.WebApi.Core.Autorizacao;
+using SisMaster.WebApi.Core.Email;
 
 namespace SisMaster.Identidade.Api.Configurations;
 
@@ -47,6 +48,6 @@ public static class AdministradorInicial
             new(TiposDeClaim.Nome, configuracao["Bootstrap:AdminNome"] ?? "Administrador"),
             new(TiposDeClaim.TrocarSenha, "1")
         ]);
-        log.LogInformation("Administrador inicial criado ({Email}). Ele precisa trocar a senha no primeiro acesso.", email);
+        log.LogInformation("Administrador inicial criado ({Email}). Ele precisa trocar a senha no primeiro acesso.", Mascarar.Email(email));
     }
 }

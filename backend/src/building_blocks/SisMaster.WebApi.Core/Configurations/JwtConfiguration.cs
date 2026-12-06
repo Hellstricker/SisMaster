@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
@@ -61,11 +62,31 @@ namespace SisMaster.WebApi.Core.Configurations
             return services;
         }
 
-        public static WebApplication UseAuthConfiguration(this WebApplication app)
+        /// <summary>
+        /// Autenticação e autorização. Quem entrou com senha temporária (claim trocar-senha) só pode usar os caminhos liberados
+        /// (a troca da senha); todo o resto recebe 403 até a senha ser trocada. Antes, só a tela de gestão fazia esse redirecionamento:
+        /// chamando a API direto, a senha temporária dava acesso a tudo.
+        /// </summary>
+        public static WebApplication UseAuthConfiguration(this WebApplication app, params string[] caminhosLiberadosComSenhaTemporaria)
         {
-            app
-                .UseAuthentication()
-                .UseAuthorization();
+            app.UseAuthentication();
+            app.Use(async (contexto, proximo) =>
+            {
+                if (contexto.User.Identity?.IsAuthenticated == true
+                    && contexto.User.HasClaim(TiposDeClaim.TrocarSenha, "1")
+                    && !caminhosLiberadosComSenhaTemporaria.Any(c => contexto.Request.Path.Equals(c, StringComparison.OrdinalIgnoreCase)))
+                {
+                    contexto.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    await contexto.Response.WriteAsJsonAsync(new
+                    {
+                        success = false,
+                        errors = new { messages = new[] { "Troque a senha temporária antes de continuar." } }
+                    });
+                    return;
+                }
+                await proximo();
+            });
+            app.UseAuthorization();
             return app;
         }
     }

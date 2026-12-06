@@ -47,13 +47,13 @@ function Subir-StackTeste([string]$projeto = 'sismaster-teste', [int]$portaFront
         Executar 'docker' @('compose', '--progress', 'quiet', 'up', '-d', '--build')
     } finally { Pop-Location }
     # Pronto = o login do administrador de teste funciona (Identidade, banco e migrations de pe) e a API de campeonatos responde.
+    # A API é conferida por uma rota pública: o administrador de teste ainda tem senha temporária, e com ela a API recusa tudo (403).
     $login = "http://localhost:$portaFront/api/identidade/autenticar"
     $corpo = @{ email = $env:ADMIN_EMAIL; password = $env:ADMIN_SENHA_INICIAL } | ConvertTo-Json
     for ($i = 0; $i -lt 80; $i++) {
         try {
             $r = Invoke-RestMethod -Uri $login -Method Post -Body $corpo -ContentType application/json -TimeoutSec 5
-            $h = @{ Authorization = "Bearer $($r.accessToken)" }
-            if ((Invoke-WebRequest -Uri "http://localhost:$portaApi/api/associacoes" -Headers $h -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200) { return }
+            if ($r.accessToken -and (Invoke-WebRequest -Uri "http://localhost:$portaApi/api/versao" -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200) { return }
         } catch { }
         Start-Sleep -Seconds 3
     }

@@ -17,7 +17,7 @@ public sealed class EnviadorDeEmailLog(ILogger<EnviadorDeEmailLog> log) : IEnvia
 {
     public Task EnviarAsync(string para, string assunto, string corpoTexto, CancellationToken ct = default)
     {
-        log.LogInformation("[e-mail simulado] para {Para}: {Assunto}", para, assunto);
+        log.LogInformation("[e-mail simulado] para {Para}: {Assunto}", Mascarar.Email(para), assunto);
         return Task.CompletedTask;
     }
 }
@@ -106,7 +106,8 @@ public static class EmailConfiguration
         else if (string.Equals(provedor, "Memoria", StringComparison.OrdinalIgnoreCase))
         {
             var url = configuration["App:UrlPublica"] ?? "http://localhost:3000";
-            if (!url.StartsWith("http://localhost", StringComparison.OrdinalIgnoreCase))
+            // O endereço é analisado de verdade: "http://localhost.exemplo.com" começa com "http://localhost" mas não é a própria máquina.
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var enderecoPublico) || enderecoPublico.Host is not ("localhost" or "127.0.0.1" or "[::1]"))
                 throw new InvalidOperationException("Email:Provedor = Memoria é só para o ambiente de teste (localhost): ele expõe os e-mails por uma rota pública.");
             services.AddSingleton<EnviadorDeEmailMemoria>();
             services.AddSingleton<IEnviadorDeEmail>(p => p.GetRequiredService<EnviadorDeEmailMemoria>());

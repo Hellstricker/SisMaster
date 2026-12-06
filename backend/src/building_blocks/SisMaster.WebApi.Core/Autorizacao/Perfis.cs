@@ -56,4 +56,7 @@ public static class TiposDeClaim
 
     /// <summary>Quando (segundos Unix) a pessoa pediu a última recuperação de senha; limita a um pedido a cada poucos minutos.</summary>
     public const string RecuperacaoEm = "recuperacao-em";
+
+    /// <summary>Só no token: quando (segundos Unix) a sessão começou, na senha digitada. Renovar o token não muda esse valor, e a renovação para no teto de horas da sessão.</summary>
+    public const string SessaoIniciadaEm = "sessao-ini";
 }

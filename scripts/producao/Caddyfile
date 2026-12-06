@@ -1,5 +1,8 @@
 {$DOMINIO} {
 	encode gzip zstd
+	# HSTS: depois da primeira visita o navegador passa a usar sempre HTTPS neste endereço (1 ano).
+	# Só tem efeito quando o endereço é servido por HTTPS (DOMINIO com nome de domínio); em HTTP puro o navegador ignora.
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	# Tudo passa pelo nginx do sistema (site público, /admin, /arbitros, /api, /hubs). O WebSocket do placar atravessa sem configuração extra.
 	reverse_proxy frontend:80
 }

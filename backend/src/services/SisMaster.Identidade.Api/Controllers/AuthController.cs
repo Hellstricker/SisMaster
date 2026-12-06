@@ -9,6 +9,7 @@ using SisMaster.Identidade.Api.Models;
 using SisMaster.Identidade.Api.Services;
 using SisMaster.WebApi.Core.Autorizacao;
 using SisMaster.WebApi.Core.Controllers;
+using SisMaster.WebApi.Core.Email;
 using SisMaster.WebApi.Core.Identities;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -53,16 +54,12 @@ public class AuthController : MainController
 
         var user = await _userManager.FindByEmailAsync(model.Email!);
 
-        // Mensagem única para "não existe", "senha errada" e "desativada": não revela quais e-mails têm conta.
+        // Mensagem única para "não existe" e "senha errada": não revela quais e-mails têm conta.
         if (user is null)
         {
+            // Gasta o mesmo tempo de uma conta que existe (calcular o hash), para o tempo da resposta não denunciar o e-mail.
+            _userManager.PasswordHasher.HashPassword(new IdentityUser(), model.Password!);
             AdicionarErro("E-mail ou senha incorretos.");
-            return CustomResponse();
-        }
-
-        if (await Desativado(user))
-        {
-            AdicionarErro("Esta conta está desativada. Fale com um administrador.");
             return CustomResponse();
         }
 
@@ -76,6 +73,13 @@ public class AuthController : MainController
         if (!result.Succeeded)
         {
             AdicionarErro("E-mail ou senha incorretos.");
+            return CustomResponse();
+        }
+
+        // "Desativada" só é dito a quem acertou a senha (antes, qualquer pessoa descobria quais e-mails são de contas desativadas).
+        if (await Desativado(user))
+        {
+            AdicionarErro("Esta conta está desativada. Fale com um administrador.");
             return CustomResponse();
         }
 
@@ -182,7 +186,7 @@ public class AuthController : MainController
         }
         catch (Exception ex)
         {
-            _log.LogError(ex, "Falha ao enviar o e-mail de recuperação de senha para {Email}", user.Email);
+            _log.LogError(ex, "Falha ao enviar o e-mail de recuperação de senha para {Email}", Mascarar.Email(user.Email));
         }
     }
 
@@ -196,7 +200,15 @@ public class AuthController : MainController
         if (user is null || await Desativado(user) || await _userManager.IsLockedOutAsync(user))
             return Unauthorized();
 
-        return CustomResponse(await GerarResposta(user));
+        // Teto da sessão: a renovação mantém o início da sessão original e para depois de HorasMaximasDeSessao.
+        // Token de antes desta regra (sem a marca) ganha uma sessão nova, uma única vez.
+        var agora = DateTimeOffset.UtcNow;
+        var inicio = long.TryParse(User.FindFirstValue(TiposDeClaim.SessaoIniciadaEm), out var segundos)
+            ? DateTimeOffset.FromUnixTimeSeconds(segundos) : agora;
+        if (agora - inicio > TimeSpan.FromHours(_jwtSettings.HorasMaximasDeSessao))
+            return Unauthorized();
+
+        return CustomResponse(await _emissor.GerarAsync(user, inicio));
     }
 
     /// <summary>

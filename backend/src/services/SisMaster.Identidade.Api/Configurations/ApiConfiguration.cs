@@ -14,7 +14,8 @@ namespace SisMaster.Identidade.Api.Configurations
         {
             // O HTTPS é do nginx na frente; o container só fala HTTP dentro da rede do Docker.
             app.UseRateLimiter();
-            app.UseAuthConfiguration();
+            // Com senha temporária só vale trocar a senha e renovar o token (o resto fica bloqueado até a troca).
+            app.UseAuthConfiguration("/api/identidade/trocar-senha", "/api/identidade/renovar");
             app.MapControllers();
 
             return app;

@@ -22,7 +22,8 @@ public class EmissorDeToken
         _jwtSettings = jwtSettings.Value;
     }
 
-    public async Task<UsuarioRespostaLogin> GerarAsync(IdentityUser user)
+    /// <param name="sessaoIniciadaEm">Quando a sessão começou. Login e troca de senha deixam em branco (agora); a renovação repassa o valor do token atual.</param>
+    public async Task<UsuarioRespostaLogin> GerarAsync(IdentityUser user, DateTimeOffset? sessaoIniciadaEm = null)
     {
         var claimsDoUsuario = await _userManager.GetClaimsAsync(user);
         var perfis = await _userManager.GetRolesAsync(user);
@@ -33,6 +34,7 @@ public class EmissorDeToken
             new(JwtRegisteredClaimNames.Email, user.Email!),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new(TiposDeClaim.Nome, claimsDoUsuario.FirstOrDefault(c => c.Type == TiposDeClaim.Nome)?.Value ?? user.Email!),
+            new(TiposDeClaim.SessaoIniciadaEm, (sessaoIniciadaEm ?? DateTimeOffset.UtcNow).ToUnixTimeSeconds().ToString()),
         };
         claims.AddRange(perfis.Select(p => new Claim(TiposDeClaim.Papel, p)));
         // O Administrador acessa todas as associações; os outros levam no token só as vinculadas.

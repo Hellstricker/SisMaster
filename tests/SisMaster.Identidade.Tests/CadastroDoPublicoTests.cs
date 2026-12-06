@@ -264,9 +264,10 @@ public class CadastroDoPublicoTests
     {
         if (SemBanco) return;
         var conta = await ContaConfirmadaAsync();
-        var emailAdmin = IdentidadeFactory.AdminEmail;
+        // Administrador que já trocou a senha (o inicial ainda tem senha temporária e, com ela, só pode trocar a senha).
+        var emailAdmin = await _fabrica.CriarUsuarioAsync("Administrador");
         var cliente = _fabrica.CreateClient();
-        var login = await cliente.PostAsJsonAsync("/api/identidade/autenticar", new { email = emailAdmin, password = IdentidadeFactory.AdminSenha });
+        var login = await cliente.PostAsJsonAsync("/api/identidade/autenticar", new { email = emailAdmin, password = "Senha1234" });
         var token = JsonDocument.Parse(await login.Content.ReadAsStringAsync()).RootElement.GetProperty("accessToken").GetString()!;
         cliente.DefaultRequestHeaders.Authorization = new("Bearer", token);
 

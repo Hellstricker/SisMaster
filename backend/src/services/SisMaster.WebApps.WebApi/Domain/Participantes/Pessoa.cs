@@ -103,6 +103,7 @@ public class Pessoa : Entity, IAggregateRoot
     {
         Validacoes.ValidarSeVazio(nome, "Nome da pessoa não pode ser vazio");
         Validacoes.ValidarTamanho(nome, 3, 150, "Nome deve ter entre 3 e 150 caracteres");
+        Validacoes.ValidarSemMarcacao(nome, "O nome não pode conter os caracteres < e > nem endereços de internet");
         Validacoes.ValidarSeVerdadeiro(
             nascimento > DateOnly.FromDateTime(DateTime.Today) || nascimento.Year < 1900,
             "Data de nascimento inválida");

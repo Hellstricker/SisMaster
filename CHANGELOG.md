@@ -3,6 +3,26 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## Próxima versão (ainda não publicada) — endurecimento de segurança
+
+Migration: não.
+
+- **Telas da mesa**: nomes de atleta e de equipe passam a ser escapados antes de entrar na tela (antes, um nome com HTML rodava no
+  navegador do mesário). O cadastro também recusa `<`, `>` e endereços de internet nesses nomes.
+- **Endereço real do cliente**: o limite de tentativas de login e de convites passa a contar por pessoa (antes era um balde único para
+  todos, atrás do proxy). Limite geral de requisições por endereço no nginx.
+- **Convites de equipe**: limite por conta de equipes e de convites por hora e um reenvio por convite a cada 10 minutos.
+- **Senha temporária**: só serve para trocar a senha; o resto da API responde 403 até a troca.
+- **Sessão**: a renovação do token para depois de 12 horas de sessão (`JwtSettings:HorasMaximasDeSessao`).
+- **Login**: conta desativada só é revelada a quem acerta a senha; o tempo de resposta não denuncia e-mail inexistente. E-mails vão
+  mascarados nos logs.
+- **Navegador**: HSTS (no Caddy) e Content-Security-Policy (no nginx).
+- **Administrador de associação**: editar um árbitro não apaga mais os vínculos dele com outras associações.
+- **Dependências**: Next.js 16.5.0, react-router 7.18.7 e `System.Security.Cryptography.Pkcs` 10.0.15 (falhas de segurança conhecidas).
+- **Operação**: `implantar.sh` recusa `DOMINIO=":80"` (HTTP puro) sem `SISMASTER_PERMITIR_HTTP=1`; backup pode ser criptografado
+  (`BACKUP_SENHA_ARQUIVO`); `criar-usuarios-sql.sh` e variáveis `DB_USUARIO`/`DB_SENHA` para as APIs não usarem o `sa`.
+  Passo a passo em `docs/seguranca.md`.
+
 ## 1.0.0 — primeira versão publicada em produção
 
 Migration: sim (só acrescenta colunas, com valor padrão; os dados existentes não mudam).

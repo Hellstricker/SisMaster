@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using SisMaster.WebApi.Core.Configurations;
 using SisMaster.WebApps.WebApi.Email;
 using SisMaster.WebApps.WebApi.Hubs;
@@ -13,6 +14,14 @@ public static class ApiConfiguration
         services.AddControllers()
             .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
         services.AddEmail(configuration);
+        // Atrás do nginx: o endereço real do cliente vem em X-Forwarded-For (um único valor; o container só é alcançável pela rede do Docker).
+        // Sem isso, os limites por endereço enxergariam só o endereço do nginx, um balde único para todo mundo.
+        services.Configure<ForwardedHeadersOptions>(o =>
+        {
+            o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+            o.KnownIPNetworks.Clear();
+            o.KnownProxies.Clear();
+        });
         // Ligar a conta a um cadastro pelo CPF: poucas tentativas por conta (cada CPF recusado revelaria que ele já existe na base).
         var tentativasDeVinculo = configuration.GetValue("Seguranca:LimiteDeVinculosPorHora", 8);
         services.AddRateLimiter(o =>
@@ -24,6 +33,31 @@ public static class ApiConfiguration
                 {
                     PermitLimit = contexto.RequestServices.GetRequiredService<IConfiguration>().GetValue("Seguranca:LimiteDeVinculosPorHora", tentativasDeVinculo),
                     Window = TimeSpan.FromHours(1), QueueLimit = 0
+                }));
+            // Convites de equipe (cada um manda um e-mail): limites por conta, para a conta do público não virar fonte de spam/phishing
+            // com o remetente da associação. Todos configuráveis por Seguranca:*.
+            o.AddPolicy("equipe-nova", contexto => RateLimitPartition.GetFixedWindowLimiter(
+                "equipe:" + (contexto.User.FindFirst("sub")?.Value ?? contexto.Connection.RemoteIpAddress?.ToString() ?? "desconhecido"),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = contexto.RequestServices.GetRequiredService<IConfiguration>().GetValue("Seguranca:LimiteDeEquipesPorHora", 10),
+                    Window = TimeSpan.FromHours(1), QueueLimit = 0
+                }));
+            o.AddPolicy("convite-envio", contexto => RateLimitPartition.GetFixedWindowLimiter(
+                "envio:" + (contexto.User.FindFirst("sub")?.Value ?? contexto.Connection.RemoteIpAddress?.ToString() ?? "desconhecido"),
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = contexto.RequestServices.GetRequiredService<IConfiguration>().GetValue("Seguranca:LimiteDeConvitesPorHora", 40),
+                    Window = TimeSpan.FromHours(1), QueueLimit = 0
+                }));
+            // Reenvio: um por convite a cada poucos minutos (não dá para bombardear a caixa de quem foi convidado).
+            o.AddPolicy("reenvio", contexto => RateLimitPartition.GetFixedWindowLimiter(
+                "reenvio:" + (contexto.User.FindFirst("sub")?.Value ?? "anonimo") + ":" + contexto.Request.RouteValues["conviteId"],
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 1,
+                    Window = TimeSpan.FromMinutes(contexto.RequestServices.GetRequiredService<IConfiguration>().GetValue("Seguranca:MinutosEntreReenvios", 10)),
+                    QueueLimit = 0
                 }));
             // Consulta do link de convite (sem login): o código tem 256 bits, o limite só barra abuso.
             o.AddPolicy("convite", contexto => RateLimitPartition.GetFixedWindowLimiter(
@@ -46,9 +80,11 @@ public static class ApiConfiguration
 
     public static WebApplication UseApiConfiguration(this WebApplication app)
     {
+        app.UseForwardedHeaders();   // primeiro: tudo que vem depois (limites, auditoria) usa o endereço real
         if (app.Configuration.GetSection("Cors:Origens").Get<string[]>() is { Length: > 0 })
             app.UseCors("CorsPolicy");
-        app.UseAuthConfiguration();
+        // Com senha temporária nada da API vale até a troca (a troca é na Identidade); só a versão pública do sistema fica liberada.
+        app.UseAuthConfiguration("/api/versao");
         app.UseRateLimiter();   // depois da autenticação: o limite do vínculo é por conta
         app.MapControllers();
         // O placar público conecta sem login (só recebe). A conexão é liberada aqui; cada método de escrita do hub exige

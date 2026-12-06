@@ -11,5 +11,8 @@ namespace SisMaster.WebApi.Core.Identities
 
         /// <summary>Validade do token de Árbitro: cobre um jogo inteiro sem cair no meio.</summary>
         public int HorasParaExpirarArbitro { get; set; } = 8;
+
+        /// <summary>Teto da sessão: depois disso o token não é mais renovado e a pessoa precisa entrar de novo (um token roubado não se renova para sempre).</summary>
+        public int HorasMaximasDeSessao { get; set; } = 12;
     }
 }

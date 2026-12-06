@@ -63,6 +63,7 @@ public class EquipesDoParticipanteController : MainController
         }
     }
 
+    [EnableRateLimiting("equipe-nova")]
     [HttpPost("equipes")]
     public Task<ActionResult> Criar([FromBody] EquipeRequest c, CancellationToken ct) => Executar(async () =>
     {
@@ -80,6 +81,7 @@ public class EquipesDoParticipanteController : MainController
     public Task<ActionResult> Detalhe(Guid id, CancellationToken ct) => Executar(async () => await _servico.DetalharMinhaAsync(ContaId!, id, ct));
 
     [IdEh(Recurso.InscricaoDeEquipe)]
+    [EnableRateLimiting("convite-envio")]
     [HttpPost("equipes/{id:guid}/atletas")]
     public Task<ActionResult> AdicionarAtleta(Guid id, [FromBody] AtletaDeEquipeRequest a, CancellationToken ct) => Executar(async () =>
     {
@@ -88,6 +90,7 @@ public class EquipesDoParticipanteController : MainController
     });
 
     [IdEh(Recurso.InscricaoDeEquipe)]
+    [EnableRateLimiting("reenvio")]
     [HttpPost("equipes/{id:guid}/atletas/{conviteId:guid}/reenviar")]
     public Task<ActionResult> Reenviar(Guid id, Guid conviteId, CancellationToken ct) => Executar(async () =>
     {

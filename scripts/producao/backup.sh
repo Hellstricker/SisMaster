@@ -6,6 +6,9 @@
 # (RESTORE VERIFYONLY), apaga os com mais de DIAS_GUARDAR dias (padrão 14) e, se COPIA_EXTERNA estiver definida, copia para fora do servidor.
 # COPIA_EXTERNA é um comando que recebe o arquivo como argumento, por exemplo: COPIA_EXTERNA="rclone copy" e DESTINO_EXTERNO="drive:sismaster".
 # Um backup que só existe no mesmo servidor não protege de perda do servidor: configure a cópia externa antes de abrir ao público.
+# CRIPTOGRAFIA (recomendado, os bancos têm CPF e dados pessoais): BACKUP_SENHA_ARQUIVO=/caminho/arquivo-com-a-senha (só leitura do dono, fora do Git).
+# Com ele, cada backup vira .bak.enc (AES-256) e é o arquivo criptografado que vai para a cópia externa. Guarde a senha em lugar separado:
+# sem ela o backup não abre. Descriptografar: openssl enc -d -aes-256-cbc -pbkdf2 -pass file:<arquivo-da-senha> -in X.bak.enc -out X.bak
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 set -a; . "${ENV_FILE:-./.env}"; set +a
@@ -27,6 +30,13 @@ for banco in "${BANCOS[@]}"; do
   docker cp "$CONTAINER:/var/opt/mssql/backup-$arquivo" "$PASTA_BACKUP/$arquivo"
   docker exec "$CONTAINER" rm -f "/var/opt/mssql/backup-$arquivo"
   chmod 600 "$PASTA_BACKUP/$arquivo"
+  if [ -n "${BACKUP_SENHA_ARQUIVO:-}" ]; then
+    [ -r "$BACKUP_SENHA_ARQUIVO" ] || { echo "BACKUP_SENHA_ARQUIVO não existe ou não pode ser lido: $BACKUP_SENHA_ARQUIVO"; exit 1; }
+    openssl enc -aes-256-cbc -pbkdf2 -salt -pass "file:$BACKUP_SENHA_ARQUIVO" -in "$PASTA_BACKUP/$arquivo" -out "$PASTA_BACKUP/$arquivo.enc"
+    chmod 600 "$PASTA_BACKUP/$arquivo.enc"
+    rm -f "$PASTA_BACKUP/$arquivo"
+    arquivo="$arquivo.enc"
+  fi
   if [ -n "${COPIA_EXTERNA:-}" ]; then
     echo "[$(date +%F\ %T)] copiando $arquivo para fora do servidor"
     # shellcheck disable=SC2086
@@ -34,5 +44,5 @@ for banco in "${BANCOS[@]}"; do
   fi
 done
 
-find "$PASTA_BACKUP" -name '*.bak' -mtime +"$DIAS_GUARDAR" -print -delete
+find "$PASTA_BACKUP" \( -name '*.bak' -o -name '*.bak.enc' \) -mtime +"$DIAS_GUARDAR" -print -delete
 echo "[$(date +%F\ %T)] backup concluído em $PASTA_BACKUP"

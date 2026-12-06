@@ -35,6 +35,7 @@ public class Equipe : Entity, IAggregateRoot
     {
         Validacoes.ValidarSeVazio(nome, "Nome da equipe é obrigatório");
         Validacoes.ValidarTamanho(nome.Trim(), 1, 100, "Nome da equipe deve ter até 100 caracteres");
+        Validacoes.ValidarSemMarcacao(nome, "O nome da equipe não pode conter os caracteres < e > nem endereços de internet");
         if (!string.IsNullOrWhiteSpace(cor))
             Validacoes.ValidarSeFalso(CorHex.IsMatch(cor), "Cor inválida (use o formato #RRGGBB)");
 

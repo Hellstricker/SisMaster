@@ -59,8 +59,9 @@ try {
         if ($semToken -ne 401) { throw "GET /api/associacoes sem login devolveu $semToken (esperado 401)" }
         $corpo = @{ email = $env:ADMIN_EMAIL; password = $env:ADMIN_SENHA_INICIAL } | ConvertTo-Json
         $login = Invoke-RestMethod -Uri 'http://localhost:3300/api/identidade/autenticar' -Method Post -Body $corpo -ContentType 'application/json'
-        $r = Invoke-WebRequest -Uri 'http://localhost:3300/api/associacoes' -Headers @{ Authorization = "Bearer $($login.accessToken)" } -UseBasicParsing
-        if ($r.StatusCode -ne 200) { throw "GET /api/associacoes com login devolveu $($r.StatusCode)" }
+        # O administrador de teste ainda tem senha temporária: com ela a API só aceita a troca de senha e recusa o resto (403).
+        $comSenhaTemporaria = try { (Invoke-WebRequest -Uri 'http://localhost:3300/api/associacoes' -Headers @{ Authorization = "Bearer $($login.accessToken)" } -UseBasicParsing).StatusCode } catch { [int]$_.Exception.Response.StatusCode }
+        if ($comSenhaTemporaria -ne 403) { throw "GET /api/associacoes com senha temporaria devolveu $comSenhaTemporaria (esperado 403)" }
         $p = Invoke-WebRequest -Uri 'http://localhost:3300/admin/' -UseBasicParsing
         if ($p.StatusCode -ne 200) { throw "/admin/ devolveu $($p.StatusCode)" }
         Write-Host 'OK.'

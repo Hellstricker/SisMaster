@@ -76,6 +76,10 @@ Voltar atrás é implantar a tag anterior. O sistema mostra a versão no menu do
 
 O sistema usa a edição **Express** do SQL Server (gratuita e licenciada para produção, banco de até 10 GB por base); a Developer não pode ser usada em produção nem em demonstração pública. A edição vem de `MSSQL_PID` (padrão Express no `docker-compose.yml`). Trocar de Developer para Express num volume existente foi testado e mantém os dados. O Express não tem SQL Server Agent: o backup agendado é o `backup.sh` (cron).
 
+## Segurança
+
+Antes de abrir ao público, siga `docs/seguranca.md` (SSH por chave, firewall, backup criptografado, APIs sem o usuário `sa`).
+
 ## Segredos
 
 O `.env` do servidor guarda senhas e nunca vai para o Git. Troque `SA_PASSWORD` e `JWT_SEGREDO` por valores novos e fortes na instalação (não reutilize os de desenvolvimento) e guarde uma cópia do `.env` em lugar seguro, fora do servidor: sem ele não há como reconstruir o ambiente.

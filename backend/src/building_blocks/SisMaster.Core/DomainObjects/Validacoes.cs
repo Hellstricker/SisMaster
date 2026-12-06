@@ -48,6 +48,16 @@ namespace SisMaster.Core.DomainObjects
             }
         }
 
+        /// <summary>Recusa texto com "&lt;", "&gt;" ou endereço de internet (http://, www.): nomes digitados pelo público não carregam marcação HTML (defesa extra contra XSS) nem link de phishing nos e-mails.</summary>
+        public static void ValidarSemMarcacao(string? valor, string mensagem)
+        {
+            if (valor != null && (valor.Contains('<') || valor.Contains('>')
+                || valor.Contains("://") || valor.Contains("www.", StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new DomainException(mensagem);
+            }
+        }
+
         public static void ValidarSeVazio(string valor, string mensagem)
         {
             if (valor == null || valor.Trim().Length == 0)

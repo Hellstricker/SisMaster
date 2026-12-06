@@ -72,6 +72,8 @@ public class InscricaoDeEquipe : Entity, IAggregateRoot
         Validacoes.ValidarSeVazio(responsavelNome, "Informe o nome do responsável");
         Validacoes.ValidarSeVazio(nome, "Informe o nome da equipe");
         Validacoes.ValidarTamanho(nome.Trim(), 3, 100, "O nome da equipe deve ter de 3 a 100 caracteres");
+        Validacoes.ValidarSemMarcacao(nome, "O nome da equipe não pode conter os caracteres < e > nem endereços de internet");
+        Validacoes.ValidarSemMarcacao(responsavelNome, "O nome do responsável não pode conter os caracteres < e > nem endereços de internet");
         Validacoes.ValidarSeVazio(protocolo, "Protocolo inválido");
         Validacoes.ValidarSeVerdadeiro(codigoDeEnvio == Guid.Empty, "Código de envio inválido");
 
@@ -186,6 +188,7 @@ public class ConviteDeAtleta : Entity
     {
         Validacoes.ValidarSeVazio(nome, "Informe o nome do atleta");
         Validacoes.ValidarTamanho(nome.Trim(), 3, 150, "O nome do atleta deve ter de 3 a 150 caracteres");
+        Validacoes.ValidarSemMarcacao(nome, "O nome do atleta não pode conter os caracteres < e > nem endereços de internet");
         Validacoes.ValidarSeVazio(email, "Informe o e-mail do atleta");
         Validacoes.ValidarSeVerdadeiro(!email.Contains('@') || email.Trim().Length > 150, "E-mail do atleta inválido");
         InscricaoDeEquipeId = inscricaoDeEquipeId;

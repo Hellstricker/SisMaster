@@ -9,6 +9,7 @@ using SisMaster.Identidade.Api.Email;
 using SisMaster.Identidade.Api.Models;
 using SisMaster.WebApi.Core.Autorizacao;
 using SisMaster.WebApi.Core.Controllers;
+using SisMaster.WebApi.Core.Email;
 using SisMaster.WebApi.Core.Usuarios;
 
 namespace SisMaster.Identidade.Api.Controllers;
@@ -94,7 +95,10 @@ public class UsuariosController(
             await usuarios.RemoveFromRolesAsync(usuario, atuais);
             await usuarios.AddToRoleAsync(usuario, model.Perfil!);
         }
-        var vinculos = (await usuarios.GetClaimsAsync(usuario)).Where(c => c.Type == TiposDeClaim.Associacao).ToList();
+        // O Administrador redefine todos os vínculos. O administrador de associação só mexe nos das associações dele:
+        // os vínculos do árbitro com outras associações (que ele não enxerga) ficam como estão.
+        var vinculos = (await usuarios.GetClaimsAsync(usuario)).Where(c => c.Type == TiposDeClaim.Associacao
+            && (acesso.EhAdministrador || (Guid.TryParse(c.Value, out var associacao) && acesso.PodeAcessar(associacao)))).ToList();
         if (vinculos.Count > 0) await usuarios.RemoveClaimsAsync(usuario, vinculos);
         await usuarios.AddClaimsAsync(usuario, model.Associacoes.Distinct().Select(a => new Claim(TiposDeClaim.Associacao, a.ToString())));
         return CustomResponse(await Resumir(usuario));
@@ -244,7 +248,7 @@ public class UsuariosController(
         }
         catch (Exception ex)
         {
-            log.LogError(ex, "Falha ao enviar e-mail de senha temporária para {Email}", u.Email);
+            log.LogError(ex, "Falha ao enviar e-mail de senha temporária para {Email}", Mascarar.Email(u.Email));
             return false;
         }
     }

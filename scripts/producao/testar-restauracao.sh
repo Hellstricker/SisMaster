@@ -11,13 +11,24 @@ CONTAINER="${PROJETO}-sqlserver"
 PASTA_BACKUP="${PASTA_BACKUP:-/var/backups/sismaster}"
 BANCO="${DB_NAME:-SisMaster}"
 TEMP="${BANCO}_teste_restauracao"
-ARQUIVO="${1:-$(ls -1t "$PASTA_BACKUP/${BANCO}_"*.bak 2>/dev/null | head -1)}"
+ARQUIVO="${1:-$(ls -1t "$PASTA_BACKUP/${BANCO}_"*.bak "$PASTA_BACKUP/${BANCO}_"*.bak.enc 2>/dev/null | head -1)}"
 [ -n "$ARQUIVO" ] && [ -f "$ARQUIVO" ] || { echo "Nenhum backup encontrado em $PASTA_BACKUP"; exit 1; }
 SQLCMD=(docker exec "$CONTAINER" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$SA_PASSWORD" -C -b)
 
+# Backup criptografado (.bak.enc): abre com a senha de BACKUP_SENHA_ARQUIVO num arquivo temporário, apagado ao sair.
+DESCRIPTOGRAFADO=""
+case "$ARQUIVO" in *.enc)
+  [ -r "${BACKUP_SENHA_ARQUIVO:-}" ] || { echo "Backup criptografado: defina BACKUP_SENHA_ARQUIVO no .env"; exit 1; }
+  DESCRIPTOGRAFADO="$(mktemp)"; chmod 600 "$DESCRIPTOGRAFADO"
+  openssl enc -d -aes-256-cbc -pbkdf2 -pass "file:$BACKUP_SENHA_ARQUIVO" -in "$ARQUIVO" -out "$DESCRIPTOGRAFADO"
+  ORIGEM="$DESCRIPTOGRAFADO" ;;
+*) ORIGEM="$ARQUIVO" ;;
+esac
+
 echo "Restaurando $(basename "$ARQUIVO") em $TEMP ..."
 inicio=$(date +%s)
-docker cp "$ARQUIVO" "$CONTAINER:/var/opt/mssql/teste-restauracao.bak"
+docker cp "$ORIGEM" "$CONTAINER:/var/opt/mssql/teste-restauracao.bak"
+[ -z "$DESCRIPTOGRAFADO" ] || rm -f "$DESCRIPTOGRAFADO"
 trap '"${SQLCMD[@]}" -Q "IF DB_ID(N'"'"'$TEMP'"'"') IS NOT NULL BEGIN ALTER DATABASE [$TEMP] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$TEMP]; END" >/dev/null 2>&1 || true; docker exec "$CONTAINER" rm -f /var/opt/mssql/teste-restauracao.bak' EXIT
 
 # Nomes lógicos dos arquivos: lidos do próprio backup.
