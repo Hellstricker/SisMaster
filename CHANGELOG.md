@@ -3,6 +3,12 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.0.6 — ajustes na listagem de inscrições
+
+Migration: não.
+
+- **Gestão**: na listagem de inscrições do computador, o botão passa a dizer só "Registrar taxa" (o valor fica na dica) e a última coluna se chama "Ações".
+
 ## 1.0.5 — desligar atleta do elenco
 
 Migration: sim (3 colunas novas e opcionais em Atletas; não altera dados existentes).

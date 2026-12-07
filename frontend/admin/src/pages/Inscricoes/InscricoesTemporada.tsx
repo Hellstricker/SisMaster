@@ -664,7 +664,7 @@ export default function InscricoesTemporada() {
               <th><button className={styles.thOrdem} onClick={() => ordenarPor('envio')}>Enviada em{seta('envio')}</button></th>
               <th><button className={styles.thOrdem} onClick={() => ordenarPor('situacao')}>Categorias pedidas{seta('situacao')}</button></th>
               <th><button className={styles.thOrdem} onClick={() => ordenarPor('saldo')}>Financeiro (da ficha){seta('saldo')}</button></th>
-              <th className={styles.direita}>Ficha</th>
+              <th className={styles.direita}>Ações</th>
             </tr>
           </thead>
           <tbody>
@@ -729,9 +729,9 @@ export default function InscricoesTemporada() {
                     <div className={styles.acoes}>
                       {temAguardando && (
                         <button className={`${styles.btnPrimary} ${styles.btnSm}`} disabled={taxa == null}
-                          title={taxa == null ? 'Defina a taxa de inscrição da temporada' : ''}
+                          title={taxa == null ? 'Defina a taxa de inscrição da temporada' : `Taxa de ${formatarMoeda(taxa)}`}
                           onClick={() => setModal({ tipo: 'taxa', ficha: f })}>
-                          Registrar taxa{taxa != null ? ` (${formatarMoeda(taxa)})` : ''}
+                          Registrar taxa
                         </button>
                       )}
                       {temEfetivada && saldoAberto && (
