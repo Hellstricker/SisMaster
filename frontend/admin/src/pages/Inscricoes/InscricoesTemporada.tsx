@@ -29,6 +29,7 @@ import {
   obterTemporada,
 } from '../../api/temporadas';
 import { formatarData, formatarMoeda } from '../../utils/formatacao';
+import { LARGURA_CELULAR, useCelular } from '../../hooks/useCelular';
 import ModalNovaInscricao from './ModalNovaInscricao';
 import {
   ModalAprovar,
@@ -93,7 +94,8 @@ export default function InscricoesTemporada() {
   const [erro, setErro] = useState('');
   const [filtro, setFiltro] = useState<StatusInscricao | 'Todas'>('Todas');
   const [busca, setBusca] = useState('');
-  const [ordem, setOrdem] = useState<Ordem>('nome');
+  // No celular a lista abre com as pendentes primeiro; no computador, por nome, como sempre foi.
+  const [ordem, setOrdem] = useState<Ordem>(() => (window.matchMedia(`(max-width: ${LARGURA_CELULAR}px)`).matches ? 'situacao' : 'nome'));
   const [asc, setAsc] = useState(true);
   const [tamanho, setTamanho] = useState(25);
   const [pagina, setPagina] = useState(1);
@@ -103,6 +105,14 @@ export default function InscricoesTemporada() {
   const { usuario } = useAuth();
   const ehAdministrador = usuario?.perfil === 'Administrador';
   const [aviso, setAviso] = useState<{ texto: string; erro: boolean } | null>(null);
+
+  // Só no celular (abaixo de 700px): a tabela vira cartões e o topo da tela fica compacto.
+  const celular = useCelular();
+  const [explicacaoAberta, setExplicacaoAberta] = useState(false);
+  const [regrasAbertas, setRegrasAbertas] = useState(false);
+  const [ferramentasAbertas, setFerramentasAbertas] = useState(false);
+  const [detalhesAbertos, setDetalhesAbertos] = useState<Set<string>>(new Set());
+  const [mostrarTopo, setMostrarTopo] = useState(false);
 
   const categoriaFiltro = params.get('categoria') ?? 'todas';
 
@@ -151,6 +161,23 @@ export default function InscricoesTemporada() {
       window.removeEventListener('scroll', aoRolar, true);
     };
   }, [menuAberto]);
+
+  // O menu "Importar / exportar" do celular fecha ao tocar em qualquer outro lugar.
+  useEffect(() => {
+    if (!ferramentasAbertas) return;
+    const fechar = () => setFerramentasAbertas(false);
+    document.addEventListener('click', fechar);
+    return () => document.removeEventListener('click', fechar);
+  }, [ferramentasAbertas]);
+
+  // Botão "↑" para voltar ao topo, só depois de rolar bastante.
+  useEffect(() => {
+    if (!celular) { setMostrarTopo(false); return; }
+    const aoRolar = () => setMostrarTopo(window.scrollY > 700);
+    aoRolar();
+    window.addEventListener('scroll', aoRolar, { passive: true });
+    return () => window.removeEventListener('scroll', aoRolar);
+  }, [celular]);
 
   useEffect(() => {
     if (!aviso) return;
@@ -241,38 +268,248 @@ export default function InscricoesTemporada() {
   const encerrada = temporada.status === 'Encerrada';
   const taxa = temporada.taxaInscricao;
 
+  const descontoTexto = temporada.descontos.length === 0
+    ? 'nenhum'
+    : temporada.descontos.map(d => `${d.categorias.join(' + ')} −${d.tipo === 'Percentual' ? `${d.valor}%` : formatarMoeda(d.valor)}`).join(' · ');
+  const chipsCategorias = temporada.categorias.map(c => (
+    <span key={c.id} className={styles.chip}>
+      {c.nome} · {c.idadeMinima > 0 ? `${c.idadeMinima}+` : 'qualquer idade'} · {c.sexo ?? 'mista'}
+      {c.aceitaAbaixoIdadeMinima ? ' · aceita abaixo da idade' : ''} · <b>{c.valor == null ? 'a definir' : formatarMoeda(c.valor)}</b>
+    </span>
+  ));
+  const dicaDeValores = 'O valor de cada categoria é definido depois do fim das inscrições; quem joga mais de uma pode receber desconto conforme a combinação de categorias.';
+  const textoApresentacao = 'A pessoa se inscreve na temporada, em uma ou mais categorias, numa única ficha. Cada categoria é aprovada ou recusada separadamente; a taxa e a cobrança final pertencem à ficha.';
+
+  const seletorCategoria = (
+    <select className={`${styles.select} ${styles.filtroCat}`} value={categoriaFiltro} onChange={e => escolherCategoria(e.target.value)} aria-label="Filtrar por categoria">
+      <option value="todas">Todas as categorias</option>
+      {temporada.categorias.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+    </select>
+  );
+  const campoBusca = <input className={`${styles.input} ${styles.busca}`} placeholder="Buscar por nome ou CPF" value={busca} onChange={e => setBusca(e.target.value)} />;
+  const botoesAbas = (['Todas', ...STATUS] as const).map(s => (
+    <button key={s} className={`${styles.tab} ${filtro === s ? styles.tabAtiva : ''}`} onClick={() => setFiltro(s)}>
+      {s === 'Todas' ? 'Todas' : celular && s === 'AguardandoPagamento' ? 'Aguardando' : ROTULO[s]}<small>{contagem[s]}</small>
+    </button>
+  ));
+  const textoResumo = ordenadas.length === 0
+    ? 'Nenhuma ficha'
+    : `Mostrando ${(paginaAtual - 1) * tamanho + 1}–${Math.min(paginaAtual * tamanho, ordenadas.length)} de ${ordenadas.length} fichas`;
+  const seletorTamanho = (
+    <select className={styles.select} value={tamanho} onChange={e => setTamanho(Number(e.target.value))} aria-label="Fichas por página">
+      {TAMANHOS.map(t => <option key={t} value={t}>{t}</option>)}
+    </select>
+  );
+
+  const abrirNova = () => setModal({ tipo: 'nova' });
+  const tituloNova = encerrada ? 'Temporada encerrada' : habilitadas ? '' : 'Inscrição pela diretoria: vale mesmo com as inscrições encerradas';
+
+  /** Selo da ficha no cabeçalho do cartão: o que mais precisa de atenção. */
+  function seloDaFicha(f: Ficha): { texto: string; estilo: string } {
+    const pendentes = f.categorias.filter(c => c.status === 'Pendente').length;
+    if (pendentes > 0) return { texto: pendentes === 1 ? 'Pendente' : `${pendentes} pendentes`, estilo: ESTILO.Pendente };
+    if (f.categorias.some(c => c.status === 'AguardandoPagamento')) return { texto: ROTULO.AguardandoPagamento, estilo: ESTILO.AguardandoPagamento };
+    if (f.categorias.some(c => c.status === 'Efetivada')) return { texto: ROTULO.Efetivada, estilo: ESTILO.Efetivada };
+    return { texto: ROTULO.Recusada, estilo: ESTILO.Recusada };
+  }
+
+  /** Menu "Ações ▾" da ficha (o mesmo na tabela e no cartão do celular). */
+  function renderAcoesMenu(f: Ficha) {
+    const fin = f.financeiro;
+    return (
+      <span className={styles.menuWrap} onClick={e => e.stopPropagation()}>
+        <button className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnAcoes}`} aria-haspopup="menu" aria-expanded={menuAberto === f.id}
+          onClick={e => abrirMenu(e.currentTarget, f.id)}>Ações ▾</button>
+        {menuAberto === f.id && (
+          <div className={styles.menuLista} role="menu" style={menuPos}>
+            <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'editar', ficha: f }); }}>Corrigir dados da ficha</button>
+            {ehAdministrador && (
+              <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'identificacao', ficha: f }); }}>
+                Corrigir identificação<small>nome, CPF, nascimento e sexo (Administrador)</small>
+              </button>
+            )}
+            {ehAdministrador && !f.contaLigada && (
+              <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'ligacao', ficha: f }); }}>
+                Autorizar ligação com conta do site<small>para conta criada com outro e-mail (Administrador)</small>
+              </button>
+            )}
+            {ehAdministrador && (
+              <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'unir', ficha: f }); }}>
+                Unir cadastro duplicado<small>passa as fichas e a conta do duplicado para este (Administrador)</small>
+              </button>
+            )}
+            <button className={styles.menuItem} role="menuitem" disabled={fin.pagamentos.length === 0} onClick={() => { setMenuAberto(null); setModal({ tipo: 'pagamentos', ficha: f }); }}>
+              Ver / estornar pagamentos<small>{fin.pagamentos.length === 0 ? 'sem pagamentos' : `${fin.pagamentos.length} lançamento(s)`}</small>
+            </button>
+            {f.categorias.some(c => c.status === 'Recusada' || c.status === 'AguardandoPagamento' || c.status === 'Efetivada') && <div className={styles.menuSep} />}
+            {f.categorias.filter(c => c.status === 'Recusada').map(c => (
+              <button key={`r${c.id}`} className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'reabrir', ficha: f, pedido: c }); }}>
+                Reabrir pedido recusado<small>{c.nome}</small>
+              </button>
+            ))}
+            {f.categorias.filter(c => c.status === 'AguardandoPagamento' || c.status === 'Efetivada').map(c => (
+              <button key={`d${c.id}`} className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'desfazer', ficha: f, pedido: c }); }}>
+                Desfazer aprovação<small>{c.nome} · só sem equipe formada</small>
+              </button>
+            ))}
+          </div>
+        )}
+      </span>
+    );
+  }
+
+  /** Uma ficha como cartão (celular): decisão em destaque, financeiro só quando há o que fazer, detalhes recolhidos. */
+  function renderCartao(f: Ficha) {
+    const fin = f.financeiro;
+    const todasRecusadas = f.categorias.every(c => c.status === 'Recusada');
+    const temAguardando = f.categorias.some(c => c.status === 'AguardandoPagamento');
+    const temEfetivada = f.categorias.some(c => c.status === 'Efetivada');
+    const temPendente = f.categorias.some(c => c.status === 'Pendente');
+    const saldoAberto = fin.cobrancaGerada && (fin.saldo ?? 0) > 0;
+    const selo = seloDaFicha(f);
+    const aberto = detalhesAbertos.has(f.id);
+    const alternarDetalhes = () => setDetalhesAbertos(a => { const n = new Set(a); if (n.has(f.id)) n.delete(f.id); else n.add(f.id); return n; });
+    return (
+      <article key={f.id} className={`${styles.ficha} ${temPendente ? styles.fichaPendente : ''}`} data-testid="ficha-cartao">
+        <div className={styles.fichaTopo}>
+          <div className={styles.fichaQuem}>
+            <b>{f.pessoa.nome}</b>
+            <span>{f.pessoa.cpf} · {f.pessoa.idade} anos · {f.torneioAberto ? 'Torneio aberto' : f.associadoNaTemporada ? 'Associado' : 'Não associado'}</span>
+          </div>
+          <span className={`${styles.selo} ${selo.estilo}`}>{selo.texto}</span>
+        </div>
+
+        {f.categorias.map(c => (
+          <div key={c.id} className={`${styles.fichaCat} ${casa(c) ? '' : styles.catLinhaOff}`}>
+            <div className={styles.fichaCatLinha}>
+              <span className={styles.catNome}>{c.nome}</span>
+              <span className={styles.fichaCatSelos}>
+                {c.foraDoEsperado.length > 0 && !c.justificativaExcecao && c.status === 'Pendente' && <span className={styles.tagExc}>fora do esperado</span>}
+                {c.justificativaExcecao && <span className={styles.tagExc}>exceção aprovada</span>}
+                {(c.status !== 'Pendente' || f.categorias.length > 1) && <span className={`${styles.selo} ${ESTILO[c.status]}`}>{ROTULO[c.status]}</span>}
+              </span>
+            </div>
+            {c.status === 'Pendente' && c.foraDoEsperado.length > 0 && !c.justificativaExcecao && <div className={styles.aviso}>{c.foraDoEsperado.join('; ')}</div>}
+            {c.recusadaEm && <div className={styles.catInfo}>em {formatarData(c.recusadaEm)}: {c.motivoRecusa}</div>}
+            {c.justificativaExcecao && <div className={styles.catInfo}>{c.justificativaExcecao}</div>}
+            {c.status === 'Pendente' && (
+              <div className={styles.decisao}>
+                <button className={`${styles.btnPrimary} ${styles.btnGrande}`} onClick={() => setModal({ tipo: 'aprovar', ficha: f, pedido: c })}>Aprovar</button>
+                <button className={`${styles.btnSecondary} ${styles.btnPerigo} ${styles.btnGrande} ${styles.btnPerigoBorda}`} onClick={() => setModal({ tipo: 'recusar', ficha: f, pedido: c })}>Recusar</button>
+              </div>
+            )}
+          </div>
+        ))}
+
+        <div className={styles.fichaRodape}>
+          {temAguardando || (temEfetivada && saldoAberto) ? (
+            <>
+              <span className={styles.mutado}>
+                {temAguardando ? 'Taxa pendente' : <>Saldo <b>{formatarMoeda(fin.saldo ?? 0)}</b></>}
+              </span>
+              {temAguardando ? (
+                <button className={`${styles.btnPrimary} ${styles.btnGrande}`} disabled={taxa == null}
+                  title={taxa == null ? 'Defina a taxa de inscrição da temporada' : ''}
+                  onClick={() => setModal({ tipo: 'taxa', ficha: f })}>
+                  Registrar taxa{taxa != null ? ` (${formatarMoeda(taxa)})` : ''}
+                </button>
+              ) : (
+                <button className={`${styles.btnPrimary} ${styles.btnGrande}`} onClick={() => setModal({ tipo: 'saldo', ficha: f })}>Registrar saldo</button>
+              )}
+            </>
+          ) : (
+            <>
+              <span className={styles.mutado}>
+                {todasRecusadas ? 'Histórico' : temEfetivada ? `${fin.taxaPaga ? 'Taxa paga · ' : ''}${fin.cobrancaGerada ? 'Quitada · ' : ''}pronta para equipe` : ''}
+              </span>
+              {renderAcoesMenu(f)}
+            </>
+          )}
+        </div>
+        {(temAguardando || (temEfetivada && saldoAberto)) && <div className={styles.fichaRodapeMenu}>{renderAcoesMenu(f)}</div>}
+
+        <button className={styles.btnDetalhes} aria-expanded={aberto} onClick={alternarDetalhes}>
+          {aberto ? 'Ocultar detalhes ▴' : 'Ver detalhes ▾'}
+        </button>
+        {aberto && (
+          <dl className={styles.detalhes}>
+            <dt>Enviada em</dt>
+            <dd>{formatarData(f.dataEnvio)} · {f.origem === 'Site' ? `Site #${f.protocolo}` : 'Diretoria'}{f.contaLigada && ' · conta ligada'}</dd>
+            {f.ligacaoAutorizadaPara && <><dt>Ligação</dt><dd>autorizada para {f.ligacaoAutorizadaPara}</dd></>}
+            <dt>Altura / peso</dt>
+            <dd>{f.dados.alturaCm ? `${f.dados.alturaCm} cm` : '—'} · {f.dados.pesoKg ? `${f.dados.pesoKg} kg` : '—'} · {f.dados.posicao ?? '—'}</dd>
+            {f.origem === 'Site' && f.autorizacoes.imagem && (
+              <><dt>Autorizações</dt><dd>dados e imagem em {formatarData(f.autorizacoes.dados)} (termos v{f.autorizacoes.versaoTermos})</dd></>
+            )}
+            {!todasRecusadas && (
+              <>
+                <dt>Financeiro</dt>
+                <dd>
+                  {fin.taxaPaga ? 'Taxa paga' : 'Taxa pendente'}
+                  {fin.cobrancaGerada
+                    ? <> · Final {formatarMoeda(fin.valorFinal ?? 0)} (desc. {formatarMoeda(fin.valorDesconto ?? 0)}) · Saldo {formatarMoeda(fin.saldo ?? 0)}</>
+                    : ' · cobrança final não gerada'}
+                </dd>
+              </>
+            )}
+          </dl>
+        )}
+      </article>
+    );
+  }
+
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${celular ? styles.pageCelular : ''}`}>
       <div className={styles.topbar}>
         <button className={styles.btnVoltar} onClick={() => navigate(`/temporadas/${temporada.id}`)}>‹ Voltar</button>
       </div>
 
       <h1 className={styles.titulo}>Inscrições — Temporada {temporada.ano}</h1>
-      <p className={styles.sub}>
-        A pessoa se inscreve na temporada, em uma ou mais categorias, numa única ficha. Cada categoria é aprovada ou recusada
-        separadamente; a taxa e a cobrança final pertencem à ficha.
-      </p>
+      {celular ? (
+        <>
+          <p className={styles.sub}>
+            Uma ficha por pessoa, com uma ou mais categorias.{' '}
+            <button className={styles.recolhe} aria-expanded={explicacaoAberta} onClick={() => setExplicacaoAberta(v => !v)}>
+              Como funciona {explicacaoAberta ? '▴' : '▾'}
+            </button>
+          </p>
+          {explicacaoAberta && <p className={styles.sub}>{textoApresentacao}</p>}
+          <div className={styles.card}>
+            <div className={styles.linhaTaxa}>
+              <span>Taxa por ficha: <b>{taxa == null ? 'a definir' : formatarMoeda(taxa)}</b></span>
+              <span>Desconto: <b>{descontoTexto}</b></span>
+            </div>
+            <button className={styles.recolhe} aria-expanded={regrasAbertas} onClick={() => setRegrasAbertas(v => !v)}>
+              Ver valores por categoria {regrasAbertas ? '▴' : '▾'}
+            </button>
+            {regrasAbertas && (
+              <>
+                <div className={styles.chips}>{chipsCategorias}</div>
+                <p className={styles.dica}>{dicaDeValores}</p>
+              </>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <p className={styles.sub}>
+            A pessoa se inscreve na temporada, em uma ou mais categorias, numa única ficha. Cada categoria é aprovada ou recusada
+            separadamente; a taxa e a cobrança final pertencem à ficha.
+          </p>
 
-      <div className={styles.card}>
-        <div className={styles.chips}>
-          <span className={styles.chip}>Taxa de inscrição (fixa, 1× por ficha): <b>{taxa == null ? 'a definir' : formatarMoeda(taxa)}</b></span>
-          <span className={styles.chip}>
-            Desconto:{' '}
-            <b>
-              {temporada.descontos.length === 0
-                ? 'nenhum'
-                : temporada.descontos.map(d => `${d.categorias.join(' + ')} −${d.tipo === 'Percentual' ? `${d.valor}%` : formatarMoeda(d.valor)}`).join(' · ')}
-            </b>
-          </span>
-          {temporada.categorias.map(c => (
-            <span key={c.id} className={styles.chip}>
-              {c.nome} · {c.idadeMinima > 0 ? `${c.idadeMinima}+` : 'qualquer idade'} · {c.sexo ?? 'mista'}
-              {c.aceitaAbaixoIdadeMinima ? ' · aceita abaixo da idade' : ''} · <b>{c.valor == null ? 'a definir' : formatarMoeda(c.valor)}</b>
-            </span>
-          ))}
-        </div>
-        <p className={styles.dica}>O valor de cada categoria é definido depois do fim das inscrições; quem joga mais de uma pode receber desconto conforme a combinação de categorias.</p>
-      </div>
+          <div className={styles.card}>
+            <div className={styles.chips}>
+              <span className={styles.chip}>Taxa de inscrição (fixa, 1× por ficha): <b>{taxa == null ? 'a definir' : formatarMoeda(taxa)}</b></span>
+              <span className={styles.chip}>
+                Desconto:{' '}
+                <b>{descontoTexto}</b>
+              </span>
+              {chipsCategorias}
+            </div>
+            <p className={styles.dica}>{dicaDeValores}</p>
+          </div>
+        </>
+      )}
 
       <div className={`${styles.banner} ${habilitadas ? styles.bannerOn : styles.bannerOff}`}>
         <span>
@@ -305,7 +542,7 @@ export default function InscricoesTemporada() {
 
       <div className={styles.tiles}>
         {(['Pendente', 'AguardandoPagamento', 'Efetivada', 'Recusada'] as const).map(st => (
-          <button key={st} className={`${styles.tile} ${filtro === st ? styles.tileOn : ''}`} onClick={() => setFiltro(filtro === st ? 'Todas' : st)}>
+          <button key={st} className={`${styles.tile} ${filtro === st ? styles.tileOn : ''} ${st === 'Pendente' && contagem[st] > 0 ? styles.tileAlerta : ''}`} onClick={() => setFiltro(filtro === st ? 'Todas' : st)}>
             <span className={styles.tileN}>{contagem[st]}</span>
             <span className={styles.tileL}>{st === 'Pendente' ? 'Pendentes de análise' : ROTULO[st]}</span>
           </button>
@@ -316,50 +553,100 @@ export default function InscricoesTemporada() {
         </div>
       </div>
 
-      <div className={styles.toolbar}>
-        <select className={`${styles.select} ${styles.filtroCat}`} value={categoriaFiltro} onChange={e => escolherCategoria(e.target.value)} aria-label="Filtrar por categoria">
-          <option value="todas">Todas as categorias</option>
-          {temporada.categorias.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
-        </select>
-        <input className={`${styles.input} ${styles.busca}`} placeholder="Buscar por nome ou CPF" value={busca} onChange={e => setBusca(e.target.value)} />
-        <span className={styles.barraAcoes}>
-          <button className={styles.btnSecondary} onClick={() => setModal({ tipo: 'importar' })} disabled={encerrada} title={encerrada ? 'Temporada encerrada' : ''}>⬆ Importar planilha</button>
-          <button className={styles.btnSecondary} onClick={() => setModal({ tipo: 'exportar' })}>⬇ Exportar lista (CSV)</button>
-          <button className={`${styles.btnPrimary} ${styles.btnNova}`} disabled={encerrada} onClick={() => setModal({ tipo: 'nova' })} title={encerrada ? 'Temporada encerrada' : habilitadas ? '' : 'Inscrição pela diretoria: vale mesmo com as inscrições encerradas'}>
+      {celular ? (
+        <>
+          <button className={`${styles.btnPrimary} ${styles.btnGrande} ${styles.btnNovaCel}`} disabled={encerrada} onClick={abrirNova} title={tituloNova}>
             + Nova inscrição
           </button>
-        </span>
-      </div>
+          <div className={styles.dupla}>
+            {seletorCategoria}
+            <span className={styles.ferramentas} onClick={e => e.stopPropagation()}>
+              <button className={`${styles.btnSecondary} ${styles.btnGrande}`} aria-haspopup="menu" aria-expanded={ferramentasAbertas}
+                onClick={() => setFerramentasAbertas(v => !v)}>Importar / exportar ▾</button>
+              {ferramentasAbertas && (
+                <div className={styles.menuFerramentas} role="menu">
+                  <button className={styles.menuItemGrande} role="menuitem" disabled={encerrada} title={encerrada ? 'Temporada encerrada' : ''}
+                    onClick={() => { setFerramentasAbertas(false); setModal({ tipo: 'importar' }); }}>⬆ Importar planilha</button>
+                  <button className={styles.menuItemGrande} role="menuitem"
+                    onClick={() => { setFerramentasAbertas(false); setModal({ tipo: 'exportar' }); }}>⬇ Exportar lista (CSV)</button>
+                </div>
+              )}
+            </span>
+          </div>
+          {/* busca e abas ficam fixas no topo enquanto a lista rola */}
+          <div className={styles.fixa}>
+            {campoBusca}
+            <div className={styles.abasCel}>{botoesAbas}</div>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className={styles.toolbar}>
+            {seletorCategoria}
+            {campoBusca}
+            <span className={styles.barraAcoes}>
+              <button className={styles.btnSecondary} onClick={() => setModal({ tipo: 'importar' })} disabled={encerrada} title={encerrada ? 'Temporada encerrada' : ''}>⬆ Importar planilha</button>
+              <button className={styles.btnSecondary} onClick={() => setModal({ tipo: 'exportar' })}>⬇ Exportar lista (CSV)</button>
+              <button className={`${styles.btnPrimary} ${styles.btnNova}`} disabled={encerrada} onClick={abrirNova} title={tituloNova}>
+                + Nova inscrição
+              </button>
+            </span>
+          </div>
 
-      <div className={styles.toolbar}>
-        <div className={styles.tabs}>
-          {(['Todas', ...STATUS] as const).map(s => (
-            <button key={s} className={`${styles.tab} ${filtro === s ? styles.tabAtiva : ''}`} onClick={() => setFiltro(s)}>
-              {s === 'Todas' ? 'Todas' : ROTULO[s]}<small>{contagem[s]}</small>
-            </button>
-          ))}
-        </div>
-      </div>
+          <div className={styles.toolbar}>
+            <div className={styles.tabs}>{botoesAbas}</div>
+          </div>
+        </>
+      )}
 
-      <div className={styles.barraTabela}>
-        <span className={styles.mutado}>
-          {ordenadas.length === 0 ? 'Nenhuma ficha' : `Mostrando ${(paginaAtual - 1) * tamanho + 1}–${Math.min(paginaAtual * tamanho, ordenadas.length)} de ${ordenadas.length} fichas`}
-        </span>
-        <span className={styles.paginacaoControles}>
-          <label className={styles.mutado}>
-            Por página{' '}
-            <select className={styles.select} value={tamanho} onChange={e => setTamanho(Number(e.target.value))} aria-label="Fichas por página">
-              {TAMANHOS.map(t => <option key={t} value={t}>{t}</option>)}
+      {celular ? (
+        <>
+          <div className={styles.resumoCel}>
+            <span className={styles.mutado}>{textoResumo}</span>
+            <label className={styles.mutado}>Por página {seletorTamanho}</label>
+          </div>
+          <div className={styles.ordenarCel}>
+            <label htmlFor="ordenar-celular">Ordenar por</label>
+            <select id="ordenar-celular" className={styles.select} value={ordem}
+              onChange={e => { const o = e.target.value as Ordem; setOrdem(o); setAsc(o === 'nome' || o === 'idade' || o === 'situacao'); }}>
+              <option value="situacao">Pendentes primeiro</option>
+              <option value="nome">Pessoa (A–Z)</option>
+              <option value="idade">Idade</option>
+              <option value="envio">Enviada em (mais recentes)</option>
+              <option value="saldo">Saldo (maiores)</option>
             </select>
-          </label>
-          <button className={`${styles.btnSecondary} ${styles.btnSm}`} disabled={paginaAtual <= 1} onClick={() => setPagina(1)} aria-label="Primeira página">«</button>
-          <button className={`${styles.btnSecondary} ${styles.btnSm}`} disabled={paginaAtual <= 1} onClick={() => setPagina(paginaAtual - 1)}>‹ Anterior</button>
-          <span>Página {paginaAtual} de {totalPaginas}</span>
-          <button className={`${styles.btnSecondary} ${styles.btnSm}`} disabled={paginaAtual >= totalPaginas} onClick={() => setPagina(paginaAtual + 1)}>Próxima ›</button>
-          <button className={`${styles.btnSecondary} ${styles.btnSm}`} disabled={paginaAtual >= totalPaginas} onClick={() => setPagina(totalPaginas)} aria-label="Última página">»</button>
-        </span>
-      </div>
+          </div>
+        </>
+      ) : (
+        <div className={styles.barraTabela}>
+          <span className={styles.mutado}>{textoResumo}</span>
+          <span className={styles.paginacaoControles}>
+            <label className={styles.mutado}>
+              Por página{' '}
+              {seletorTamanho}
+            </label>
+            <button className={`${styles.btnSecondary} ${styles.btnSm}`} disabled={paginaAtual <= 1} onClick={() => setPagina(1)} aria-label="Primeira página">«</button>
+            <button className={`${styles.btnSecondary} ${styles.btnSm}`} disabled={paginaAtual <= 1} onClick={() => setPagina(paginaAtual - 1)}>‹ Anterior</button>
+            <span>Página {paginaAtual} de {totalPaginas}</span>
+            <button className={`${styles.btnSecondary} ${styles.btnSm}`} disabled={paginaAtual >= totalPaginas} onClick={() => setPagina(paginaAtual + 1)}>Próxima ›</button>
+            <button className={`${styles.btnSecondary} ${styles.btnSm}`} disabled={paginaAtual >= totalPaginas} onClick={() => setPagina(totalPaginas)} aria-label="Última página">»</button>
+          </span>
+        </div>
+      )}
 
+      {celular ? (
+        <>
+          {linhas.length === 0 && <p className={styles.vazioCel}>Nenhuma inscrição neste filtro.</p>}
+          {visiveis.map(renderCartao)}
+          {totalPaginas > 1 && (
+            <nav className={styles.pagerCel} aria-label="Paginação">
+              <button className={`${styles.btnSecondary} ${styles.btnGrande}`} disabled={paginaAtual <= 1} onClick={() => setPagina(paginaAtual - 1)}>‹ Anterior</button>
+              <span>Página <b>{paginaAtual}</b> de <b>{totalPaginas}</b></span>
+              <button className={`${styles.btnSecondary} ${styles.btnGrande}`} disabled={paginaAtual >= totalPaginas} onClick={() => setPagina(paginaAtual + 1)}>Próxima ›</button>
+            </nav>
+          )}
+        </>
+      ) : (
       <div className={styles.tabelaWrap}>
         <table className={styles.tabela}>
           <thead>
@@ -451,44 +738,7 @@ export default function InscricoesTemporada() {
                           ? <span className={styles.mutado}>Histórico</span>
                           : temEfetivada ? <span className={styles.mutado}>{fin.cobrancaGerada ? 'Quitada · ' : ''}pronta para equipe</span> : null
                       )}
-                      <span className={styles.menuWrap} onClick={e => e.stopPropagation()}>
-                        <button className={`${styles.btnSecondary} ${styles.btnSm}`} aria-haspopup="menu" aria-expanded={menuAberto === f.id}
-                          onClick={e => abrirMenu(e.currentTarget, f.id)}>Ações ▾</button>
-                        {menuAberto === f.id && (
-                          <div className={styles.menuLista} role="menu" style={menuPos}>
-                            <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'editar', ficha: f }); }}>Corrigir dados da ficha</button>
-                            {ehAdministrador && (
-                              <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'identificacao', ficha: f }); }}>
-                                Corrigir identificação<small>nome, CPF, nascimento e sexo (Administrador)</small>
-                              </button>
-                            )}
-                            {ehAdministrador && !f.contaLigada && (
-                              <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'ligacao', ficha: f }); }}>
-                                Autorizar ligação com conta do site<small>para conta criada com outro e-mail (Administrador)</small>
-                              </button>
-                            )}
-                            {ehAdministrador && (
-                              <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'unir', ficha: f }); }}>
-                                Unir cadastro duplicado<small>passa as fichas e a conta do duplicado para este (Administrador)</small>
-                              </button>
-                            )}
-                            <button className={styles.menuItem} role="menuitem" disabled={fin.pagamentos.length === 0} onClick={() => { setMenuAberto(null); setModal({ tipo: 'pagamentos', ficha: f }); }}>
-                              Ver / estornar pagamentos<small>{fin.pagamentos.length === 0 ? 'sem pagamentos' : `${fin.pagamentos.length} lançamento(s)`}</small>
-                            </button>
-                            {f.categorias.some(c => c.status === 'Recusada' || c.status === 'AguardandoPagamento' || c.status === 'Efetivada') && <div className={styles.menuSep} />}
-                            {f.categorias.filter(c => c.status === 'Recusada').map(c => (
-                              <button key={`r${c.id}`} className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'reabrir', ficha: f, pedido: c }); }}>
-                                Reabrir pedido recusado<small>{c.nome}</small>
-                              </button>
-                            ))}
-                            {f.categorias.filter(c => c.status === 'AguardandoPagamento' || c.status === 'Efetivada').map(c => (
-                              <button key={`d${c.id}`} className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'desfazer', ficha: f, pedido: c }); }}>
-                                Desfazer aprovação<small>{c.nome} · só sem equipe formada</small>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </span>
+                      {renderAcoesMenu(f)}
                     </div>
                   </td>
                 </tr>
@@ -497,6 +747,7 @@ export default function InscricoesTemporada() {
           </tbody>
         </table>
       </div>
+      )}
 
       {modal?.tipo === 'nova' && (
         <ModalNovaInscricao
@@ -511,11 +762,13 @@ export default function InscricoesTemporada() {
       {modal?.tipo === 'aprovar' && (
         <ModalAprovar nome={`${modal.ficha.pessoa.nome} — ${modal.pedido.nome}`} foraDoEsperado={modal.pedido.foraDoEsperado}
           avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} onFechar={() => setModal(null)}
-          onConfirmar={({ justificativa, avisar }) => executar(() => aprovarInscricao(modal.pedido.id, justificativa, avisar), 'Inscrição aprovada.')} />
+          onConfirmar={({ justificativa, avisar }) => executar(() => aprovarInscricao(modal.pedido.id, justificativa, avisar),
+            celular ? `${modal.ficha.pessoa.nome} aprovado(a) em ${modal.pedido.nome}.` : 'Inscrição aprovada.')} />
       )}
       {modal?.tipo === 'recusar' && (
         <ModalRecusar nome={`${modal.ficha.pessoa.nome} — ${modal.pedido.nome}`} avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} onFechar={() => setModal(null)}
-          onConfirmar={({ motivo, avisar }) => executar(() => recusarInscricao(modal.pedido.id, motivo, avisar), 'Categoria recusada e mantida no histórico.')} />
+          onConfirmar={({ motivo, avisar }) => executar(() => recusarInscricao(modal.pedido.id, motivo, avisar),
+            celular ? `${modal.ficha.pessoa.nome}: ${modal.pedido.nome} recusada e mantida no histórico.` : 'Categoria recusada e mantida no histórico.')} />
       )}
       {modal?.tipo === 'taxa' && (
         <ModalPagamento tipo="taxa" nome={modal.ficha.pessoa.nome} taxa={taxa} avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} onFechar={() => setModal(null)}
@@ -585,6 +838,10 @@ export default function InscricoesTemporada() {
           onSalvarDesconto={async d => { await definirDesconto(temporada.id, d); setAviso({ texto: 'Desconto salvo.', erro: false }); await carregar(); }}
           onRemoverDesconto={async d => { await removerDesconto(temporada.id, d.id); setAviso({ texto: 'Desconto removido.', erro: false }); await carregar(); }}
         />
+      )}
+
+      {celular && mostrarTopo && (
+        <button className={styles.btnTopo} aria-label="Voltar ao topo" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>↑</button>
       )}
 
       {aviso && <div className={`${styles.toast} ${aviso.erro ? styles.toastErro : ''}`} role="status">{aviso.texto}</div>}

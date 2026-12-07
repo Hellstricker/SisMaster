@@ -10,6 +10,7 @@ import {
   obterJogosDaTemporada,
 } from '../../api/jogos';
 import DataInput, { dataValida, ddmmParaIso } from '../../components/DataInput/DataInput';
+import { useCelular } from '../../hooks/useCelular';
 import { ModalAgendar } from '../Fases/DetalheFase';
 import base from '../Fases/Fases.module.css';
 import { AvisosDeAgenda } from './ConflitosDeAgenda';
@@ -43,6 +44,9 @@ export default function JogosTemporada() {
   const [lote, setLote] = useState(false);
   const [imprimindo, setImprimindo] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; erro: boolean } | null>(null);
+  // Celular: os filtros ficam recolhidos atrás de um botão (a busca por equipe continua à vista).
+  const celular = useCelular();
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
 
   const carregar = useCallback(async () => {
     if (!id) return;
@@ -104,6 +108,8 @@ export default function JogosTemporada() {
   if (loading) return <div className={base.page}><p className={base.info}>Carregando...</p></div>;
   if (erro || !dados || !id) return <div className={base.page}><p className={base.erroGlobal}>{erro || 'Temporada não encontrada.'}</p></div>;
 
+  const filtrosAtivos = [filtro.categoria, filtro.fase, filtro.status, filtro.local].filter(Boolean).length + (filtro.semData ? 1 : 0);
+  const recolhido = celular && !filtrosAbertos ? styles.oculto : '';
   const comData = jogos.filter(j => j.data).length;
   const encerrados = jogos.filter(j => j.status === 'Encerrado').length;
   const alternar = (jogoId: string, marcado: boolean) =>
@@ -136,34 +142,39 @@ export default function JogosTemporada() {
           </div>
 
           <div className={styles.filtros}>
-            <label className={styles.f}>Categoria
+            <label className={`${styles.f} ${recolhido}`}>Categoria
               <select className={base.select} value={filtro.categoria} onChange={e => setFiltro({ ...filtro, categoria: e.target.value, fase: '' })}>
                 <option value="">Todas</option>
                 {dados.categorias.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
               </select>
             </label>
-            <label className={styles.f}>Fase
+            <label className={`${styles.f} ${recolhido}`}>Fase
               <select className={base.select} value={filtro.fase} onChange={e => setFiltro({ ...filtro, fase: e.target.value })}>
                 <option value="">Todas</option>
                 {fasesDoFiltro.map(([fid, nome]) => <option key={fid} value={fid}>{nome}</option>)}
               </select>
             </label>
-            <label className={styles.f}>Status
+            <label className={`${styles.f} ${recolhido}`}>Status
               <select className={base.select} value={filtro.status} onChange={e => setFiltro({ ...filtro, status: e.target.value })}>
                 <option value="">Todos</option>
                 {(Object.keys(STATUS_ROTULO) as StatusJogo[]).map(s => <option key={s} value={s}>{STATUS_ROTULO[s]}</option>)}
               </select>
             </label>
-            <label className={styles.f}>Local
+            <label className={`${styles.f} ${recolhido}`}>Local
               <select className={base.select} value={filtro.local} onChange={e => setFiltro({ ...filtro, local: e.target.value })}>
                 <option value="">Todos</option>
                 {locaisDosJogos.map(([lid, nome]) => <option key={lid} value={lid}>{nome}</option>)}
               </select>
             </label>
-            <label className={`${styles.f} ${styles.cresce}`}>Equipe
+            <label className={`${styles.f} ${styles.cresce} ${styles.buscaEquipe}`}>Equipe
               <input className={base.input} placeholder="Buscar equipe…" value={filtro.busca} onChange={e => setFiltro({ ...filtro, busca: e.target.value })} />
             </label>
-            <label className={styles.check}><input type="checkbox" checked={filtro.semData} onChange={e => setFiltro({ ...filtro, semData: e.target.checked })} /> Só sem data</label>
+            {celular && (
+              <button type="button" className={`${base.btnSecondary} ${styles.btnFiltros}`} aria-expanded={filtrosAbertos} onClick={() => setFiltrosAbertos(v => !v)}>
+                Filtros{filtrosAtivos > 0 ? ` (${filtrosAtivos})` : ''} {filtrosAbertos ? '▴' : '▾'}
+              </button>
+            )}
+            <label className={`${styles.check} ${recolhido}`}><input type="checkbox" checked={filtro.semData} onChange={e => setFiltro({ ...filtro, semData: e.target.checked })} /> Só sem data</label>
             <button className={base.btnPrimary} onClick={() => setImprimindo(true)}>Imprimir / exportar…</button>
             <span className={styles.seg}>
               <button className={vista === 'data' ? styles.segOn : ''} onClick={() => setVista('data')}>Por data</button>
@@ -246,11 +257,11 @@ function Linha({ j, marcado, onMarcar, onAgendar }: { j: JogoLista; marcado: boo
   const vencB = enc && (j.placarVisitante ?? 0) > (j.placarCasa ?? 0);
   const pode = j.status === 'Agendado';
   return (
-    <tr>
+    <tr className={styles.jogoLinha}>
       <td className={styles.sel}><input type="checkbox" disabled={!pode} checked={marcado} aria-label={`Selecionar jogo ${j.numero}`} onChange={e => onMarcar(e.target.checked)} /></td>
       <td className={styles.hora}>{horaCurta(j.hora) || '—'}</td>
       <td className={styles.num}><Link to={`/jogos/${j.id}`} title="Abrir o jogo">#{j.numero}</Link></td>
-      <td>
+      <td className={styles.celPar}>
         <div className={styles.par}>
           <span className={`${styles.a} ${j.casa.definida ? '' : styles.ref} ${vencA ? styles.venc : ''}`}>{j.casa.texto}</span>
           <span className={styles.placar}>{enc ? j.placarCasa : ''}</span>
@@ -259,13 +270,13 @@ function Linha({ j, marcado, onMarcar, onAgendar }: { j: JogoLista; marcado: boo
           <span className={`${styles.b} ${j.visitante.definida ? '' : styles.ref} ${vencB ? styles.venc : ''}`}>{j.visitante.texto}</span>
         </div>
       </td>
-      <td>
+      <td className={styles.celTags}>
         <span className={styles.tagCat}>{j.categoria.nome}</span>{' '}
         <span className={styles.tag}>{j.fase.nome} · {j.etiqueta}</span>
         {j.opcional && <span className={styles.opcional}> se necessário</span>}
         {j.avisoAtleta && <span className={styles.alertaAtleta} title={j.avisoAtleta}>⚠ atleta em 2 jogos</span>}
       </td>
-      <td><span className={`${base.status} ${STATUS_ESTILO[j.status]}`}>{STATUS_ROTULO[j.status]}</span></td>
+      <td className={styles.celStatus}><span className={`${base.status} ${STATUS_ESTILO[j.status]}`}>{STATUS_ROTULO[j.status]}</span></td>
       <td className={styles.acoes}><button className={`${base.btnSecondary} ${base.btnSm}`} disabled={!pode} onClick={onAgendar}>Agendar</button></td>
     </tr>
   );
@@ -275,7 +286,7 @@ function Linha({ j, marcado, onMarcar, onAgendar }: { j: JogoLista; marcado: boo
 function FragmentoLocal({ mostrar, local, children }: { mostrar: boolean; local: JogoLista['local']; children: React.ReactNode }) {
   return (
     <>
-      {mostrar && <tr><td colSpan={7} className={styles.local}>{local ? rotuloLocal(local) : 'Local a definir'}</td></tr>}
+      {mostrar && <tr className={styles.linhaLocal}><td colSpan={7} className={styles.local}>{local ? rotuloLocal(local) : 'Local a definir'}</td></tr>}
       {children}
     </>
   );

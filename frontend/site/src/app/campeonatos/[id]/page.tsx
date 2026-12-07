@@ -93,16 +93,16 @@ export default async function Temporada({ params, searchParams }: { params: Prom
           </nav>
           {jogos.length === 0 ? <p className="muted">Nenhum jogo nesta seleção.</p> : (
             <div className="card rolagem">
-              <table>
+              <table className="jogos-lista">
                 <thead><tr><th className="l">Data</th><th className="l">Rodada</th><th className="l">Jogo</th><th>Placar</th><th className="l">Local</th></tr></thead>
                 <tbody>
                   {jogos.map(j => (
                     <tr key={j.id}>
-                      <td className="l">{j.data ? `${diaDaSemana(j.data)} ${diaMes(j.data)}${j.hora ? ` · ${j.hora}` : ''}` : <span className="muted">a definir</span>}</td>
-                      <td className="l">{j.etiqueta}</td>
-                      <td className="l"><Link href={`/jogos/${j.id}`}>{j.casa.texto} × {j.visitante.texto}</Link></td>
-                      <td><Placar j={j} /></td>
-                      <td className="l muted">{j.local?.nome ?? ''}</td>
+                      <td className="l j-quando">{j.data ? `${diaDaSemana(j.data)} ${diaMes(j.data)}${j.hora ? ` · ${j.hora}` : ''}` : <span className="muted">a definir</span>}</td>
+                      <td className="l j-rodada">{j.etiqueta}</td>
+                      <td className="l j-jogo"><Link href={`/jogos/${j.id}`}>{j.casa.texto} × {j.visitante.texto}</Link></td>
+                      <td className="j-placar"><Placar j={j} /></td>
+                      <td className="l muted j-local">{j.local?.nome ?? ''}</td>
                     </tr>
                   ))}
                 </tbody>

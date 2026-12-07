@@ -1,0 +1,22 @@
+/*
+ * "Tabela que vira cartões" no celular (abaixo de 700px, o mesmo limite de hooks/useCelular.ts).
+ * No computador nada muda. Uso: <table className={`${styles.tabela} ${cartoes.cartoes}`}> e, nas células:
+ *   data-label="Rótulo"  mostra o rótulo à esquerda e o valor à direita
+ *   data-titulo          célula de título do cartão (sem rótulo, em destaque)
+ *   data-acoes           célula de botões (alinhada à direita, quebrando linha)
+ */
+@media (max-width: 700px) {
+  .cartoes thead { display: none; }
+  .cartoes, .cartoes tbody { display: block; width: 100%; }
+  .cartoes tr { display: block; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  .cartoes tr:last-child { border-bottom: 0; }
+  .cartoes td {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: right;
+    padding: 5px 0 !important; border: 0 !important;
+  }
+  .cartoes td[colspan] { display: block; text-align: center; }
+  .cartoes td[data-label]::before { content: attr(data-label); flex: 0 0 auto; color: var(--text-secondary); font-size: 12px; text-align: left; }
+  .cartoes td[data-titulo] { justify-content: flex-start; text-align: left; font-size: 15px; padding-bottom: 8px !important; }
+  .cartoes td[data-acoes] { justify-content: flex-end; flex-wrap: wrap; padding-top: 10px !important; }
+  .cartoes td input:not([type="checkbox"]), .cartoes td select { min-width: 0; }
+}

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { obterAssociacao } from '../../api/associacoes';
 import { type LocalItem, criarLocal, editarLocal, excluirLocal, listarLocais } from '../../api/jogos';
 import styles from '../Categorias/Categorias.module.css';
+import cartoes from '../../components/TabelaCartoes.module.css';
 
 type Modal = { tipo: 'form'; local: LocalItem | null } | { tipo: 'excluir'; local: LocalItem };
 
@@ -60,7 +61,7 @@ export default function LocaisAssociacao() {
       </div>
 
       <div className={styles.tabelaWrap}>
-        <table className={styles.tabela}>
+        <table className={`${styles.tabela} ${cartoes.cartoes}`}>
           <thead>
             <tr><th>Nome</th><th>Cidade</th><th>UF</th><th>Uso</th><th className={styles.direita}>Ações</th></tr>
           </thead>
@@ -68,11 +69,11 @@ export default function LocaisAssociacao() {
             {locais.length === 0 && <tr><td colSpan={5} className={styles.vazio}>Nenhum local cadastrado.</td></tr>}
             {locais.map(l => (
               <tr key={l.id}>
-                <td className={styles.nome}>{l.nome}</td>
-                <td>{l.cidade}</td>
-                <td>{l.estado ?? <span className={styles.mutado}>—</span>}</td>
-                <td className={styles.mutado}>{l.jogos ? `Em ${l.jogos} jogo${l.jogos > 1 ? 's' : ''}` : 'Sem uso'}</td>
-                <td>
+                <td className={styles.nome} data-titulo>{l.nome}</td>
+                <td data-label="Cidade">{l.cidade}</td>
+                <td data-label="UF">{l.estado ?? <span className={styles.mutado}>—</span>}</td>
+                <td className={styles.mutado} data-label="Uso">{l.jogos ? `Em ${l.jogos} jogo${l.jogos > 1 ? 's' : ''}` : 'Sem uso'}</td>
+                <td data-acoes>
                   <div className={styles.acoes}>
                     <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'form', local: l })}>Editar</button>
                     <button

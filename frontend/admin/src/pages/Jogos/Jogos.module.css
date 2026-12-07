@@ -85,3 +85,26 @@
 .historicoJogo li { padding: 6px 0; border-bottom: 1px dashed var(--border); }
 .historicoJogo li:last-child { border-bottom: 0; }
 .quando { color: var(--text-secondary); font-size: 12px; margin-right: 8px; }
+
+/* Celular: filtros recolhidos atrás de um botão; jogos viram cartões */
+.oculto { display: none !important; }
+@media (max-width: 700px) {
+  .buscaEquipe { order: -2; flex: 1 1 100%; }
+  .btnFiltros { order: -1; min-height: 40px; }
+  .f { flex: 1 1 calc(50% - 8px); min-width: 0; }
+  .f select, .f input { height: 40px; font-size: 14px; }
+  .check { height: 40px; }
+  .check input { width: 20px; height: 20px; }
+  .tabela, .tabela tbody { display: block; width: 100%; }
+  .tabela tr.jogoLinha {
+    display: grid; grid-template-columns: auto auto 1fr auto;
+    grid-template-areas: "sel hora num acoes" "par par par par" "tags tags tags status";
+    gap: 6px 10px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--border);
+  }
+  .tabela td { display: block; border: 0 !important; padding: 0 !important; width: auto; }
+  .sel { grid-area: sel; } .hora { grid-area: hora; } .num { grid-area: num; } .acoes { grid-area: acoes; }
+  .celPar { grid-area: par; } .celTags { grid-area: tags; } .celStatus { grid-area: status; text-align: right; }
+  .tabela tr.linhaLocal { display: block; padding: 0; }
+  .tabela td.local { padding: 5px 12px !important; }
+  .sel input { width: 20px; height: 20px; }
+}

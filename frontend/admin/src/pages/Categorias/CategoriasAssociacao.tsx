@@ -11,6 +11,7 @@ import {
   obterCategoriasDaAssociacao,
 } from '../../api/categorias';
 import styles from './Categorias.module.css';
+import cartoes from '../../components/TabelaCartoes.module.css';
 
 const VAZIA: DadosCategoria = {
   nome: '',
@@ -83,7 +84,7 @@ export default function CategoriasAssociacao() {
       </div>
 
       <div className={styles.tabelaWrap}>
-        <table className={styles.tabela}>
+        <table className={`${styles.tabela} ${cartoes.cartoes}`}>
           <thead>
             <tr>
               <th>Nome</th><th>Idade mínima</th><th>Sexo</th><th>Abaixo da idade mínima</th>
@@ -94,13 +95,13 @@ export default function CategoriasAssociacao() {
             {categorias.length === 0 && <tr><td colSpan={7} className={styles.vazio}>Nenhuma categoria cadastrada.</td></tr>}
             {categorias.map(c => (
               <tr key={c.id}>
-                <td className={styles.nome}>{c.nome}</td>
-                <td>{c.idadeMinima > 0 ? `${c.idadeMinima} anos` : 'sem mínimo'}</td>
-                <td><span className={`${styles.chipSexo} ${c.sexo ? styles.chipSexoDef : ''}`}>{c.sexo ?? 'Mista'}</span></td>
-                <td>{c.aceitaAbaixoIdadeMinima ? 'Aceita' : <span className={styles.mutado}>Não</span>}</td>
-                <td>{c.minimoPeriodosEmQuadra} / {c.minimoPeriodosForaQuadra}</td>
-                <td className={styles.mutado}>{c.uso > 0 ? `Em ${c.uso} temporada${c.uso > 1 ? 's' : ''}` : 'Sem uso'}</td>
-                <td>
+                <td className={styles.nome} data-titulo>{c.nome}</td>
+                <td data-label="Idade mínima">{c.idadeMinima > 0 ? `${c.idadeMinima} anos` : 'sem mínimo'}</td>
+                <td data-label="Sexo"><span className={`${styles.chipSexo} ${c.sexo ? styles.chipSexoDef : ''}`}>{c.sexo ?? 'Mista'}</span></td>
+                <td data-label="Abaixo da idade mínima">{c.aceitaAbaixoIdadeMinima ? 'Aceita' : <span className={styles.mutado}>Não</span>}</td>
+                <td data-label="Rodízio (em quadra / fora)">{c.minimoPeriodosEmQuadra} / {c.minimoPeriodosForaQuadra}</td>
+                <td className={styles.mutado} data-label="Uso">{c.uso > 0 ? `Em ${c.uso} temporada${c.uso > 1 ? 's' : ''}` : 'Sem uso'}</td>
+                <td data-acoes>
                   <div className={styles.acoes}>
                     <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'form', categoria: c })}>Editar</button>
                     <button

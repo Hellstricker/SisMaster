@@ -260,13 +260,13 @@ export default function DetalheFase() {
                     {jogos.map(j => (
                       <tr key={`${j.grupo}-${j.casa.posicao}-${j.visitante.posicao}`}>
                         <td className={styles.num}>{j.numero != null ? `#${j.numero}` : '—'}</td>
-                        <td>{j.grupo && <span className={styles.tagGrupo}>Grupo {j.grupo}</span>}</td>
+                        <td className={styles.celGrupo}>{j.grupo && <span className={styles.tagGrupo}>Grupo {j.grupo}</span>}</td>
                         <td className={styles.confrontoCel}>
                           <span className={styles.casa}>{j.casa.texto}</span><span className={styles.x}>×</span><span>{j.visitante.texto}</span>
                         </td>
                         <td className={styles.quando}>{gerada ? quando(j) : ''}</td>
-                        <td>{gerada && <span className={`${base.status} ${STATUS_JOGO_ESTILO[j.status]}`}>{STATUS_JOGO_ROTULO[j.status]}</span>}</td>
-                        <td>{gerada && j.id && <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => abrirAgendar(j, `${j.casa.texto} × ${j.visitante.texto}`)}>Agendar</button>}</td>
+                        <td className={styles.celStatus}>{gerada && <span className={`${base.status} ${STATUS_JOGO_ESTILO[j.status]}`}>{STATUS_JOGO_ROTULO[j.status]}</span>}</td>
+                        <td className={styles.celAcao}>{gerada && j.id && <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => abrirAgendar(j, `${j.casa.texto} × ${j.visitante.texto}`)}>Agendar</button>}</td>
                       </tr>
                     ))}
                   </tbody>

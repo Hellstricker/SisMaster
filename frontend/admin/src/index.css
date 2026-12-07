@@ -118,3 +118,8 @@ h1, h2, h3 { margin: 0; font-weight: 500; color: var(--text-primary); }
 p { margin: 0; }
 button { font-family: inherit; font-size: 14px; cursor: pointer; }
 input, select { font-family: inherit; }
+
+/* Celular: botões pequenos (btnSm, 28px) ganham altura de toque de 40px. */
+@media (max-width: 700px) {
+  button[class*="btnSm"] { min-height: 40px; }
+}

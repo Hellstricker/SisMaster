@@ -16,6 +16,7 @@ import DataInput, { dataValida, ddmmParaIso, hojeDdmm } from '../../components/D
 import { formatarData, formatarMoeda } from '../../utils/formatacao';
 import Modal from './Modal';
 import styles from './Inscricoes.module.css';
+import cartoes from '../../components/TabelaCartoes.module.css';
 
 const SITUACOES: SituacaoEquipeInscrita[] = ['AguardandoConfirmacoes', 'EmAnalise', 'Aprovada', 'Recusada'];
 const ROTULO: Record<SituacaoEquipeInscrita, string> = {
@@ -109,7 +110,7 @@ export default function EquipesInscritas() {
         <div className={styles.vazio}>Nenhuma equipe inscrita ainda. As equipes aparecem aqui quando um responsável as inscreve pelo site.</div>
       ) : (
         <div className={styles.tabelaWrap}>
-          <table className={styles.tabela}>
+          <table className={`${styles.tabela} ${cartoes.cartoes}`}>
             <thead><tr><th>Equipe</th><th>Categoria</th><th>Responsável</th><th>Elenco</th><th>Situação</th><th /></tr></thead>
             <tbody>
               {lista.map(e => {
@@ -117,12 +118,12 @@ export default function EquipesInscritas() {
                 const aprovavel = pendente && e.confirmados >= e.minimo;
                 return (
                   <tr key={e.id} data-equipe={e.nome}>
-                    <td><b>{e.nome}</b><div className={styles.mutado}>#{e.protocolo} · enviada em {formatarData(e.enviadaEm)}</div></td>
-                    <td>{e.categoria}</td>
-                    <td>{e.responsavel}<div className={styles.mutado}>{e.responsavelEmail}{e.responsavelTelefone ? ` · ${e.responsavelTelefone}` : ''}</div></td>
-                    <td>{e.confirmados} confirmados{e.emAberto > 0 ? `, ${e.emAberto} sem resposta` : ''}</td>
-                    <td><span className={`${styles.selo} ${ESTILO[e.situacao]}`}>{ROTULO[e.situacao]}</span></td>
-                    <td className={styles.direita}>
+                    <td data-titulo><span><b>{e.nome}</b><div className={styles.mutado}>#{e.protocolo} · enviada em {formatarData(e.enviadaEm)}</div></span></td>
+                    <td data-label="Categoria">{e.categoria}</td>
+                    <td data-label="Responsável"><span>{e.responsavel}<div className={styles.mutado}>{e.responsavelEmail}{e.responsavelTelefone ? ` · ${e.responsavelTelefone}` : ''}</div></span></td>
+                    <td data-label="Elenco">{e.confirmados} confirmados{e.emAberto > 0 ? `, ${e.emAberto} sem resposta` : ''}</td>
+                    <td data-label="Situação"><span className={`${styles.selo} ${ESTILO[e.situacao]}`}>{ROTULO[e.situacao]}</span></td>
+                    <td className={styles.direita} data-acoes>
                       <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'atletas', equipe: e })}>Ver atletas e taxas</button>{' '}
                       {pendente && (
                         <>

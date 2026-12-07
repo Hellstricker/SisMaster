@@ -264,3 +264,22 @@ a.card.ficha:hover { border-color: var(--brand); }
 .card.conta .novo-atleta .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 520px) { .card.conta .novo-atleta .g2 { grid-template-columns: 1fr; } }
 .acoes-linha { white-space: nowrap; text-align: right; }
+
+/* ---------- celular ---------- */
+/* Lista de jogos do campeonato: a tabela de 5 colunas vira um cartão por jogo. */
+@media (max-width: 640px) {
+  .jogos-lista, .jogos-lista tbody { display: block; }
+  .jogos-lista thead { display: none; }
+  .jogos-lista tr { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "quando placar" "jogo placar" "rodada placar" "local local"; gap: 2px 12px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--border); }
+  .jogos-lista tr:last-child { border-bottom: 0; }
+  .jogos-lista td { display: block; border: 0; padding: 0; text-align: left; }
+  .jogos-lista .j-quando { grid-area: quando; font-size: .85rem; color: var(--text-2); }
+  .jogos-lista .j-rodada { grid-area: rodada; font-size: .82rem; color: var(--text-2); }
+  .jogos-lista .j-jogo { grid-area: jogo; font-weight: 700; }
+  .jogos-lista .j-placar { grid-area: placar; text-align: right; }
+  .jogos-lista .j-local { grid-area: local; font-size: .82rem; }
+  .jogos-lista .j-local:empty { display: none; }
+  /* alvos de toque do rodapé e menu */
+  footer.rodape .wrap a { display: inline-block; padding: 8px 4px; }
+  .top nav { padding-right: 24px; }
+}

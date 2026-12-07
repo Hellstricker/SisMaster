@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.0.3 — telas no celular (continuação)
+
+Migration: não.
+
+- **Gestão**: inscrições para aprovação redesenhadas para o celular (cartões, busca e abas fixas, menu de ações, paginação,
+  botão de voltar ao topo). Categorias, locais, equipes inscritas, temporada, fase e jogos da temporada passam a mostrar
+  cartões e filtros recolhidos no celular. O desktop não muda.
+- **Site público**: lista de jogos do campeonato em cartões no celular, links do rodapé mais fáceis de tocar.
+
 ## 1.0.2 — telas no celular
 
 Migration: não.

@@ -300,3 +300,93 @@
 .menuWrap > button { white-space: nowrap; }
 
 .origem { display: block; color: var(--text-secondary); font-size: 12px; }
+
+/* =====================================================================================================
+   Celular (abaixo de 700px; o mesmo limite de hooks/useCelular.ts): topo compacto e fichas em cartões.
+   No computador nada disto vale.
+   ===================================================================================================== */
+.pageCelular { padding: 1rem 0.75rem 5rem; }
+.recolhe { background: none; border: 0; color: var(--accent); font: inherit; font-size: 13px; padding: 0; min-height: 32px; cursor: pointer; }
+.linhaTaxa { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; color: var(--text-secondary); }
+.linhaTaxa b { color: var(--text-primary); }
+.btnGrande { height: 44px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
+.btnNovaCel { width: 100%; margin-bottom: 8px; }
+.dupla { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.dupla .select { height: 44px; max-width: none; border-radius: 10px; }
+.ferramentas { position: relative; display: block; }
+.ferramentas > button { width: 100%; }
+.menuFerramentas {
+  position: absolute; right: 0; top: 48px; z-index: 35; min-width: 220px;
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25); overflow: hidden;
+}
+.menuItemGrande {
+  display: block; width: 100%; text-align: left; height: 46px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--border);
+  background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; cursor: pointer;
+}
+.menuItemGrande:last-child { border-bottom: 0; }
+.menuItemGrande:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* busca e abas ficam fixas logo abaixo do cabeçalho do sistema (52px) enquanto a lista rola */
+.fixa { position: sticky; top: 52px; z-index: 30; background: var(--bg-page); margin: 0 -0.75rem; padding: 6px 0.75rem 4px; }
+.fixa .busca { max-width: none; width: 100%; height: 44px; border-radius: 10px; font-size: 16px; margin-bottom: 6px; }
+.abasCel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 2px 0 6px; }
+.abasCel .tab { border-radius: 10px; padding: 8px 6px; min-height: 40px; min-width: 0; text-align: center; }
+
+.resumoCel { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 8px 0 10px; font-size: 13px; }
+.resumoCel .select { width: auto; height: 36px; margin-left: 4px; }
+.ordenarCel { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; color: var(--text-secondary); }
+.ordenarCel .select { flex: 1; height: 44px; border-radius: 8px; }
+.vazioCel { text-align: center; color: var(--text-secondary); padding: 28px 8px; font-size: 14px; }
+.pagerCel { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; margin-top: 4px; font-size: 13px; color: var(--text-secondary); }
+.pagerCel b { color: var(--text-primary); }
+
+/* cartão da ficha */
+.ficha { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.fichaPendente { border-color: #b45309; box-shadow: 0 0 0 1px #b45309 inset; }
+[data-theme="dark"] .fichaPendente { border-color: #fcd34d; box-shadow: 0 0 0 1px #fcd34d inset; }
+.fichaTopo { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.fichaQuem { min-width: 0; }
+.fichaQuem b { display: block; font-size: 16px; line-height: 1.25; color: var(--text-primary); overflow-wrap: anywhere; }
+.fichaQuem span { display: block; font-size: 13px; color: var(--text-secondary); margin-top: 2px; }
+.fichaTopo .selo { flex: 0 0 auto; }
+.fichaCat { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
+.fichaCatLinha { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fichaCatSelos { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fichaCat .catNome { min-width: 0; }
+.fichaCat .tagExc { margin-left: 0; font-size: 12px; padding: 2px 8px; border-radius: 999px; }
+.fichaCat .aviso { margin: 8px 0 0; }
+.fichaCat .catInfo { margin-top: 6px; }
+.decisao { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.btnPerigoBorda { border-color: var(--pill-inactive-text); }
+.fichaRodape { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); font-size: 13px; }
+.fichaRodape .mutado { font-size: 13px; }
+.fichaRodape b { color: var(--text-primary); }
+.fichaRodapeMenu { display: flex; justify-content: flex-end; margin-top: 8px; }
+.btnAcoes { }
+.btnDetalhes { display: block; margin-top: 4px; background: none; border: 0; color: var(--accent); font: inherit; font-size: 14px; min-height: 44px; padding: 0; cursor: pointer; }
+.detalhes { display: grid; grid-template-columns: 96px 1fr; gap: 4px 8px; margin: 0; font-size: 13px; }
+.detalhes dt { color: var(--text-muted); }
+.detalhes dd { margin: 0; color: var(--text-primary); overflow-wrap: anywhere; }
+.btnTopo {
+  position: fixed; right: 14px; bottom: 80px; z-index: 45; width: 44px; height: 44px; border-radius: 50%;
+  border: 1px solid var(--border-input); background: var(--bg-card); color: var(--text-primary); font-size: 18px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); cursor: pointer;
+}
+
+@media (max-width: 700px) {
+  /* aviso das inscrições: botões em grade, o último (habilitar/desabilitar) em destaque */
+  .bannerAcoes { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .bannerAcoes button { height: 44px; font-size: 13px; border-radius: 9px; }
+  .bannerAcoes button:last-child:not(:disabled) { font-weight: 600; }
+  /* contadores em 2 colunas; "A receber" na largura toda; pendentes em alerta quando há pendência */
+  .tiles { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .tileFixo { grid-column: 1 / -1; }
+  .tileAlerta { border-color: #b45309; }
+  .tileAlerta .tileN { color: #b45309; }
+  [data-theme="dark"] .tileAlerta { border-color: #fcd34d; }
+  [data-theme="dark"] .tileAlerta .tileN { color: #fcd34d; }
+  .tileOn { box-shadow: 0 0 0 2px var(--border-focus) inset; }
+}
+
+/* Celular: itens do menu "Ações" com altura de toque confortável. */
+.pageCelular .menuItem { padding: 12px 14px; }

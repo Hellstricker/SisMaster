@@ -12,6 +12,7 @@ import DataInput, { dataValida, ddmmParaIso } from '../../components/DataInput/D
 import { listarEquipesInscritas } from '../../api/equipesInscritas';
 import { formatarData, formatarMoeda, paraNumero } from '../../utils/formatacao';
 import styles from './DetalheTemporada.module.css';
+import cartoes from '../../components/TabelaCartoes.module.css';
 
 type Status = 'InscricoesAbertas' | 'InscricoesEncerradas' | 'EmAndamento' | 'Encerrada';
 const ORDEM: Status[] = ['InscricoesAbertas', 'InscricoesEncerradas', 'EmAndamento', 'Encerrada'];
@@ -509,7 +510,7 @@ export default function DetalheTemporada() {
             + Adicionar categoria
           </button>
         </div>
-        <table className={styles.tabela}>
+        <table className={`${styles.tabela} ${cartoes.cartoes}`}>
           <thead>
             <tr><th>Categoria</th><th>Regra</th><th className={styles.num}>Fichas</th><th className={styles.num}>Equipes</th><th className={styles.num}>Fases</th><th className={styles.num}>Valor (R$)</th><th /></tr>
           </thead>
@@ -524,8 +525,8 @@ export default function DetalheTemporada() {
               const regra = `${c.idadeMinima > 0 ? `${c.idadeMinima}+ anos` : 'qualquer idade'} · ${c.sexo ?? 'mista'}${c.aceitaAbaixoIdadeMinima ? ' · aceita mais novos' : ''}`;
               return (
                 <tr key={c.id}>
-                  <td><b>{c.nome}</b></td>
-                  <td className={styles.mudo}>{regra}
+                  <td data-titulo><b>{c.nome}</b></td>
+                  <td className={styles.mudo} data-label="Regra">{regra}
                     <input className={styles.input} placeholder="Composição por equipe: ex. 2x50, 1x60" disabled={encerrada}
                       value={composicoes[c.categoriaId] ?? ''} aria-label={`Composição de idade de ${c.nome}`}
                       title="Opcional: N atletas com idade a partir de X (quantidade x idade). Cada atleta conta para uma exigência só."
@@ -533,17 +534,17 @@ export default function DetalheTemporada() {
                       onBlur={() => salvarComposicao(c.categoriaId, c.nome, textoDeComposicao(c.exigenciasDeIdade))}
                       onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
                   </td>
-                  <td className={styles.num}>{pedidos}</td>
-                  <td className={styles.num}>{eq}</td>
-                  <td className={styles.num}>{fs}</td>
-                  <td className={styles.num}>
+                  <td className={styles.num} data-label="Fichas">{pedidos}</td>
+                  <td className={styles.num} data-label="Equipes">{eq}</td>
+                  <td className={styles.num} data-label="Fases">{fs}</td>
+                  <td className={styles.num} data-label="Valor (R$)">
                     <input className={`${styles.input} ${styles.dinheiro}`} inputMode="decimal" placeholder="a definir" disabled={encerrada}
                       value={valores[c.categoriaId] ?? ''} aria-label={`Valor de ${c.nome}`}
                       onChange={e => setValores(v => ({ ...v, [c.categoriaId]: e.target.value }))}
                       onBlur={() => salvarValor(c.categoriaId, c.nome, c.valor)}
                       onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
                   </td>
-                  <td className={styles.num}>
+                  <td className={styles.num} data-acoes>
                     <button className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} disabled={travada || salvando}
                       title={encerrada ? 'Temporada encerrada' : motivos ? `Não dá para remover: há ${motivos}` : 'Remover a categoria da temporada'}
                       onClick={() => setARemover({ categoriaId: c.categoriaId, nome: c.nome })}>Remover</button>
@@ -567,14 +568,14 @@ export default function DetalheTemporada() {
         {temporada.descontos.length === 0 ? (
           <p className={styles.mudo}>Sem descontos: cada ficha paga a soma dos valores das categorias.</p>
         ) : (
-          <table className={styles.tabela}>
+          <table className={`${styles.tabela} ${cartoes.cartoes}`}>
             <thead><tr><th>Combinação</th><th>Desconto</th><th /></tr></thead>
             <tbody>
               {temporada.descontos.map(d => (
                 <tr key={d.id}>
-                  <td><b>{d.categorias.join(' + ')}</b></td>
-                  <td>− {d.tipo === 'Percentual' ? `${d.valor}%` : formatarMoeda(d.valor)}</td>
-                  <td className={styles.num}>
+                  <td data-titulo><b>{d.categorias.join(' + ')}</b></td>
+                  <td data-label="Desconto">− {d.tipo === 'Percentual' ? `${d.valor}%` : formatarMoeda(d.valor)}</td>
+                  <td className={styles.num} data-acoes>
                     <button className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} disabled={encerrada || salvando}
                       onClick={() => void executar(() => removerDesconto(temporada.id, d.id), 'Desconto removido.')}>Remover</button>
                   </td>
