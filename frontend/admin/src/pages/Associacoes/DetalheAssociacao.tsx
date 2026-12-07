@@ -184,10 +184,9 @@ export default function DetalheAssociacao() {
               <div className={styles.campNome}>{c.nome}</div>
               <button
                 className={styles.btnDetalhe}
-                aria-label="Ver detalhe do campeonato"
                 onClick={() => navigate(`/campeonatos/${c.id}`)}
               >
-                ›
+                Detalhes
               </button>
             </div>
           ))}

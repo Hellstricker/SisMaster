@@ -114,6 +114,14 @@
   box-shadow: var(--card-hover-shadow);
 }
 
+/* Celular: dados em cima; selo e botões numa linha embaixo, os botões dividindo o espaço. */
+@media (max-width: 700px) {
+  .tempCard { flex-direction: column; align-items: stretch; gap: 10px; padding: 0.9rem 1rem; }
+  .tempActions { flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 10px; }
+  .tempActions .btnAction,
+  .tempActions .btnDetalhe { flex: 1; min-height: 36px; text-align: center; }
+}
+
 .tempInfo {
   flex: 1;
   min-width: 0;
@@ -173,19 +181,22 @@
 }
 
 .btnDetalhe {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 10px;
+  min-height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--btn-toggle-border);
   background: transparent;
-  border: none;
+  color: var(--text-primary);
   cursor: pointer;
-  color: var(--text-muted);
-  font-size: 22px;
-  line-height: 1;
-  padding: 2px 4px;
+  white-space: nowrap;
   flex-shrink: 0;
-  transition: color 0.15s;
+  transition: background 0.15s;
 }
 
 .btnDetalhe:hover {
-  color: var(--text-primary);
+  background: var(--btn-toggle-hover);
 }
 
 .info {

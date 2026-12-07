@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.0.8 — cartões de listagem no celular
+
+Migration: não.
+
+- **Gestão**: nos cartões de associações, de campeonatos da associação e de temporadas do campeonato, o nome aparece inteiro e os botões ficam numa linha própria embaixo (até 700px de largura).
+- **Gestão**: a seta `›` que abria o detalhe nessas três listas virou o botão "Detalhes".
+- **Gestão**: corrigido o espaço em branco grande no cartão da associação no celular (defeito da 1.0.7).
+
 ## 1.0.7 — cartão da associação em telas médias
 
 Migration: não.

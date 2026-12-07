@@ -136,10 +136,9 @@ export default function ListaAssociacoes() {
               </button>
               <button
                 className={styles.btnDetalhe}
-                aria-label="Ver detalhe"
                 onClick={() => navigate(`/associacoes/${a.id}`)}
               >
-                ›
+                Detalhes
               </button>
             </div>
           </div>

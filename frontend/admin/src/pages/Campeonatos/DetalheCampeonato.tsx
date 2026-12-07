@@ -204,10 +204,9 @@ export default function DetalheCampeonato() {
                   )}
                   <button
                     className={styles.btnDetalhe}
-                    aria-label="Ver detalhe da temporada"
                     onClick={() => navigate(`/temporadas/${t.id}`)}
                   >
-                    ›
+                    Detalhes
                   </button>
                 </div>
               </div>
