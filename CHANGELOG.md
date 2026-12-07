@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.0.2 — telas no celular
+
+Migration: não.
+
+- **Site público**: cabeçalho no celular com logo e botão de conta na primeira linha e os links do menu numa linha própria
+  (antes quebravam em várias linhas).
+- **Gestão**: filtros de Usuários, botões do cartão da associação e tabelas de temporada e fase passam a caber na tela do
+  celular (quebram de linha ou rolam na horizontal dentro do cartão).
+
 ## 1.0.1 — endurecimento de segurança
 
 Migration: não.
