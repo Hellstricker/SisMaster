@@ -5,7 +5,7 @@ import { encerrarInscricoes, encerrarTemporada, iniciarTemporada, reabrirInscric
 import { type Categoria, obterCategoriasDaAssociacao } from '../../api/categorias';
 import {
   type ResumoTemporada, type TemporadaDetalhe, type TipoDesconto,
-  adicionarCategoria, alterarDatas, alterarInscricoesHabilitadas, configurarBonificacao, definirDesconto,
+  adicionarCategoria, alterarDatas, alterarInscricoesHabilitadas, configurarBonificacao, configurarIndicacao, definirDesconto,
   definirPublico,
   definirComposicaoPorIdade, definirRegrasDeJogo, definirTaxaInscricao, definirValorCategoria, gerarCobrancas, obterResumo, obterTemporada, removerCategoria, removerDesconto,
 } from '../../api/temporadas';
@@ -68,6 +68,9 @@ export default function DetalheTemporada() {
   const [erroDatas, setErroDatas] = useState('');
   const [taxa, setTaxa] = useState('');
   const [bonif, setBonif] = useState('');
+  const [indicLigada, setIndicLigada] = useState(false);
+  const [indicPct, setIndicPct] = useState('10');
+  const [indicTeto, setIndicTeto] = useState('30');
   const [quarto, setQuarto] = useState('10');
   const [prorrog, setProrrog] = useState('5');
   const [minAtl, setMinAtl] = useState('5');
@@ -93,6 +96,9 @@ export default function DetalheTemporada() {
       } else setEquipesInscritas(null);
       setDatas({ inscIni: isoParaDdmm(t.dataInicioInscricoes), inscFim: isoParaDdmm(t.dataFimInscricoes), compIni: isoParaDdmm(t.dataInicioCompeticao), compFim: isoParaDdmm(t.dataFimCompeticao) });
       setTaxa(dinheiro(t.taxaInscricao));
+      setIndicLigada((t.indicacaoPercentual ?? 0) > 0);
+      setIndicPct(String(t.indicacaoPercentual ?? 10).replace('.', ','));
+      setIndicTeto(String(t.indicacaoLimitePercentual ?? 30).replace('.', ','));
       setQuarto(String(t.duracaoDoQuartoMinutos ?? 10));
       setProrrog(String(t.duracaoDaProrrogacaoMinutos ?? 5));
       setMinAtl(String(t.minimoAtletasPorEquipe ?? 5));
@@ -195,6 +201,16 @@ export default function DetalheTemporada() {
     const n = taxa.trim() === '' ? null : paraNumero(taxa);
     if (n !== null && (Number.isNaN(n) || n < 0)) return setAviso({ tipo: 'erro', texto: 'Informe um valor válido para a taxa.' });
     void executar(() => definirTaxaInscricao(temporada.id, n), 'Taxa salva.');
+  }
+
+  function salvarIndicacao() {
+    if (!temporada) return;
+    if (!indicLigada) return void executar(() => configurarIndicacao(temporada.id, null, null), 'Desconto por indicação desligado.');
+    const pct = paraNumero(indicPct), teto = paraNumero(indicTeto);
+    if (Number.isNaN(pct) || pct <= 0 || pct > 100) return setAviso({ tipo: 'erro', texto: 'Informe o desconto por indicação (de 0,01 a 100%).' });
+    if (Number.isNaN(teto) || teto <= 0 || teto > 100 || teto < pct)
+      return setAviso({ tipo: 'erro', texto: 'Informe o desconto máximo (até 100%, não menor que o de uma indicação).' });
+    void executar(() => configurarIndicacao(temporada.id, pct, teto), 'Desconto por indicação salvo.');
   }
 
   function salvarRegrasDeJogo() {
@@ -479,6 +495,26 @@ export default function DetalheTemporada() {
             <button className={styles.btnSecondary} onClick={salvarBonificacao} disabled={encerrada || salvando}>Salvar</button>
           </div>
           <p className={styles.dica} style={{ marginTop: -6, marginBottom: 12 }}>0 desliga a bonificação.</p>
+
+          <h3 className={styles.h3}>Desconto por indicação</h3>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 10 }}>
+            <input type="checkbox" checked={indicLigada} onChange={e => setIndicLigada(e.target.checked)} disabled={encerrada} />
+            Ligar o desconto por indicação nesta temporada
+          </label>
+          {indicLigada && (
+            <div className={styles.linha}>
+              <div className={styles.field}><label htmlFor="indicPct">Desconto por indicação (%)</label>
+                <input id="indicPct" className={styles.input} inputMode="decimal" value={indicPct} onChange={e => setIndicPct(e.target.value)} disabled={encerrada} /></div>
+              <div className={styles.field}><label htmlFor="indicTeto">Desconto máximo (%)</label>
+                <input id="indicTeto" className={styles.input} inputMode="decimal" value={indicTeto} onChange={e => setIndicTeto(e.target.value)} disabled={encerrada} /></div>
+            </div>
+          )}
+          <p className={styles.dica} style={{ marginBottom: 12 }}>
+            {indicLigada
+              ? 'O formulário do site passa a perguntar "Quem indicou você?". O desconto só vale quando o indicado paga a taxa e é calculado sobre o total das categorias já descontada a combinação. Depois de mudar, gere as cobranças com "Todas as fichas" para recalcular.'
+              : 'Desligado: o formulário do site não pergunta quem indicou e nenhuma indicação entra no cálculo.'}
+          </p>
+          <button className={styles.btnSecondary} onClick={salvarIndicacao} disabled={encerrada || salvando} style={{ marginBottom: 16 }}>Salvar desconto por indicação</button>
 
           <h3 className={styles.h3}>Cobranças</h3>
           {cobrancaGerada ? (

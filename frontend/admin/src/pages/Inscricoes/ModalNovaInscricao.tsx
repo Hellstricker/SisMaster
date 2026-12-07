@@ -12,16 +12,18 @@ interface Props {
   anoTemporada: number;
   categorias: TemporadaCategoria[];
   categoriasIniciais: string[];
+  /** A temporada tem desconto por indicação: mostra o campo "Quem indicou". */
+  comIndicacao?: boolean;
   onFechar: () => void;
   onEnviado: () => void;
 }
 
 const POSICOES = ['Armador', 'Ala Armador', 'Ala', 'Ala Pivô', 'Pivô'];
 
-export default function ModalNovaInscricao({ temporadaId, anoTemporada, categorias, categoriasIniciais, onFechar, onEnviado }: Props) {
+export default function ModalNovaInscricao({ temporadaId, anoTemporada, categorias, categoriasIniciais, comIndicacao, onFechar, onEnviado }: Props) {
   const [form, setForm] = useState({
     nome: '', cpf: '', nascimento: '', sexo: 'Masculino' as Sexo, email: '', telefone: '',
-    alturaCm: '', pesoKg: '', posicao: '', possuiPlano: false, nomePlano: '', lgpd: false,
+    alturaCm: '', pesoKg: '', posicao: '', possuiPlano: false, nomePlano: '', lgpd: false, indicadoPor: '',
   });
   const [selecionadas, setSelecionadas] = useState<string[]>(categoriasIniciais);
   const [erro, setErro] = useState('');
@@ -79,6 +81,7 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
         nomePlanoSaude: form.possuiPlano ? form.nomePlano.trim() : undefined,
         consentimentoLgpd: form.lgpd,
         temporadaCategoriaIds: selecionadas,
+        indicadoPorTexto: comIndicacao && form.indicadoPor.trim() ? form.indicadoPor.trim() : undefined,
       });
       onEnviado();
     } catch (e) {
@@ -173,6 +176,14 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
           </div>
         )}
       </fieldset>
+
+      {comIndicacao && (
+        <div className={styles.field}>
+          <label htmlFor="n-indicou">Quem indicou <span className={styles.dica}>(opcional)</span></label>
+          <input id="n-indicou" className={styles.input} maxLength={150} value={form.indicadoPor} onChange={e => campo('indicadoPor', e.target.value)} placeholder="Nome de quem indicou" />
+          <span className={styles.dica}>Depois, na lista de inscrições, vincule este nome à ficha de quem indicou (Ações → Indicação).</span>
+        </div>
+      )}
 
       <label className={styles.check}>
         <input type="checkbox" checked={form.lgpd} onChange={e => campo('lgpd', e.target.checked)} />

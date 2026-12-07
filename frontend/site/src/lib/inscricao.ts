@@ -30,7 +30,11 @@ export interface CategoriaDoFormulario {
 }
 
 export interface Preparo {
-  temporada: { id: string; campeonato: string; ano: number; abertas: boolean; dataInicioInscricoes: string; dataFimInscricoes: string };
+  temporada: {
+    id: string; campeonato: string; ano: number; abertas: boolean; dataInicioInscricoes: string; dataFimInscricoes: string;
+    /** A temporada dá desconto a quem indica: o formulário pergunta "Quem indicou você?". */
+    indicacaoHabilitada?: boolean; indicacaoPercentual?: number | null; indicacaoLimitePercentual?: number | null;
+  };
   pessoa: PessoaDoSite | null;
   ultimaFicha: FichaAnterior | null;
   categorias: CategoriaDoFormulario[];

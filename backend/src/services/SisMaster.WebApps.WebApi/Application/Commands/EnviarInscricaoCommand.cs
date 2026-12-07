@@ -29,6 +29,9 @@ public class EnviarInscricaoCommand : Command
     public string? NomePlanoSaude { get; set; }
     public bool ConsentimentoLgpd { get; set; }
 
+    /// <summary>Nome de quem indicou (opcional; só vale em temporada com desconto por indicação).</summary>
+    public string? IndicadoPorTexto { get; set; }
+
     public List<Guid> TemporadaCategoriaIds { get; set; } = [];
 
     public override bool EhValido()

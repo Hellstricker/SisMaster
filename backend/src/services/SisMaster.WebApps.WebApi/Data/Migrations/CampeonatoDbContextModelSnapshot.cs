@@ -274,6 +274,14 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(10);
 
+                    b.Property<decimal?>("IndicacaoLimitePercentual")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<decimal?>("IndicacaoPercentual")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<bool>("InscricoesHabilitadas")
                         .HasColumnType("bit");
 
@@ -815,6 +823,13 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<DateTime>("DataEnvio")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("IndicadoPorInscricaoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("IndicadoPorTexto")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
                     b.Property<string>("NomePlanoSaude")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -850,6 +865,10 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
 
+                    b.Property<decimal?>("ValorDescontoIndicacao")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
                     b.Property<decimal?>("ValorTotal")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
@@ -863,6 +882,8 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.HasIndex("CodigoDeEnvio")
                         .IsUnique()
                         .HasFilter("[CodigoDeEnvio] IS NOT NULL");
+
+                    b.HasIndex("IndicadoPorInscricaoId");
 
                     b.HasIndex("PessoaId");
 
@@ -1778,6 +1799,11 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.Inscricao", b =>
                 {
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Participantes.Inscricao", null)
+                        .WithMany()
+                        .HasForeignKey("IndicadoPorInscricaoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SisMaster.WebApps.WebApi.Domain.Participantes.Pessoa", "Pessoa")
                         .WithMany()
                         .HasForeignKey("PessoaId")

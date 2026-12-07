@@ -49,6 +49,7 @@ public class InscricoesController : MainController
         i.CobrancaGerada,
         i.ValorTotal,
         i.ValorDesconto,
+        i.ValorDescontoIndicacao,
         i.ValorFinal,
         i.Saldo,
         Pagamentos = i.Pagamentos.OrderBy(p => p.Data).ThenBy(p => p.Id).Select(p => new
@@ -79,9 +80,26 @@ public class InscricoesController : MainController
         if (temporada is null) return NotFound();
 
         var fichas = await _repository.ListarFichasPorTemporadaAsync(temporadaId, ct);
+        var porId = fichas.ToDictionary(f => f.Id);
+        // Indicações válidas de cada indicador: o indicado já pagou a taxa e tem pedido efetivado.
+        var validas = fichas.Where(f => f.IndicadoPorInscricaoId is not null && f.ContaComoIndicacao)
+            .GroupBy(f => f.IndicadoPorInscricaoId!.Value).ToDictionary(g => g.Key, g => g.Count());
+        var indicadas = fichas.Where(f => f.IndicadoPorInscricaoId is not null)
+            .GroupBy(f => f.IndicadoPorInscricaoId!.Value).ToDictionary(g => g.Key, g => g.ToList());
         return CustomResponse(fichas.Select(i => new
         {
             Id = i.Id,
+            Indicacao = !temporada.IndicacaoHabilitada ? null : new
+            {
+                i.IndicadoPorTexto,
+                i.IndicadoPorInscricaoId,
+                IndicadoPorNome = i.IndicadoPorInscricaoId is { } idIndicador && porId.TryGetValue(idIndicador, out var quem) ? quem.Pessoa.Nome : null,
+                Validas = validas.GetValueOrDefault(i.Id),
+                Percentual = temporada.PercentualPorIndicacoes(validas.GetValueOrDefault(i.Id)),
+                Indicados = indicadas.TryGetValue(i.Id, out var lista)
+                    ? lista.Select(x => new { x.Id, x.Pessoa.Nome, Conta = x.ContaComoIndicacao }).OrderBy(x => x.Nome).ToList()
+                    : null
+            },
             Pessoa = ProjetarPessoa(i.Pessoa, temporada.Ano),
             Dados = new { i.AlturaCm, i.PesoKg, i.Posicao, i.PossuiPlanoSaude, i.NomePlanoSaude },
             i.DataEnvio,
@@ -177,6 +195,47 @@ public class InscricoesController : MainController
     {
         command.InscricaoId = inscricaoId;
         return CustomResponse(await _mediator.EnviarComando(command));
+    }
+
+    public sealed record CorpoDoIndicador(Guid? IndicadorInscricaoId);
+
+    /// <summary>
+    /// Liga esta ficha à de quem indicou (ou desfaz o vínculo, com o id vazio). O indicador precisa ter ficha nesta temporada, ninguém
+    /// indica a si mesmo e duas pessoas não se indicam uma à outra. Vale para as cobranças geradas a partir daí.
+    /// </summary>
+    [HttpPut("inscricoes/{inscricaoId:guid}/indicador")]
+    public async Task<ActionResult> DefinirIndicador(Guid inscricaoId, [FromBody] CorpoDoIndicador corpo, CancellationToken ct)
+    {
+        var ficha = await _repository.ObterPorIdAsync(inscricaoId, ct);
+        if (ficha is null) return NotFound();
+        var temporada = await _temporadaRepository.ObterPorIdAsync(ficha.TemporadaId, ct);
+        if (temporada is null) return NotFound();
+        try
+        {
+            if (!temporada.IndicacaoHabilitada)
+                throw new DomainException("Esta temporada não tem desconto por indicação");
+            if (temporada.Status == StatusTemporada.Encerrada)
+                throw new DomainException("Temporada encerrada não aceita alteração de indicação");
+
+            if (corpo.IndicadorInscricaoId is null)
+            {
+                ficha.RemoverIndicador();
+                _auditoria.Registrar("IndicacaoRemovida", "Inscricao", ficha.Id, "Vínculo de indicação removido");
+            }
+            else
+            {
+                var indicador = await _repository.ObterPorIdAsync(corpo.IndicadorInscricaoId.Value, ct);
+                if (indicador is null || indicador.TemporadaId != ficha.TemporadaId)
+                    throw new DomainException("O indicador precisa estar inscrito nesta temporada");
+                if (indicador.IndicadoPorInscricaoId == ficha.Id)
+                    throw new DomainException("Essa pessoa foi indicada por este inscrito: duas pessoas não podem se indicar");
+                ficha.VincularIndicador(indicador.Id);
+                _auditoria.Registrar("IndicacaoVinculada", "Inscricao", ficha.Id, $"Indicação vinculada à ficha {indicador.Id}");
+            }
+            await _repository.UnitOfWork.Commit();
+            return NoContent();
+        }
+        catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
     }
 
     /// <summary>Estorna um pagamento (fica no histórico, com motivo).</summary>

@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.1.0 — desconto por indicação
+
+Migration: sim (aditiva: 2 colunas em Temporadas, 3 em Inscricoes, índice e chave estrangeira; não altera dados existentes).
+
+- **Gestão**: a temporada ganha o bloco "Desconto por indicação" (desligado por padrão): percentual por indicação e teto (ex.: 10% por indicação, até 30%).
+- **Gestão**: em cada inscrição, o menu "Indicação" vincula quem indicou; a listagem mostra quem indicou e quantas indicações valem. Também dá para informar na nova inscrição.
+- **Site**: na inscrição, campo opcional "Quem indicou você?" (só quando a temporada tem o desconto).
+- **Regras**: a indicação só conta depois que o indicado pagar a taxa e tiver categoria efetivada; o desconto incide sobre o total das categorias menos o desconto por combinação e soma com ele; sem auto-indicação, um indicador por pessoa, indicador da mesma temporada. Vale ao gerar/recalcular as cobranças.
+
 ## 1.0.8 — cartões de listagem no celular
 
 Migration: não.

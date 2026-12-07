@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import {
@@ -17,6 +17,7 @@ import {
   editarDadosDaFicha,
   estornarPagamento,
   reabrirPedido,
+  definirIndicador,
 } from '../../api/inscricoes';
 import {
   type TemporadaDetalhe,
@@ -40,7 +41,7 @@ import {
   ModalValoresCategorias,
 } from './ModaisDiretoria';
 import {
-  ModalDesfazerAprovacao, ModalEditarFicha, ModalExportar, ModalIdentificacao, ModalImportar, ModalLigacaoDeConta, ModalPagamentos, ModalReabrir, ModalUnir,
+  ModalDesfazerAprovacao, ModalEditarFicha, ModalExportar, ModalIdentificacao, ModalImportar, ModalIndicacao, ModalLigacaoDeConta, ModalPagamentos, ModalReabrir, ModalUnir,
 } from './ModaisG7';
 import styles from './Inscricoes.module.css';
 
@@ -75,6 +76,7 @@ type Modal =
   | { tipo: 'identificacao'; ficha: Ficha }
   | { tipo: 'unir'; ficha: Ficha }
   | { tipo: 'ligacao'; ficha: Ficha }
+  | { tipo: 'indicacao'; ficha: Ficha }
   | { tipo: 'pagamentos'; ficha: Ficha }
   | { tipo: 'reabrir'; ficha: Ficha; pedido: CategoriaPedida }
   | { tipo: 'desfazer'; ficha: Ficha; pedido: CategoriaPedida }
@@ -317,6 +319,24 @@ export default function InscricoesTemporada() {
     return { texto: ROTULO.Recusada, estilo: ESTILO.Recusada };
   }
 
+  /** Frase da indicação da ficha: quem indicou (ou o texto a conferir) e quantas pessoas ela indicou. Nulo se não há o que dizer. */
+  function renderIndicacao(f: Ficha) {
+    const i = f.indicacao;
+    if (!i) return null;
+    const partes: ReactNode[] = [];
+    if (i.indicadoPorNome) partes.push(<span key="por">Indicado por {i.indicadoPorNome}</span>);
+    else if (i.indicadoPorTexto) partes.push(<span key="txt">Indicado por “{i.indicadoPorTexto}” <b className={styles.indicConferir}>· conferir</b></span>);
+    const aguardando = (i.indicados ?? []).filter(x => !x.conta).length;
+    if (i.validas > 0 || aguardando > 0) {
+      partes.push(<span key="indicou">
+        Indicou {i.validas} {i.validas === 1 ? 'pessoa' : 'pessoas'}{i.percentual > 0 ? ` (${String(i.percentual).replace('.', ',')}% de desconto)` : ''}
+        {aguardando > 0 ? ` · ${aguardando} aguardando a taxa` : ''}
+      </span>);
+    }
+    if (partes.length === 0) return null;
+    return <span className={styles.indicLinha}>{partes.map((p, k) => <span key={k}>{k > 0 && ' · '}{p}</span>)}</span>;
+  }
+
   /** Menu "Ações ▾" da ficha (o mesmo na tabela e no cartão do celular). */
   function renderAcoesMenu(f: Ficha) {
     const fin = f.financeiro;
@@ -340,6 +360,11 @@ export default function InscricoesTemporada() {
             {ehAdministrador && (
               <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'unir', ficha: f }); }}>
                 Unir cadastro duplicado<small>passa as fichas e a conta do duplicado para este (Administrador)</small>
+              </button>
+            )}
+            {f.indicacao && (
+              <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'indicacao', ficha: f }); }}>
+                Indicação<small>{f.indicacao.indicadoPorNome ? `indicado por ${f.indicacao.indicadoPorNome}` : f.indicacao.indicadoPorTexto ? 'conferir e vincular quem indicou' : 'vincular quem indicou'}</small>
               </button>
             )}
             <button className={styles.menuItem} role="menuitem" disabled={fin.pagamentos.length === 0} onClick={() => { setMenuAberto(null); setModal({ tipo: 'pagamentos', ficha: f }); }}>
@@ -379,6 +404,7 @@ export default function InscricoesTemporada() {
           <div className={styles.fichaQuem}>
             <b>{f.pessoa.nome}</b>
             <span>{f.pessoa.cpf} · {f.pessoa.idade} anos · {f.torneioAberto ? 'Torneio aberto' : f.associadoNaTemporada ? 'Associado' : 'Não associado'}</span>
+            {renderIndicacao(f)}
           </div>
           <span className={`${styles.selo} ${selo.estilo}`}>{selo.texto}</span>
         </div>
@@ -451,7 +477,7 @@ export default function InscricoesTemporada() {
                 <dd>
                   {fin.taxaPaga ? 'Taxa paga' : 'Taxa pendente'}
                   {fin.cobrancaGerada
-                    ? <> · Final {formatarMoeda(fin.valorFinal ?? 0)} (desc. {formatarMoeda(fin.valorDesconto ?? 0)}) · Saldo {formatarMoeda(fin.saldo ?? 0)}</>
+                    ? <> · Final {formatarMoeda(fin.valorFinal ?? 0)} (desc. {formatarMoeda(fin.valorDesconto ?? 0)}{(fin.valorDescontoIndicacao ?? 0) > 0 && <>, indicação {formatarMoeda(fin.valorDescontoIndicacao ?? 0)}</>}) · Saldo {formatarMoeda(fin.saldo ?? 0)}</>
                     : ' · cobrança final não gerada'}
                 </dd>
               </>
@@ -686,6 +712,7 @@ export default function InscricoesTemporada() {
                       {f.ligacaoAutorizadaPara && ` · ligação autorizada para ${f.ligacaoAutorizadaPara}`}
                       {f.origem === 'Site' && f.autorizacoes.imagem && <span title={`Dados e imagem autorizados em ${formatarData(f.autorizacoes.dados)} (termos v${f.autorizacoes.versaoTermos})`}> · autorizações ok</span>}
                     </span>
+                    {renderIndicacao(f)}
                   </td>
                   <td className={styles.mutado}>
                     {f.dados.alturaCm ? `${f.dados.alturaCm} cm` : '—'} · {f.dados.pesoKg ? `${f.dados.pesoKg} kg` : '—'} · {f.dados.posicao ?? '—'}
@@ -718,7 +745,8 @@ export default function InscricoesTemporada() {
                         </span>
                         {fin.cobrancaGerada ? (
                           <div className={styles.mini}>
-                            Final {formatarMoeda(fin.valorFinal ?? 0)} (desc. {formatarMoeda(fin.valorDesconto ?? 0)})
+                            Final {formatarMoeda(fin.valorFinal ?? 0)} (desc. {formatarMoeda(fin.valorDesconto ?? 0)}
+                            {(fin.valorDescontoIndicacao ?? 0) > 0 && <>, indicação {formatarMoeda(fin.valorDescontoIndicacao ?? 0)}</>})
                             <br /><b>Saldo {formatarMoeda(fin.saldo ?? 0)}</b>
                           </div>
                         ) : <div className={styles.mini}>Cobrança final: não gerada</div>}
@@ -763,6 +791,7 @@ export default function InscricoesTemporada() {
           temporadaId={temporada.id}
           anoTemporada={temporada.ano}
           categorias={temporada.categorias}
+          comIndicacao={(temporada.indicacaoPercentual ?? 0) > 0}
           categoriasIniciais={categoriaFiltro === 'todas' ? [] : [categoriaFiltro]}
           onFechar={() => setModal(null)}
           onEnviado={() => { setModal(null); setAviso({ texto: 'Inscrição enviada.', erro: false }); carregar(); }}
@@ -803,6 +832,10 @@ export default function InscricoesTemporada() {
       {modal?.tipo === 'unir' && (
         <ModalUnir ficha={modal.ficha} onFechar={() => setModal(null)}
           onConfirmar={cpf => executar(() => unirCadastros(modal.ficha.pessoa.id, cpf), 'Cadastros unidos e registrados na auditoria.')} />
+      )}
+      {modal?.tipo === 'indicacao' && (
+        <ModalIndicacao ficha={modal.ficha} candidatos={fichas} percentual={temporada.indicacaoPercentual} onFechar={() => setModal(null)}
+          onConfirmar={indicadorId => executar(() => definirIndicador(modal.ficha.id, indicadorId), indicadorId ? 'Indicação vinculada.' : 'Vínculo de indicação desfeito.')} />
       )}
       {modal?.tipo === 'pagamentos' && (
         <ModalPagamentos ficha={fichas.find(x => x.id === modal.ficha.id) ?? modal.ficha} somenteLeitura={encerrada} onFechar={() => setModal(null)}

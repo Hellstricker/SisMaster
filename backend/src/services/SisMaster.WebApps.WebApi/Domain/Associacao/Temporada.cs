@@ -259,6 +259,45 @@ public class Temporada : Entity
     }
 
     /// <summary>
+    /// Desconto por indicação: cada inscrito efetivado que indicou outro ganha <see cref="IndicacaoPercentual"/> por indicação válida,
+    /// até <see cref="IndicacaoLimitePercentual"/>. Nulo/zero = desligado (o site nem mostra o campo).
+    /// </summary>
+    public decimal? IndicacaoPercentual { get; private set; }
+    public decimal? IndicacaoLimitePercentual { get; private set; }
+    public bool IndicacaoHabilitada => IndicacaoPercentual is > 0;
+
+    /// <summary>Liga (percentual e limite) ou desliga (percentual nulo ou zero) o desconto por indicação.</summary>
+    public void ConfigurarIndicacao(decimal? percentual, decimal? limite)
+    {
+        if (Status == StatusTemporada.Encerrada)
+            throw new DomainException("Temporada encerrada não aceita alteração do desconto por indicação");
+        if (percentual is null or 0)
+        {
+            IndicacaoPercentual = null;
+            IndicacaoLimitePercentual = null;
+            return;
+        }
+        if (percentual is < 0 or > 100)
+            throw new DomainException("O desconto por indicação deve estar entre 0 e 100%");
+        if (limite is null or <= 0 or > 100)
+            throw new DomainException("O desconto máximo deve estar entre 0 e 100%");
+        if (limite < percentual)
+            throw new DomainException("O desconto máximo não pode ser menor que o desconto de uma indicação");
+        IndicacaoPercentual = percentual;
+        IndicacaoLimitePercentual = limite;
+    }
+
+    /// <summary>Percentual de desconto de quem tem <paramref name="indicacoesValidas"/> indicações, respeitando o limite.</summary>
+    public decimal PercentualPorIndicacoes(int indicacoesValidas) =>
+        !IndicacaoHabilitada || indicacoesValidas <= 0
+            ? 0m
+            : Math.Min(indicacoesValidas * IndicacaoPercentual!.Value, IndicacaoLimitePercentual ?? IndicacaoPercentual.Value);
+
+    /// <summary>Desconto por indicação sobre a base (total das categorias já descontada a combinação). A taxa fixa não entra.</summary>
+    public decimal CalcularDescontoPorIndicacao(int indicacoesValidas, decimal baseDoDesconto) =>
+        baseDoDesconto <= 0 ? 0m : Math.Round(baseDoDesconto * PercentualPorIndicacoes(indicacoesValidas) / 100m, 2);
+
+    /// <summary>
     /// Define (ou atualiza) o desconto de uma combinação exata de categorias da temporada (ao menos 2).
     /// Devolve a entidade e se ela é nova, para o repositório adicioná-la explicitamente.
     /// </summary>

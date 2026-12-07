@@ -41,8 +41,14 @@ public class GerarCobrancasCommandHandler : IRequestHandler<GerarCobrancasComman
             }
 
             var fichas = await _inscricaoRepository.ListarPorTemporadaAsync(temporada.Id, cancellationToken);
-            var cobrancas = new List<(Inscricao Ficha, decimal Total, decimal Desconto)>();
+            var cobrancas = new List<(Inscricao Ficha, decimal Total, decimal Desconto, decimal DescontoIndicacao)>();
             var semValor = new SortedSet<string>();
+
+            // Indicações válidas por indicador: quem foi indicado já pagou a taxa e tem pedido efetivado.
+            var indicacoesValidas = fichas
+                .Where(f => f.IndicadoPorInscricaoId is not null && f.ContaComoIndicacao)
+                .GroupBy(f => f.IndicadoPorInscricaoId!.Value)
+                .ToDictionary(g => g.Key, g => g.Count());
 
             foreach (var ficha in fichas)
             {
@@ -58,7 +64,11 @@ public class GerarCobrancasCommandHandler : IRequestHandler<GerarCobrancasComman
                     else total += tc.Valor.Value;
                 }
 
-                cobrancas.Add((ficha, total, temporada.CalcularDesconto(cobradas.Select(c => c.TemporadaCategoriaId).ToList(), total)));
+                var porCombinacao = temporada.CalcularDesconto(cobradas.Select(c => c.TemporadaCategoriaId).ToList(), total);
+                // A indicação incide sobre o total das categorias já descontada a combinação; a taxa fixa está dentro desse valor.
+                var porIndicacao = temporada.CalcularDescontoPorIndicacao(
+                    indicacoesValidas.GetValueOrDefault(ficha.Id), total - porCombinacao);
+                cobrancas.Add((ficha, total, porCombinacao, porIndicacao));
             }
 
             if (semValor.Count > 0)
@@ -68,8 +78,8 @@ public class GerarCobrancasCommandHandler : IRequestHandler<GerarCobrancasComman
                 return request.ValidationResult;
             }
 
-            foreach (var (ficha, total, desconto) in cobrancas)
-                ficha.GerarCobranca(total, desconto);
+            foreach (var (ficha, total, desconto, descontoIndicacao) in cobrancas)
+                ficha.GerarCobranca(total, desconto, descontoIndicacao);
 
             await _inscricaoRepository.UnitOfWork.Commit();
 

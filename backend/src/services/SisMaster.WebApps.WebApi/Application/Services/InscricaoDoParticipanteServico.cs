@@ -13,7 +13,7 @@ public enum SituacaoDoVinculo { Vinculada, Bloqueada, Menor }
 
 public sealed record ResultadoDoVinculo(SituacaoDoVinculo Situacao, Pessoa? Pessoa);
 
-public sealed record FichaDoSite(int? AlturaCm, int? PesoKg, string? Posicao, bool PossuiPlanoSaude, string? NomePlanoSaude);
+public sealed record FichaDoSite(int? AlturaCm, int? PesoKg, string? Posicao, bool PossuiPlanoSaude, string? NomePlanoSaude, string? IndicadoPor = null);
 
 /// <summary>
 /// A inscrição pela conta do site (I2 e I3): liga a conta ao cadastro da Pessoa pelo CPF (sem nunca sobrescrever dados do cadastro e sem
@@ -120,7 +120,11 @@ public class InscricaoDoParticipanteServico
                 temporada.Ano,
                 Abertas = InscricoesAbertas(temporada, agora),
                 temporada.DataInicioInscricoes,
-                temporada.DataFimInscricoes
+                temporada.DataFimInscricoes,
+                // O formulário só mostra "Quem indicou você?" quando a temporada tem desconto por indicação.
+                temporada.IndicacaoHabilitada,
+                temporada.IndicacaoPercentual,
+                temporada.IndicacaoLimitePercentual
             },
             Pessoa = pessoa is null ? null : new
             {
@@ -228,6 +232,7 @@ public class InscricaoDoParticipanteServico
                 CobrancaGerada = i.CobrancaGerada,
                 ValorTotal = i.ValorTotal,
                 Desconto = i.ValorDesconto,
+                DescontoPorIndicacao = i.ValorDescontoIndicacao,
                 ValorFinal = i.ValorFinal,
                 Saldo = i.Saldo
             },
@@ -344,6 +349,7 @@ public class InscricaoDoParticipanteServico
 
         var inscricao = new Inscricao(pessoa.Id, temporada.Id, ficha.AlturaCm, ficha.PesoKg, ficha.Posicao, ficha.PossuiPlanoSaude, ficha.NomePlanoSaude, aceiteDados);
         foreach (var tc in categorias) inscricao.AdicionarCategoria(tc.Id);
+        if (temporada.IndicacaoHabilitada) inscricao.InformarIndicacaoPorTexto(ficha.IndicadoPor);
 
         var numero = await _inscricoes.ContarProtocolosAsync(temporada.Id, ct) + 1;
         inscricao.RegistrarEnvioPeloSite($"{temporada.Ano}-{numero:D4}", DateTime.UtcNow, versaoTermos, codigoDeEnvio);

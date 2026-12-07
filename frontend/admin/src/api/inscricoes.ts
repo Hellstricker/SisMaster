@@ -22,9 +22,26 @@ export interface Financeiro {
   cobrancaGerada: boolean;
   valorTotal: number | null;
   valorDesconto: number | null;
+  /** Parte do desconto que veio de indicações (o resto é o desconto por combinação de categorias). */
+  valorDescontoIndicacao: number | null;
   valorFinal: number | null;
   saldo: number | null;
   pagamentos: PagamentoInscricao[];
+}
+
+/** Indicação da ficha (só em temporada com desconto por indicação). */
+export interface Indicacao {
+  /** O que a pessoa digitou no site como "quem indicou". */
+  indicadoPorTexto: string | null;
+  /** Ficha de quem indicou, depois que a diretoria confere e vincula. */
+  indicadoPorInscricaoId: string | null;
+  indicadoPorNome: string | null;
+  /** Indicações já válidas desta pessoa (o indicado pagou a taxa). */
+  validas: number;
+  /** Desconto por indicação que as válidas dão (%, já com o teto). */
+  percentual: number;
+  /** Fichas que esta pessoa indicou; `conta` = já vale (taxa paga). */
+  indicados: { id: string; nome: string; conta: boolean }[] | null;
 }
 
 /** Pedido de uma categoria dentro da ficha (cada um segue o seu fluxo). */
@@ -74,6 +91,8 @@ export interface Ficha {
   /** A temporada é um torneio aberto: participar não cria vínculo de associado. */
   torneioAberto: boolean;
   financeiro: Financeiro;
+  /** Nulo quando a temporada não tem desconto por indicação. */
+  indicacao: Indicacao | null;
   categorias: CategoriaPedida[];
 }
 
@@ -92,6 +111,8 @@ export interface NovaInscricao {
   nomePlanoSaude?: string;
   consentimentoLgpd: boolean;
   temporadaCategoriaIds: string[];
+  /** Nome de quem indicou (só vale em temporada com desconto por indicação). */
+  indicadoPorTexto?: string;
 }
 
 export function listarFichasDaTemporada(temporadaId: string): Promise<Ficha[]> {
@@ -116,6 +137,11 @@ export function registrarPagamentoTaxa(inscricaoId: string, dataPagamento: strin
 
 export function registrarPagamentoSaldo(inscricaoId: string, valor: number, dataPagamento: string): Promise<void> {
   return enviar('POST', `/api/inscricoes/${inscricaoId}/pagamentos/saldo`, { valor, dataPagamento }, 'Erro ao registrar o pagamento');
+}
+
+/** Liga esta ficha à de quem indicou; sem id, desfaz o vínculo. Vale nas cobranças geradas depois. */
+export function definirIndicador(inscricaoId: string, indicadorInscricaoId: string | null): Promise<void> {
+  return enviar('PUT', `/api/inscricoes/${inscricaoId}/indicador`, { indicadorInscricaoId }, 'Erro ao salvar a indicação');
 }
 
 // ---- G7: correções, exportação e importação

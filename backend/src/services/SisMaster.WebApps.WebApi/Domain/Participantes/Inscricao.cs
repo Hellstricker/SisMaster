@@ -44,6 +44,15 @@ public class Inscricao : Entity, IAggregateRoot
     public decimal? ValorDesconto { get; private set; }
     public DateTime? CobrancaGeradaEm { get; private set; }
 
+    /// <summary>Parte de <see cref="ValorDesconto"/> que veio de indicações (o resto é o desconto por combinação de categorias).</summary>
+    public decimal? ValorDescontoIndicacao { get; private set; }
+
+    // Indicação: quem indicou esta pessoa. O texto é o que ela digitou no site; o vínculo é feito (ou corrigido) pela diretoria.
+    public Guid? IndicadoPorInscricaoId { get; private set; }
+    public string? IndicadoPorTexto { get; private set; }
+
+    public const int TamanhoMaximoDoTextoDeIndicacao = 150;
+
     public Pessoa Pessoa { get; private set; } = null!;
 
     private readonly List<InscricaoCategoria> _categorias = [];
@@ -211,12 +220,43 @@ public class Inscricao : Entity, IAggregateRoot
     /// <summary>Categorias que entram na cobrança: todas as que não foram recusadas.</summary>
     public IReadOnlyList<InscricaoCategoria> CategoriasCobradas => _categorias.Where(c => c.Ativa).ToList();
 
-    public void GerarCobranca(decimal total, decimal desconto)
+    /// <param name="desconto">Desconto por combinação de categorias.</param>
+    /// <param name="descontoPorIndicacao">Desconto por indicações; soma-se ao anterior, sem passar do total.</param>
+    public void GerarCobranca(decimal total, decimal desconto, decimal descontoPorIndicacao = 0m)
     {
         Validacoes.ValidarSeMenorQue(total, 0m, "Total inválido");
         Validacoes.ValidarSeMenorQue(desconto, 0m, "Desconto inválido");
+        Validacoes.ValidarSeMenorQue(descontoPorIndicacao, 0m, "Desconto por indicação inválido");
         ValorTotal = total;
-        ValorDesconto = Math.Min(desconto, total);
+        ValorDesconto = Math.Min(desconto + descontoPorIndicacao, total);
+        ValorDescontoIndicacao = descontoPorIndicacao;
         CobrancaGeradaEm = DateTime.UtcNow;
     }
+
+    // ---- Indicação
+
+    /// <summary>Esta ficha conta como indicação válida: taxa paga e ao menos um pedido efetivado.</summary>
+    public bool ContaComoIndicacao => TaxaPaga && _categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada);
+
+    /// <summary>Guarda o nome que a pessoa digitou como "quem indicou". Vazio apaga.</summary>
+    public void InformarIndicacaoPorTexto(string? texto)
+    {
+        var limpo = string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
+        if (limpo is not null && limpo.Length > TamanhoMaximoDoTextoDeIndicacao)
+            throw new DomainException($"O nome de quem indicou deve ter no máximo {TamanhoMaximoDoTextoDeIndicacao} caracteres");
+        IndicadoPorTexto = limpo;
+    }
+
+    /// <summary>Liga esta ficha à de quem indicou (a mesma temporada é conferida por quem chama). Ninguém indica a si mesmo.</summary>
+    public void VincularIndicador(Guid indicadorInscricaoId)
+    {
+        if (indicadorInscricaoId == Guid.Empty)
+            throw new DomainException("Indicador inválido");
+        if (indicadorInscricaoId == Id)
+            throw new DomainException("Ninguém pode indicar a si mesmo");
+        IndicadoPorInscricaoId = indicadorInscricaoId;
+    }
+
+    /// <summary>Tira o vínculo; o texto digitado no site continua guardado.</summary>
+    public void RemoverIndicador() => IndicadoPorInscricaoId = null;
 }

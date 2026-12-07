@@ -48,6 +48,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
   const [escolhidas, setEscolhidas] = useState<Set<string>>(new Set());
   const [aceiteDados, setAceiteDados] = useState(false);
   const [aceiteImagem, setAceiteImagem] = useState(false);
+  const [indicadoPor, setIndicadoPor] = useState('');
 
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -167,6 +168,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
       nomePlanoSaude: ficha.plano === 'sim' ? ficha.nomePlano.trim() : null,
       aceiteDados, aceiteImagem, versaoTermos,
       categoriaIds: [...escolhidas],
+      indicadoPor: t.indicacaoHabilitada && indicadoPor.trim() ? indicadoPor.trim() : null,
     });
     setOcupado(false);
     if (!r.ok) return setErro(r.erro);
@@ -284,6 +286,17 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
                 </label>
               );
             })}
+            {t.indicacaoHabilitada && (
+              <div className="f" style={{ marginTop: 16 }}>
+                <label htmlFor="a-indicou">Quem indicou você? <span className="muted">(opcional)</span></label>
+                <input id="a-indicou" type="text" maxLength={150} value={indicadoPor} placeholder="Nome de quem indicou" onChange={e => setIndicadoPor(e.target.value)} />
+                <small className="muted">
+                  Se um atleta da associação indicou você, escreva o nome dele. A diretoria confere.
+                  {t.indicacaoPercentual ? ` Quem indica ganha ${String(t.indicacaoPercentual).replace('.', ',')}% de desconto por indicação${t.indicacaoLimitePercentual ? `, até ${String(t.indicacaoLimitePercentual).replace('.', ',')}%` : ''}.` : ''}
+                </small>
+                <p className="aviso warn">O desconto de quem indicou você só vale depois que você pagar a taxa de inscrição.</p>
+              </div>
+            )}
             <div className="acoes"><button className="btn" onClick={() => setPasso(2)}>Voltar</button><button className="btn primary" onClick={continuarCategorias}>Continuar</button></div>
           </>
         )}
@@ -312,6 +325,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
               <dt>Contato</dt><dd>{sessao.usuario.email}{telefone ? ` · ${telefone}` : ''}</dd>
               <dt>Ficha</dt><dd>{[ficha.altura && `${ficha.altura} cm`, ficha.peso && `${ficha.peso} kg`, ficha.posicao, ficha.plano === 'sim' ? `Plano: ${ficha.nomePlano}` : 'Sem plano de saúde'].filter(Boolean).join(' · ')}</dd>
               <dt>Categorias</dt><dd>{preparo.categorias.filter(c => escolhidas.has(c.id)).map(c => c.nome).join(', ')}</dd>
+              {t.indicacaoHabilitada && indicadoPor.trim() && <><dt>Indicado por</dt><dd>{indicadoPor.trim()}</dd></>}
               <dt>Autorizações</dt><dd>Dados (LGPD) ✓ · Imagem e divulgação ✓</dd>
             </dl>
             {preparo.categorias.filter(c => escolhidas.has(c.id)).flatMap(c => alertas(c).map(m => <p className="aviso warn" key={c.id}>{c.nome}: {m}. A diretoria decide se aceita.</p>))}

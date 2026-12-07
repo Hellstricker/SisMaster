@@ -46,6 +46,9 @@ export interface TemporadaDetalhe {
   inscricoesHabilitadas: boolean;
   valorBonificacaoPorAtleta: number;
   taxaInscricao: number | null;
+  /** Desconto por indicação (% por indicação e teto); nulos = desligado. */
+  indicacaoPercentual: number | null;
+  indicacaoLimitePercentual: number | null;
   duracaoDoQuartoMinutos: number;
   duracaoDaProrrogacaoMinutos: number;
   minimoAtletasPorEquipe: number;
@@ -86,6 +89,11 @@ export function definirComposicaoPorIdade(temporadaId: string, categoriaId: stri
 
 export function definirTaxaInscricao(temporadaId: string, taxa: number | null): Promise<void> {
   return enviar('PATCH', `/api/temporadas/${temporadaId}/taxa-inscricao`, { taxa }, 'Erro ao definir a taxa');
+}
+
+/** Liga (percentual e teto) ou desliga (percentual vazio) o desconto por indicação da temporada. */
+export function configurarIndicacao(temporadaId: string, percentual: number | null, limite: number | null): Promise<void> {
+  return enviar('PATCH', `/api/temporadas/${temporadaId}/indicacao`, { percentual, limite }, 'Erro ao salvar o desconto por indicação');
 }
 
 export function definirDesconto(temporadaId: string, desconto: DadosDesconto): Promise<void> {

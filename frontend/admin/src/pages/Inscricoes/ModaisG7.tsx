@@ -404,3 +404,59 @@ export function ModalImportar({ temporadaId, onConcluido, onFechar }: { temporad
     </Modal>
   );
 }
+
+// ---- Indicação: vincular (ou desfazer) quem indicou esta pessoa
+
+export function ModalIndicacao({ ficha, candidatos, percentual, onConfirmar, onFechar }: {
+  ficha: Ficha; candidatos: Ficha[]; percentual: number | null; onConfirmar: Confirmar<string | null>; onFechar: () => void;
+}) {
+  const ind = ficha.indicacao;
+  const [busca, setBusca] = useState('');
+  // undefined = ainda não escolheu; null = tirar o vínculo; texto = id da ficha de quem indicou.
+  const [escolhido, setEscolhido] = useState<string | null | undefined>(undefined);
+  const { erro, setErro, salvando, salvar } = useSalvar(onConfirmar);
+
+  const q = busca.trim().toLowerCase();
+  const opcoes = candidatos
+    .filter(c => c.id !== ficha.id && c.indicacao?.indicadoPorInscricaoId !== ficha.id)
+    .filter(c => !q || c.pessoa.nome.toLowerCase().includes(q) || c.pessoa.cpf.includes(q))
+    .sort((a, b) => a.pessoa.nome.localeCompare(b.pessoa.nome, 'pt-BR'))
+    .slice(0, 30);
+
+  function confirmar() {
+    if (escolhido === undefined) return setErro('Escolha quem indicou ou marque "Sem indicador".');
+    salvar(escolhido);
+  }
+
+  return (
+    <Modal titulo="Indicação" largo erro={erro} salvando={salvando} onConfirmar={confirmar} onFechar={onFechar}>
+      <p className={styles.modalTexto}>
+        Inscrição de <b>{ficha.pessoa.nome}</b>.
+        {ind?.indicadoPorTexto && <> No site ela escreveu: <b>“{ind.indicadoPorTexto}”</b>.</>}
+        {ind?.indicadoPorNome && <> Hoje está ligada a <b>{ind.indicadoPorNome}</b>.</>}
+      </p>
+      <div className={styles.field}><label htmlFor="ind-busca">Procurar entre os inscritos desta temporada</label>
+        <input id="ind-busca" className={styles.input} value={busca} placeholder="Nome ou CPF" onChange={e => setBusca(e.target.value)} autoFocus /></div>
+      <ul className={styles.indicLista}>
+        <li>
+          <button type="button" className={`${styles.indicItem} ${escolhido === null ? styles.indicItemOn : ''}`} onClick={() => { setEscolhido(null); setErro(''); }}>
+            Sem indicador (desfazer o vínculo)
+          </button>
+        </li>
+        {opcoes.map(c => (
+          <li key={c.id}>
+            <button type="button" className={`${styles.indicItem} ${escolhido === c.id ? styles.indicItemOn : ''}`} onClick={() => { setEscolhido(c.id); setErro(''); }}>
+              <b>{c.pessoa.nome}</b> <span className={styles.mutado}>{c.pessoa.cpf}</span>
+            </button>
+          </li>
+        ))}
+        {opcoes.length === 0 && <li className={styles.mutado} style={{ padding: '8px 10px' }}>Ninguém encontrado.</li>}
+      </ul>
+      <div className={styles.aviso}>
+        Ninguém indica a si mesmo e duas pessoas não se indicam. A indicação só conta depois que {ficha.pessoa.nome.split(' ')[0]} pagar a taxa
+        {percentual ? ` e dá ${String(percentual).replace('.', ',')}% de desconto a quem indicou` : ''}. O desconto entra ao gerar as cobranças
+        (use "Todas as fichas" para recalcular as já geradas).
+      </div>
+    </Modal>
+  );
+}

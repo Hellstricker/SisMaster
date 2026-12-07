@@ -48,6 +48,8 @@ public class TemporadasController : MainController
             t.InscricoesHabilitadas,
             t.ValorBonificacaoPorAtleta,
             t.TaxaInscricao,
+            t.IndicacaoPercentual,
+            t.IndicacaoLimitePercentual,
             t.DuracaoDoQuartoMinutos,
             t.DuracaoDaProrrogacaoMinutos,
             t.MinimoAtletasPorEquipe,
@@ -132,6 +134,27 @@ public class TemporadasController : MainController
         command.TemporadaId = id;
         var result = await _mediator.EnviarComando(command);
         return CustomResponse(result);
+    }
+
+    public sealed record IndicacaoRequest(decimal? Percentual, decimal? Limite);
+
+    /// <summary>Liga (percentual e limite) ou desliga (percentual vazio ou zero) o desconto por indicação desta temporada.</summary>
+    [HttpPatch("{id:guid}/indicacao")]
+    public async Task<ActionResult> ConfigurarIndicacao(Guid id, [FromBody] IndicacaoRequest corpo, CancellationToken ct)
+    {
+        var t = await _repository.ObterPorIdAsync(id, ct);
+        if (t is null) return NotFound();
+        try
+        {
+            t.ConfigurarIndicacao(corpo.Percentual, corpo.Limite);
+            await _repository.UnitOfWork.Commit();
+            return NoContent();
+        }
+        catch (SisMaster.Core.DomainObjects.DomainException ex)
+        {
+            AdicionarErro(ex.Message);
+            return CustomResponse();
+        }
     }
 
     [HttpPatch("{id:guid}/regras-de-jogo")]

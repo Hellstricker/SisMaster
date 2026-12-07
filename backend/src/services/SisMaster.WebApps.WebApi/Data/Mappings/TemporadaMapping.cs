@@ -23,6 +23,9 @@ public class TemporadaMapping : IEntityTypeConfiguration<Temporada>
         builder.Ignore(t => t.TabelaJogosGerada);
         builder.Property(t => t.ValorBonificacaoPorAtleta).HasPrecision(6, 2).IsRequired();
         builder.Property(t => t.TaxaInscricao).HasPrecision(10, 2);
+        builder.Property(t => t.IndicacaoPercentual).HasPrecision(5, 2);
+        builder.Property(t => t.IndicacaoLimitePercentual).HasPrecision(5, 2);
+        builder.Ignore(t => t.IndicacaoHabilitada);
         builder.Property(t => t.Publico).IsRequired().HasDefaultValue(TipoDePublico.Associados);
         builder.Property(t => t.DuracaoDoQuartoMinutos).IsRequired().HasDefaultValue(10);
         builder.Property(t => t.DuracaoDaProrrogacaoMinutos).IsRequired().HasDefaultValue(5);

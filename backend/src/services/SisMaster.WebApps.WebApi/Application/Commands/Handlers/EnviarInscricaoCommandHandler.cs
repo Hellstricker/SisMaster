@@ -73,6 +73,8 @@ public class EnviarInscricaoCommandHandler : IRequestHandler<EnviarInscricaoComm
                 request.PossuiPlanoSaude, request.NomePlanoSaude, request.ConsentimentoLgpd);
             foreach (var tc in categorias)
                 inscricao.AdicionarCategoria(tc.Id);
+            if (temporada.IndicacaoHabilitada)
+                inscricao.InformarIndicacaoPorTexto(request.IndicadoPorTexto);
 
             if (pessoaNova) _pessoaRepository.Adicionar(pessoa);
             _inscricaoRepository.Adicionar(inscricao);
