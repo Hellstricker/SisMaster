@@ -116,6 +116,8 @@ public static class DependenciesConfiguration
         services.AddScoped<IRequestHandler<EditarEquipeCommand, FluentValidation.Results.ValidationResult>, EditarEquipeCommandHandler>();
         services.AddScoped<IRequestHandler<ExcluirEquipeCommand, FluentValidation.Results.ValidationResult>, ExcluirEquipeCommandHandler>();
         services.AddScoped<IRequestHandler<AdicionarAtletaCommand, FluentValidation.Results.ValidationResult>, AdicionarAtletaCommandHandler>();
+        services.AddScoped<IRequestHandler<DesligarAtletaCommand, FluentValidation.Results.ValidationResult>, DesligarAtletaCommandHandler>();
+        services.AddScoped<IRequestHandler<ReligarAtletaCommand, FluentValidation.Results.ValidationResult>, ReligarAtletaCommandHandler>();
         services.AddScoped<IRequestHandler<RemoverAtletaCommand, FluentValidation.Results.ValidationResult>, RemoverAtletaCommandHandler>();
         services.AddScoped<IRequestHandler<DesfazerWOCommand, FluentValidation.Results.ValidationResult>, DesfazerWOCommandHandler>();
         services.AddScoped<SisMaster.WebApps.WebApi.Application.Services.DesfazerWOServico>();

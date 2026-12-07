@@ -460,11 +460,22 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("DesligadoEm")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid>("EquipeId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("InscricaoCategoriaId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("MotivoDoDesligamento")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ObservacaoDoDesligamento")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
 
                     b.HasKey("Id");
 

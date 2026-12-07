@@ -13,6 +13,11 @@ export interface AtletaItem {
   jogos: number;
   /** Equipes pelas quais jogou antes da atual, com o número de jogos em cada uma. */
   equipesAnteriores: { equipeId: string; equipeNome: string; jogos: number }[];
+  /** Falso quando o atleta foi desligado (saiu do campeonato): não conta no elenco nem aparece para o mesário. */
+  ativo: boolean;
+  desligadoEm: string | null;
+  motivoDoDesligamento: string | null;
+  observacaoDoDesligamento: string | null;
 }
 
 export interface EquipeItem {
@@ -59,6 +64,14 @@ export function adicionarAtleta(equipeId: string, inscricaoCategoriaId: string):
 
 export function removerAtleta(equipeId: string, atletaId: string): Promise<void> {
   return enviar('DELETE', `/api/equipes/${equipeId}/atletas/${atletaId}`, undefined, 'Erro ao remover atleta');
+}
+
+export function desligarAtleta(equipeId: string, atletaId: string, motivo: string, observacao: string): Promise<void> {
+  return enviar('POST', `/api/equipes/${equipeId}/atletas/${atletaId}/desligar`, { motivo, observacao: observacao.trim() || null }, 'Erro ao desligar atleta');
+}
+
+export function religarAtleta(equipeId: string, atletaId: string): Promise<void> {
+  return enviar('POST', `/api/equipes/${equipeId}/atletas/${atletaId}/religar`, undefined, 'Erro ao religar atleta');
 }
 
 /** Passa o atleta para outra equipe da categoria; com atletaTrocaId, troca por um atleta da outra equipe. */

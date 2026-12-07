@@ -108,7 +108,7 @@ public class PublicoVitrineQuery
         var cartoes = await CartoesAsync(jogos.Where(j => j.Status != StatusJogo.Dispensado).ToList(), ct);
 
         var atletasPorEquipe = await _context.Atletas.AsNoTracking()
-            .Where(a => _context.Equipes.Any(e => e.Id == a.EquipeId && e.TemporadaCategoria.TemporadaId == temporadaId))
+            .Where(a => a.DesligadoEm == null && _context.Equipes.Any(e => e.Id == a.EquipeId && e.TemporadaCategoria.TemporadaId == temporadaId))
             .GroupBy(a => a.EquipeId).Select(g => new { EquipeId = g.Key, Total = g.Count() }).ToDictionaryAsync(x => x.EquipeId, x => x.Total, ct);
         var categorias = temporada.Categorias.ToDictionary(c => c.Id);
 

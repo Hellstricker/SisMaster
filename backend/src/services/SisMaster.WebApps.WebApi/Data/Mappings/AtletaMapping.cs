@@ -20,6 +20,10 @@ public class AtletaMapping : IEntityTypeConfiguration<Atleta>
 
         builder.HasIndex(a => a.InscricaoCategoriaId).IsUnique();
 
+        builder.Property(a => a.MotivoDoDesligamento).HasMaxLength(100);
+        builder.Property(a => a.ObservacaoDoDesligamento).HasMaxLength(300);
+        builder.Ignore(a => a.Ativo);
+
         builder.Ignore(a => a.Notificacoes);
     }
 }

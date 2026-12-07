@@ -53,7 +53,7 @@ public class EquipeRepository : IEquipeRepository
     public async Task<IReadOnlyList<AtletaDoElenco>> ObterElencoAsync(Guid equipeId, CancellationToken ct = default)
     {
         var linhas = await _context.Atletas.AsNoTracking()
-            .Where(a => a.EquipeId == equipeId)
+            .Where(a => a.EquipeId == equipeId && a.DesligadoEm == null)
             .Select(a => new { a.Id, a.InscricaoCategoria.Inscricao.Pessoa.Nome, a.InscricaoCategoria.Inscricao.Pessoa.Nascimento })
             .ToListAsync(ct);
         return linhas.OrderBy(l => l.Nome).Select(l => new AtletaDoElenco(l.Id, l.Nome, l.Nascimento)).ToList();

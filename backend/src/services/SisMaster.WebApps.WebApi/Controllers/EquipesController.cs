@@ -28,10 +28,11 @@ public class EquipesController : MainController
 
     /// <summary>Atleta/candidato a atleta exibido na tela. Id vazio = ainda sem equipe (só existe o pedido efetivado).</summary>
     private sealed record AtletaItem(Guid Id, Guid InscricaoCategoriaId, string Nome, PerfilPessoa Perfil, decimal? SaldoEmAberto,
-        int Jogos, IReadOnlyList<ParticipacaoDoAtleta> EquipesAnteriores);
+        int Jogos, IReadOnlyList<ParticipacaoDoAtleta> EquipesAnteriores, bool Ativo = true, DateTime? DesligadoEm = null,
+        string? MotivoDoDesligamento = null, string? ObservacaoDoDesligamento = null);
 
     private static AtletaItem ProjetarAtleta(Guid id, InscricaoCategoria ic,
-        IReadOnlyList<ParticipacaoDoAtleta>? participacoes = null, Guid? equipeAtualId = null) => new(
+        IReadOnlyList<ParticipacaoDoAtleta>? participacoes = null, Guid? equipeAtualId = null, Atleta? vinculo = null) => new(
         id,
         ic.Id,
         ic.Inscricao.Pessoa.Nome,
@@ -40,7 +41,8 @@ public class EquipesController : MainController
         ic.Inscricao.CobrancaGerada && (ic.Inscricao.Saldo ?? 0) > 0 ? ic.Inscricao.Saldo : null,
         // Jogos já iniciados em que foi relacionado (quem já jogou só pode ser transferido, não removido) e equipes pelas quais jogou antes.
         participacoes?.Sum(p => p.Jogos) ?? 0,
-        participacoes?.Where(p => p.EquipeId != equipeAtualId).ToList() ?? []);
+        participacoes?.Where(p => p.EquipeId != equipeAtualId).ToList() ?? [],
+        vinculo?.Ativo ?? true, vinculo?.DesligadoEm, vinculo?.MotivoDoDesligamento, vinculo?.ObservacaoDoDesligamento);
 
     /// <summary>Tudo que a tela precisa: por categoria, as equipes com elenco e os efetivados ainda sem equipe.</summary>
     [HttpGet("temporadas/{temporadaId:guid}/equipes")]
@@ -69,7 +71,7 @@ public class EquipesController : MainController
                     e.Id,
                     e.Nome,
                     e.Cor,
-                    Atletas = e.Atletas.Select(a => ProjetarAtleta(a.Id, a.InscricaoCategoria, participacoes.GetValueOrDefault(a.Id), e.Id)).OrderBy(a => a.Nome)
+                    Atletas = e.Atletas.Select(a => ProjetarAtleta(a.Id, a.InscricaoCategoria, participacoes.GetValueOrDefault(a.Id), e.Id, a)).OrderBy(a => !a.Ativo).ThenBy(a => a.Nome)
                 }),
                 SemEquipe = semEquipe.Where(ic => ic.TemporadaCategoriaId == c.Id).Select(ic => ProjetarAtleta(Guid.Empty, ic))
             })
@@ -118,6 +120,25 @@ public class EquipesController : MainController
         command.EquipeId = id;
         command.AtletaId = atletaId;
         var result = await _mediator.EnviarComando(command);
+        return CustomResponse(result);
+    }
+
+    /// <summary>Desliga o atleta do elenco ativo (saiu do campeonato); o histórico das súmulas fica.</summary>
+    [IdEh(Recurso.Equipe)]
+    [HttpPost("equipes/{id:guid}/atletas/{atletaId:guid}/desligar")]
+    public async Task<ActionResult> DesligarAtleta(Guid id, Guid atletaId, [FromBody] DesligarAtletaCommand command)
+    {
+        command.EquipeId = id;
+        command.AtletaId = atletaId;
+        var result = await _mediator.EnviarComando(command);
+        return CustomResponse(result);
+    }
+
+    [IdEh(Recurso.Equipe)]
+    [HttpPost("equipes/{id:guid}/atletas/{atletaId:guid}/religar")]
+    public async Task<ActionResult> ReligarAtleta(Guid id, Guid atletaId)
+    {
+        var result = await _mediator.EnviarComando(new ReligarAtletaCommand { EquipeId = id, AtletaId = atletaId });
         return CustomResponse(result);
     }
 

@@ -57,7 +57,9 @@ public class Equipe : Entity, IAggregateRoot
     public void TransferirAtletaPara(Equipe destino, Guid atletaId)
     {
         ValidarTransferencia(destino);
-        ObterAtleta(atletaId).MudarDeEquipe(destino.Id);
+        var atleta = ObterAtleta(atletaId);
+        if (!atleta.Ativo) throw new DomainException("Atleta desligado não pode ser transferido; religue-o antes");
+        atleta.MudarDeEquipe(destino.Id);
     }
 
     /// <summary>Troca um atleta desta equipe por um da outra, de uma só vez.</summary>
@@ -79,6 +81,14 @@ public class Equipe : Entity, IAggregateRoot
 
     private Atleta ObterAtleta(Guid atletaId) =>
         _atletas.FirstOrDefault(a => a.Id == atletaId) ?? throw new DomainException("Atleta não encontrado nesta equipe");
+
+    /// <summary>Atletas que contam no elenco (os desligados ficam só no histórico).</summary>
+    public int AtletasAtivos => _atletas.Count(a => a.Ativo);
+
+    public void DesligarAtleta(Guid atletaId, string motivo, string? observacao, DateTime agora) =>
+        ObterAtleta(atletaId).Desligar(motivo, observacao, agora);
+
+    public void ReligarAtleta(Guid atletaId) => ObterAtleta(atletaId).Religar();
 
     public Atleta RemoverAtleta(Guid atletaId)
     {

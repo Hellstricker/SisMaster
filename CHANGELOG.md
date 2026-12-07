@@ -3,6 +3,12 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.0.5 — desligar atleta do elenco
+
+Migration: sim (3 colunas novas e opcionais em Atletas; não altera dados existentes).
+
+- **Gestão**: na tela de equipes, quem já jogou pode ser **desligado** (saiu do campeonato): sai das listas de relacionar do mesário, da página pública e do elenco ativo (não conta no máximo), mas o histórico das súmulas fica. Pede motivo, aceita observação e dá para **religar**. A cobrança e o pagamento não mudam.
+
 ## 1.0.4 — reabrir inscrições e cobranças das fichas novas
 
 Migration: não.

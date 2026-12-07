@@ -395,7 +395,7 @@ public class InscricaoDeEquipeServico
         var equipe = await _elencos.ObterPorIdAsync(equipeId, ct);
         if (equipe is null) return;
         var maximo = inscricao.MaximoAtletas;
-        if (equipe.Atletas.Count >= maximo) throw new DomainException($"O elenco da equipe {equipe.Nome} já tem {maximo} atletas");
+        if (equipe.AtletasAtivos >= maximo) throw new DomainException($"O elenco da equipe {equipe.Nome} já tem {maximo} atletas");
         _elencos.AdicionarAtleta(equipe.AdicionarAtleta(pedido.Id));
     }
 

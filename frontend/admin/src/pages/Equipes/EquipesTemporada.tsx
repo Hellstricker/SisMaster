@@ -6,19 +6,22 @@ import {
   type EquipesDaTemporada,
   adicionarAtleta,
   criarEquipe,
+  desligarAtleta,
   editarEquipe,
   excluirEquipe,
   obterEquipesDaTemporada,
+  religarAtleta,
   removerAtleta,
   transferirAtleta,
 } from '../../api/equipes';
-import { formatarMoeda } from '../../utils/formatacao';
+import { formatarData, formatarMoeda } from '../../utils/formatacao';
 import styles from './Equipes.module.css';
 
 type Modal =
   | { tipo: 'form'; equipe: EquipeItem | null }
   | { tipo: 'excluir'; equipe: EquipeItem }
-  | { tipo: 'transferir'; equipe: EquipeItem; atleta: AtletaItem };
+  | { tipo: 'transferir'; equipe: EquipeItem; atleta: AtletaItem }
+  | { tipo: 'desligar'; equipe: EquipeItem; atleta: AtletaItem };
 
 /**
  * Equipes da temporada: por categoria, atletas efetivados (sem equipe) entram em equipes da MESMA categoria.
@@ -99,7 +102,7 @@ export default function EquipesTemporada() {
             <button key={c.temporadaCategoriaId} className={`${styles.tab} ${c.temporadaCategoriaId === catId ? styles.tabAtiva : ''}`}
               onClick={() => setCatId(c.temporadaCategoriaId)}>
               {c.nome}
-              <small>{c.equipes.reduce((n, e) => n + e.atletas.length, 0) + c.semEquipe.length} atletas · {c.equipes.length} equipes</small>
+              <small>{c.equipes.reduce((n, e) => n + e.atletas.filter(a => a.ativo).length, 0) + c.semEquipe.length} atletas · {c.equipes.length} equipes</small>
             </button>
           ))}
         </div>
@@ -129,7 +132,7 @@ export default function EquipesTemporada() {
                 <div className={styles.equipeTopo}>
                   <span className={styles.cor} style={{ background: e.cor ?? '#6f6659' }} />
                   <span className={styles.equipeNome}>{e.nome}</span>
-                  <span className={styles.cnt}>{e.atletas.length} atleta{e.atletas.length === 1 ? '' : 's'}</span>
+                  <span className={styles.cnt}>{e.atletas.filter(a => a.ativo).length} atleta{e.atletas.filter(a => a.ativo).length === 1 ? '' : 's'}{e.atletas.some(a => !a.ativo) ? ` · ${e.atletas.filter(a => !a.ativo).length} desligado${e.atletas.filter(a => !a.ativo).length === 1 ? '' : 's'}` : ''}</span>
                   <span className={styles.equipeAcoes}>
                     <button className={`${styles.btnSecondary} ${styles.btnSm}`} disabled={!liberado} onClick={() => setModal({ tipo: 'form', equipe: e })}>Editar</button>
                     <button className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} disabled={!liberado} onClick={() => setModal({ tipo: 'excluir', equipe: e })}>Excluir</button>
@@ -137,7 +140,16 @@ export default function EquipesTemporada() {
                 </div>
                 {e.atletas.length === 0 ? <div className={styles.vazio}>Equipe sem atletas.</div> : (
                   <ul className={styles.elenco}>
-                    {e.atletas.map(a => (
+                    {e.atletas.map(a => !a.ativo ? (
+                      <li key={a.id} className={styles.desligado}>
+                        <span className={styles.nome}>{a.nome}</span>
+                        <span className={styles.selo}>desligado</span>
+                        {a.jogos > 0 && <span className={`${styles.selo} ${styles.seloJogos}`}>{a.jogos} jogo{a.jogos === 1 ? '' : 's'}</span>}
+                        <button className={`${styles.btnSecondary} ${styles.btnSm}`} disabled={!liberado}
+                          onClick={() => acao(() => religarAtleta(e.id, a.id), `${a.nome} foi religado.`)}>Religar</button>
+                        <span className={styles.motivo}>{a.motivoDoDesligamento}{a.observacaoDoDesligamento ? ` — ${a.observacaoDoDesligamento}` : ''}{a.desligadoEm ? ` · desligado em ${formatarData(a.desligadoEm)}` : ''}</span>
+                      </li>
+                    ) : (
                       <li key={a.id}>
                         <span className={styles.nome}>{a.nome}</span>
                         {a.equipesAnteriores.length > 0 && (
@@ -152,6 +164,11 @@ export default function EquipesTemporada() {
                         <button className={`${styles.btnSecondary} ${styles.btnSm}`} disabled={!liberado || a.jogos > 0}
                           title={a.jogos > 0 ? 'Quem já jogou não pode ser removido; transfira para outra equipe.' : undefined}
                           onClick={() => acao(() => removerAtleta(e.id, a.id), `${a.nome} voltou para “Sem equipe”.`)}>Remover</button>
+                        {a.jogos > 0 && (
+                          <button className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} disabled={!liberado}
+                            title="Saiu do campeonato: deixa de contar no elenco e de aparecer para o mesário; o histórico fica."
+                            onClick={() => setModal({ tipo: 'desligar', equipe: e, atleta: a })}>Desligar</button>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -202,6 +219,20 @@ export default function EquipesTemporada() {
             const outro = trocaId ? destino?.atletas.find(x => x.id === trocaId)?.nome : null;
             setModal(null);
             setAviso({ texto: outro ? `${modal.atleta.nome} e ${outro} trocaram de equipe.` : `${modal.atleta.nome} foi para ${destino?.nome ?? 'a nova equipe'}.`, erro: false });
+            await carregar();
+          }}
+        />
+      )}
+
+      {modal?.tipo === 'desligar' && (
+        <DesligarAtletaModal
+          atleta={modal.atleta}
+          equipe={modal.equipe}
+          onFechar={() => setModal(null)}
+          onConfirmar={async (motivo, observacao) => {
+            await desligarAtleta(modal.equipe.id, modal.atleta.id, motivo, observacao);
+            setModal(null);
+            setAviso({ texto: `${modal.atleta.nome} foi desligado do elenco.`, erro: false });
             await carregar();
           }}
         />
@@ -289,6 +320,61 @@ function FormEquipe({ equipe, nomeCategoria, onSalvar, onFechar }: {
   );
 }
 
+const MOTIVOS_DE_DESLIGAMENTO = ['Saiu do campeonato', 'Lesão', 'Mudança de cidade', 'Outro'];
+
+function DesligarAtletaModal({ atleta, equipe, onConfirmar, onFechar }: {
+  atleta: AtletaItem;
+  equipe: EquipeItem;
+  onConfirmar: (motivo: string, observacao: string) => Promise<void>;
+  onFechar: () => void;
+}) {
+  const [motivo, setMotivo] = useState(MOTIVOS_DE_DESLIGAMENTO[0]);
+  const [observacao, setObservacao] = useState('');
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  async function confirmar() {
+    setSalvando(true);
+    try {
+      await onConfirmar(motivo, observacao);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Erro ao desligar.');
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <div className={styles.overlay} onMouseDown={e => { if (e.target === e.currentTarget) onFechar(); }}>
+      <div className={styles.modal}>
+        <h2 className={styles.modalTitulo}>Desligar {atleta.nome}</h2>
+        <p className={styles.modalTexto}>Equipe <b>{equipe.nome}</b></p>
+        <ul className={styles.efeitos}>
+          <li>Sai das listas de relacionar e do elenco ativo da equipe.</li>
+          <li>Os jogos que já fez continuam na súmula, com as estatísticas.</li>
+          <li><b>A cobrança e o pagamento não mudam.</b> Para devolver a taxa, estorne o pagamento na ficha.</li>
+          <li>Dá para religar depois, se ele voltar.</li>
+        </ul>
+        <div className={styles.field}>
+          <label htmlFor="motivo-desligamento">Motivo</label>
+          <select id="motivo-desligamento" className={styles.select} value={motivo} onChange={e => setMotivo(e.target.value)}>
+            {MOTIVOS_DE_DESLIGAMENTO.map(m => <option key={m}>{m}</option>)}
+          </select>
+        </div>
+        <div className={styles.field}>
+          <label htmlFor="obs-desligamento">Observação (opcional)</label>
+          <input id="obs-desligamento" className={styles.input} maxLength={300} value={observacao} onChange={e => setObservacao(e.target.value)}
+            placeholder="Ex.: avisou o capitão em 05/12" />
+        </div>
+        {erro && <p className={styles.fieldErro}>{erro}</p>}
+        <div className={styles.modalFooter}>
+          <button className={styles.btnSecondary} onClick={onFechar} disabled={salvando}>Cancelar</button>
+          <button className={`${styles.btnPrimary} ${styles.btnPerigoSolido}`} onClick={confirmar} disabled={salvando}>{salvando ? 'Desligando...' : 'Desligar atleta'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ConfirmarExclusao({ equipe, onConfirmar, onFechar }: {
   equipe: EquipeItem;
   onConfirmar: () => Promise<void>;
@@ -339,7 +425,7 @@ function TransferirAtletaModal({ origem, atleta, equipes, onConfirmar, onFechar 
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
 
-  const candidatos = outras.find(e => e.id === destinoId)?.atletas ?? [];
+  const candidatos = (outras.find(e => e.id === destinoId)?.atletas ?? []).filter(a => a.ativo);
   const troca = modo === 'troca' ? candidatos.find(a => a.id === (trocaId || candidatos[0]?.id)) : undefined;
   const comHistorico = atleta.jogos > 0 || (troca?.jogos ?? 0) > 0;
 

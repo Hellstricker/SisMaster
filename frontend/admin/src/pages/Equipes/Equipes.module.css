@@ -107,3 +107,9 @@
 .opcao .select { margin-top: 6px; max-width: none; width: 100%; }
 .infoBox { background: #e0e7ff; color: #4338ca; border-radius: 6px; padding: 8px 10px; font-size: 12px; margin-top: 8px; }
 [data-theme="dark"] .infoBox { background: #312e81; color: #c7d2fe; }
+
+.desligado { flex-wrap: wrap; }
+.desligado .nome { text-decoration: line-through; color: var(--text-secondary); }
+.desligado .motivo { flex-basis: 100%; font-size: 12px; color: var(--text-secondary); }
+.efeitos { margin: 0 0 12px; padding-left: 18px; font-size: 13px; color: var(--text-secondary); }
+.efeitos li { margin-bottom: 3px; }

@@ -170,6 +170,29 @@ public class EquipesG8ApiTests
     }
 
     [Fact]
+    public async Task Desligar_exige_motivo_marca_o_atleta_e_religar_desfaz()
+    {
+        if (SemBanco) return;
+        var c = await NovoAsync("DesligarAtleta");
+        var ozias = await Atleta(c, c.Aguias, "Ozias Desligado", 31);
+
+        var semMotivo = await Chamar(c.Admin, HttpMethod.Post, $"/api/equipes/{c.Aguias}/atletas/{ozias}/desligar", new { motivo = "" });
+        semMotivo.Status.Should().Be(HttpStatusCode.BadRequest);
+
+        (await Chamar(c.Admin, HttpMethod.Post, $"/api/equipes/{c.Aguias}/atletas/{ozias}/desligar", new { motivo = "Saiu do campeonato", observacao = "avisou o capitão" }))
+            .Status.Should().Be(HttpStatusCode.NoContent);
+        var desligado = (await Elenco(c, c.Aguias)).Single();
+        desligado.GetProperty("ativo").GetBoolean().Should().BeFalse();
+        desligado.GetProperty("motivoDoDesligamento").GetString().Should().Be("Saiu do campeonato");
+
+        // Desligado não pode ser transferido.
+        (await Transferir(c, c.Aguias, ozias, c.Ursos)).Status.Should().Be(HttpStatusCode.BadRequest);
+
+        (await Chamar(c.Admin, HttpMethod.Post, $"/api/equipes/{c.Aguias}/atletas/{ozias}/religar")).Status.Should().Be(HttpStatusCode.NoContent);
+        (await Elenco(c, c.Aguias)).Single().GetProperty("ativo").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Arbitro_nao_transfere_atleta()
     {
         if (SemBanco) return;
