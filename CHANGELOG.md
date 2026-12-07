@@ -3,6 +3,12 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.0.7 — cartão da associação em telas médias
+
+Migration: não.
+
+- **Gestão**: no cartão da associação, em telas de uns 700 a 900px, o nome deixa de ficar espremido: os botões descem para uma linha própria quando não cabem ao lado.
+
 ## 1.0.6 — ajustes na listagem de inscrições
 
 Migration: não.
