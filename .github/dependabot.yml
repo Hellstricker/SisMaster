@@ -1,0 +1,28 @@
+# Atualizações de dependências em PRs semanais (pequenas, para o CI validar uma a uma).
+version: 2
+updates:
+  - package-ecosystem: nuget
+    directory: /backend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /frontend/admin
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /frontend/site
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 3
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /backend/src/services/SisMaster.WebApps.WebApi
+    schedule: { interval: weekly }
+  - package-ecosystem: docker
+    directory: /frontend/site
+    schedule: { interval: weekly }

@@ -1,0 +1,92 @@
+# Integração contínua: roda a mesma verificação do computador de desenvolvimento (scripts/verificar.ps1):
+# build, testes com banco, build e lint do front e teste ponta a ponta (Playwright) num ambiente Docker isolado.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: Verificar (build, testes e e2e)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            frontend/admin/package-lock.json
+            frontend/site/package-lock.json
+            e2e/package-lock.json
+
+      # O navegador do Playwright precisa de bibliotecas do sistema no Linux.
+      - name: Navegador do e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+        working-directory: e2e
+
+      - name: scripts/verificar.ps1
+        shell: pwsh
+        run: ./scripts/verificar.ps1
+
+      - name: Relatório do e2e (só se falhar)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-test-results
+          path: e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
+
+  seguranca:
+    name: Segurança (dependências e segredos)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Pacotes .NET com vulnerabilidade conhecida
+        run: |
+          dotnet list backend/SisMaster.slnx package --vulnerable --include-transitive 2>&1 | tee vulneraveis.txt
+          if grep -q "has the following vulnerable packages" vulneraveis.txt; then
+            echo "::error::Há pacotes .NET vulneráveis (veja acima)."; exit 1
+          fi
+
+      - name: Pacotes npm (nível alto ou crítico)
+        run: |
+          for pasta in frontend/admin frontend/site e2e; do
+            echo "== $pasta"
+            (cd "$pasta" && npm audit --audit-level=high)
+          done
+
+      - name: Segredos no histórico
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
