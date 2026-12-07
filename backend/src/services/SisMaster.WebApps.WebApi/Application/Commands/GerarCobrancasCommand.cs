@@ -7,6 +7,8 @@ namespace SisMaster.WebApps.WebApi.Application.Commands;
 public class GerarCobrancasCommand : Command
 {
     public Guid TemporadaId { get; set; }
+    /// <summary>Só calcula as fichas que ainda não têm cobrança; as já cobradas ficam como estão (valor e data).</summary>
+    public bool ApenasSemCobranca { get; set; }
 
     public override bool EhValido()
     {

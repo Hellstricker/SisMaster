@@ -158,9 +158,9 @@ public class TemporadasController : MainController
     }
 
     [HttpPost("{id:guid}/gerar-cobrancas")]
-    public async Task<ActionResult> GerarCobrancas(Guid id, CancellationToken ct)
+    public async Task<ActionResult> GerarCobrancas(Guid id, [FromQuery] bool apenasSemCobranca, CancellationToken ct)
     {
-        var result = await _mediator.EnviarComando(new GerarCobrancasCommand { TemporadaId = id });
+        var result = await _mediator.EnviarComando(new GerarCobrancasCommand { TemporadaId = id, ApenasSemCobranca = apenasSemCobranca });
         return CustomResponse(result);
     }
 

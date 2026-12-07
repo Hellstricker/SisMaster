@@ -96,8 +96,8 @@ export function removerDesconto(temporadaId: string, descontoId: string): Promis
   return enviar('DELETE', `/api/temporadas/${temporadaId}/descontos/${descontoId}`, undefined, 'Erro ao remover desconto');
 }
 
-export function gerarCobrancas(temporadaId: string): Promise<void> {
-  return enviar('POST', `/api/temporadas/${temporadaId}/gerar-cobrancas`, undefined, 'Erro ao gerar cobranças');
+export function gerarCobrancas(temporadaId: string, apenasSemCobranca = false): Promise<void> {
+  return enviar('POST', `/api/temporadas/${temporadaId}/gerar-cobrancas${apenasSemCobranca ? '?apenasSemCobranca=true' : ''}`, undefined, 'Erro ao gerar cobranças');
 }
 
 export function alterarInscricoesHabilitadas(campeonatoId: string, temporadaId: string, habilitadas: boolean): Promise<void> {

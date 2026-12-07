@@ -33,6 +33,12 @@ if [ -n "${1:-}" ]; then git fetch --tags --quiet; git checkout --quiet "$1"; el
 # A API mostra estes dois valores em /api/versao e no menu do admin.
 export SISMASTER_VERSAO="$(cat VERSION 2>/dev/null || echo desconhecida)" SISMASTER_COMMIT="$(git rev-parse --short HEAD)"
 echo "Versão nova: $SISMASTER_VERSAO ($SISMASTER_COMMIT)"
+# Grava no .env para que um "docker compose up" manual (reinício, correção) não volte a mostrar "desenvolvimento (local)".
+ARQ_ENV="${ENV_FILE:-./.env}"
+for chave in SISMASTER_VERSAO SISMASTER_COMMIT; do
+  valor="${!chave}"
+  if grep -q "^${chave}=" "$ARQ_ENV"; then sed -i "s|^${chave}=.*|${chave}=${valor}|" "$ARQ_ENV"; else printf '%s=%s\n' "$chave" "$valor" >> "$ARQ_ENV"; fi
+done
 
 echo "3/4 construindo e subindo"
 "${COMPOSE[@]}" up -d --build

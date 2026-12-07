@@ -105,6 +105,18 @@ public class TemporadaG6ApiTests
         resumo.GetProperty("fichasComCobranca").GetInt32().Should().Be(1);
         resumo.GetProperty("fichasSemCobranca").GetInt32().Should().Be(1);
         resumo.GetProperty("previsto").GetDecimal().Should().Be(500m);
+
+        // Recalcular só as fichas sem cobrança: a nova entra e a antiga fica como estava, mesmo com o valor da categoria mudado.
+        (await Chamar(admin, HttpMethod.Patch, $"/api/temporadas/{e.TemporadaId}/categorias/{categoria}/valor", new { valor = 600 })).Status.Should().Be(HttpStatusCode.NoContent);
+        (await Chamar(admin, HttpMethod.Post, $"/api/temporadas/{e.TemporadaId}/gerar-cobrancas?apenasSemCobranca=true")).Status.Should().Be(HttpStatusCode.NoContent);
+        var depois = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/temporadas/{e.TemporadaId}/resumo")).Corpo).RootElement.GetProperty("cobranca");
+        depois.GetProperty("fichasSemCobranca").GetInt32().Should().Be(0);
+        depois.GetProperty("previsto").GetDecimal().Should().Be(1100m); // 500 (antiga, intacta) + 600 (nova)
+
+        // Recalcular todas aplica o valor de hoje a todas.
+        (await Chamar(admin, HttpMethod.Post, $"/api/temporadas/{e.TemporadaId}/gerar-cobrancas")).Status.Should().Be(HttpStatusCode.NoContent);
+        var todas = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/temporadas/{e.TemporadaId}/resumo")).Corpo).RootElement.GetProperty("cobranca");
+        todas.GetProperty("previsto").GetDecimal().Should().Be(1200m);
     }
 
     [Fact]

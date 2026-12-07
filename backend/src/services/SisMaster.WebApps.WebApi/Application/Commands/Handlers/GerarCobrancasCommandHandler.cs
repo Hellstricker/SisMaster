@@ -48,6 +48,7 @@ public class GerarCobrancasCommandHandler : IRequestHandler<GerarCobrancasComman
             {
                 var cobradas = ficha.CategoriasCobradas;
                 if (cobradas.Count == 0) continue;
+                if (request.ApenasSemCobranca && ficha.CobrancaGerada) continue;
 
                 decimal total = 0;
                 foreach (var ic in cobradas)

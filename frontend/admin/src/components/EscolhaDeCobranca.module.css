@@ -1,0 +1,12 @@
+.overlay { position: fixed; inset: 0; background: var(--bg-overlay); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 60; }
+.modal { background: var(--bg-modal); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem; width: 100%; max-width: 520px; max-height: 90vh; overflow: auto; }
+.titulo { margin: 0 0 .5rem; font-size: 1.1rem; color: var(--text-primary); }
+.intro { margin: 0 0 .9rem; color: var(--text-secondary); font-size: 14px; }
+.opcao { display: block; width: 100%; text-align: left; border: 1px solid var(--border); background: transparent; color: var(--text-primary); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; cursor: pointer; font: inherit; }
+.opcao:hover:not(:disabled) { border-color: var(--accent, #6366f1); }
+.opcao:disabled { opacity: .55; cursor: not-allowed; }
+.opcao b { display: block; margin-bottom: 4px; }
+.opcao span { display: block; font-size: 13px; color: var(--text-secondary); line-height: 1.45; }
+.recomendada b::after { content: ' (recomendado)'; font-weight: 400; color: var(--text-secondary); }
+.rodape { display: flex; justify-content: flex-end; margin-top: .5rem; }
+.cancelar { border: 1px solid var(--border); background: transparent; color: var(--text-primary); border-radius: 8px; padding: 8px 14px; cursor: pointer; font: inherit; min-height: 40px; }

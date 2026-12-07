@@ -26,6 +26,39 @@ public class TemporadaCicloDeVidaTests
     }
 
     [Fact]
+    public void ReabrirInscricoes_volta_para_abertas_e_habilita_as_fichas()
+    {
+        var t = ComInscricoesEncerradas();
+        t.InscricoesHabilitadas.Should().BeFalse();
+
+        t.ReabrirInscricoes();
+
+        t.Status.Should().Be(StatusTemporada.InscricoesAbertas);
+        t.InscricoesHabilitadas.Should().BeTrue();
+    }
+
+    [Fact]
+    public void ReabrirInscricoes_nao_vale_com_a_tabela_de_jogos_gerada()
+    {
+        var t = ComTabelaGerada();
+
+        var reabrir = () => t.ReabrirInscricoes();
+
+        reabrir.Should().Throw<DomainException>().WithMessage("*tabela de jogos*");
+        t.Status.Should().Be(StatusTemporada.InscricoesEncerradas);
+    }
+
+    [Fact]
+    public void ReabrirInscricoes_so_vale_com_as_inscricoes_encerradas()
+    {
+        var t = Nova();
+
+        var reabrir = () => t.ReabrirInscricoes();
+
+        reabrir.Should().Throw<DomainException>().WithMessage("*inscrições encerradas*");
+    }
+
+    [Fact]
     public void Iniciar_exige_a_tabela_de_jogos_gerada()
     {
         var semTabela = ComInscricoesEncerradas();

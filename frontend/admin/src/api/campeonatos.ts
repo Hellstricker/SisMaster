@@ -68,6 +68,17 @@ export async function encerrarInscricoes(campeonatoId: string, temporadaId: stri
   if (!res.ok) throw new Error('Erro ao encerrar inscrições');
 }
 
+export async function reabrirInscricoes(campeonatoId: string, temporadaId: string): Promise<void> {
+  const res = await fetch(
+    `${BASE}/api/campeonatos/${campeonatoId}/temporadas/${temporadaId}/reabrir-inscricoes`,
+    { method: 'PATCH' }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.errors?.[0] ?? 'Erro ao reabrir as inscrições');
+  }
+}
+
 export async function iniciarTemporada(campeonatoId: string, temporadaId: string): Promise<void> {
   const res = await fetch(
     `${BASE}/api/campeonatos/${campeonatoId}/temporadas/${temporadaId}/iniciar`,

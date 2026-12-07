@@ -86,6 +86,17 @@ public class Temporada : Entity
         InscricoesHabilitadas = false;
     }
 
+    /// <summary>Volta de "Inscrições encerradas" para "Inscrições abertas" (ex.: faltou gente). Com a tabela de jogos gerada, não. Cobranças já geradas não impedem: ao encerrar de novo, "Gerar cobranças" recalcula todas.</summary>
+    public void ReabrirInscricoes()
+    {
+        if (Status != StatusTemporada.InscricoesEncerradas)
+            throw new DomainException("Só dá para reabrir as inscrições de uma temporada com as inscrições encerradas");
+        if (TabelaJogosGerada)
+            throw new DomainException("Não é possível reabrir as inscrições: a tabela de jogos já foi gerada");
+        Status = StatusTemporada.InscricoesAbertas;
+        InscricoesHabilitadas = true;
+    }
+
     public void Iniciar()
     {
         if (Status != StatusTemporada.InscricoesEncerradas)

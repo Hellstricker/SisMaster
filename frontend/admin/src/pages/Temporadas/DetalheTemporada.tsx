@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { encerrarInscricoes, encerrarTemporada, iniciarTemporada } from '../../api/campeonatos';
+import EscolhaDeCobranca from '../../components/EscolhaDeCobranca';
+import { encerrarInscricoes, encerrarTemporada, iniciarTemporada, reabrirInscricoes } from '../../api/campeonatos';
 import { type Categoria, obterCategoriasDaAssociacao } from '../../api/categorias';
 import {
   type ResumoTemporada, type TemporadaDetalhe, type TipoDesconto,
@@ -40,7 +41,7 @@ interface Condicao { nivel: Nivel; texto: string }
 const isoParaDdmm = (iso: string | null | undefined) => (iso ? formatarData(iso) : '');
 const dinheiro = (v: number | null) => (v == null ? '' : v.toFixed(2).replace('.', ','));
 
-type Modal = 'avanco' | 'categoria' | 'desconto' | null;
+type Modal = 'avanco' | 'reabrir' | 'recalcular' | 'categoria' | 'desconto' | null;
 
 /** "2x50, 1x60" = 2 atletas com 50+ e 1 com 60+ (da maior idade para a menor, como o servidor guarda). */
 function textoDeComposicao(ex: { idadeMinima: number; quantidade: number }[] | undefined) {
@@ -375,6 +376,10 @@ export default function DetalheTemporada() {
             <div className={styles.avancoBotao}>
               <button className={styles.btnPrimary} disabled={bloqueado || salvando} onClick={() => setModal('avanco')}>{PROXIMO[status]}</button>
               {bloqueado && <span className={styles.dica}>Resolva os itens que bloqueiam.</span>}
+              {status === 'InscricoesEncerradas' && (
+                <button className={styles.btnSecondary} disabled={salvando} onClick={() => setModal('reabrir')}
+                  title="Volta a aceitar fichas pelo site. Só vale antes de gerar a tabela de jogos.">Reabrir inscrições</button>
+              )}
             </div>
           </div>
         )}
@@ -491,8 +496,8 @@ export default function DetalheTemporada() {
             </div>
           )}
           <button className={styles.btnPrimary} disabled={habilitadas || encerrada || faltaValor || salvando}
-            onClick={() => void executar(() => gerarCobrancas(temporada.id), cobrancaGerada ? 'Cobranças recalculadas.' : 'Cobranças geradas.')}>
-            {cobrancaGerada ? 'Recalcular cobranças' : 'Gerar cobranças'}
+            onClick={() => cobrancaGerada ? setModal('recalcular') : void executar(() => gerarCobrancas(temporada.id), 'Cobranças geradas.')}>
+            Gerar cobranças
           </button>
           {faltaValor && !habilitadas && !encerrada && <p className={styles.dica}>Defina o valor de todas as categorias para gerar.</p>}
         </div>
@@ -524,9 +529,9 @@ export default function DetalheTemporada() {
               const travada = encerrada || motivos !== '';
               const regra = `${c.idadeMinima > 0 ? `${c.idadeMinima}+ anos` : 'qualquer idade'} · ${c.sexo ?? 'mista'}${c.aceitaAbaixoIdadeMinima ? ' · aceita mais novos' : ''}`;
               return (
-                <tr key={c.id}>
-                  <td data-titulo><b>{c.nome}</b></td>
-                  <td className={styles.mudo} data-label="Regra">{regra}
+                <tr key={c.id} className={styles.catLinha}>
+                  <td data-titulo className={styles.catTitulo}><b>{c.nome}</b></td>
+                  <td className={`${styles.mudo} ${styles.catRegra}`}><span>{regra}</span>
                     <input className={styles.input} placeholder="Composição por equipe: ex. 2x50, 1x60" disabled={encerrada}
                       value={composicoes[c.categoriaId] ?? ''} aria-label={`Composição de idade de ${c.nome}`}
                       title="Opcional: N atletas com idade a partir de X (quantidade x idade). Cada atleta conta para uma exigência só."
@@ -534,17 +539,17 @@ export default function DetalheTemporada() {
                       onBlur={() => salvarComposicao(c.categoriaId, c.nome, textoDeComposicao(c.exigenciasDeIdade))}
                       onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
                   </td>
-                  <td className={styles.num} data-label="Fichas">{pedidos}</td>
-                  <td className={styles.num} data-label="Equipes">{eq}</td>
-                  <td className={styles.num} data-label="Fases">{fs}</td>
-                  <td className={styles.num} data-label="Valor (R$)">
+                  <td className={`${styles.num} ${styles.catNum}`} data-label="Fichas">{pedidos}</td>
+                  <td className={`${styles.num} ${styles.catNum}`} data-label="Equipes">{eq}</td>
+                  <td className={`${styles.num} ${styles.catNum}`} data-label="Fases">{fs}</td>
+                  <td className={`${styles.num} ${styles.catValor}`} data-label="Valor (R$)">
                     <input className={`${styles.input} ${styles.dinheiro}`} inputMode="decimal" placeholder="a definir" disabled={encerrada}
                       value={valores[c.categoriaId] ?? ''} aria-label={`Valor de ${c.nome}`}
                       onChange={e => setValores(v => ({ ...v, [c.categoriaId]: e.target.value }))}
                       onBlur={() => salvarValor(c.categoriaId, c.nome, c.valor)}
                       onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
                   </td>
-                  <td className={styles.num} data-acoes>
+                  <td className={`${styles.num} ${styles.catAcoes}`} data-acoes>
                     <button className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} disabled={travada || salvando}
                       title={encerrada ? 'Temporada encerrada' : motivos ? `Não dá para remover: há ${motivos}` : 'Remover a categoria da temporada'}
                       onClick={() => setARemover({ categoriaId: c.categoriaId, nome: c.nome })}>Remover</button>
@@ -587,6 +592,29 @@ export default function DetalheTemporada() {
       </div>
 
       {/* Modais */}
+      {modal === 'recalcular' && temporada && (
+        <EscolhaDeCobranca semCobranca={resumo?.cobranca.fichasSemCobranca ?? 0} onCancelar={() => setModal(null)}
+          onEscolher={apenasNovas => { setModal(null); void executar(() => gerarCobrancas(temporada.id, apenasNovas), apenasNovas ? 'Cobranças das fichas novas geradas.' : 'Cobranças recalculadas.'); }} />
+      )}
+      {modal === 'reabrir' && temporada && (
+        <div className={styles.overlay} onClick={e => { if (e.target === e.currentTarget) setModal(null); }}>
+          <div className={styles.modal}>
+            <h2 className={styles.modalTitulo}>Reabrir inscrições</h2>
+            <p className={styles.info}>
+              A temporada volta para &quot;Inscrições abertas&quot; e o site volta a aceitar fichas. Só é possível antes de gerar a tabela
+              de jogos. Se o prazo já passou, ajuste o fim das inscrições em &quot;Datas&quot;, senão o site continua fechado.
+              {resumo?.cobranca.geradaEm ? " As cobranças já foram geradas: depois de encerrar as inscrições de novo, gere as cobranças outra vez (todas são recalculadas; não mude os valores das categorias nesse meio-tempo)." : ""}
+            </p>
+            <div className={styles.modalFooter}>
+              <button className={styles.btnSecondary} onClick={() => setModal(null)}>Cancelar</button>
+              <button className={styles.btnPrimary} disabled={salvando} onClick={async () => {
+                setModal(null);
+                await executar(() => reabrirInscricoes(temporada.campeonatoId, temporada.id), 'Inscrições reabertas.');
+              }}>Reabrir</button>
+            </div>
+          </div>
+        </div>
+      )}
       {modal === 'avanco' && (
         <div className={styles.overlay} onClick={e => { if (e.target === e.currentTarget) setModal(null); }}>
           <div className={styles.modal}>

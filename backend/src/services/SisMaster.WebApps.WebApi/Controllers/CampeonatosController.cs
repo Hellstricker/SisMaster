@@ -74,6 +74,14 @@ public class CampeonatosController : MainController
         return CustomResponse(result);
     }
 
+    [HttpPatch("{campeonatoId:guid}/temporadas/{temporadaId:guid}/reabrir-inscricoes")]
+    public async Task<ActionResult> ReabrirInscricoes(Guid campeonatoId, Guid temporadaId, CancellationToken ct)
+    {
+        var command = new ReabrirInscricoesCommand { CampeonatoId = campeonatoId, TemporadaId = temporadaId };
+        var result = await _mediator.EnviarComando(command);
+        return CustomResponse(result);
+    }
+
     [HttpPatch("{campeonatoId:guid}/temporadas/{temporadaId:guid}/inscricoes-habilitadas")]
     public async Task<ActionResult> AlterarInscricoesHabilitadas(Guid campeonatoId, Guid temporadaId, [FromBody] AlterarInscricoesHabilitadasCommand command, CancellationToken ct)
     {

@@ -29,6 +29,7 @@ import {
   obterTemporada,
 } from '../../api/temporadas';
 import { formatarData, formatarMoeda } from '../../utils/formatacao';
+import EscolhaDeCobranca from '../../components/EscolhaDeCobranca';
 import { LARGURA_CELULAR, useCelular } from '../../hooks/useCelular';
 import ModalNovaInscricao from './ModalNovaInscricao';
 import {
@@ -69,6 +70,7 @@ type Modal =
   | { tipo: 'saldo'; ficha: Ficha }
   | { tipo: 'valores' }
   | { tipo: 'cobranca' }
+  | { tipo: 'recalcular' }
   | { tipo: 'editar'; ficha: Ficha }
   | { tipo: 'identificacao'; ficha: Ficha }
   | { tipo: 'unir'; ficha: Ficha }
@@ -267,6 +269,8 @@ export default function InscricoesTemporada() {
   const habilitadas = temporada.inscricoesHabilitadas;
   const encerrada = temporada.status === 'Encerrada';
   const taxa = temporada.taxaInscricao;
+  const haCobranca = fichas.some(f => f.financeiro.cobrancaGerada);
+  const fichasSemCobranca = fichas.filter(f => !f.financeiro.cobrancaGerada && f.categorias.some(c => c.status !== 'Recusada')).length;
 
   const descontoTexto = temporada.descontos.length === 0
     ? 'nenhum'
@@ -524,7 +528,7 @@ export default function InscricoesTemporada() {
             className={`${styles.btnSecondary} ${styles.btnSm}`}
             disabled={habilitadas || encerrada}
             title={habilitadas ? 'Desabilite as inscrições antes de gerar as cobranças' : 'Calcula o valor final de todas as fichas da temporada'}
-            onClick={() => acaoDireta(() => gerarCobrancas(temporada.id), 'Cobranças geradas.')}
+            onClick={() => (haCobranca ? setModal({ tipo: 'recalcular' }) : acaoDireta(() => gerarCobrancas(temporada.id), 'Cobranças geradas.'))}
           >
             Gerar cobranças
           </button>
@@ -747,6 +751,11 @@ export default function InscricoesTemporada() {
           </tbody>
         </table>
       </div>
+      )}
+
+      {modal?.tipo === 'recalcular' && (
+        <EscolhaDeCobranca semCobranca={fichasSemCobranca} onCancelar={() => setModal(null)}
+          onEscolher={apenasNovas => void acaoDireta(() => gerarCobrancas(temporada.id, apenasNovas), apenasNovas ? 'Cobranças das fichas novas geradas.' : 'Cobranças recalculadas.')} />
       )}
 
       {modal?.tipo === 'nova' && (

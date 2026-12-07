@@ -145,3 +145,25 @@
 }
 .input:focus, .select:focus { outline: 2px solid var(--border-focus); outline-offset: -1px; }
 .fieldErro { font-size: 12px; color: var(--bad); }
+
+/* Celular: cada categoria vira um cartão em grade (nome + remover; regra; três contadores; valor). */
+@media (max-width: 700px) {
+  .tabela tr.catLinha {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 10px; align-items: center;
+    grid-template-areas: "titulo titulo acoes" "regra regra regra" "n1 n2 n3" "valor valor valor";
+  }
+  .tabela tr.catLinha > td { display: block; padding: 0 !important; text-align: left; }
+  .tabela td.catTitulo { grid-area: titulo; padding: 0 !important; }
+  .tabela td.catAcoes { grid-area: acoes; padding: 0 !important; text-align: right; }
+  .tabela td.catRegra { grid-area: regra; }
+  .catRegra span { display: block; margin-bottom: 6px; }
+  .catRegra input { width: 100%; }
+  /* contadores: rótulo pequeno em cima, número embaixo */
+  .tabela td.catNum { text-align: center !important; background: var(--bg-secondary, rgba(127,127,127,.08)); border-radius: 8px; padding: 6px 4px !important; font-weight: 700; font-size: 16px; }
+  .tabela td.catNum::before { display: block !important; margin-bottom: 2px; font-weight: 400; text-align: center !important; width: 100%; }
+  .tabela td.catNum:nth-of-type(3) { grid-area: n1; }
+  .tabela td.catNum:nth-of-type(4) { grid-area: n2; }
+  .tabela td.catNum:nth-of-type(5) { grid-area: n3; }
+  .tabela td.catValor { grid-area: valor; display: flex !important; align-items: center; justify-content: space-between; gap: 12px; }
+  .tabela td.catValor .dinheiro { width: 150px; }
+}

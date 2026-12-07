@@ -89,6 +89,7 @@ public static class DependenciesConfiguration
         services.AddScoped<IRequestHandler<ConfigurarBonificacaoCommand, FluentValidation.Results.ValidationResult>, ConfigurarBonificacaoCommandHandler>();
         services.AddScoped<IRequestHandler<CriarTemporadaCommand, FluentValidation.Results.ValidationResult>, CriarTemporadaCommandHandler>();
         services.AddScoped<IRequestHandler<EncerrarInscricoesCommand, FluentValidation.Results.ValidationResult>, EncerrarInscricoesCommandHandler>();
+        services.AddScoped<IRequestHandler<ReabrirInscricoesCommand, FluentValidation.Results.ValidationResult>, ReabrirInscricoesCommandHandler>();
         services.AddScoped<IRequestHandler<IniciarTemporadaCommand, FluentValidation.Results.ValidationResult>, IniciarTemporadaCommandHandler>();
         services.AddScoped<IRequestHandler<EncerrarTemporadaCommand, FluentValidation.Results.ValidationResult>, EncerrarTemporadaCommandHandler>();
         services.AddScoped<IRequestHandler<AdicionarCategoriaCommand, FluentValidation.Results.ValidationResult>, AdicionarCategoriaCommandHandler>();

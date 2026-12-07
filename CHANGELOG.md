@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.0.4 — reabrir inscrições e cobranças das fichas novas
+
+Migration: não.
+
+- **Gestão**: botão "Reabrir inscrições" na temporada com inscrições encerradas (volta para "Inscrições abertas"; não vale depois de gerar a tabela de jogos).
+- **Gestão**: "Gerar cobranças", com cobranças já geradas, pergunta se calcula só as fichas sem cobrança (as demais ficam como estão) ou todas.
+- **Gestão**: card "Categorias da temporada" refeito para o celular.
+- **Implantação**: `implantar.sh` grava SISMASTER_VERSAO e SISMASTER_COMMIT no `.env` (um `docker compose up` manual não volta a mostrar "desenvolvimento (local)`).
+
 ## 1.0.3 — telas no celular (continuação)
 
 Migration: não.
