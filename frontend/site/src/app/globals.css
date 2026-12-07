@@ -29,6 +29,13 @@ main.wrap { padding-top: 24px; padding-bottom: 64px; flex: 1; }
 .top nav { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
 .top nav a { text-decoration: none; padding: 8px 12px; border-radius: 8px; font-size: .95rem; opacity: .9; }
 .top nav a:hover, .top nav a[aria-current="page"] { background: #ffffff1f; opacity: 1; }
+/* Celular: logo e botão de conta na primeira linha, links do menu numa linha própria abaixo. */
+@media (max-width: 640px) {
+  .top .wrap { gap: 8px 12px; padding-top: 8px; padding-bottom: 8px; }
+  .top nav { order: 3; flex: 0 0 100%; flex-wrap: nowrap; overflow-x: auto; gap: 2px; margin: 0 -8px; padding: 0 8px; }
+  .top nav a { white-space: nowrap; padding: 8px 10px; }
+  .top .wrap > :last-child { margin-left: auto; }
+}
 
 footer.rodape { background: var(--court); color: #ffffffb3; padding: 28px 0; font-size: .9rem; }
 footer.rodape .wrap { display: flex; gap: 24px; flex-wrap: wrap; justify-content: space-between; }

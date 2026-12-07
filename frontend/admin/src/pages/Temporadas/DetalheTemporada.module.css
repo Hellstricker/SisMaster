@@ -100,6 +100,10 @@
 .tabela th { text-align: left; color: var(--text-secondary); font-weight: 600; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
 .tabela td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: middle; color: var(--text-primary); }
 .tabela tr:last-child td { border-bottom: 0; }
+/* Celular: a tabela rola na horizontal dentro do cartão em vez de alargar a página. */
+@media (max-width: 640px) {
+  .tabela { display: block; overflow-x: auto; max-width: 100%; }
+}
 .num { text-align: right !important; }
 .mudo { color: var(--text-secondary); }
 .dinheiro { width: 104px; text-align: right; }
