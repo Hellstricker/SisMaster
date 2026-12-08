@@ -83,6 +83,12 @@ type Modal =
   | { tipo: 'exportar' }
   | { tipo: 'importar' };
 
+/** Iniciais do avatar: primeira letra do primeiro e do último nome. */
+const iniciais = (nome: string) => {
+  const p = nome.trim().split(/\s+/);
+  return ((p[0]?.[0] ?? '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
+};
+
 /**
  * Inscrições da temporada: uma linha por ficha (pessoa), com as categorias pedidas dentro.
  * Aprovar/recusar são por categoria; taxa e saldo são por ficha.
@@ -346,20 +352,23 @@ export default function InscricoesTemporada() {
           onClick={e => abrirMenu(e.currentTarget, f.id)}>Ações ▾</button>
         {menuAberto === f.id && (
           <div className={styles.menuLista} role="menu" style={menuPos}>
-            <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'editar', ficha: f }); }}>Corrigir dados da ficha</button>
+            <div className={styles.menuGrupo}>Cadastro</div>
+            <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'editar', ficha: f }); }}>
+              Corrigir dados da ficha<small>altura, peso, posição…</small>
+            </button>
             {ehAdministrador && (
               <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'identificacao', ficha: f }); }}>
-                Corrigir identificação<small>nome, CPF, nascimento e sexo (Administrador)</small>
+                Corrigir identificação<span className={styles.menuAdm}>Administrador</span><small>nome, CPF, nascimento e sexo</small>
               </button>
             )}
             {ehAdministrador && !f.contaLigada && (
               <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'ligacao', ficha: f }); }}>
-                Autorizar ligação com conta do site<small>para conta criada com outro e-mail (Administrador)</small>
+                Autorizar ligação com conta do site<span className={styles.menuAdm}>Administrador</span><small>para conta criada com outro e-mail</small>
               </button>
             )}
             {ehAdministrador && (
               <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'unir', ficha: f }); }}>
-                Unir cadastro duplicado<small>passa as fichas e a conta do duplicado para este (Administrador)</small>
+                Unir cadastro duplicado<span className={styles.menuAdm}>Administrador</span><small>passa as fichas e a conta do duplicado para este</small>
               </button>
             )}
             {f.indicacao && (
@@ -367,17 +376,24 @@ export default function InscricoesTemporada() {
                 Indicação<small>{f.indicacao.indicadoPorNome ? `indicado por ${f.indicacao.indicadoPorNome}` : f.indicacao.indicadoPorTexto ? 'conferir e vincular quem indicou' : 'vincular quem indicou'}</small>
               </button>
             )}
+            <div className={styles.menuSep} />
+            <div className={styles.menuGrupo}>Financeiro</div>
             <button className={styles.menuItem} role="menuitem" disabled={fin.pagamentos.length === 0} onClick={() => { setMenuAberto(null); setModal({ tipo: 'pagamentos', ficha: f }); }}>
               Ver / estornar pagamentos<small>{fin.pagamentos.length === 0 ? 'sem pagamentos' : `${fin.pagamentos.length} lançamento(s)`}</small>
             </button>
-            {f.categorias.some(c => c.status === 'Recusada' || c.status === 'AguardandoPagamento' || c.status === 'Efetivada') && <div className={styles.menuSep} />}
+            {f.categorias.some(c => c.status === 'Recusada' || c.status === 'AguardandoPagamento' || c.status === 'Efetivada') && (
+              <>
+                <div className={styles.menuSep} />
+                <div className={styles.menuGrupo}>Pedidos</div>
+              </>
+            )}
             {f.categorias.filter(c => c.status === 'Recusada').map(c => (
               <button key={`r${c.id}`} className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'reabrir', ficha: f, pedido: c }); }}>
                 Reabrir pedido recusado<small>{c.nome}</small>
               </button>
             ))}
             {f.categorias.filter(c => c.status === 'AguardandoPagamento' || c.status === 'Efetivada').map(c => (
-              <button key={`d${c.id}`} className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'desfazer', ficha: f, pedido: c }); }}>
+              <button key={`d${c.id}`} className={`${styles.menuItem} ${styles.menuPerigo}`} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'desfazer', ficha: f, pedido: c }); }}>
                 Desfazer aprovação<small>{c.nome} · só sem equipe formada</small>
               </button>
             ))}
@@ -403,7 +419,7 @@ export default function InscricoesTemporada() {
         <div className={styles.fichaTopo}>
           <div className={styles.fichaQuem}>
             <b>{f.pessoa.nome}</b>
-            <span>{f.pessoa.cpf} · {f.pessoa.idade} anos · {f.torneioAberto ? 'Torneio aberto' : f.associadoNaTemporada ? 'Associado' : 'Não associado'}</span>
+            <span>{f.pessoa.cpf} · {f.pessoa.idade} anos · {f.torneioAberto ? 'Torneio aberto (sem vínculo)' : f.associadoNaTemporada ? 'Associado na temporada' : 'Não associado na temporada'}</span>
             {renderIndicacao(f)}
           </div>
           <span className={`${styles.selo} ${selo.estilo}`}>{selo.texto}</span>
@@ -464,7 +480,7 @@ export default function InscricoesTemporada() {
         {aberto && (
           <dl className={styles.detalhes}>
             <dt>Enviada em</dt>
-            <dd>{formatarData(f.dataEnvio)} · {f.origem === 'Site' ? `Site #${f.protocolo}` : 'Diretoria'}{f.contaLigada && ' · conta ligada'}</dd>
+            <dd>{formatarData(f.dataEnvio)} · {f.origem === 'Site' ? `Site · #${f.protocolo}` : 'Diretoria'}{f.contaLigada && ' · conta ligada'}</dd>
             {f.ligacaoAutorizadaPara && <><dt>Ligação</dt><dd>autorizada para {f.ligacaoAutorizadaPara}</dd></>}
             <dt>Altura / peso</dt>
             <dd>{f.dados.alturaCm ? `${f.dados.alturaCm} cm` : '—'} · {f.dados.pesoKg ? `${f.dados.pesoKg} kg` : '—'} · {f.dados.posicao ?? '—'}</dd>
@@ -677,107 +693,123 @@ export default function InscricoesTemporada() {
           )}
         </>
       ) : (
-      <div className={styles.tabelaWrap}>
-        <table className={styles.tabela}>
-          <thead>
-            <tr>
-              <th>
-                <button className={styles.thOrdem} onClick={() => ordenarPor('nome')}>Pessoa{seta('nome')}</button>
-                {' · '}
-                <button className={styles.thOrdem} onClick={() => ordenarPor('idade')}>Idade{seta('idade')}</button>
-              </th>
-              <th>Ficha</th>
-              <th><button className={styles.thOrdem} onClick={() => ordenarPor('envio')}>Enviada em{seta('envio')}</button></th>
-              <th><button className={styles.thOrdem} onClick={() => ordenarPor('situacao')}>Categorias pedidas{seta('situacao')}</button></th>
-              <th><button className={styles.thOrdem} onClick={() => ordenarPor('saldo')}>Financeiro (da ficha){seta('saldo')}</button></th>
-              <th className={styles.direita}>Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            {linhas.length === 0 && <tr><td colSpan={6} className={styles.vazio}>Nenhuma inscrição neste filtro.</td></tr>}
-            {visiveis.map(f => {
-              const fin = f.financeiro;
-              const todasRecusadas = f.categorias.every(c => c.status === 'Recusada');
-              const temAguardando = f.categorias.some(c => c.status === 'AguardandoPagamento');
-              const temEfetivada = f.categorias.some(c => c.status === 'Efetivada');
-              const saldoAberto = fin.cobrancaGerada && (fin.saldo ?? 0) > 0;
-              return (
-                <tr key={f.id}>
-                  <td className={styles.pessoa}>
-                    <b>{f.pessoa.nome}</b>
-                    <span>{f.pessoa.cpf} · {f.pessoa.idade} anos · {f.torneioAberto ? 'Torneio aberto (sem vínculo)' : f.associadoNaTemporada ? 'Associado na temporada' : 'Não associado na temporada'}</span>
-                    <span className={styles.origem}>
-                      {f.origem === 'Site' ? `Site · #${f.protocolo}` : 'Diretoria'}
-                      {f.contaLigada && ' · conta ligada'}
-                      {f.ligacaoAutorizadaPara && ` · ligação autorizada para ${f.ligacaoAutorizadaPara}`}
-                      {f.origem === 'Site' && f.autorizacoes.imagem && <span title={`Dados e imagem autorizados em ${formatarData(f.autorizacoes.dados)} (termos v${f.autorizacoes.versaoTermos})`}> · autorizações ok</span>}
-                    </span>
-                    {renderIndicacao(f)}
-                  </td>
-                  <td className={styles.mutado}>
-                    {f.dados.alturaCm ? `${f.dados.alturaCm} cm` : '—'} · {f.dados.pesoKg ? `${f.dados.pesoKg} kg` : '—'} · {f.dados.posicao ?? '—'}
-                  </td>
-                  <td>{formatarData(f.dataEnvio)}</td>
-                  <td>
-                    {f.categorias.map(c => (
-                      <div key={c.id} className={`${styles.catLinha} ${casa(c) ? '' : styles.catLinhaOff}`}>
-                        <span className={styles.catNome}>{c.nome}</span>
-                        <span className={`${styles.selo} ${ESTILO[c.status]}`}>{ROTULO[c.status]}</span>
-                        {c.foraDoEsperado.length > 0 && !c.justificativaExcecao && c.status === 'Pendente' &&
-                          <span className={styles.tagExc} title={c.foraDoEsperado.join('; ')}>fora do esperado</span>}
-                        {c.justificativaExcecao && <span className={styles.tagExc} title={c.justificativaExcecao}>exceção aprovada</span>}
-                        {c.status === 'Pendente' && (
-                          <span className={styles.catAcoes}>
-                            <button className={`${styles.btnPrimary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'aprovar', ficha: f, pedido: c })}>Aprovar</button>
-                            <button className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} onClick={() => setModal({ tipo: 'recusar', ficha: f, pedido: c })}>Recusar</button>
-                          </span>
-                        )}
-                        {c.recusadaEm && <div className={styles.catInfo}>em {formatarData(c.recusadaEm)}: {c.motivoRecusa}</div>}
-                        {c.justificativaExcecao && <div className={styles.catInfo}>{c.justificativaExcecao}</div>}
-                      </div>
-                    ))}
-                  </td>
-                  <td>
-                    {todasRecusadas ? <span className={styles.mutado}>—</span> : (
-                      <>
-                        <span className={`${styles.selo} ${fin.taxaPaga ? styles.stEfetivada : styles.stPendente}`}>
-                          {fin.taxaPaga ? 'Taxa paga' : 'Taxa pendente'}
-                        </span>
-                        {fin.cobrancaGerada ? (
-                          <div className={styles.mini}>
-                            Final {formatarMoeda(fin.valorFinal ?? 0)} (desc. {formatarMoeda(fin.valorDesconto ?? 0)}
-                            {(fin.valorDescontoIndicacao ?? 0) > 0 && <>, indicação {formatarMoeda(fin.valorDescontoIndicacao ?? 0)}</>})
-                            <br /><b>Saldo {formatarMoeda(fin.saldo ?? 0)}</b>
-                          </div>
-                        ) : <div className={styles.mini}>Cobrança final: não gerada</div>}
-                      </>
+      <div className={styles.lista} role="table" aria-label="Inscrições da temporada">
+        <div className={`${styles.listaGrade} ${styles.listaCab}`} role="row">
+          <div role="columnheader">
+            <button className={styles.thOrdem} onClick={() => ordenarPor('nome')}>Pessoa{seta('nome')}</button>
+            {' · '}
+            <button className={styles.thOrdem} onClick={() => ordenarPor('idade')}>Idade{seta('idade')}</button>
+            {' · '}
+            <button className={styles.thOrdem} onClick={() => ordenarPor('envio')}>Enviada em{seta('envio')}</button>
+          </div>
+          <div role="columnheader"><button className={styles.thOrdem} onClick={() => ordenarPor('situacao')}>Categorias pedidas{seta('situacao')}</button></div>
+          <div role="columnheader"><button className={styles.thOrdem} onClick={() => ordenarPor('saldo')}>Financeiro{seta('saldo')}</button></div>
+          <div role="columnheader">Ação</div>
+        </div>
+        {linhas.length === 0 && <div className={styles.vazio} role="row"><div role="cell">Nenhuma inscrição neste filtro.</div></div>}
+        {visiveis.map(f => {
+          const fin = f.financeiro;
+          const todasRecusadas = f.categorias.every(c => c.status === 'Recusada');
+          const temAguardando = f.categorias.some(c => c.status === 'AguardandoPagamento');
+          const temEfetivada = f.categorias.some(c => c.status === 'Efetivada');
+          const temPendente = f.categorias.some(c => c.status === 'Pendente');
+          const saldoAberto = fin.cobrancaGerada && (fin.saldo ?? 0) > 0;
+          const estiloLinha = temPendente ? styles.linPendente
+            : (temAguardando || (temEfetivada && saldoAberto)) ? styles.linAguardando
+            : temEfetivada ? styles.linPronta
+            : todasRecusadas ? styles.linRecusada : '';
+          const pago = fin.cobrancaGerada && fin.valorFinal ? Math.max(0, Math.min(100, Math.round(((fin.valorFinal - (fin.saldo ?? 0)) / fin.valorFinal) * 100))) : null;
+          return (
+            <div key={f.id} role="row" className={`${styles.listaGrade} ${styles.listaLinha} ${estiloLinha}`}>
+              <div role="cell" className={styles.quem}>
+                <span className={styles.avatar} aria-hidden="true">{iniciais(f.pessoa.nome)}</span>
+                <div>
+                  <b>{f.pessoa.nome}</b>
+                  <span className={styles.quemL2}>
+                    {f.pessoa.cpf} · {f.pessoa.idade} anos · {f.dados.alturaCm ? `${f.dados.alturaCm} cm` : '—'} · {f.dados.pesoKg ? `${f.dados.pesoKg} kg` : '—'} · {f.dados.posicao ?? '—'}
+                  </span>
+                  <div className={styles.etiquetas}>
+                    <span className={styles.etiqueta}>{f.torneioAberto ? 'Torneio aberto (sem vínculo)' : f.associadoNaTemporada ? 'Associado na temporada' : 'Não associado na temporada'}</span>
+                    <span className={styles.etiqueta}>{f.origem === 'Site' ? `Site · #${f.protocolo}` : 'Diretoria'}</span>
+                    {f.contaLigada && <span className={styles.etiqueta}>conta ligada</span>}
+                    {f.ligacaoAutorizadaPara && <span className={styles.etiqueta}>ligação autorizada para {f.ligacaoAutorizadaPara}</span>}
+                    {f.origem === 'Site' && f.autorizacoes.imagem && (
+                      <span className={styles.etiqueta} title={`Dados e imagem autorizados em ${formatarData(f.autorizacoes.dados)} (termos v${f.autorizacoes.versaoTermos})`}>autorizações ok</span>
                     )}
-                  </td>
-                  <td>
-                    <div className={styles.acoes}>
-                      {temAguardando && (
-                        <button className={`${styles.btnPrimary} ${styles.btnSm}`} disabled={taxa == null}
-                          title={taxa == null ? 'Defina a taxa de inscrição da temporada' : `Taxa de ${formatarMoeda(taxa)}`}
-                          onClick={() => setModal({ tipo: 'taxa', ficha: f })}>
-                          Registrar taxa
-                        </button>
-                      )}
-                      {temEfetivada && saldoAberto && (
-                        <button className={`${styles.btnPrimary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'saldo', ficha: f })}>Registrar saldo</button>
-                      )}
-                      {!temAguardando && !(temEfetivada && saldoAberto) && (
-                        todasRecusadas
-                          ? <span className={styles.mutado}>Histórico</span>
-                          : temEfetivada ? <span className={styles.mutado}>{fin.cobrancaGerada ? 'Quitada · ' : ''}pronta para equipe</span> : null
-                      )}
-                      {renderAcoesMenu(f)}
+                    <span className={styles.etiqueta}>enviada {formatarData(f.dataEnvio)}</span>
+                  </div>
+                  {renderIndicacao(f)}
+                </div>
+              </div>
+
+              <div role="cell">
+                {f.categorias.map(c => (
+                  <div key={c.id} className={`${styles.catCartao} ${casa(c) ? '' : styles.catLinhaOff}`}>
+                    <div className={styles.catTopo}>
+                      <span className={styles.catNome}>{c.nome}</span>
+                      <span className={`${styles.selo} ${ESTILO[c.status]}`}>{ROTULO[c.status]}</span>
+                      {c.foraDoEsperado.length > 0 && !c.justificativaExcecao && c.status === 'Pendente' &&
+                        <span className={styles.tagExc} title={c.foraDoEsperado.join('; ')}>fora do esperado</span>}
+                      {c.justificativaExcecao && <span className={styles.tagExc} title={c.justificativaExcecao}>exceção aprovada</span>}
                     </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    {c.status === 'Pendente' && c.foraDoEsperado.length > 0 && !c.justificativaExcecao && <div className={styles.aviso}>{c.foraDoEsperado.join('; ')}</div>}
+                    {c.recusadaEm && <div className={styles.catInfo}>em {formatarData(c.recusadaEm)}: {c.motivoRecusa}</div>}
+                    {c.justificativaExcecao && <div className={styles.catInfo}>{c.justificativaExcecao}</div>}
+                    {c.status === 'Pendente' && (
+                      <div className={styles.catDecisao}>
+                        <button className={`${styles.btnPrimary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'aprovar', ficha: f, pedido: c })}>Aprovar</button>
+                        <button className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} onClick={() => setModal({ tipo: 'recusar', ficha: f, pedido: c })}>Recusar</button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div role="cell" className={styles.fin}>
+                {todasRecusadas ? <span className={styles.mutado}>—</span> : (
+                  <>
+                    <span className={`${styles.selo} ${fin.taxaPaga ? styles.stEfetivada : styles.stPendente}`}>
+                      {fin.taxaPaga ? 'Taxa paga' : 'Taxa pendente'}
+                    </span>
+                    {fin.cobrancaGerada ? (
+                      <>
+                        <div className={styles.mini}>
+                          Final {formatarMoeda(fin.valorFinal ?? 0)} (desc. {formatarMoeda(fin.valorDesconto ?? 0)}
+                          {(fin.valorDescontoIndicacao ?? 0) > 0 && <>, indicação {formatarMoeda(fin.valorDescontoIndicacao ?? 0)}</>})
+                        </div>
+                        {pago !== null && <div className={styles.barra} aria-hidden="true"><i style={{ width: `${pago}%` }} /></div>}
+                        <div className={styles.saldoLinha}>
+                          <span className={styles.mutado}>Saldo</span>
+                          <b className={(fin.saldo ?? 0) > 0 ? styles.saldoDevendo : styles.saldoQuitado}>{formatarMoeda(fin.saldo ?? 0)}</b>
+                        </div>
+                      </>
+                    ) : <div className={styles.mini}>Cobrança final: não gerada</div>}
+                  </>
+                )}
+              </div>
+
+              <div role="cell" className={styles.acaoColuna}>
+                {temPendente && <span className={styles.acaoNota}>decida o pedido</span>}
+                {temAguardando && (
+                  <button className={`${styles.btnPrimary} ${styles.btnSm}`} disabled={taxa == null}
+                    title={taxa == null ? 'Defina a taxa de inscrição da temporada' : `Taxa de ${formatarMoeda(taxa)}`}
+                    onClick={() => setModal({ tipo: 'taxa', ficha: f })}>
+                    Registrar taxa{taxa != null ? ` (${formatarMoeda(taxa)})` : ''}
+                  </button>
+                )}
+                {temEfetivada && saldoAberto && (
+                  <button className={`${styles.btnPrimary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'saldo', ficha: f })}>Registrar saldo</button>
+                )}
+                {!temPendente && !temAguardando && !(temEfetivada && saldoAberto) && (
+                  todasRecusadas
+                    ? <span className={styles.acaoNota}>Histórico</span>
+                    : temEfetivada ? <span className={styles.acaoNota}>{fin.cobrancaGerada ? 'Quitada · ' : ''}pronta para equipe</span> : null
+                )}
+                {renderAcoesMenu(f)}
+              </div>
+            </div>
+          );
+        })}
       </div>
       )}
 

@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+
+## 1.3.1 — lista de inscrições e menu de ações mais claros
+
+Migration: não.
+
+- **Gestão**: a lista de inscrições da temporada (computador) ficou em 4 colunas, com avatar, etiquetas de vínculo e origem, faixa colorida pela situação da ficha, cada categoria em um cartão com Aprovar/Recusar, e o saldo em destaque com barra de pagamento.
+- **Gestão**: o menu "Ações" da ficha agora tem grupos (Cadastro, Financeiro, Pedidos), etiqueta "Administrador" nos itens restritos e "Desfazer aprovação" em vermelho.
 ## 1.3.0 — jogador coringa só quando a temporada usa
 
 Migration: sim (aditiva: coluna `UsaCoringa` em Temporadas, desligada por padrão).

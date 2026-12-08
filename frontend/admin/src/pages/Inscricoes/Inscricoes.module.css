@@ -399,3 +399,44 @@
 .indicItemOn { background: var(--pill-active-bg); color: var(--pill-active-text); font-weight: 600; }
 .indicLinha { font-size: 12px; color: var(--text-secondary); }
 .indicConferir { color: var(--warn-text, #b45309); font-weight: 600; }
+
+/* ---- Lista de inscrições no computador (protótipo 34) ---- */
+.lista { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.listaGrade { display: grid; grid-template-columns: minmax(260px, 1.3fr) minmax(240px, 1.4fr) minmax(170px, 0.8fr) 160px; gap: 16px; padding: 12px 16px; align-items: start; }
+.listaCab { background: var(--badge-bg); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); padding-top: 9px; padding-bottom: 9px; }
+.listaLinha { border-top: 1px solid var(--border); border-left: 4px solid transparent; font-size: 13px; }
+.listaLinha:hover { background: var(--btn-toggle-hover); }
+.linPendente { border-left-color: #f59e0b; }
+.linAguardando { border-left-color: #3b82f6; }
+.linPronta { border-left-color: #22c55e; }
+.linRecusada { border-left-color: #ef4444; opacity: 0.85; }
+
+.quem { display: flex; gap: 10px; min-width: 0; }
+.quem b { display: block; font-size: 14px; color: var(--text-primary); }
+.quemL2 { display: block; font-size: 12px; color: var(--text-secondary); }
+.avatar { width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--pill-active-bg); color: var(--pill-active-text); font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+.etiquetas { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.etiqueta { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--badge-bg); color: var(--badge-text); white-space: nowrap; }
+
+.catCartao { border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; margin-bottom: 6px; }
+.catCartao:last-child { margin-bottom: 0; }
+.catTopo { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.catDecisao { display: flex; gap: 6px; margin-top: 7px; }
+
+.fin .mini { margin-top: 5px; }
+.barra { height: 5px; background: var(--border); border-radius: 3px; margin: 6px 0; overflow: hidden; }
+.barra i { display: block; height: 100%; background: #22c55e; }
+.saldoLinha { display: flex; align-items: baseline; justify-content: space-between; }
+.saldoLinha b { font-size: 16px; }
+.saldoDevendo { color: #b45309; }
+.saldoQuitado { color: #16a34a; }
+
+.acaoColuna { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.acaoColuna .menuWrap, .acaoColuna .btnAcoes { width: 100%; }
+.acaoNota { font-size: 12px; color: var(--text-secondary); text-align: center; }
+
+/* ---- Menu "Ações" em grupos (protótipo 35) ---- */
+.menuGrupo { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-secondary); padding: 8px 12px 2px; }
+.menuAdm { float: right; font-size: 10px; font-weight: 600; background: #ede9fe; color: #5b21b6; border-radius: 999px; padding: 1px 7px; }
+[data-theme="dark"] .menuAdm { background: #4c1d95; color: #ddd6fe; }
+.menuPerigo { color: var(--pill-inactive-text); }
