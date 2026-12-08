@@ -166,7 +166,8 @@ test('V1–V4: a vitrine pública acompanha o jogo do início ao fim', async ({ 
     await expect(page).toHaveURL(/\/campeonatos$/);
     await page.getByRole('link', { name: new RegExp(`Vitrine ${sufixo}`) }).click();
     await expect(page.getByRole('heading', { level: 1 })).toContainText(`Vitrine ${sufixo}`);
-    await expect(page.locator('table').getByText(`Águias ${sufixo} × Ursos ${sufixo}`).or(page.locator('table').getByText(`Ursos ${sufixo} × Águias ${sufixo}`))).toBeVisible();
+    // O jogo está encerrado: a coluna "Jogo" mostra o placar entre as equipes ("Águias 5 × 0 Ursos"), em qualquer ordem.
+    await expect(page.locator('table').getByText(new RegExp(`(Águias ${sufixo} \\d+ × \\d+ Ursos ${sufixo})|(Ursos ${sufixo} \\d+ × \\d+ Águias ${sufixo})`))).toBeVisible();
     await page.getByRole('link', { name: 'Classificação' }).click();
     await expect(page.locator('table')).toContainText(`Águias ${sufixo}`);
     await expect(page.locator('tr.cl')).toHaveCount(2);   // pontos corridos sem corte: todas "classificadas"
