@@ -84,6 +84,37 @@ public class AssociacoesController : MainController
         return CustomResponse(result);
     }
 
+    public sealed record PagamentoRequest(TipoDeChavePix? Tipo, string? Chave, string? Favorecido);
+
+    /// <summary>Dados para receber a taxa por Pix (chave, tipo e favorecido), usados nos avisos de pagamento. Vazios se ainda não informados.</summary>
+    [Authorize(Policy = Politicas.Gestao)]
+    [HttpGet("{id:guid}/pagamento")]
+    public async Task<ActionResult> ObterPagamento(Guid id, CancellationToken ct)
+    {
+        var a = await _repository.ObterPorIdAsync(id, ct);
+        if (a is null) return NotFound();
+        return CustomResponse(new { Tipo = a.TipoChavePix, Chave = a.ChavePix, Favorecido = a.FavorecidoPix });
+    }
+
+    [Authorize(Policy = Politicas.Gestao)]
+    [HttpPut("{id:guid}/pagamento")]
+    public async Task<ActionResult> SalvarPagamento(Guid id, [FromBody] PagamentoRequest corpo, CancellationToken ct)
+    {
+        var a = await _repository.ObterPorIdAsync(id, ct);
+        if (a is null) return NotFound();
+        try
+        {
+            a.DefinirPagamento(corpo.Tipo, corpo.Chave, corpo.Favorecido);
+            await _repository.UnitOfWork.Commit();
+            return NoContent();
+        }
+        catch (SisMaster.Core.DomainObjects.DomainException ex)
+        {
+            AdicionarErro(ex.Message);
+            return CustomResponse();
+        }
+    }
+
     public sealed record MembroRequest(string? Cargo, string? Nome);
     public sealed record PaginaPublicaRequest(string? Missao, string? QuemSomos, string? GestaoDaDiretoria, string? Whatsapp, string? Instagram,
         string? Email, string? OndeJogamos, List<MembroRequest>? Diretoria, string? Cnpj = null, string? Endereco = null, string? EncarregadoDeDados = null,

@@ -36,6 +36,8 @@ public class AprovarInscricaoCategoriaCommandHandler : IRequestHandler<AprovarIn
             var pessoa = ficha.Pessoa;
             var motivos = ic.TemporadaCategoria.DescreverExcecoes(pessoa.Nascimento, pessoa.Sexo, ic.TemporadaCategoria.Temporada.Ano);
 
+            if (request.LinkDePagamento is not null) ficha.DefinirLinkDePagamento(request.LinkDePagamento);
+
             // Se a taxa da ficha já foi paga, o pedido aprovado já é efetivado.
             ficha.AprovarCategoria(ic.Id, request.JustificativaExcecao, motivos.Count > 0);
 

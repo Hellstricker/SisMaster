@@ -31,6 +31,14 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<bool>("Ativa")
                         .HasColumnType("bit");
 
+                    b.Property<string>("ChavePix")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("FavorecidoPix")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -40,6 +48,9 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
+
+                    b.Property<int?>("TipoChavePix")
+                        .HasColumnType("int");
 
                     b.Property<string>("Uf")
                         .IsRequired()
@@ -960,6 +971,10 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<string>("IndicadoPorTexto")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("LinkDePagamento")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("MotivoRecusaAssociacao")
                         .HasMaxLength(500)

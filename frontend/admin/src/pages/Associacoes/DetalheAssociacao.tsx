@@ -158,6 +158,9 @@ export default function DetalheAssociacao() {
           <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/textos-legais`)}>
             Textos legais
           </button>
+          <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/pagamento`)}>
+            Pagamento
+          </button>
           <button className={styles.btnSecondary} onClick={() => setModal('editar')}>
             Editar
           </button>

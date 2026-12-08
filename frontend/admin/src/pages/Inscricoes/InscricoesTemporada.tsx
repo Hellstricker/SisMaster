@@ -7,6 +7,7 @@ import {
   type StatusInscricao,
   ID_ASSOCIACAO,
   aprovarAssociacao,
+  definirLinkDePagamento,
   recusarAssociacao,
   desfazerAprovacaoDeAssociacao,
   reabrirAssociacao,
@@ -58,6 +59,7 @@ import {
   ModalDesfazerAprovacao, ModalEditarFicha, ModalExportar, ModalIdentificacao, ModalImportar, ModalIndicacao, ModalLigacaoDeConta, ModalPagamentos, ModalReabrir, ModalUnir,
 } from './ModaisG7';
 import { ModalDescontosDaFicha } from './ModaisDescontos';
+import { ModalAviso, ModalLinkDePagamento } from './ModaisAviso';
 import styles from './Inscricoes.module.css';
 
 const STATUS: StatusInscricao[] = ['Pendente', 'AguardandoPagamento', 'Efetivada', 'Recusada'];
@@ -94,6 +96,9 @@ type Modal =
   | { tipo: 'indicacao'; ficha: Ficha }
   | { tipo: 'pagamentos'; ficha: Ficha }
   | { tipo: 'descontos'; ficha: Ficha }
+  | { tipo: 'link'; ficha: Ficha }
+  | { tipo: 'whatsapp'; ficha: Ficha }
+  | { tipo: 'aviso-email'; ficha: Ficha }
   | { tipo: 'incluir'; ficha: Ficha }
   | { tipo: 'reabrir'; ficha: Ficha; pedido: CategoriaPedida }
   | { tipo: 'desfazer'; ficha: Ficha; pedido: CategoriaPedida }
@@ -412,6 +417,17 @@ export default function InscricoesTemporada() {
             </button>
             <button className={styles.menuItem} role="menuitem" disabled={fin.pagamentos.length === 0} onClick={() => { setMenuAberto(null); setModal({ tipo: 'pagamentos', ficha: f }); }}>
               Ver / estornar pagamentos<small>{fin.pagamentos.length === 0 ? 'sem pagamentos' : `${fin.pagamentos.length} lançamento(s)`}</small>
+            </button>
+            <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'link', ficha: f }); }}>
+              Link de pagamento…<small>{f.linkDePagamento ?? 'nenhum informado'}</small>
+            </button>
+            <div className={styles.menuSep} />
+            <div className={styles.menuGrupo}>Avisar</div>
+            <button className={styles.menuItem} role="menuitem" disabled={!f.pessoa.telefone} onClick={() => { setMenuAberto(null); setModal({ tipo: 'whatsapp', ficha: f }); }}>
+              Avisar por WhatsApp…<small>{f.pessoa.telefone ? 'aprovação, lembrete de taxa, cobrança, recusa' : 'indisponível: ficha sem telefone'}</small>
+            </button>
+            <button className={styles.menuItem} role="menuitem" onClick={() => { setMenuAberto(null); setModal({ tipo: 'aviso-email', ficha: f }); }}>
+              Enviar aviso por e-mail…<small>reenvia a mensagem de pagamento</small>
             </button>
             {f.categorias.some(c => c.status === 'Recusada' || c.status === 'AguardandoPagamento' || c.status === 'Efetivada') && (
               <>
@@ -866,7 +882,8 @@ export default function InscricoesTemporada() {
       {modal?.tipo === 'aprovar' && (
         <ModalAprovar nome={`${modal.ficha.pessoa.nome} — ${modal.pedido.nome}`} foraDoEsperado={modal.pedido.foraDoEsperado}
           avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} onFechar={() => setModal(null)}
-          onConfirmar={({ justificativa, avisar }) => executar(() => modal.pedido.ehAssociacao ? aprovarAssociacao(modal.ficha.id, avisar) : aprovarInscricao(modal.pedido.id, justificativa, avisar),
+          linkAtual={modal.ficha.linkDePagamento}
+          onConfirmar={({ justificativa, avisar, link }) => executar(() => modal.pedido.ehAssociacao ? aprovarAssociacao(modal.ficha.id, avisar, link) : aprovarInscricao(modal.pedido.id, justificativa, avisar, link),
             celular ? `${modal.ficha.pessoa.nome} aprovado(a) em ${modal.pedido.nome}.` : 'Inscrição aprovada.')} />
       )}
       {modal?.tipo === 'recusar' && (
@@ -911,6 +928,14 @@ export default function InscricoesTemporada() {
         <ModalDescontosDaFicha ficha={fichas.find(x => x.id === modal.ficha.id) ?? modal.ficha} tipos={tipos} somenteLeitura={encerrada} onFechar={() => setModal(null)}
           onAplicar={async dados => { await aplicarDescontoIndividual(modal.ficha.id, dados); setAviso({ texto: 'Desconto aplicado.', erro: false }); await carregar(); }}
           onRemover={async d => { await removerDescontoIndividual(modal.ficha.id, d.id); setAviso({ texto: 'Desconto removido.', erro: false }); await carregar(); }} />
+      )}
+      {modal?.tipo === 'link' && (
+        <ModalLinkDePagamento ficha={modal.ficha} onFechar={() => setModal(null)}
+          onConfirmar={link => executar(() => definirLinkDePagamento(modal.ficha.id, link), link ? 'Link de pagamento salvo.' : 'Link de pagamento removido.')} />
+      )}
+      {(modal?.tipo === 'whatsapp' || modal?.tipo === 'aviso-email') && (
+        <ModalAviso ficha={modal.ficha} canal={modal.tipo === 'whatsapp' ? 'whatsapp' : 'email'} onFechar={() => setModal(null)}
+          onConcluido={texto => { setModal(null); setAviso({ texto, erro: false }); }} />
       )}
       {modal?.tipo === 'incluir' && (
         <ModalIncluirEmCategoria ficha={modal.ficha} categorias={temporada.categorias} onFechar={() => setModal(null)}

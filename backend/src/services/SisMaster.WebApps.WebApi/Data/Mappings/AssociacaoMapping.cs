@@ -16,6 +16,8 @@ public class AssociacaoMapping : IEntityTypeConfiguration<Associacao>
         builder.Property(a => a.Sigla).HasMaxLength(10).IsRequired();
         builder.Property(a => a.Uf).HasMaxLength(2).IsRequired();
         builder.Property(a => a.Ativa).IsRequired();
+        builder.Property(a => a.ChavePix).HasMaxLength(100);
+        builder.Property(a => a.FavorecidoPix).HasMaxLength(150);
 
         builder.HasMany(a => a.Campeonatos)
                .WithOne(c => c.Associacao)

@@ -125,6 +125,8 @@ export interface Ficha {
   descontos: DescontoDaFicha[];
   /** Ficha só de associação: sem categoria; o processo termina ao pagar a taxa. A lista traz um pedido virtual ("Só associação") em `categorias`. */
   soAssociacao: boolean;
+  /** Link de pagamento (plataforma externa) só desta ficha; entra nas mensagens de pagamento. */
+  linkDePagamento: string | null;
   categorias: CategoriaPedida[];
 }
 
@@ -178,8 +180,8 @@ export function enviarInscricao(dados: NovaInscricao): Promise<void> {
   return enviar('POST', '/api/inscricoes', dados, 'Erro ao enviar inscrição');
 }
 
-export function aprovarInscricao(id: string, justificativaExcecao?: string, avisarPorEmail = false): Promise<void> {
-  return enviar('PATCH', `/api/inscricoes-categorias/${id}/aprovar`, { justificativaExcecao, avisarPorEmail }, 'Erro ao aprovar inscrição');
+export function aprovarInscricao(id: string, justificativaExcecao?: string, avisarPorEmail = false, linkDePagamento?: string): Promise<void> {
+  return enviar('PATCH', `/api/inscricoes-categorias/${id}/aprovar`, { justificativaExcecao, avisarPorEmail, linkDePagamento }, 'Erro ao aprovar inscrição');
 }
 
 export function recusarInscricao(id: string, motivo: string, avisarPorEmail = false): Promise<void> {
@@ -188,8 +190,8 @@ export function recusarInscricao(id: string, motivo: string, avisarPorEmail = fa
 
 // ---- Ficha só de associação (a taxa usa o mesmo registro de pagamento)
 
-export function aprovarAssociacao(inscricaoId: string, avisarPorEmail = false): Promise<void> {
-  return enviar('POST', `/api/inscricoes/${inscricaoId}/associacao/aprovar`, { avisarPorEmail }, 'Erro ao aprovar a associação');
+export function aprovarAssociacao(inscricaoId: string, avisarPorEmail = false, linkDePagamento?: string): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/associacao/aprovar`, { avisarPorEmail, linkDePagamento }, 'Erro ao aprovar a associação');
 }
 
 export function recusarAssociacao(inscricaoId: string, motivo: string, avisarPorEmail = false): Promise<void> {
@@ -375,4 +377,43 @@ export function previaDaImportacao(temporadaId: string, csv: string): Promise<Pr
 
 export function importarPlanilha(temporadaId: string, csv: string): Promise<ResultadoDaImportacao> {
   return enviarComResposta('POST', `/api/temporadas/${temporadaId}/inscricoes/importacao`, { csv, consentimentoConfirmado: true }, 'Não foi possível importar a planilha');
+}
+
+// ---- Aviso de pagamento (link individual, mensagem pronta, e-mail e WhatsApp)
+
+export type TipoDeAviso = 'Aprovacao' | 'LembreteDeTaxa' | 'Cobranca' | 'TaxaConfirmada' | 'Recusa';
+
+export const ROTULOS_AVISO: Record<TipoDeAviso, string> = {
+  Aprovacao: 'Aprovação e dados de pagamento',
+  LembreteDeTaxa: 'Lembrete de taxa pendente',
+  Cobranca: 'Cobrança do saldo',
+  TaxaConfirmada: 'Taxa confirmada',
+  Recusa: 'Inscrição recusada',
+};
+
+export interface AvisoMontado {
+  tipo: TipoDeAviso;
+  assunto: string;
+  texto: string;
+  email: string;
+  telefone: string | null;
+  /** Endereço do wa.me já com o texto; nulo quando a ficha não tem telefone válido. */
+  urlWhatsapp: string | null;
+}
+
+export function definirLinkDePagamento(inscricaoId: string, link: string): Promise<void> {
+  return enviar('PUT', `/api/inscricoes/${inscricaoId}/link-de-pagamento`, { link }, 'Erro ao salvar o link de pagamento');
+}
+
+/** Mensagem pronta; a API recusa quando o aviso não se aplica à situação da ficha (ex.: lembrete de taxa já paga). */
+export function montarAviso(inscricaoId: string, tipo: TipoDeAviso): Promise<AvisoMontado> {
+  return obter<AvisoMontado>(`/api/inscricoes/${inscricaoId}/aviso?tipo=${tipo}`, 'Erro ao montar o aviso');
+}
+
+export function registrarAvisoPorWhatsapp(inscricaoId: string, tipo: TipoDeAviso): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/aviso/whatsapp`, { tipo }, 'Erro ao registrar o aviso');
+}
+
+export function enviarAvisoPorEmail(inscricaoId: string, tipo: TipoDeAviso): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/aviso/email`, { tipo }, 'Erro ao enviar o e-mail');
 }

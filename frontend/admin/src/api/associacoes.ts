@@ -154,3 +154,24 @@ export function publicarTextoLegal(
 ): Promise<{ versao: string }> {
   return enviarComResposta('POST', `/api/associacoes/${associacaoId}/textos-legais`, d, 'Erro ao publicar os textos legais');
 }
+
+export type TipoDeChavePix = 'Cnpj' | 'Cpf' | 'Email' | 'Telefone' | 'Aleatoria';
+
+export const ROTULOS_CHAVE_PIX: Record<TipoDeChavePix, string> = {
+  Cnpj: 'CNPJ', Cpf: 'CPF', Email: 'E-mail', Telefone: 'Telefone', Aleatoria: 'Chave aleatória',
+};
+
+/** Dados para receber a taxa por Pix; usados nas mensagens de pagamento (e-mail e WhatsApp). */
+export interface PagamentoDaAssociacao {
+  tipo: TipoDeChavePix | null;
+  chave: string | null;
+  favorecido: string | null;
+}
+
+export function obterPagamentoDaAssociacao(associacaoId: string): Promise<PagamentoDaAssociacao> {
+  return obter<PagamentoDaAssociacao>(`/api/associacoes/${associacaoId}/pagamento`, 'Erro ao carregar os dados de pagamento');
+}
+
+export function salvarPagamentoDaAssociacao(associacaoId: string, d: PagamentoDaAssociacao): Promise<void> {
+  return enviar('PUT', `/api/associacoes/${associacaoId}/pagamento`, d, 'Erro ao salvar os dados de pagamento');
+}

@@ -14,6 +14,9 @@ public class AprovarInscricaoCategoriaCommand : Command
     /// <summary>Avisar a pessoa por e-mail mesmo que a ficha seja da diretoria (quem se inscreveu pelo site é sempre avisado).</summary>
     public bool AvisarPorEmail { get; set; }
 
+    /// <summary>Link de pagamento (plataforma externa) só desta ficha; vazio mantém/limpa o atual conforme informado.</summary>
+    public string? LinkDePagamento { get; set; }
+
     public override bool EhValido()
     {
         ValidationResult = new AprovarInscricaoCategoriaCommandValidation().Validate(this);

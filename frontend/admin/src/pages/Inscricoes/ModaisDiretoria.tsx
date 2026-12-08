@@ -28,17 +28,19 @@ function useSalvar<T>(onConfirmar: Confirmar<T>) {
 
 // ---- Aprovar (com justificativa de exceção quando idade/sexo fogem do esperado)
 
-export function ModalAprovar({ nome, foraDoEsperado, avisoDaDiretoria = false, onConfirmar, onFechar }: {
-  nome: string; foraDoEsperado: string[]; avisoDaDiretoria?: boolean; onConfirmar: Confirmar<{ justificativa?: string; avisar: boolean }>; onFechar: () => void;
+export function ModalAprovar({ nome, foraDoEsperado, avisoDaDiretoria = false, linkAtual = null, onConfirmar, onFechar }: {
+  nome: string; foraDoEsperado: string[]; avisoDaDiretoria?: boolean; linkAtual?: string | null;
+  onConfirmar: Confirmar<{ justificativa?: string; avisar: boolean; link: string }>; onFechar: () => void;
 }) {
   const [justificativa, setJustificativa] = useState('');
+  const [link, setLink] = useState(linkAtual ?? '');
   const [avisar, setAvisar] = useState(false);
   const { erro, setErro, salvando, salvar } = useSalvar(onConfirmar);
   const excecao = foraDoEsperado.length > 0;
 
   function confirmar() {
     if (excecao && !justificativa.trim()) { setErro('Informe a justificativa para aprovar mesmo assim.'); return; }
-    salvar({ justificativa: excecao ? justificativa.trim() : undefined, avisar });
+    salvar({ justificativa: excecao ? justificativa.trim() : undefined, avisar, link: link.trim() });
   }
 
   return (
@@ -57,6 +59,11 @@ export function ModalAprovar({ nome, foraDoEsperado, avisoDaDiretoria = false, o
       ) : (
         <p className={styles.modalTexto}>A pessoa seguirá para o pagamento da taxa de inscrição.</p>
       )}
+      <div className={styles.field}>
+        <label htmlFor="link-aprovar">Link de pagamento <small>(opcional · plataforma externa, só https:// · vai na mensagem de pagamento desta ficha)</small></label>
+        <input id="link-aprovar" className={styles.input} maxLength={500} placeholder="https://" value={link}
+          onChange={e => { setLink(e.target.value); setErro(''); }} />
+      </div>
       {avisoDaDiretoria && (
         <label className={styles.check}>
           <input id="av-aprovar" type="checkbox" checked={avisar} onChange={e => setAvisar(e.target.checked)} /> Avisar a pessoa por e-mail <small>(ficha feita pela diretoria: o e-mail do cadastro pode estar desatualizado)</small>

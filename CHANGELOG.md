@@ -3,6 +3,16 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.6.0 — aviso de pagamento (Pix, link externo e WhatsApp)
+
+Migration: sim (aditiva: colunas `TipoChavePix`, `ChavePix` e `FavorecidoPix` em Associacoes e `LinkDePagamento` em Inscricoes).
+
+- **Gestão**: nova tela **Associação › Pagamento** com a chave Pix da associação (tipo: CNPJ, CPF, e-mail, telefone ou chave aleatória; a chave é conferida pelo tipo) e o favorecido.
+- **Gestão**: ao aprovar uma inscrição (ou uma associação) a diretoria pode colar um **link de pagamento** de plataforma externa, individual da ficha (só `https://`, até 500 caracteres). O link também é trocado ou removido em Ações › Link de pagamento…, e cada troca fica na auditoria.
+- O e-mail de aprovação passa a trazer o valor da taxa, a chave Pix (com o tipo e o favorecido), o link da ficha e o pedido para enviar o comprovante à diretoria. Sem Pix e sem link, o e-mail sai como antes.
+- **Gestão**: Ações › **Avisar por WhatsApp…** mostra a mesma mensagem (aprovação, lembrete de taxa, cobrança, taxa confirmada ou recusa) e abre o wa.me com o telefone da ficha; o envio é manual e fica registrado na auditoria. Ações › **Enviar aviso por e-mail…** reenvia a mensagem, mesmo em ficha feita pela diretoria.
+- A baixa do pagamento continua manual (Registrar taxa / saldo). Não há pagamento online nesta versão.
+
 ## 1.5.0 — associado que não joga (só associação)
 
 Migration: sim (aditiva: colunas `SoAssociacao`, `StatusAssociacao`, `MotivoRecusaAssociacao` e `AssociacaoRecusadaEm` em Inscricoes).

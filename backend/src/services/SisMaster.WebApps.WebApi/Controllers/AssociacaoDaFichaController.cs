@@ -31,7 +31,7 @@ public class AssociacaoDaFichaController : MainController
         _avisos = avisos;
     }
 
-    public sealed record AprovarRequest(bool AvisarPorEmail = false);
+    public sealed record AprovarRequest(bool AvisarPorEmail = false, string? LinkDePagamento = null);
     public sealed record RecusarRequest(string? Motivo, bool AvisarPorEmail = false);
     public sealed record DesfazerRequest(string? Motivo);
 
@@ -54,6 +54,7 @@ public class AssociacaoDaFichaController : MainController
         {
             var (ficha, erro) = await Carregar(inscricaoId, ct);
             if (ficha is null) return erro!;
+            if (corpo?.LinkDePagamento is not null) ficha.DefinirLinkDePagamento(corpo.LinkDePagamento);
             ficha.AprovarAssociacao();
             _auditoria.Registrar("AssociacaoAprovada", "Inscricao", ficha.Id, $"Associação de {ficha.Pessoa.Nome} aprovada");
             await _fichas.UnitOfWork.Commit();

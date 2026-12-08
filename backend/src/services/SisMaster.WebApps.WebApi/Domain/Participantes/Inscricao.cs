@@ -57,6 +57,11 @@ public class Inscricao : Entity, IAggregateRoot
 
     public const int TamanhoMaximoDoTextoDeIndicacao = 150;
 
+    /// <summary>Link de pagamento de uma plataforma externa, individual da ficha: entra nas mensagens de pagamento (e-mail e WhatsApp) até ser trocado.</summary>
+    public string? LinkDePagamento { get; private set; }
+
+    public const int TamanhoMaximoDoLinkDePagamento = 500;
+
     /// <summary>Ficha só de associação: a pessoa quer ser associada na temporada sem jogar. Não tem categoria; o processo termina ao pagar a taxa.</summary>
     public bool SoAssociacao { get; private set; }
 
@@ -134,6 +139,20 @@ public class Inscricao : Entity, IAggregateRoot
 
     /// <summary>Valor final − já pago (a taxa é abatida). Negativo = pagou a mais. Nulo até gerar a cobrança.</summary>
     public decimal? Saldo => ValorFinal - TotalPago;
+
+    /// <summary>Guarda (ou, vazio, remove) o link de pagamento. Só aceita endereço https:// completo, sem espaços.</summary>
+    public void DefinirLinkDePagamento(string? link)
+    {
+        var l = string.IsNullOrWhiteSpace(link) ? null : link.Trim();
+        if (l is not null)
+        {
+            if (l.Length > TamanhoMaximoDoLinkDePagamento)
+                throw new DomainException($"O link deve ter no máximo {TamanhoMaximoDoLinkDePagamento} caracteres");
+            if (l.Any(char.IsWhiteSpace) || !Uri.TryCreate(l, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrEmpty(uri.Host))
+                throw new DomainException("Informe um link completo que comece com https://");
+        }
+        LinkDePagamento = l;
+    }
 
     // ---- Associação sem categoria
 

@@ -70,6 +70,7 @@ public class InscricaoMapping : IEntityTypeConfiguration<Inscricao>
         builder.Property(i => i.SoAssociacao).HasDefaultValue(false);
         builder.Property(i => i.StatusAssociacao).HasDefaultValue(StatusInscricaoCategoria.Pendente);
         builder.Property(i => i.MotivoRecusaAssociacao).HasMaxLength(500);
+        builder.Property(i => i.LinkDePagamento).HasMaxLength(Inscricao.TamanhoMaximoDoLinkDePagamento);
         builder.Ignore(i => i.AssociacaoEfetivada);
 
         builder.HasIndex(i => new { i.TemporadaId, i.PessoaId });

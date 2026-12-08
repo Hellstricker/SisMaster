@@ -115,6 +115,7 @@ public class InscricoesController : MainController
             // Associado é por temporada: quem tem pedido efetivado (taxa paga) nesta temporada.
             AssociadoNaTemporada = !temporada.Aberta && (i.AssociacaoEfetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)),
             i.SoAssociacao,
+            i.LinkDePagamento,
             Associacao = i.SoAssociacao ? new { Status = i.StatusAssociacao, Motivo = i.MotivoRecusaAssociacao, RecusadaEm = i.AssociacaoRecusadaEm } : null,
             TorneioAberto = temporada.Aberta,
             Autorizacoes = new { Dados = RelogioLocal.DeUtc(i.ConsentimentoLgpdEm), Imagem = RelogioLocal.DeUtc(i.ConsentimentoImagemEm), i.VersaoTermos },

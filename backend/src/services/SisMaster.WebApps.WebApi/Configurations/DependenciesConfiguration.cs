@@ -61,6 +61,7 @@ public static class DependenciesConfiguration
         services.AddScoped<PublicoVitrineQuery>();
         services.AddScoped<SisMaster.WebApps.WebApi.Application.Services.InscricaoDoParticipanteServico>();
         services.AddScoped<SisMaster.WebApps.WebApi.Application.Services.AvisosDeInscricao>();
+        services.AddScoped<SisMaster.WebApps.WebApi.Application.Services.MensagensDePagamento>();
         services.AddScoped<SisMaster.WebApps.WebApi.Application.Services.InscricaoDeEquipeServico>();
         services.AddScoped<SisMaster.WebApps.WebApi.Application.Services.ConviteDeAtletaServico>();
         services.AddScoped<SisMaster.WebApps.WebApi.Application.Services.UniaoDeCadastros>();
