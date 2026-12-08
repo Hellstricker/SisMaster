@@ -83,7 +83,7 @@ test('A5: placar da TV com faltas, queda de rede e fim de jogo', async ({ page, 
         const ficha = (dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadaId}/inscricoes`)) as any[]).find(f => f.pessoa.nome === nome);
         const pedido = ficha.categorias[0].id;
         await chamar(request, token, 'PATCH', `/api/inscricoes-categorias/${pedido}/aprovar`, {});
-        await chamar(request, token, 'POST', `/api/inscricoes/${ficha.id}/pagamentos/taxa`, { dataPagamento: hoje.toISOString().slice(0, 10) });
+        await chamar(request, token, 'POST', `/api/inscricoes/${ficha.id}/pagamentos/taxa`, { dataPagamento: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(hoje) });
         await chamar(request, token, 'POST', `/api/equipes/${equipe.id}/atletas`, { inscricaoCategoriaId: pedido });
       }
     }

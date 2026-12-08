@@ -77,7 +77,7 @@ test('G7: correções, exportação e importação pela interface', async ({ pag
     const fichas = dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadaId}/inscricoes`)) as any[];
     const de = (n: string) => fichas.find(f => f.pessoa.nome === n);
     await chamar(request, token, 'PATCH', `/api/inscricoes-categorias/${de(nomes.pago).categorias[0].id}/aprovar`, {});
-    await chamar(request, token, 'POST', `/api/inscricoes/${de(nomes.pago).id}/pagamentos/taxa`, { dataPagamento: hoje.toISOString().slice(0, 10) });
+    await chamar(request, token, 'POST', `/api/inscricoes/${de(nomes.pago).id}/pagamentos/taxa`, { dataPagamento: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(hoje) });
     await chamar(request, token, 'PATCH', `/api/inscricoes-categorias/${de(nomes.recusado).categorias[0].id}/recusar`, { motivo: 'documento ilegível' });
   });
 

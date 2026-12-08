@@ -64,7 +64,8 @@ async function chamar(request: APIRequestContext, token: string, metodo: string,
 const dados = (j: any) => (j && j.data !== undefined && Object.keys(j).length === 1 ? j.data : j);
 
 const hoje = new Date();
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Data pela Bahia (a do servidor e do navegador do teste), não pela da máquina: o CI roda em UTC.
+const iso = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(d);
 
 test('sem login, a gestão leva ao login e guarda a página pedida', async ({ page }) => {
   await page.goto('/admin/temporadas/00000000-0000-0000-0000-000000000001');
