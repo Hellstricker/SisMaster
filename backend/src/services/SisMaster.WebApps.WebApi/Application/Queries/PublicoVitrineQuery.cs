@@ -93,8 +93,16 @@ public class PublicoVitrineQuery
 
         return new
         {
-            Temporadas = temporadas.Select(t => new { t.Id, Campeonato = t.Campeonato.Nome, t.Ano, Status = t.Status.ToString() }).ToList()
+            Temporadas = temporadas.Select(t => new { t.Id, Campeonato = t.Campeonato.Nome, t.Ano, Status = t.Status.ToString(), InscricoesAbertasAgora = InscricoesAbertasAgora(t) }).ToList()
         };
+    }
+
+    /// <summary>Mesmo critério da página inicial: situação "Inscrições abertas", inscrições habilitadas e hoje dentro do período.</summary>
+    private static bool InscricoesAbertasAgora(Domain.Associacao.Temporada t)
+    {
+        var hoje = Application.Services.RelogioLocal.Agora.Date;
+        return t.Status == StatusTemporada.InscricoesAbertas && t.InscricoesHabilitadas
+            && t.DataInicioInscricoes.Date <= hoje && t.DataFimInscricoes.Date >= hoje;
     }
 
     public async Task<object?> TemporadaAsync(Guid temporadaId, CancellationToken ct)
@@ -119,6 +127,7 @@ public class PublicoVitrineQuery
             Publico = temporada.Publico.ToString(),
             temporada.Ano,
             Status = temporada.Status.ToString(),
+            InscricoesAbertasAgora = InscricoesAbertasAgora(temporada),
             TabelaGerada = temporada.TabelaJogosGerada,
             TotalEquipes = equipes.Count,
             Categorias = temporada.Categorias.OrderBy(c => c.Nome).Select(c => new { c.Id, c.Nome }).ToList(),

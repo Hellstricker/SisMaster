@@ -2,14 +2,10 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import AtualizarSozinho from '@/components/AtualizarSozinho';
 import Classificacao from '@/components/Classificacao';
-import { type CartaoDeJogo, diaDaSemana, diaMes, obterClassificacao, obterTemporada } from '@/lib/api';
+import { type CartaoDeJogo, diaDaSemana, diaMes, obterClassificacao, obterTemporada, rotuloDaSituacao } from '@/lib/api';
 
 type Aba = 'jogos' | 'classificacao' | 'equipes';
 type Busca = { cat?: string; aba?: string; fase?: string; sit?: string };
-
-const STATUS: Record<string, string> = {
-  InscricoesAbertas: 'Inscrições abertas', InscricoesEncerradas: 'Inscrições encerradas', EmAndamento: 'Em andamento', Encerrada: 'Encerrado',
-};
 
 function href(id: string, b: Busca) {
   const q = new URLSearchParams();
@@ -61,7 +57,7 @@ export default async function Temporada({ params, searchParams }: { params: Prom
       <AtualizarSozinho segundos={temAoVivo ? 5 : 30} />
       <p className="small muted" style={{ margin: '0 0 6px' }}><Link href="/campeonatos">Campeonatos</Link> › {t.campeonato}</p>
       <h1>{t.campeonato} <span className="muted">· {t.ano}</span></h1>
-      <p className="sub"><span className="badge">{STATUS[t.status] ?? t.status}</span> &nbsp;{t.categorias.length} {t.categorias.length === 1 ? 'categoria' : 'categorias'} · {t.totalEquipes} equipes</p>
+      <p className="sub"><span className="badge">{rotuloDaSituacao(t.status, t.inscricoesAbertasAgora)}</span> &nbsp;{t.categorias.length} {t.categorias.length === 1 ? 'categoria' : 'categorias'} · {t.totalEquipes} equipes</p>
 
       {t.categorias.length > 1 && (
         <nav className="chips" aria-label="Categoria">

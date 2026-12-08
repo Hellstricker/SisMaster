@@ -66,13 +66,20 @@ export interface Inicio {
   resultados: CartaoDeJogo[];
 }
 
-export interface TemporadaItem { id: string; campeonato: string; ano: number; status: string }
+export interface TemporadaItem { id: string; campeonato: string; ano: number; status: string; inscricoesAbertasAgora?: boolean }
+
+/** Rótulo da situação: "Inscrições abertas" só vale com inscrições habilitadas e hoje dentro do período (como na página inicial). */
+export function rotuloDaSituacao(status: string, inscricoesAbertasAgora?: boolean): string {
+  if (status === 'InscricoesAbertas') return inscricoesAbertasAgora === false ? 'Inscrições fechadas no momento' : 'Inscrições abertas';
+  return ({ InscricoesEncerradas: 'Inscrições encerradas', EmAndamento: 'Em andamento', Encerrada: 'Encerrado' } as Record<string, string>)[status] ?? status;
+}
 
 export interface TemporadaPublica {
   id: string;
   campeonato: string;
   ano: number;
   status: string;
+  inscricoesAbertasAgora?: boolean;
   publico: 'Associados' | 'Aberto';
   tabelaGerada: boolean;
   totalEquipes: number;

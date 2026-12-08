@@ -1,12 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { obterCampeonatos } from '@/lib/api';
+import { obterCampeonatos, rotuloDaSituacao } from '@/lib/api';
 
 export const metadata: Metadata = { title: 'Campeonatos' };
-
-const STATUS: Record<string, string> = {
-  InscricoesAbertas: 'Inscrições abertas', InscricoesEncerradas: 'Inscrições encerradas', EmAndamento: 'Em andamento', Encerrada: 'Encerrado',
-};
 
 export default async function Campeonatos() {
   const temporadas = await obterCampeonatos();
@@ -21,7 +17,7 @@ export default async function Campeonatos() {
           {temporadas.map(t => (
             <Link key={t.id} href={`/campeonatos/${t.id}`} className="card" style={{ margin: 0, textDecoration: 'none', display: 'block' }}>
               <h3>{t.campeonato} <span className="muted">· {t.ano}</span></h3>
-              <span className={`badge ${t.status === 'EmAndamento' ? 'ok' : ''}`}>{STATUS[t.status] ?? t.status}</span>
+              <span className={`badge ${t.status === 'EmAndamento' ? 'ok' : ''}`}>{rotuloDaSituacao(t.status, t.inscricoesAbertasAgora)}</span>
             </Link>
           ))}
         </div>

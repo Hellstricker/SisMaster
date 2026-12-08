@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.1.2 — situação das inscrições coerente no site
+
+Migration: não.
+
+- **Site**: em "Campeonatos" e no cabeçalho de cada campeonato, "Inscrições abertas" só aparece quando as inscrições estão habilitadas e hoje está dentro do período (mesmo critério da página inicial). Fora disso, o selo diz "Inscrições fechadas no momento".
+- **API pública**: temporadas passam a informar `inscricoesAbertasAgora`.
+
 ## 1.1.1 — placar na coluna Jogo do site
 
 Migration: não.
