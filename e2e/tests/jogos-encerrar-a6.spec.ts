@@ -6,7 +6,7 @@ import { test, expect, devices, type APIRequestContext, type WebSocketRoute } fr
  */
 
 test.use({ ...devices['Pixel 5'] });
-const hojeIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const hojeIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(new Date());   // a data do servidor (Bahia), não a da máquina que roda o teste
 
 const sufixo = Date.now().toString(36);
 const EMAIL = process.env.E2E_ADMIN_EMAIL ?? 'admin@teste.local';

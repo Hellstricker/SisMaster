@@ -35,10 +35,7 @@ async function chamar(request: APIRequestContext, token: string, metodo: string,
 }
 const dados = (j: any) => (j && j.data !== undefined && Object.keys(j).length === 1 ? j.data : j);
 
-const hojeIso = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const hojeIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(new Date());   // a data do servidor (Bahia), não a da máquina que roda o teste
 
 test('A1: o árbitro acha o jogo de hoje no celular e consegue tocar nos botões', async ({ page, request }) => {
   const hoje = new Date();

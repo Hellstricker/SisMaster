@@ -42,10 +42,7 @@ function cpfValido(n: number): string {
   return [...base, d1, dv([...base, d1])].join('');
 }
 
-const hojeIso = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
+const hojeIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bahia' }).format(new Date());   // a data do servidor (Bahia), não a da máquina que roda o teste
 
 test('A2: o árbitro prepara a relação no celular e inicia a súmula', async ({ page, request }) => {
   const hoje = new Date();
