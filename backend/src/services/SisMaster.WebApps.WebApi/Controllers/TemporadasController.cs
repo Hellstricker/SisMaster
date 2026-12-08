@@ -54,6 +54,7 @@ public class TemporadasController : MainController
             t.DuracaoDaProrrogacaoMinutos,
             t.MinimoAtletasPorEquipe,
             t.MaximoAtletasPorEquipe,
+            t.UsaCoringa,
             Publico = t.Publico.ToString(),
             Descontos = t.Descontos
                 .Select(d => new

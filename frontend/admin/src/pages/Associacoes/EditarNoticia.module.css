@@ -1,0 +1,10 @@
+.barra { display: flex; gap: 4px; flex-wrap: wrap; border: 1px solid var(--border-input, var(--border)); border-bottom: 0; border-radius: 7px 7px 0 0; padding: 5px; background: var(--badge-bg, var(--bg-card)); }
+.barra button { border: 1px solid transparent; background: transparent; color: inherit; border-radius: 5px; padding: 3px 9px; cursor: pointer; min-width: 30px; font: inherit; }
+.barra button:hover { background: var(--bg-card); border-color: var(--border); }
+.editor { min-height: 220px; border: 1px solid var(--border-input, var(--border)); border-radius: 0 0 7px 7px; padding: 10px 12px; background: var(--bg-input, var(--bg-card)); line-height: 1.5; }
+.editor:focus { outline: 2px solid var(--accent); }
+.editor h3 { margin: 12px 0 4px; font-size: 1.05rem; }
+.editor p { margin: 0 0 8px; }
+.editor ul, .editor ol { margin: 4px 0 8px 22px; padding: 0; }
+.editor a { color: var(--accent); text-decoration: underline; }
+.capa { display: block; max-width: 100%; max-height: 220px; border-radius: 8px; margin: 4px 0 8px; object-fit: cover; }

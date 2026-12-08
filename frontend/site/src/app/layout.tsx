@@ -27,6 +27,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <nav aria-label="Principal">
               <Link href="/">Início</Link>
               <Link href="/campeonatos">Campeonatos</Link>
+              <Link href="/noticias">Notícias</Link>
               <Link href="/a-associacao">A associação</Link>
               <Link href="/contato">Contato</Link>
             </nav>

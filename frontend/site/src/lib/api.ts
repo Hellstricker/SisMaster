@@ -241,3 +241,18 @@ export function linkInstagram(texto: string): string | null {
   const m = texto.trim().replace(/\/+$/, '').match(/([A-Za-z0-9._]{1,30})$/);
   return m ? `https://www.instagram.com/${m[1]}/` : null;
 }
+
+// ---------- notícias ----------
+
+export interface NoticiaDaLista { id: string; titulo: string; resumo: string | null; publicadaEm: string; temCapa: boolean }
+export interface NoticiaPublica extends NoticiaDaLista { conteudo: string }
+
+export async function obterNoticias(limite = 20): Promise<NoticiaDaLista[] | null> {
+  const r = await obter<{ noticias: NoticiaDaLista[] }>(`${assoc}/noticias?limite=${limite}`, 30);
+  return r ? r.noticias : null;
+}
+export const obterNoticia = (id: string) => obter<NoticiaPublica>(`${assoc}/noticias/${encodeURIComponent(id)}`, 30);
+
+/** Endereço da capa (o navegador busca pelo mesmo domínio do site); a data na URL renova a imagem quando a notícia muda. */
+export const capaDaNoticia = (n: Pick<NoticiaDaLista, 'id' | 'publicadaEm'>) =>
+  `/api/publico/noticias/${n.id}/capa?v=${encodeURIComponent(n.publicadaEm)}`;

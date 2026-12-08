@@ -135,6 +135,8 @@ export default function PrepararSumula() {
   }, [aviso]);
 
   const regras = dados?.regras;
+  // A coluna do coringa só existe na temporada que usa coringa (Regras de jogo da temporada).
+  const usaCoringa = dados?.usaCoringa === true;
   const pendencias = useMemo(
     () => (regras ? forms.map(f => pendenciasDe(f, regras.minimoParaIniciar, regras.titulares)) : []),
     [forms, regras],
@@ -157,7 +159,7 @@ export default function PrepararSumula() {
         tecnico: f.tecnico.trim() || null,
         auxiliarTecnico: f.auxiliar.trim() || null,
         capitaoAtletaId: f.capitaoAtletaId,
-        jogadores: f.atletas.filter(a => a.selecionado).map(a => ({ atletaId: a.atletaId, numero: a.numero, titular: a.titular, coringa: a.coringa })),
+        jogadores: f.atletas.filter(a => a.selecionado).map(a => ({ atletaId: a.atletaId, numero: a.numero, titular: a.titular, coringa: usaCoringa && a.coringa })),
       });
     }
   }
@@ -301,13 +303,13 @@ export default function PrepararSumula() {
                 </div>
               )}
 
-              <div className={`${styles.atleta} ${styles.cabecalho}`}>
-                <span /><span>Atleta do elenco</span><span>Camisa</span><span title="Titular (os que começam em quadra)">Tit.</span><span title="Capitão">Cap.</span><span title="Jogador coringa: a cesta de campo vale +1 (não vale para lance livre). Não pode ser trocado depois que o jogo começa.">Cor.</span>
+              <div className={`${styles.atleta} ${styles.cabecalho} ${usaCoringa ? "" : styles.semCoringa}`}>
+                <span /><span>Atleta do elenco</span><span>Camisa</span><span title="Titular (os que começam em quadra)">Tit.</span><span title="Capitão">Cap.</span>{usaCoringa && <span title="Jogador coringa: a cesta de campo vale +1 (não vale para lance livre). Não pode ser trocado depois que o jogo começa.">Cor.</span>}
               </div>
-              {avisoDoCoringa(f) && <p className={base.info} role="status">⚠ {avisoDoCoringa(f)}</p>}
+              {usaCoringa && avisoDoCoringa(f) && <p className={base.info} role="status">⚠ {avisoDoCoringa(f)}</p>}
               {f.atletas.length === 0 && <p className={base.info}>A equipe não tem atletas no elenco.</p>}
               {f.atletas.map((a, i) => (
-                <div key={a.atletaId} className={`${styles.atleta} ${a.selecionado ? '' : styles.fora}`}>
+                <div key={a.atletaId} className={`${styles.atleta} ${usaCoringa ? "" : styles.semCoringa} ${a.selecionado ? "" : styles.fora}`}>
                   <input type="checkbox" checked={a.selecionado} aria-label={`Relacionar ${a.nome}`}
                     disabled={desabilitado || (!a.selecionado && cheio)} title={!a.selecionado && cheio ? `Máximo de ${regras.maximo} relacionados` : ''}
                     onChange={e => atualiza(f.lado, x => ({
@@ -321,7 +323,7 @@ export default function PrepararSumula() {
                       <input type="text" inputMode="numeric" maxLength={2} placeholder="Camisa" aria-label={`Camisa de ${a.nome}`}
                         className={styles.camisa} disabled={salvando || cheio} value={camisaNova[a.atletaId] ?? ''}
                         onChange={e => setCamisaNova(p => ({ ...p, [a.atletaId]: e.target.value.replace(/\D/g, '') }))} />
-                      <button className={`${base.btnPrimary} ${base.btnSm}`} style={{ gridColumn: 'span 3' }}
+                      <button className={`${base.btnPrimary} ${base.btnSm}`} style={{ gridColumn: usaCoringa ? 'span 3' : 'span 2' }}
                         disabled={salvando || cheio || !CAMISA_VALIDA.test(camisaNova[a.atletaId] ?? '')}
                         title={cheio ? `Máximo de ${regras.maximo} relacionados` : 'Acrescenta o atleta à súmula (entra no banco)'}
                         onClick={() => acao(async () => {
@@ -341,10 +343,12 @@ export default function PrepararSumula() {
                   <input type="radio" name={`cap-${idx}`} checked={a.selecionado && f.capitaoAtletaId === a.atletaId} aria-label={`${a.nome} capitão`}
                     disabled={desabilitado || !a.selecionado}
                     onChange={() => atualiza(f.lado, x => ({ ...x, capitaoAtletaId: a.atletaId }))} />
+                  {usaCoringa && (
                   <input type="radio" name={`cor-${idx}`} checked={a.selecionado && a.coringa} aria-label={`${a.nome} coringa`}
                     disabled={desabilitado || !a.selecionado} title="Jogador coringa (clique de novo em outro para trocar)"
                     onClick={() => { if (a.coringa) atualiza(f.lado, x => ({ ...x, atletas: x.atletas.map(y => ({ ...y, coringa: false })) })); }}
                     onChange={() => atualiza(f.lado, x => ({ ...x, atletas: x.atletas.map(y => ({ ...y, coringa: y.atletaId === a.atletaId })) }))} />
+                  )}
                   </>)}
                   {a.chegouNoPeriodo != null && <span className={styles.tagChegada} title="Acrescentado depois do início do jogo">chegou no {a.chegouNoPeriodo}º período</span>}
                   {erros[i] && <div className={styles.erroLinha}>{erros[i]}</div>}

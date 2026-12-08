@@ -38,6 +38,9 @@ public class Temporada : Entity
     public int MinimoAtletasPorEquipe { get; private set; } = 5;
     public int MaximoAtletasPorEquipe { get; private set; } = 15;
 
+    /// <summary>A temporada usa jogador coringa (cesta de campo vale +1). Desligado por padrão: a coluna do coringa só aparece na súmula quando está ligado.</summary>
+    public bool UsaCoringa { get; private set; }
+
     public Campeonato Campeonato { get; private set; } = null!;
 
     private List<TemporadaCategoria> _categorias = [];
@@ -234,7 +237,7 @@ public class Temporada : Entity
     }
 
     /// <summary>Regras de jogo da temporada. Quem já tem súmula criada não muda de duração: a súmula guarda a duração com que nasceu.</summary>
-    public void DefinirRegrasDeJogo(int duracaoDoQuartoMinutos, int duracaoDaProrrogacaoMinutos, int minimoAtletasPorEquipe = 5, int maximoAtletasPorEquipe = 15)
+    public void DefinirRegrasDeJogo(int duracaoDoQuartoMinutos, int duracaoDaProrrogacaoMinutos, int minimoAtletasPorEquipe = 5, int maximoAtletasPorEquipe = 15, bool? usaCoringa = null)
     {
         if (Status == StatusTemporada.Encerrada)
             throw new DomainException("Temporada encerrada não aceita alteração das regras de jogo");
@@ -247,6 +250,7 @@ public class Temporada : Entity
         MaximoAtletasPorEquipe = maximoAtletasPorEquipe;
         DuracaoDoQuartoMinutos = duracaoDoQuartoMinutos;
         DuracaoDaProrrogacaoMinutos = duracaoDaProrrogacaoMinutos;
+        if (usaCoringa is not null) UsaCoringa = usaCoringa.Value;   // nulo = mantém (quem não conhece a regra não a desliga sem querer)
     }
 
     public void DefinirTaxaInscricao(decimal? taxa)

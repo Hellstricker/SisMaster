@@ -29,7 +29,7 @@ public class DefinirRegrasDeJogoCommandHandler : IRequestHandler<DefinirRegrasDe
             }
 
             temporada.DefinirRegrasDeJogo(request.DuracaoDoQuartoMinutos, request.DuracaoDaProrrogacaoMinutos,
-                request.MinimoAtletasPorEquipe, request.MaximoAtletasPorEquipe);
+                request.MinimoAtletasPorEquipe, request.MaximoAtletasPorEquipe, request.UsaCoringa);
             await _repository.UnitOfWork.Commit();
 
             return request.ValidationResult;

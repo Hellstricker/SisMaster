@@ -310,6 +310,11 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
 
+                    b.Property<bool>("UsaCoringa")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<decimal>("ValorBonificacaoPorAtleta")
                         .HasPrecision(6, 2)
                         .HasColumnType("decimal(6,2)");
@@ -797,6 +802,51 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasFilter("[GrupoId] IS NOT NULL");
 
                     b.ToTable("SorteiosDeDesempate", (string)null);
+                });
+
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Noticias.Noticia", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssociacaoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AtualizadaEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("Capa")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("CapaTipo")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CriadaEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("PublicadaEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Resumo")
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssociacaoId", "PublicadaEm");
+
+                    b.ToTable("Noticias", (string)null);
                 });
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.Inscricao", b =>
@@ -1794,6 +1844,15 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .WithMany()
                         .HasForeignKey("AssociacaoId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Noticias.Noticia", b =>
+                {
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.Associacao", null)
+                        .WithMany()
+                        .HasForeignKey("AssociacaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

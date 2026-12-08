@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import AtualizarSozinho from '@/components/AtualizarSozinho';
 import CartaoJogo from '@/components/CartaoDeJogo';
-import { dataBr, diaDaSemana, diaMes, obterAssociacao, obterInicio, obterInscricoesAbertas } from '@/lib/api';
+import { capaDaNoticia, dataBr, diaDaSemana, diaMes, obterAssociacao, obterInicio, obterInscricoesAbertas, obterNoticias } from '@/lib/api';
 
 export default async function Inicio() {
-  const [associacao, abertas, inicio] = await Promise.all([obterAssociacao(), obterInscricoesAbertas(), obterInicio()]);
+  const [associacao, abertas, inicio, noticias] = await Promise.all([obterAssociacao(), obterInscricoesAbertas(), obterInicio(), obterNoticias(3)]);
   const temAoVivo = !!inicio && inicio.aoVivo.length > 0;
 
   return (
@@ -57,6 +57,25 @@ export default async function Inicio() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </section>
+      )}
+
+      {noticias && noticias.length > 0 && (
+        <section aria-labelledby="noticias" className="bloco">
+          <div className="row between">
+            <h2 id="noticias" style={{ margin: 0 }}>Últimas notícias</h2>
+            <Link href="/noticias">Ver todas ›</Link>
+          </div>
+          <div className="grid g2" style={{ marginTop: 14 }}>
+            {noticias.map(n => (
+              <Link key={n.id} href={`/noticias/${n.id}`} className="card noticia">
+                {n.temCapa && /* eslint-disable-next-line @next/next/no-img-element */ <img src={capaDaNoticia(n)} alt="" loading="lazy" />}
+                <span className="muted small">{dataBr(n.publicadaEm)}</span>
+                <h3>{n.titulo}</h3>
+                {n.resumo && <p className="muted" style={{ margin: 0 }}>{n.resumo}</p>}
+              </Link>
+            ))}
           </div>
         </section>
       )}

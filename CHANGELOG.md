@@ -3,6 +3,23 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.3.0 — jogador coringa só quando a temporada usa
+
+Migration: sim (aditiva: coluna `UsaCoringa` em Temporadas, desligada por padrão).
+
+- **Gestão**: nas "Regras de jogo" da temporada, nova opção "Usar jogador coringa" (desligada por padrão).
+- **Árbitro**: na preparação da súmula, a coluna do coringa (e o aviso de que ele deve ser o mais velho) só aparece quando a temporada usa coringa. Com a opção desligada, a API também recusa um coringa na relação.
+- **Atenção**: temporadas que já usavam coringa precisam ligar a opção em "Regras de jogo" (o Torneio de Verão de jan/2027, por exemplo).
+
+## 1.2.0 — notícias da associação
+
+Migration: sim (aditiva: tabela nova `Noticias`; não altera dados existentes).
+
+- **Gestão**: na associação, o botão "Notícias" abre a lista (rascunho ou publicada) e o editor: título, resumo, imagem de capa opcional (JPG, PNG ou WebP, até 2 MB) e texto com negrito, itálico, título, listas e links. Publicar, despublicar, editar e excluir.
+- **Site**: nova página "Notícias" (`/noticias`), a página de cada notícia e o bloco "Últimas notícias" na página inicial. Só notícia publicada aparece.
+- **Segurança**: o texto é limpo no servidor antes de guardar (só a formatação acima; sem script, estilo, imagem ou evento; links só http, https e mailto). A capa é conferida pelo conteúdo do arquivo e fica no banco, junto do backup. Cada associação só vê e edita as suas notícias.
+- **API pública**: três rotas novas, somente leitura e sem dado pessoal (lista, notícia e capa).
+
 ## 1.1.2 — situação das inscrições coerente no site
 
 Migration: não.

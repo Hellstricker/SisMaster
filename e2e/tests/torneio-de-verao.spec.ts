@@ -71,13 +71,13 @@ test('Torneio de Verão: regras da temporada, coringa e ajuste do relógio', asy
     await chamar(request, token, 'POST', `/api/temporadas/${temporadaId}/categorias`, { categoriaId });
 
     await chamar(request, token, 'PATCH', `/api/temporadas/${temporadaId}/regras-de-jogo`, {
-      duracaoDoQuartoMinutos: 7, duracaoDaProrrogacaoMinutos: 3, minimoAtletasPorEquipe: 3, maximoAtletasPorEquipe: 10,
+      duracaoDoQuartoMinutos: 7, duracaoDaProrrogacaoMinutos: 3, minimoAtletasPorEquipe: 3, maximoAtletasPorEquipe: 10, usaCoringa: true,
     });
     await chamar(request, token, 'PUT', `/api/temporadas/${temporadaId}/categorias/${categoriaId}/composicao-por-idade`, {
       exigencias: [{ idadeMinima: 50, quantidade: 2 }, { idadeMinima: 60, quantidade: 1 }],
     });
     const t = dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadaId}`));
-    expect([t.duracaoDoQuartoMinutos, t.duracaoDaProrrogacaoMinutos, t.minimoAtletasPorEquipe, t.maximoAtletasPorEquipe]).toEqual([7, 3, 3, 10]);
+    expect([t.duracaoDoQuartoMinutos, t.duracaoDaProrrogacaoMinutos, t.minimoAtletasPorEquipe, t.maximoAtletasPorEquipe, t.usaCoringa]).toEqual([7, 3, 3, 10, true]);
     expect(t.categorias[0].exigenciasDeIdade).toEqual([{ idadeMinima: 60, quantidade: 1 }, { idadeMinima: 50, quantidade: 2 }]);
   });
 

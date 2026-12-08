@@ -160,6 +160,39 @@ public class SumulaG13ApiTests
     }
 
     [Fact]
+    public async Task O_coringa_so_vale_na_temporada_que_usa_e_o_preparo_informa()
+    {
+        if (SemBanco) return;
+        var c = await NovoAsync("SumCoringa");
+        (await Preparo(c.Arbitro, c.JogoId)).GetProperty("usaCoringa").GetBoolean().Should().BeFalse();
+
+        object ComCoringa() => new
+        {
+            lado = c.Casa.Lado, tecnico = (string?)null, capitaoAtletaId = c.Casa.Atletas[0],
+            jogadores = c.Casa.Atletas.Take(5).Select((id, k) => new { atletaId = id, numero = (k + 4).ToString(), titular = true, coringa = k == 1 }).ToList(),
+        };
+        var recusada = await Salvar(c, ComCoringa());
+        recusada.Status.Should().Be(HttpStatusCode.BadRequest);
+        recusada.Corpo.Should().Contain("não usa jogador coringa");
+
+        var assoc = JsonDocument.Parse((await Chamar(c.Admin, HttpMethod.Get, $"/api/associacoes/{c.AssociacaoId}")).Corpo).RootElement;
+        var campeonato = assoc.GetProperty("campeonatos").EnumerateArray().First().GetProperty("id").GetGuid();
+        var temporada = JsonDocument.Parse((await Chamar(c.Admin, HttpMethod.Get, $"/api/campeonatos/{campeonato}")).Corpo).RootElement
+            .GetProperty("temporadas").EnumerateArray().First().GetProperty("id").GetGuid();
+        var regras = (await Chamar(c.Admin, HttpMethod.Patch, $"/api/temporadas/{temporada}/regras-de-jogo",
+            new { duracaoDoQuartoMinutos = 10, duracaoDaProrrogacaoMinutos = 5, minimoAtletasPorEquipe = 5, maximoAtletasPorEquipe = 15, usaCoringa = true }));
+        regras.Status.Should().Be(HttpStatusCode.NoContent, regras.Corpo);
+
+        (await Preparo(c.Arbitro, c.JogoId)).GetProperty("usaCoringa").GetBoolean().Should().BeTrue();
+        (await Salvar(c, ComCoringa())).Status.Should().Be(HttpStatusCode.NoContent);
+
+        // Quem salva as regras sem informar o coringa não o desliga.
+        await Chamar(c.Admin, HttpMethod.Patch, $"/api/temporadas/{temporada}/regras-de-jogo",
+            new { duracaoDoQuartoMinutos = 10, duracaoDaProrrogacaoMinutos = 5, minimoAtletasPorEquipe = 5, maximoAtletasPorEquipe = 15 });
+        (await Preparo(c.Arbitro, c.JogoId)).GetProperty("usaCoringa").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Recusa_camisa_repetida_invalida_mais_de_12_mais_de_5_titulares_e_capitao_fora_da_relacao()
     {
         if (SemBanco) return;

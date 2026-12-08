@@ -61,6 +61,8 @@ public class PreparoSumulaQuery
         {
             Jogo = new { jogo.Id, jogo.Numero, jogo.Status, jogo.Data, jogo.Hora, Categoria = categoria.Nome, Fase = fase.Nome },
             Existe = sumula is not null,
+            // A coluna do coringa só aparece na súmula quando a temporada usa coringa.
+            UsaCoringa = categoria.Temporada.UsaCoringa,
             Sumula = sumula is null ? null : new
             {
                 sumula.Id,

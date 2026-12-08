@@ -31,6 +31,7 @@ public class TemporadaMapping : IEntityTypeConfiguration<Temporada>
         builder.Property(t => t.DuracaoDaProrrogacaoMinutos).IsRequired().HasDefaultValue(5);
         builder.Property(t => t.MinimoAtletasPorEquipe).IsRequired().HasDefaultValue(5);
         builder.Property(t => t.MaximoAtletasPorEquipe).IsRequired().HasDefaultValue(15);
+        builder.Property(t => t.UsaCoringa).IsRequired().HasDefaultValue(false);
 
         builder.HasMany(t => t.Descontos)
                .WithOne()

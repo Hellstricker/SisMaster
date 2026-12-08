@@ -53,6 +53,8 @@ export interface TemporadaDetalhe {
   duracaoDaProrrogacaoMinutos: number;
   minimoAtletasPorEquipe: number;
   maximoAtletasPorEquipe: number;
+  /** Jogador coringa (cesta de campo vale +1): a coluna do coringa na súmula só aparece quando ligado. */
+  usaCoringa: boolean;
   /** Só associados (padrão) ou aberto a qualquer pessoa: em aberto, participar não cria vínculo de associado. */
   publico: 'Associados' | 'Aberto';
   descontos: Desconto[];
@@ -79,8 +81,8 @@ export function definirPublico(temporadaId: string, publico: 'Associados' | 'Abe
   return enviar('PATCH', `/api/temporadas/${temporadaId}/publico`, { publico }, 'Erro ao definir o público da temporada');
 }
 
-export function definirRegrasDeJogo(temporadaId: string, duracaoDoQuartoMinutos: number, duracaoDaProrrogacaoMinutos: number, minimoAtletasPorEquipe: number, maximoAtletasPorEquipe: number): Promise<void> {
-  return enviar('PATCH', `/api/temporadas/${temporadaId}/regras-de-jogo`, { duracaoDoQuartoMinutos, duracaoDaProrrogacaoMinutos, minimoAtletasPorEquipe, maximoAtletasPorEquipe }, 'Erro ao salvar as regras de jogo');
+export function definirRegrasDeJogo(temporadaId: string, duracaoDoQuartoMinutos: number, duracaoDaProrrogacaoMinutos: number, minimoAtletasPorEquipe: number, maximoAtletasPorEquipe: number, usaCoringa: boolean): Promise<void> {
+  return enviar('PATCH', `/api/temporadas/${temporadaId}/regras-de-jogo`, { duracaoDoQuartoMinutos, duracaoDaProrrogacaoMinutos, minimoAtletasPorEquipe, maximoAtletasPorEquipe, usaCoringa }, 'Erro ao salvar as regras de jogo');
 }
 
 export function definirComposicaoPorIdade(temporadaId: string, categoriaId: string, exigencias: { idadeMinima: number; quantidade: number }[]): Promise<void> {

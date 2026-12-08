@@ -342,6 +342,8 @@ export interface PreparoSumula {
   times: TimePreparo[];
   /** Sem rodízio na categoria, vale só o mínimo da FIBA. */
   categoriaComRodizio: boolean;
+  /** A temporada usa jogador coringa: só então a súmula mostra a coluna do coringa. */
+  usaCoringa?: boolean;
   regras: { maximo: number; minimoParaIniciar: number; titulares: number; minimoParaRodizio: number };
 }
 

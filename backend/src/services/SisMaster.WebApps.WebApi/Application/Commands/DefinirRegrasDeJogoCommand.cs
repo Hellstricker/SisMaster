@@ -11,6 +11,8 @@ public class DefinirRegrasDeJogoCommand : Command
     public int DuracaoDaProrrogacaoMinutos { get; set; }
     public int MinimoAtletasPorEquipe { get; set; } = 5;
     public int MaximoAtletasPorEquipe { get; set; } = 15;
+    /// <summary>Liga ou desliga o jogador coringa na temporada; nulo mantém o que está.</summary>
+    public bool? UsaCoringa { get; set; }
 
     public override bool EhValido()
     {

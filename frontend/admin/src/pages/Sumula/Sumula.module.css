@@ -12,6 +12,7 @@
 .comissao label { display: block; font-size: 11px; color: var(--text-secondary); margin-bottom: 2px; }
 .ferramentas { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
 .atleta { display: grid; grid-template-columns: 26px 1fr 64px 40px 40px 40px; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px dashed var(--border); }
+.semCoringa { grid-template-columns: 26px 1fr 64px 40px 40px; }
 .atleta:last-child { border-bottom: 0; }
 .cabecalho { font-size: 11px; color: var(--text-secondary); border-bottom: 1px solid var(--border); text-align: center; }
 .cabecalho span:nth-child(2) { text-align: left; }
@@ -32,6 +33,7 @@
 /* Celular: caixas, campos e linhas com tamanho de toque (o árbitro usa o dedo, na quadra). */
 @media (max-width: 620px) {
   .atleta { grid-template-columns: 34px 1fr 64px 44px 44px 44px; min-height: 48px; }
+  .semCoringa { grid-template-columns: 34px 1fr 64px 44px 44px; }
   .atleta input[type="checkbox"], .atleta input[type="radio"] { width: 24px; height: 24px; }
   .camisa { height: 40px; }
 }

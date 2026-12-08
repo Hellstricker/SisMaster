@@ -80,6 +80,42 @@ public class PublicoVitrineQuery
         };
     }
 
+    // ------------------------------------------------------------------ notícias
+
+    /// <summary>Notícias publicadas da associação, da mais nova à mais antiga (sem o texto inteiro nem a imagem).</summary>
+    public async Task<object?> NoticiasAsync(string sigla, int limite, CancellationToken ct)
+    {
+        var associacao = await AssociacaoAtivaAsync(sigla, ct);
+        if (associacao is null) return null;
+        var lista = await _context.Noticias.AsNoTracking()
+            .Where(n => n.AssociacaoId == associacao.Id && n.PublicadaEm != null)
+            .OrderByDescending(n => n.PublicadaEm).Take(Math.Clamp(limite, 1, 50))
+            .Select(n => new { n.Id, n.Titulo, n.Resumo, n.PublicadaEm, TemCapa = n.CapaTipo != null })
+            .ToListAsync(ct);
+        return new { Noticias = lista };
+    }
+
+    public async Task<object?> NoticiaAsync(string sigla, Guid id, CancellationToken ct)
+    {
+        var associacao = await AssociacaoAtivaAsync(sigla, ct);
+        if (associacao is null) return null;
+        return await _context.Noticias.AsNoTracking()
+            .Where(n => n.Id == id && n.AssociacaoId == associacao.Id && n.PublicadaEm != null)
+            .Select(n => new { n.Id, n.Titulo, n.Resumo, n.Conteudo, n.PublicadaEm, TemCapa = n.CapaTipo != null })
+            .FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>A capa só sai de notícia publicada de associação ativa.</summary>
+    public async Task<(byte[] Dados, string Tipo, DateTime Versao)?> CapaDaNoticiaAsync(Guid id, CancellationToken ct)
+    {
+        var n = await _context.Noticias.AsNoTracking()
+            .Where(x => x.Id == id && x.PublicadaEm != null && x.Capa != null
+                && _context.Associacoes.Any(a => a.Id == x.AssociacaoId && a.Ativa))
+            .Select(x => new { x.Capa, x.CapaTipo, x.AtualizadaEm })
+            .FirstOrDefaultAsync(ct);
+        return n is null ? null : (n.Capa!, n.CapaTipo!, n.AtualizadaEm);
+    }
+
     // ------------------------------------------------------------------ campeonatos e temporada
 
     public async Task<object?> CampeonatosAsync(string sigla, CancellationToken ct)

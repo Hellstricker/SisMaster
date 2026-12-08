@@ -54,6 +54,36 @@ public class PublicoController : ControllerBase
         return Ok(r);
     }
 
+    /// <summary>Notícias publicadas da associação (mais novas primeiro).</summary>
+    [HttpGet("associacoes/{sigla}/noticias")]
+    public async Task<ActionResult> Noticias(string sigla, [FromQuery] int limite = 20, CancellationToken ct = default)
+    {
+        var r = await _vitrine.NoticiasAsync(sigla, limite, ct);
+        if (r is null) return NotFound();
+        Cache(30);
+        return Ok(r);
+    }
+
+    [HttpGet("associacoes/{sigla}/noticias/{id:guid}")]
+    public async Task<ActionResult> Noticia(string sigla, Guid id, CancellationToken ct)
+    {
+        var r = await _vitrine.NoticiaAsync(sigla, id, ct);
+        if (r is null) return NotFound();
+        Cache(30);
+        return Ok(r);
+    }
+
+    /// <summary>Imagem de capa de uma notícia publicada. O navegador guarda por uma hora; a versão (data da última alteração) vai na URL do site.</summary>
+    [HttpGet("noticias/{id:guid}/capa")]
+    public async Task<ActionResult> CapaDaNoticia(Guid id, CancellationToken ct)
+    {
+        var c = await _vitrine.CapaDaNoticiaAsync(id, ct);
+        if (c is null) return NotFound();
+        Cache(3600);
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return File(c.Value.Dados, c.Value.Tipo);
+    }
+
     /// <summary>Início do site: jogos ao vivo, de hoje, próximos e últimos resultados.</summary>
     [HttpGet("associacoes/{sigla}/inicio")]
     public async Task<ActionResult> Inicio(string sigla, CancellationToken ct)

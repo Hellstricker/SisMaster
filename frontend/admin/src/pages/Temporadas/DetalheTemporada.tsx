@@ -72,6 +72,7 @@ export default function DetalheTemporada() {
   const [indicPct, setIndicPct] = useState('10');
   const [indicTeto, setIndicTeto] = useState('30');
   const [quarto, setQuarto] = useState('10');
+  const [usaCoringa, setUsaCoringa] = useState(false);
   const [prorrog, setProrrog] = useState('5');
   const [minAtl, setMinAtl] = useState('5');
   const [maxAtl, setMaxAtl] = useState('15');
@@ -100,6 +101,7 @@ export default function DetalheTemporada() {
       setIndicPct(String(t.indicacaoPercentual ?? 10).replace('.', ','));
       setIndicTeto(String(t.indicacaoLimitePercentual ?? 30).replace('.', ','));
       setQuarto(String(t.duracaoDoQuartoMinutos ?? 10));
+      setUsaCoringa(t.usaCoringa === true);
       setProrrog(String(t.duracaoDaProrrogacaoMinutos ?? 5));
       setMinAtl(String(t.minimoAtletasPorEquipe ?? 5));
       setMaxAtl(String(t.maximoAtletasPorEquipe ?? 15));
@@ -220,7 +222,7 @@ export default function DetalheTemporada() {
       return setAviso({ tipo: 'erro', texto: 'Informe o mínimo e o máximo de atletas por equipe (de 1 a 30, máximo não menor que o mínimo).' });
     if (!Number.isInteger(q) || q < 1 || q > 20 || !Number.isInteger(p) || p < 1 || p > 20)
       return setAviso({ tipo: 'erro', texto: 'Informe as durações em minutos inteiros, de 1 a 20.' });
-    void executar(() => definirRegrasDeJogo(temporada.id, q, p, mi, ma), 'Regras de jogo salvas.');
+    void executar(() => definirRegrasDeJogo(temporada.id, q, p, mi, ma, usaCoringa), 'Regras de jogo salvas.');
   }
 
   function salvarBonificacao() {
@@ -475,6 +477,10 @@ export default function DetalheTemporada() {
               <input id="minAtl" className={styles.input} inputMode="numeric" value={minAtl} onChange={e => setMinAtl(e.target.value)} disabled={encerrada} /></div>
             <div className={styles.field}><label htmlFor="maxAtl">Máximo de atletas por equipe</label>
               <input id="maxAtl" className={styles.input} inputMode="numeric" value={maxAtl} onChange={e => setMaxAtl(e.target.value)} disabled={encerrada} /></div>
+            <div className={styles.field}><label htmlFor="usaCoringa" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input id="usaCoringa" type="checkbox" checked={usaCoringa} onChange={e => setUsaCoringa(e.target.checked)} disabled={encerrada} />
+              Usar jogador coringa</label>
+              <small className={styles.dica}>A cesta de campo do coringa vale +1. Desligado, a súmula nem mostra a coluna do coringa.</small></div>
             <button className={styles.btnSecondary} onClick={salvarRegrasDeJogo} disabled={encerrada || salvando}>Salvar</button>
           </div>
         </div>
