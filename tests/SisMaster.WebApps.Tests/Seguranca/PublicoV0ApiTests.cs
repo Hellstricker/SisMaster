@@ -39,7 +39,7 @@ public class PublicoV0ApiTests
         var categoria = (await send(HttpMethod.Get, $"/api/associacoes/{assoc}/categorias", null)).EnumerateArray().First().GetProperty("id").GetGuid();
         await send(HttpMethod.Post, $"/api/associacoes/{assoc}/campeonatos", new { nome = "Campeonato Aberto" });
         var campeonato = (await send(HttpMethod.Get, $"/api/associacoes/{assoc}", null)).GetProperty("campeonatos").EnumerateArray().First().GetProperty("id").GetGuid();
-        var hoje = DateTime.Now;
+        var hoje = SisMaster.WebApps.WebApi.Application.Services.RelogioLocal.Agora;
         await send(HttpMethod.Post, $"/api/campeonatos/{campeonato}/temporadas",
             new { ano = hoje.Year, dataInicioInscricoes = hoje.AddDays(inicioEmDias), dataFimInscricoes = hoje.AddDays(fimEmDias) });
         var temporada = (await send(HttpMethod.Get, $"/api/campeonatos/{campeonato}", null)).GetProperty("temporadas").EnumerateArray().First().GetProperty("id").GetGuid();

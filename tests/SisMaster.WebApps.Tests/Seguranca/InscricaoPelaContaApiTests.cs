@@ -45,7 +45,7 @@ public class InscricaoPelaContaApiTests
         var cats = (await send(HttpMethod.Get, $"/api/associacoes/{assoc}/categorias", null)).EnumerateArray().ToList();
         await send(HttpMethod.Post, $"/api/associacoes/{assoc}/campeonatos", new { nome = "Campeonato do Site" });
         var camp = (await send(HttpMethod.Get, $"/api/associacoes/{assoc}", null)).GetProperty("campeonatos").EnumerateArray().First().GetProperty("id").GetGuid();
-        var hoje = DateTime.Now;
+        var hoje = SisMaster.WebApps.WebApi.Application.Services.RelogioLocal.Agora;
         await send(HttpMethod.Post, $"/api/campeonatos/{camp}/temporadas", new { ano = hoje.Year, dataInicioInscricoes = hoje.AddDays(inicioEmDias), dataFimInscricoes = hoje.AddDays(fimEmDias) });
         var temp = (await send(HttpMethod.Get, $"/api/campeonatos/{camp}", null)).GetProperty("temporadas").EnumerateArray().First().GetProperty("id").GetGuid();
         foreach (var c in cats) await send(HttpMethod.Post, $"/api/temporadas/{temp}/categorias", new { categoriaId = c.GetProperty("id").GetGuid() });

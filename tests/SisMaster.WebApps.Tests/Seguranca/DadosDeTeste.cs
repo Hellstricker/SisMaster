@@ -36,7 +36,7 @@ public static class DadosDeTeste
         await Enviar(admin, HttpMethod.Post, $"/api/associacoes/{assoc}/campeonatos", new { nome = "Campeonato" });
         var campeonato = (await Enviar(admin, HttpMethod.Get, $"/api/associacoes/{assoc}")).GetProperty("campeonatos").EnumerateArray().First().GetProperty("id").GetGuid();
 
-        var hoje = DateTime.UtcNow;
+        var hoje = SisMaster.WebApps.WebApi.Application.Services.RelogioLocal.Agora;
         await Enviar(admin, HttpMethod.Post, $"/api/campeonatos/{campeonato}/temporadas",
             new { ano = hoje.Year, dataInicioInscricoes = hoje.AddDays(-1), dataFimInscricoes = hoje.AddDays(30) });
         var temporada = (await Enviar(admin, HttpMethod.Get, $"/api/campeonatos/{campeonato}")).GetProperty("temporadas").EnumerateArray().First().GetProperty("id").GetGuid();
@@ -54,7 +54,7 @@ public static class DadosDeTeste
         var lista = await Enviar(admin, HttpMethod.Get, $"/api/temporadas/{temporada}/jogos");
         var jogo = lista.GetProperty("jogos").EnumerateArray().First().GetProperty("id").GetGuid();
         var fase = lista.GetProperty("fases").EnumerateArray().First().GetProperty("id").GetGuid();
-        await Enviar(admin, HttpMethod.Patch, $"/api/jogos/{jogo}", new { data = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd"), hora = "19:00:00", localId = local });
+        await Enviar(admin, HttpMethod.Patch, $"/api/jogos/{jogo}", new { data = DateOnly.FromDateTime(SisMaster.WebApps.WebApi.Application.Services.RelogioLocal.Agora).ToString("yyyy-MM-dd"), hora = "19:00:00", localId = local });
         return new Estrutura(assoc, campeonato, temporada, fase, jogo);
     }
 }
