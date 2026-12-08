@@ -18,11 +18,16 @@ function href(id: string, b: Busca) {
   return `/campeonatos/${id}${s ? `?${s}` : ''}`;
 }
 
-function Placar({ j }: { j: CartaoDeJogo }) {
-  if (j.status === 'WO') return <><span className="badge wo">W.O.</span> {j.placarCasa} × {j.placarVisitante}</>;
-  if (j.status === 'Encerrado') return <b>{j.placarCasa} × {j.placarVisitante}</b>;
-  if (j.status === 'EmAndamento') return <span className="badge live">● {j.aoVivo?.placarCasa ?? 0} × {j.aoVivo?.placarVisitante ?? 0}</span>;
-  return <span className="muted">{j.hora ?? 'a jogar'}</span>;
+/** "Time A 58 × 60 Time B" quando há placar; "Time A × Time B" enquanto o jogo não começou (o horário fica na coluna Data). */
+function Confronto({ j }: { j: CartaoDeJogo }) {
+  const casa = j.casa.texto, visitante = j.visitante.texto;
+  if (j.status === 'WO' || j.status === 'Encerrado') {
+    return <>{casa} {j.placarCasa} × {j.placarVisitante} {visitante}{j.status === 'WO' && <> <span className="badge wo">W.O.</span></>}</>;
+  }
+  if (j.status === 'EmAndamento') {
+    return <>{casa} {j.aoVivo?.placarCasa ?? 0} × {j.aoVivo?.placarVisitante ?? 0} {visitante} <span className="badge live">● ao vivo</span></>;
+  }
+  return <>{casa} × {visitante}</>;
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -94,14 +99,13 @@ export default async function Temporada({ params, searchParams }: { params: Prom
           {jogos.length === 0 ? <p className="muted">Nenhum jogo nesta seleção.</p> : (
             <div className="card rolagem">
               <table className="jogos-lista">
-                <thead><tr><th className="l">Data</th><th className="l">Rodada</th><th className="l">Jogo</th><th>Placar</th><th className="l">Local</th></tr></thead>
+                <thead><tr><th className="l">Data</th><th className="l">Rodada</th><th className="l">Jogo</th><th className="l">Local</th></tr></thead>
                 <tbody>
                   {jogos.map(j => (
                     <tr key={j.id}>
                       <td className="l j-quando">{j.data ? `${diaDaSemana(j.data)} ${diaMes(j.data)}${j.hora ? ` · ${j.hora}` : ''}` : <span className="muted">a definir</span>}</td>
                       <td className="l j-rodada">{j.etiqueta}</td>
-                      <td className="l j-jogo"><Link href={`/jogos/${j.id}`}>{j.casa.texto} × {j.visitante.texto}</Link></td>
-                      <td className="j-placar"><Placar j={j} /></td>
+                      <td className="l j-jogo"><Link href={`/jogos/${j.id}`}><Confronto j={j} /></Link></td>
                       <td className="l muted j-local">{j.local?.nome ?? ''}</td>
                     </tr>
                   ))}

@@ -3,6 +3,12 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.1.1 — placar na coluna Jogo do site
+
+Migration: não.
+
+- **Site**: na lista de jogos do campeonato, a coluna "Placar" saiu e o placar aparece na coluna "Jogo" (`Time A 58 × 60 Time B`). Jogos que não começaram mostram só `Time A × Time B`; o horário fica na coluna "Data".
+
 ## 1.1.0 — desconto por indicação
 
 Migration: sim (aditiva: 2 colunas em Temporadas, 3 em Inscricoes, índice e chave estrangeira; não altera dados existentes).
