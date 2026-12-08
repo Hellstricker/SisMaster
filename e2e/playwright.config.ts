@@ -13,6 +13,8 @@ export default defineConfig({
   use: {
     baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3300',
     locale: 'pt-BR',
+    // O navegador do árbitro está na Bahia (como o servidor): o "hoje" da tela tem de bater com o dos testes, mesmo com o CI em UTC.
+    timezoneId: 'America/Bahia',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
