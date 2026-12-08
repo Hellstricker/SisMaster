@@ -100,50 +100,44 @@
 .tempCard {
   background: var(--bg-card);
   border: 1px solid var(--border);
+  border-left: 5px solid var(--faixa, var(--border));
   border-radius: 12px;
-  padding: 0.9rem 1.25rem;
-  display: flex;
+  padding: 16px 20px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 6px 20px;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
+.tempCard:hover { box-shadow: var(--card-hover-shadow); }
+.tempAberta { --faixa: #2563eb; }
+.tempEncerrando { --faixa: #d97706; }
+.tempAndamento { --faixa: #16a34a; }
+.tempEncerrada { --faixa: #9ca3af; }
 
-.tempCard:hover {
-  border-color: var(--card-hover-border);
-  box-shadow: var(--card-hover-shadow);
+.tempAno { grid-row: 1 / span 2; font-size: 30px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; color: var(--text-primary); }
+.tempTopo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tempPrazo { font-size: 12px; color: var(--text-secondary); }
+.tempDatas { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; font-size: 13px; }
+.tempDatas dt { color: var(--text-secondary); }
+.tempDatas dd { margin: 0; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.tempSemData { color: var(--text-secondary); font-style: italic; }
+
+.tempActions { grid-column: 3; grid-row: 1 / span 2; display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 170px; }
+.btnAcaoPrincipal {
+  height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--accent);
+  background: var(--accent); color: var(--accent-text); font-size: 13px; font-weight: 600; cursor: pointer;
 }
+.btnAcaoPrincipal:hover { background: var(--accent-hover); }
+.tempActions .btnDetalhe { height: 34px; border-radius: 8px; text-align: center; }
 
-/* Celular: dados em cima; selo e botões numa linha embaixo, os botões dividindo o espaço. */
+/* Celular: ano e situação em cima, datas embaixo, botões dividindo uma linha. */
 @media (max-width: 700px) {
-  .tempCard { flex-direction: column; align-items: stretch; gap: 10px; padding: 0.9rem 1rem; }
-  .tempActions { flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 10px; }
-  .tempActions .btnAction,
-  .tempActions .btnDetalhe { flex: 1; min-height: 36px; text-align: center; }
-}
-
-.tempInfo {
-  flex: 1;
-  min-width: 0;
-}
-
-.tempAno {
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--text-primary);
-  margin-bottom: 4px;
-}
-
-.tempDatas {
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-
-.tempActions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  .tempCard { grid-template-columns: auto 1fr; padding: 14px; }
+  .tempAno { grid-row: auto; font-size: 26px; }
+  .tempDatas { grid-column: 1 / -1; }
+  .tempActions { grid-column: 1 / -1; grid-row: auto; flex-direction: row; border-top: 1px solid var(--border); padding-top: 10px; min-width: 0; }
+  .tempActions .btnAcaoPrincipal, .tempActions .btnDetalhe { flex: 1; min-height: 36px; }
 }
 
 .pill {

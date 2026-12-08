@@ -10,6 +10,7 @@ Migration: não.
 
 - **Gestão**: a lista de inscrições da temporada (computador) ficou em 4 colunas, com avatar, etiquetas de vínculo e origem, faixa colorida pela situação da ficha, cada categoria em um cartão com Aprovar/Recusar, e o saldo em destaque com barra de pagamento.
 - **Gestão**: o menu "Ações" da ficha agora tem grupos (Cadastro, Financeiro, Pedidos), etiqueta "Administrador" nos itens restritos e "Desfazer aprovação" em vermelho.
+- **Gestão**: o card de cada temporada, na página do campeonato, mostra o ano em destaque, faixa colorida pela situação, "encerram em N dias" / "termina em N dias", datas rotuladas (inscrições e competição) e a ação principal em destaque ao lado de "Detalhes".
 ## 1.3.0 — jogador coringa só quando a temporada usa
 
 Migration: sim (aditiva: coluna `UsaCoringa` em Temporadas, desligada por padrão).

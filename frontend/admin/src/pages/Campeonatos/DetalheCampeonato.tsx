@@ -31,6 +31,39 @@ const STATUS_PILL: Record<StatusTemporada, string> = {
 
 const dataValida = (v: string) => dataValidaGeral(v, 2000, 2100);
 
+const TEMP_FAIXA: Record<StatusTemporada, string> = {
+  InscricoesAbertas: styles.tempAberta,
+  InscricoesEncerradas: styles.tempEncerrando,
+  EmAndamento: styles.tempAndamento,
+  Encerrada: styles.tempEncerrada,
+};
+
+/** Dias de hoje até a data (só a parte da data), pelo calendário do navegador. */
+function diasAte(iso: string): number {
+  const [y, m, d] = iso.split('T')[0].split('-').map(Number);
+  const hoje = new Date();
+  const base = Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  return Math.round((Date.UTC(y, m - 1, d) - base) / 86_400_000);
+}
+
+function textoDeDias(prefixo: string, iso: string): string {
+  const n = diasAte(iso);
+  const dm = formatarData(iso).slice(0, 5);
+  if (n === 0) return `${prefixo} hoje (${dm})`;
+  return `${prefixo} em ${n} ${n === 1 ? 'dia' : 'dias'} (${dm})`;
+}
+
+/** Frase de prazo do card: quando as inscrições encerram ou quando a competição termina. */
+function prazoDaTemporada(t: Temporada): string | null {
+  if (t.status === 'InscricoesAbertas') {
+    return diasAte(t.dataFimInscricoes) < 0 ? `prazo das inscrições venceu em ${formatarData(t.dataFimInscricoes).slice(0, 5)}` : textoDeDias('encerram', t.dataFimInscricoes);
+  }
+  if (t.status === 'EmAndamento' && t.dataFimCompeticao) {
+    return diasAte(t.dataFimCompeticao) < 0 ? `fim previsto era ${formatarData(t.dataFimCompeticao).slice(0, 5)}` : textoDeDias('termina', t.dataFimCompeticao);
+  }
+  return null;
+}
+
 export default function DetalheCampeonato() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -178,17 +211,14 @@ export default function DetalheCampeonato() {
         <div className={styles.list}>
           {camp.temporadas.map((t: Temporada) => {
             const btnLabel = labelAcao(t.status);
+            const desabilitada = t.status === 'InscricoesAbertas' && t.inscricoesHabilitadas === false;
+            const prazo = prazoDaTemporada(t);
+            const estilo = desabilitada ? styles.tempEncerrando : TEMP_FAIXA[t.status];
             return (
-              <div key={t.id} className={styles.tempCard}>
-                <div className={styles.tempInfo}>
-                  <div className={styles.tempAno}>{t.ano}</div>
-                  <div className={styles.tempDatas}>
-                    Inscrições: {formatarData(t.dataInicioInscricoes)} – {formatarData(t.dataFimInscricoes)}
-                    {t.dataInicioCompeticao && ` · Competição: ${formatarData(t.dataInicioCompeticao)}${t.dataFimCompeticao ? ` – ${formatarData(t.dataFimCompeticao)}` : ''}`}
-                  </div>
-                </div>
-                <div className={styles.tempActions}>
-                  {t.status === 'InscricoesAbertas' && t.inscricoesHabilitadas === false ? (
+              <div key={t.id} className={`${styles.tempCard} ${estilo}`}>
+                <div className={styles.tempAno}>{t.ano}</div>
+                <div className={styles.tempTopo}>
+                  {desabilitada ? (
                     <span className={`${styles.pill} ${styles.pillEncerradaInsc}`} title="As inscrições estão desabilitadas: novas fichas não são aceitas">
                       Inscrições desabilitadas
                     </span>
@@ -197,8 +227,23 @@ export default function DetalheCampeonato() {
                       {STATUS_LABEL[t.status]}
                     </span>
                   )}
+                  {desabilitada
+                    ? <span className={styles.tempPrazo}>novas fichas não são aceitas</span>
+                    : prazo && <span className={styles.tempPrazo}>{prazo}</span>}
+                </div>
+                <dl className={styles.tempDatas}>
+                  <dt>Inscrições</dt>
+                  <dd>{formatarData(t.dataInicioInscricoes)} a {formatarData(t.dataFimInscricoes)}</dd>
+                  <dt>Competição</dt>
+                  <dd>
+                    {t.dataInicioCompeticao
+                      ? `${formatarData(t.dataInicioCompeticao)}${t.dataFimCompeticao ? ` a ${formatarData(t.dataFimCompeticao)}` : ''}`
+                      : <span className={styles.tempSemData}>datas não informadas</span>}
+                  </dd>
+                </dl>
+                <div className={styles.tempActions}>
                   {btnLabel && (
-                    <button className={styles.btnAction} onClick={() => acao(t)}>
+                    <button className={styles.btnAcaoPrincipal} onClick={() => acao(t)}>
                       {btnLabel}
                     </button>
                   )}
