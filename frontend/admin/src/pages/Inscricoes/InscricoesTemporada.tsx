@@ -134,7 +134,7 @@ export default function InscricoesTemporada() {
   const [pagina, setPagina] = useState(1);
   const [modal, setModal] = useState<Modal | null>(null);
   const [menuAberto, setMenuAberto] = useState<string | null>(null);
-  const [menuPos, setMenuPos] = useState<{ top?: number; bottom?: number; right: number }>({ right: 0 });
+  const [menuPos, setMenuPos] = useState<{ top?: number; bottom?: number; right: number; maxHeight?: number }>({ right: 0 });
   const { usuario } = useAuth();
   const ehAdministrador = usuario?.perfil === 'Administrador';
   const [aviso, setAviso] = useState<{ texto: string; erro: boolean } | null>(null);
@@ -171,7 +171,12 @@ export default function InscricoesTemporada() {
     if (menuAberto === id) { setMenuAberto(null); return; }
     const r = botao.getBoundingClientRect();
     const right = window.innerWidth - r.right;
-    setMenuPos(window.innerHeight - r.bottom > 340 ? { top: r.bottom + 4, right } : { bottom: window.innerHeight - r.top + 4, right });
+    // Abre do lado que tem mais espaço e limita a altura a esse espaço (o menu rola por dentro), para nunca sair da janela.
+    const abaixo = window.innerHeight - r.bottom - 12;
+    const acima = r.top - 12;
+    setMenuPos(abaixo > 340 || abaixo >= acima
+      ? { top: r.bottom + 4, right, maxHeight: abaixo }
+      : { bottom: window.innerHeight - r.top + 4, right, maxHeight: acima });
     setMenuAberto(id);
   }
 

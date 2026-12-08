@@ -3,6 +3,12 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.6.1 — menu de ações da ficha cabe na janela
+
+Migration: não.
+
+- **Gestão**: o menu "Ações ▾" da ficha passou a abrir do lado que tem mais espaço e a limitar a altura a esse espaço (rola por dentro), para que nenhum item fique fora da janela em telas baixas.
+
 ## 1.6.0 — aviso de pagamento (Pix, link externo e WhatsApp)
 
 Migration: sim (aditiva: colunas `TipoChavePix`, `ChavePix` e `FavorecidoPix` em Associacoes e `LinkDePagamento` em Inscricoes).
