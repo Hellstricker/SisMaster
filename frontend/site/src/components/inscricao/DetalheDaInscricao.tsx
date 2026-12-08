@@ -12,13 +12,13 @@ type Pedido = Dados['categorias'][number];
  * O acompanhamento de um pedido, em linguagem simples: três passos (pedido enviado, aprovado pela diretoria, inscrição confirmada)
  * e uma frase dizendo o que acontece agora e o que a pessoa precisa fazer, se precisar.
  */
-function Acompanhamento({ c, enviadaEm, taxa }: { c: Pedido; enviadaEm: string; taxa: number | null }) {
+function Acompanhamento({ c, enviadaEm, taxa, associacao }: { c: Pedido; enviadaEm: string; taxa: number | null; associacao: boolean }) {
   const recusada = c.status === 'Recusada';
   const etapa = c.status === 'Pendente' ? 1 : c.status === 'AguardandoPagamento' ? 2 : c.status === 'Efetivada' ? 3 : 1;
   const passos = [
     { n: 1, titulo: 'Pedido enviado', detalhe: dataCurta(enviadaEm) },
     { n: 2, titulo: recusada ? 'Pedido recusado' : 'Aprovado pela diretoria', detalhe: recusada && c.recusadaEm ? dataCurta(c.recusadaEm) : '' },
-    { n: 3, titulo: 'Inscrição confirmada', detalhe: '' },
+    { n: 3, titulo: associacao ? 'Associação confirmada' : 'Inscrição confirmada', detalhe: '' },
   ];
   const estado = (n: number) => (recusada ? (n === 1 ? 'feito' : n === 2 ? 'recusado' : 'espera') : n <= etapa ? 'feito' : n === etapa + 1 ? 'agora' : 'espera');
 
@@ -35,9 +35,9 @@ function Acompanhamento({ c, enviadaEm, taxa }: { c: Pedido; enviadaEm: string; 
       </ol>
       <p className="o-que-agora"><b>O que acontece agora: </b>
         {c.status === 'Pendente' && 'a diretoria vai analisar o seu pedido. Você recebe um e-mail quando houver resposta; não precisa fazer nada.'}
-        {c.status === 'AguardandoPagamento' && <>seu pedido foi aprovado. Para confirmar a inscrição falta pagar a taxa{taxa != null ? ` de ${brl(taxa)}` : ''}: <Link href="/contato">fale com a diretoria</Link> para combinar o pagamento. Quando ela confirmar que recebeu, a inscrição fica confirmada.</>}
-        {c.status === 'Efetivada' && (c.equipe ? `sua inscrição está confirmada e você está na equipe ${c.equipe}.` : 'sua inscrição está confirmada. Em breve a diretoria coloca você em uma equipe.')}
-        {recusada && <>seu pedido não foi aceito. <b>Motivo:</b> {c.motivoRecusa ?? 'não informado'}. Você pode fazer uma nova inscrição, escolhendo outra categoria.</>}
+        {c.status === 'AguardandoPagamento' && <>seu pedido foi aprovado. Para confirmar {associacao ? 'a associação' : 'a inscrição'} falta pagar a taxa{taxa != null ? ` de ${brl(taxa)}` : ''}: <Link href="/contato">fale com a diretoria</Link> para combinar o pagamento. Quando ela confirmar que recebeu, {associacao ? 'a associação' : 'a inscrição'} fica confirmada.</>}
+        {c.status === 'Efetivada' && (associacao ? 'sua associação nesta temporada está confirmada.' : c.equipe ? `sua inscrição está confirmada e você está na equipe ${c.equipe}.` : 'sua inscrição está confirmada. Em breve a diretoria coloca você em uma equipe.')}
+        {recusada && <>seu pedido não foi aceito. <b>Motivo:</b> {c.motivoRecusa ?? 'não informado'}. {associacao ? 'Fale com a diretoria se quiser entender o motivo.' : 'Você pode fazer uma nova inscrição, escolhendo outra categoria.'}</>}
       </p>
     </>
   );
@@ -84,9 +84,14 @@ export default function DetalheDaInscricao({ id }: { id: string }) {
   if (!d) return <div className="card conta centro"><p>Carregando…</p></div>;
 
   const f = d.financeiro;
-  const nova = d.categorias.some(c => c.status === 'Recusada');
-  const pedidoAprovado = d.categorias.find(c => c.status === 'AguardandoPagamento');
-  const efetivadas = d.categorias.filter(c => c.status === 'Efetivada');
+  // Ficha só de associação: um pedido único, "Associação", com a situação da ficha.
+  const statusDaAssociacao = { AguardandoPagamento: 'AguardandoPagamento', EmAnalise: 'Pendente', Efetivada: 'Efetivada', Recusada: 'Recusada' } as const;
+  const pedidos: Pedido[] = d.soAssociacao
+    ? [{ id: d.id, nome: 'Associação (sem categoria)', status: statusDaAssociacao[d.situacao], motivoRecusa: d.motivoRecusaAssociacao ?? null, recusadaEm: null, equipe: null }]
+    : d.categorias;
+  const nova = pedidos.some(c => c.status === 'Recusada');
+  const pedidoAprovado = pedidos.find(c => c.status === 'AguardandoPagamento');
+  const efetivadas = pedidos.filter(c => c.status === 'Efetivada');
 
   return (
     <>
@@ -101,14 +106,14 @@ export default function DetalheDaInscricao({ id }: { id: string }) {
 
       {pedidoAprovado && (
         <p className="aviso warn" role="status">
-          <b>Sua inscrição em {pedidoAprovado.nome} foi aprovada.</b>{' '}
+          <b>{d.soAssociacao ? 'Sua associação foi aprovada.' : `Sua inscrição em ${pedidoAprovado.nome} foi aprovada.`}</b>{' '}
           {f?.taxa != null && !f.taxaPaga ? `Falta pagar a taxa de ${brl(f.taxa)} para efetivar. ` : ''}
           Fale com a diretoria para combinar o pagamento: <Link href="/contato">Contato</Link>.
         </p>
       )}
       {efetivadas.length > 0 && (
         <p className="aviso ok" role="status">
-          <b>Tudo certo!</b> Você está inscrito em {efetivadas.map(c => c.equipe ? `${c.nome} (equipe ${c.equipe})` : c.nome).join(', ')}.
+          <b>Tudo certo!</b> {d.soAssociacao ? 'Sua associação nesta temporada está efetivada.' : <>Você está inscrito em {efetivadas.map(c => c.equipe ? `${c.nome} (equipe ${c.equipe})` : c.nome).join(', ')}.</>}
         </p>
       )}
       {d.situacao === 'Recusada' && (
@@ -118,13 +123,13 @@ export default function DetalheDaInscricao({ id }: { id: string }) {
 
       <div className="grid-detalhe">
         <div>
-          {d.categorias.map(c => (
+          {pedidos.map(c => (
             <div className="card" key={c.id} data-categoria={c.nome}>
               <div className="linha entre" style={{ marginBottom: 14 }}>
                 <h3 style={{ margin: 0 }}>{c.nome}</h3>
                 <span className={`badge st-${c.status}`}>{ROTULO_PEDIDO[c.status]}</span>
               </div>
-              <Acompanhamento c={c} enviadaEm={d.enviadaEm} taxa={f?.taxa ?? null} />
+              <Acompanhamento c={c} enviadaEm={d.enviadaEm} taxa={f?.taxa ?? null} associacao={!!d.soAssociacao} />
             </div>
           ))}
         </div>
@@ -162,9 +167,11 @@ export default function DetalheDaInscricao({ id }: { id: string }) {
           <div className="card">
             <h3>Dados desta inscrição</h3>
             <dl className="kv small">
+              {!d.soAssociacao && <>
               <dt>Altura / peso</dt><dd>{d.ficha.alturaCm ? `${d.ficha.alturaCm} cm` : '—'} / {d.ficha.pesoKg ? `${d.ficha.pesoKg} kg` : '—'}</dd>
               <dt>Posição</dt><dd>{d.ficha.posicao ?? '—'}</dd>
               <dt>Plano de saúde</dt><dd>{d.ficha.possuiPlanoSaude ? d.ficha.nomePlanoSaude : 'Não'}</dd>
+              </>}
               {d.origem === 'Site' && d.ficha.autorizouImagem && (
                 <><dt>Autorizações</dt><dd>Dados e imagem · termos v{d.ficha.versaoTermos} · {dataEHora(d.ficha.autorizouDados)}</dd></>
               )}

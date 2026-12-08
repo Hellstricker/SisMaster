@@ -936,6 +936,9 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<int?>("AlturaCm")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("AssociacaoRecusadaEm")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("CobrancaGeradaEm")
                         .HasColumnType("datetime2");
 
@@ -957,6 +960,10 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<string>("IndicadoPorTexto")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("MotivoRecusaAssociacao")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("NomePlanoSaude")
                         .HasMaxLength(100)
@@ -985,6 +992,16 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<string>("Protocolo")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool>("SoAssociacao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("StatusAssociacao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
 
                     b.Property<Guid>("TemporadaId")
                         .HasColumnType("uniqueidentifier");
@@ -1973,13 +1990,15 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.Temporada", null)
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.Temporada", "Temporada")
                         .WithMany()
                         .HasForeignKey("TemporadaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Pessoa");
+
+                    b.Navigation("Temporada");
                 });
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.InscricaoCategoria", b =>

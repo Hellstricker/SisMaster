@@ -6,7 +6,7 @@ using SisMaster.WebApps.WebApi.Domain.Participantes;
 
 namespace SisMaster.WebApps.WebApi.Application.Queries;
 
-public sealed record FiltroDeExportacao(StatusInscricaoCategoria? Status, Guid? TemporadaCategoriaId, string? Busca);
+public sealed record FiltroDeExportacao(StatusInscricaoCategoria? Status, Guid? TemporadaCategoriaId, string? Busca, bool SoAssociacao = false);
 
 /// <summary>CPF, contato e dados da ficha são opcionais: o padrão não leva dado pessoal além do nome.</summary>
 public sealed record ColunasDeExportacao(bool Cpf, bool Contato, bool Ficha);
@@ -44,16 +44,22 @@ public class ExportacaoDeInscricoesQuery(IInscricaoRepository fichas, ITemporada
                 && !(buscaDigitos.Length > 0 && p.Cpf.Numero.Contains(buscaDigitos)))
                 continue;
 
-            foreach (var pedido in f.Categorias.OrderBy(c => c.TemporadaCategoria.Nome))
+            // Ficha só de associação não tem categoria: sai como uma linha "Só associação" (some quando se filtra por categoria).
+            var itens = f.Categorias.OrderBy(c => c.TemporadaCategoria.Nome)
+                .Select(c => (Nome: c.TemporadaCategoria.Nome, Status: c.Status, CategoriaId: (Guid?)c.TemporadaCategoriaId)).ToList();
+            if (f.SoAssociacao) itens.Add(("Só associação", f.StatusAssociacao, null));
+
+            foreach (var pedido in itens)
             {
                 if (filtro.Status is not null && pedido.Status != filtro.Status) continue;
-                if (filtro.TemporadaCategoriaId is not null && pedido.TemporadaCategoriaId != filtro.TemporadaCategoriaId) continue;
+                if (filtro.TemporadaCategoriaId is not null && pedido.CategoriaId != filtro.TemporadaCategoriaId) continue;
+                if (filtro.SoAssociacao && pedido.CategoriaId is not null) continue;
 
                 var campos = new List<string> { Texto(p.Nome), (temporada.Ano - p.Nascimento.Year).ToString(Pt), p.Perfil.ToString() };
                 if (colunas.Cpf) campos.Add(p.Cpf.ToString());
                 if (colunas.Contato) campos.AddRange([Texto(p.Email), Texto(p.Telefone)]);
                 if (colunas.Ficha) campos.AddRange([f.AlturaCm?.ToString(Pt) ?? "", f.PesoKg?.ToString(Pt) ?? "", Texto(f.Posicao)]);
-                campos.Add(Texto(pedido.TemporadaCategoria.Nome));
+                campos.Add(Texto(pedido.Nome));
                 campos.Add(Rotulo(pedido.Status));
                 campos.Add(Dinheiro(f.ValorFinal));
                 campos.Add(Dinheiro(f.CobrancaGerada ? f.ValorDesconto : null));

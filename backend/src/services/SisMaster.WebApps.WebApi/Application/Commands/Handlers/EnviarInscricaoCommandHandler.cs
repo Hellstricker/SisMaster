@@ -39,6 +39,12 @@ public class EnviarInscricaoCommandHandler : IRequestHandler<EnviarInscricaoComm
             if (request.PelaDiretoria) temporada.ValidarAceitaInscricaoDaDiretoria();
             else temporada.ValidarAceitaInscricoes();
 
+            if (request.SoAssociacao && temporada.Aberta)
+            {
+                request.ValidationResult.Errors.Add(new ValidationFailure(string.Empty, "Torneio aberto não tem associação: só há inscrição em categoria"));
+                return request.ValidationResult;
+            }
+
             var categorias = new List<TemporadaCategoria>();
             foreach (var id in request.TemporadaCategoriaIds.Distinct())
             {
@@ -60,6 +66,19 @@ public class EnviarInscricaoCommandHandler : IRequestHandler<EnviarInscricaoComm
 
             if (!pessoaNova)
             {
+                if (request.SoAssociacao && await _inscricaoRepository.ExisteInscricaoAtivaNaTemporadaAsync(pessoa.Id, temporada.Id, cancellationToken))
+                {
+                    request.ValidationResult.Errors.Add(new ValidationFailure(string.Empty,
+                        $"{pessoa.Nome} já tem inscrição ativa nesta temporada"));
+                    return request.ValidationResult;
+                }
+                if (!request.SoAssociacao && await _inscricaoRepository.ExisteAssociacaoAtivaAsync(pessoa.Id, temporada.Id, cancellationToken))
+                {
+                    request.ValidationResult.Errors.Add(new ValidationFailure(string.Empty,
+                        $"{pessoa.Nome} já tem inscrição só de associação nesta temporada. Use \"Incluir em categoria\" na ficha dela"));
+                    return request.ValidationResult;
+                }
+
                 foreach (var tc in categorias)
                 {
                     if (await _inscricaoRepository.ExisteAtivaAsync(pessoa.Id, tc.Id, cancellationToken))
@@ -75,6 +94,7 @@ public class EnviarInscricaoCommandHandler : IRequestHandler<EnviarInscricaoComm
                 request.PossuiPlanoSaude, request.NomePlanoSaude, request.ConsentimentoLgpd);
             foreach (var tc in categorias)
                 inscricao.AdicionarCategoria(tc.Id);
+            if (request.SoAssociacao) inscricao.MarcarSoAssociacao();
             if (temporada.IndicacaoHabilitada)
                 inscricao.InformarIndicacaoPorTexto(request.IndicadoPorTexto);
 

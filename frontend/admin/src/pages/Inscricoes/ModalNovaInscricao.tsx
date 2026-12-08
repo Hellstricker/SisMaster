@@ -14,18 +14,22 @@ interface Props {
   categoriasIniciais: string[];
   /** A temporada tem desconto por indicação: mostra o campo "Quem indicou". */
   comIndicacao?: boolean;
+  /** Torneio aberto não tem associação: a opção "Só associação" some. */
+  torneioAberto?: boolean;
   onFechar: () => void;
   onEnviado: () => void;
 }
 
 const POSICOES = ['Armador', 'Ala Armador', 'Ala', 'Ala Pivô', 'Pivô'];
 
-export default function ModalNovaInscricao({ temporadaId, anoTemporada, categorias, categoriasIniciais, comIndicacao, onFechar, onEnviado }: Props) {
+export default function ModalNovaInscricao({ temporadaId, anoTemporada, categorias, categoriasIniciais, comIndicacao, torneioAberto, onFechar, onEnviado }: Props) {
   const [form, setForm] = useState({
     nome: '', cpf: '', nascimento: '', sexo: 'Masculino' as Sexo, email: '', telefone: '', apelido: '',
     alturaCm: '', pesoKg: '', posicao: '', possuiPlano: false, nomePlano: '', lgpd: false, indicadoPor: '',
   });
   const [selecionadas, setSelecionadas] = useState<string[]>(categoriasIniciais);
+  // Só associação: a pessoa se associa na temporada sem jogar (sem categoria nem dados de atleta).
+  const [soAssociacao, setSoAssociacao] = useState(false);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -60,8 +64,8 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
     if (!form.email.includes('@')) { setErro('Informe um e-mail válido.'); return; }
     const digitosTel = form.telefone.replace(/\D/g, '');
     if (digitosTel && digitosTel.length < 10) { setErro('Telefone incompleto: informe o DDD e o número.'); return; }
-    if (selecionadas.length === 0) { setErro('Escolha ao menos uma categoria.'); return; }
-    if (form.possuiPlano && !form.nomePlano.trim()) { setErro('Informe o nome do plano de saúde.'); return; }
+    if (!soAssociacao && selecionadas.length === 0) { setErro('Escolha ao menos uma categoria.'); return; }
+    if (!soAssociacao && form.possuiPlano && !form.nomePlano.trim()) { setErro('Informe o nome do plano de saúde.'); return; }
     if (!form.lgpd) { setErro('O consentimento LGPD é obrigatório.'); return; }
 
     setSalvando(true);
@@ -75,14 +79,15 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
         email: form.email.trim(),
         telefone: form.telefone.replace(/\D/g, '') || undefined,
         apelido: form.apelido.trim() || undefined,
-        alturaCm: form.alturaCm ? Number(form.alturaCm) : undefined,
-        pesoKg: form.pesoKg ? Number(form.pesoKg) : undefined,
-        posicao: form.posicao || undefined,
-        possuiPlanoSaude: form.possuiPlano,
-        nomePlanoSaude: form.possuiPlano ? form.nomePlano.trim() : undefined,
+        alturaCm: !soAssociacao && form.alturaCm ? Number(form.alturaCm) : undefined,
+        pesoKg: !soAssociacao && form.pesoKg ? Number(form.pesoKg) : undefined,
+        posicao: !soAssociacao ? form.posicao || undefined : undefined,
+        possuiPlanoSaude: !soAssociacao && form.possuiPlano,
+        nomePlanoSaude: !soAssociacao && form.possuiPlano ? form.nomePlano.trim() : undefined,
         consentimentoLgpd: form.lgpd,
-        temporadaCategoriaIds: selecionadas,
-        indicadoPorTexto: comIndicacao && form.indicadoPor.trim() ? form.indicadoPor.trim() : undefined,
+        temporadaCategoriaIds: soAssociacao ? [] : selecionadas,
+        soAssociacao: soAssociacao || undefined,
+        indicadoPorTexto: comIndicacao && !soAssociacao && form.indicadoPor.trim() ? form.indicadoPor.trim() : undefined,
       });
       onEnviado();
     } catch (e) {
@@ -94,6 +99,20 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
 
   return (
     <Modal titulo="Nova inscrição" largo erro={erro} salvando={salvando} rotuloConfirmar="Enviar inscrição" onConfirmar={enviar} onFechar={onFechar}>
+      {!torneioAberto && (
+        <fieldset className={styles.fieldset}>
+          <legend className={styles.legenda}>O que a pessoa quer</legend>
+          <label className={styles.catOpt}>
+            <input type="radio" name="n-tipo" checked={!soAssociacao} onChange={() => setSoAssociacao(false)} />
+            <span><b>Participar do campeonato</b> <span className={styles.catMeta}>· escolhe uma ou mais categorias</span></span>
+          </label>
+          <label className={styles.catOpt}>
+            <input type="radio" name="n-tipo" checked={soAssociacao} onChange={() => setSoAssociacao(true)} />
+            <span><b>Só associação</b> <span className={styles.catMeta}>· associada na temporada, sem jogar; paga a taxa de inscrição e o processo termina</span></span>
+          </label>
+        </fieldset>
+      )}
+
       <div className={styles.grid}>
         <div className={`${styles.field} ${styles.cheio}`}>
           <label htmlFor="n-cpf">CPF</label>
@@ -129,6 +148,7 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
           <input id="n-tel" className={styles.input} inputMode="tel" placeholder="(71) 99999-9999" value={form.telefone}
             onChange={e => campo('telefone', aplicarMascaraTelefone(e.target.value))} />
         </div>
+        {!soAssociacao && <>
         <div className={styles.field}>
           <label htmlFor="n-alt">Altura (cm)</label>
           <input id="n-alt" className={styles.input} inputMode="numeric" value={form.alturaCm}
@@ -158,9 +178,10 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
             <input id="n-nplano" className={styles.input} value={form.nomePlano} onChange={e => campo('nomePlano', e.target.value)} />
           </div>
         )}
+        </>}
       </div>
 
-      <fieldset className={styles.fieldset}>
+      {!soAssociacao && <fieldset className={styles.fieldset}>
         <legend className={styles.legenda}>Categorias pretendidas</legend>
         {categorias.map(c => (
           <label key={c.id} className={styles.catOpt}>
@@ -180,9 +201,9 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
             Fora do esperado: {avisos.join('; ')}. A diretoria decidirá se aprova como exceção (a justificativa é dela).
           </div>
         )}
-      </fieldset>
+      </fieldset>}
 
-      {comIndicacao && (
+      {comIndicacao && !soAssociacao && (
         <div className={styles.field}>
           <label htmlFor="n-indicou">Quem indicou <span className={styles.dica}>(opcional)</span></label>
           <input id="n-indicou" className={styles.input} maxLength={150} value={form.indicadoPor} onChange={e => campo('indicadoPor', e.target.value)} placeholder="Nome de quem indicou" />

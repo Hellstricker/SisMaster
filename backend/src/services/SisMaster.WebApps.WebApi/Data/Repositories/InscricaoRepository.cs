@@ -60,6 +60,7 @@ public class InscricaoRepository : IInscricaoRepository
             .AsSplitQuery()
             .Include(i => i.Pagamentos)
             .Include(i => i.Categorias).ThenInclude(c => c.TemporadaCategoria).ThenInclude(tc => tc.Temporada).ThenInclude(t => t.Campeonato).ThenInclude(c => c.Associacao)
+            .Include(i => i.Temporada!).ThenInclude(t => t.Campeonato).ThenInclude(c => c.Associacao)
             .Where(i => i.PessoaId == pessoaId)
             .OrderByDescending(i => i.DataEnvio)
             .ToListAsync(ct);
@@ -70,6 +71,7 @@ public class InscricaoRepository : IInscricaoRepository
             .AsSplitQuery()
             .Include(i => i.Pagamentos)
             .Include(i => i.Categorias).ThenInclude(c => c.TemporadaCategoria).ThenInclude(tc => tc.Temporada).ThenInclude(t => t.Campeonato).ThenInclude(c => c.Associacao)
+            .Include(i => i.Temporada!).ThenInclude(t => t.Campeonato).ThenInclude(c => c.Associacao)
             .FirstOrDefaultAsync(i => i.Id == inscricaoId && i.PessoaId == pessoaId, ct);
 
     public async Task<IReadOnlyDictionary<Guid, string>> ListarEquipesDosPedidosAsync(IReadOnlyCollection<Guid> inscricaoCategoriaIds, CancellationToken ct = default) =>
@@ -92,6 +94,15 @@ public class InscricaoRepository : IInscricaoRepository
     public async Task<int> ContarProtocolosAsync(Guid temporadaId, CancellationToken ct = default) =>
         await _context.Inscricoes.CountAsync(i => i.TemporadaId == temporadaId && i.Protocolo != null, ct);
 
+    public async Task<bool> ExisteAssociacaoAtivaAsync(Guid pessoaId, Guid temporadaId, CancellationToken ct = default) =>
+        await _context.Inscricoes.AnyAsync(i => i.PessoaId == pessoaId && i.TemporadaId == temporadaId
+            && i.SoAssociacao && i.StatusAssociacao != StatusInscricaoCategoria.Recusada, ct);
+
+    public async Task<bool> ExisteInscricaoAtivaNaTemporadaAsync(Guid pessoaId, Guid temporadaId, CancellationToken ct = default) =>
+        await _context.Inscricoes.AnyAsync(i => i.PessoaId == pessoaId && i.TemporadaId == temporadaId
+            && ((i.SoAssociacao && i.StatusAssociacao != StatusInscricaoCategoria.Recusada)
+                || i.Categorias.Any(c => c.Status != StatusInscricaoCategoria.Recusada)), ct);
+
     public async Task<bool> ExisteAtivaAsync(Guid pessoaId, Guid temporadaCategoriaId, CancellationToken ct = default) =>
         await _context.InscricoesCategorias.AnyAsync(c =>
             c.TemporadaCategoriaId == temporadaCategoriaId
@@ -111,6 +122,8 @@ public class InscricaoRepository : IInscricaoRepository
 
     // Filho novo de agregado já carregado: Add explícito (ver nota sobre DbSet.Update/Modified).
     public void AdicionarPagamento(PagamentoInscricao pagamento) => _context.PagamentosInscricao.Add(pagamento);
+
+    public void AdicionarPedido(InscricaoCategoria pedido) => _context.InscricoesCategorias.Add(pedido);
 
     public void Dispose() => _context.Dispose();
 }

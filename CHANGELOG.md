@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.5.0 — associado que não joga (só associação)
+
+Migration: sim (aditiva: colunas `SoAssociacao`, `StatusAssociacao`, `MotivoRecusaAssociacao` e `AssociacaoRecusadaEm` em Inscricoes).
+
+- **Gestão**: "Nova inscrição" ganha a opção **Só associação** (sem categoria e sem dados de atleta). A ficha passa pelo mesmo caminho das demais: aprovação, taxa de inscrição (a mesma da temporada) e efetivação; o processo termina aí, sem equipe e sem cobrança final.
+- **Gestão**: na lista de inscrições a ficha aparece como "Só associação", tem filtro próprio no seletor de categorias, entra nas contagens e na exportação CSV, e o menu Ações oferece aprovar, recusar, desfazer, reabrir, taxa, descontos e **Incluir em categoria…** (só a diretoria; a taxa já paga é aproveitada).
+- **Site**: o assistente de inscrição pergunta "Quero jogar" ou "Quero apenas me associar" (não aparece em torneio aberto nem para quem já tem inscrição na temporada). "Minhas inscrições" mostra a associação e a sua situação.
+- A associação é por temporada; quem já tem uma ficha só de associação ativa não faz inscrição em categoria pelo site (a diretoria inclui). Gerar cobranças ignora as fichas sem categoria.
+
 ## 1.4.0 — apelido e descontos individuais (ABABAS CAMP)
 
 Migration: sim (aditiva: coluna `Apelido` em Pessoas, coluna `ValorDescontoIndividual` em Inscricoes e as tabelas `TiposDeDescontoIndividual` e `DescontosIndividuais`).
@@ -20,6 +29,7 @@ Migration: não.
 - **Gestão**: a lista de inscrições da temporada (computador) ficou em 4 colunas, com avatar, etiquetas de vínculo e origem, faixa colorida pela situação da ficha, cada categoria em um cartão com Aprovar/Recusar, e o saldo em destaque com barra de pagamento.
 - **Gestão**: o menu "Ações" da ficha agora tem grupos (Cadastro, Financeiro, Pedidos), etiqueta "Administrador" nos itens restritos e "Desfazer aprovação" em vermelho.
 - **Gestão**: o card de cada temporada, na página do campeonato, mostra o ano em destaque, faixa colorida pela situação, "encerram em N dias" / "termina em N dias", datas rotuladas (inscrições e competição) e a ação principal em destaque ao lado de "Detalhes".
+
 ## 1.3.0 — jogador coringa só quando a temporada usa
 
 Migration: sim (aditiva: coluna `UsaCoringa` em Temporadas, desligada por padrão).

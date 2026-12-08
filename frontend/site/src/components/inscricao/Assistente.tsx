@@ -50,6 +50,8 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
   const [aceiteDados, setAceiteDados] = useState(false);
   const [aceiteImagem, setAceiteImagem] = useState(false);
   const [indicadoPor, setIndicadoPor] = useState('');
+  // O que a pessoa quer: jogar (escolhe categorias) ou só se associar (sem categoria nem ficha esportiva).
+  const [modo, setModo] = useState<'jogar' | 'associar'>('jogar');
 
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -93,6 +95,9 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
 
   const t = preparo.temporada;
   const titulo = `${t.campeonato} · ${t.ano}`;
+  const soAssociacao = modo === 'associar';
+  // Torneio aberto não tem associação; quem já tem inscrição ativa na temporada não pede só associação.
+  const podeSoAssociacao = !t.aberta && !preparo.inscricaoAtiva;
 
   if (!t.abertas) {
     return (
@@ -101,6 +106,18 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
         <p>{titulo}</p>
         <p className="muted">As inscrições desta temporada não estão abertas no momento.</p>
         <Link className="btn block" href="/">Voltar ao início</Link>
+      </div>
+    );
+  }
+
+  if (preparo.associacaoAtiva) {
+    return (
+      <div className="card conta centro">
+        <h1>Você já tem uma inscrição de associação</h1>
+        <p>{titulo}</p>
+        <p className="muted">Acompanhe em Minhas inscrições. Para passar a participar do campeonato, fale com a diretoria.</p>
+        <Link className="btn primary block" href="/minhas-inscricoes">Minhas inscrições</Link>
+        <Link className="btn block" href="/contato">Falar com a diretoria</Link>
       </div>
     );
   }
@@ -117,7 +134,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
       if (!r.ok) return setErro(r.erro);
       if (r.dados.situacao === 'Menor') return setBloqueio('Menor');
       if (r.dados.pessoa) setPessoa(r.dados.pessoa);
-      return setPasso(2);
+      return setPasso(soAssociacao ? 4 : 2);
     }
     if (nome.trim().length < 3) return setErro('Informe o nome completo.');
     if (!cpfValido(cpf)) return setErro('CPF inválido. Confira os 11 números.');
@@ -130,7 +147,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
     if (!r.ok) return setErro(r.erro);
     if (r.dados.situacao !== 'Vinculada' || !r.dados.pessoa) return setBloqueio(r.dados.situacao === 'Menor' ? 'Menor' : 'Bloqueada');
     setPessoa(r.dados.pessoa);
-    setPasso(2);
+    setPasso(soAssociacao ? 4 : 2);
   }
 
   // ---------- passo 2: ficha ----------
@@ -163,14 +180,15 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
     const r = await chamarApi<InscricaoEnviada>('POST', '/api/participante/inscricoes', {
       temporadaId,
       codigoDeEnvio: codigoDeEnvio(temporadaId),
-      alturaCm: ficha.altura.trim() === '' ? null : Number(ficha.altura),
-      pesoKg: ficha.peso.trim() === '' ? null : Number(ficha.peso),
-      posicao: ficha.posicao || null,
-      possuiPlanoSaude: ficha.plano === 'sim',
-      nomePlanoSaude: ficha.plano === 'sim' ? ficha.nomePlano.trim() : null,
+      alturaCm: soAssociacao || ficha.altura.trim() === '' ? null : Number(ficha.altura),
+      pesoKg: soAssociacao || ficha.peso.trim() === '' ? null : Number(ficha.peso),
+      posicao: soAssociacao ? null : ficha.posicao || null,
+      possuiPlanoSaude: !soAssociacao && ficha.plano === 'sim',
+      nomePlanoSaude: !soAssociacao && ficha.plano === 'sim' ? ficha.nomePlano.trim() : null,
       aceiteDados, aceiteImagem, versaoTermos,
-      categoriaIds: [...escolhidas],
-      indicadoPor: t.indicacaoHabilitada && indicadoPor.trim() ? indicadoPor.trim() : null,
+      categoriaIds: soAssociacao ? [] : [...escolhidas],
+      soAssociacao,
+      indicadoPor: !soAssociacao && t.indicacaoHabilitada && indicadoPor.trim() ? indicadoPor.trim() : null,
     });
     setOcupado(false);
     if (!r.ok) return setErro(r.erro);
@@ -208,10 +226,13 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
     );
   }
 
+  // Só associação pula a ficha esportiva e as categorias.
+  const ordem = soAssociacao ? [1, 4, 5] : [1, 2, 3, 4, 5];
+
   return (
     <>
       <div className="passos" aria-label="Passos da inscrição">
-        {NOMES.map((n, i) => <span key={n} className={i + 1 < passo ? 'ok' : i + 1 === passo ? 'on' : ''}>{i + 1} {n}</span>)}
+        {ordem.map((n, i) => <span key={n} className={ordem.indexOf(passo) > i ? 'ok' : n === passo ? 'on' : ''}>{i + 1} {NOMES[n - 1]}</span>)}
       </div>
       <div className="card conta">
         <p className="small muted" style={{ margin: '0 0 6px' }}>Inscrição · {titulo} · até {t.dataFimInscricoes.slice(0, 10).split('-').reverse().join('/')}</p>
@@ -220,6 +241,15 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
         {passo === 1 && (
           <>
             <h1>Seus dados</h1>
+            {podeSoAssociacao && (
+              <fieldset className="f" style={{ border: 0, padding: 0, margin: '0 0 12px' }}>
+                <legend><b>O que você quer fazer?</b></legend>
+                <label className="cat"><input type="radio" name="a-modo" checked={modo === 'jogar'} onChange={() => setModo('jogar')} />
+                  <span><b>Quero jogar</b><small>Escolher as categorias do campeonato.</small></span></label>
+                <label className="cat"><input type="radio" name="a-modo" checked={modo === 'associar'} onChange={() => setModo('associar')} />
+                  <span><b>Quero apenas me associar</b><small>Sem jogar. Depois da aprovação você paga a taxa de inscrição da temporada e o processo termina aí.</small></span></label>
+              </fieldset>
+            )}
             {pessoa ? (
               <>
                 <p className="aviso info">Encontramos o seu cadastro na associação. Nome, CPF, nascimento e sexo vêm do cadastro e não mudam aqui; para corrigir, fale com a diretoria. Só o telefone e o apelido podem ser atualizados.</p>
@@ -313,7 +343,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
               <span><b>Tratamento dos meus dados pessoais (LGPD)</b><small>Autorizo a associação a tratar os dados informados para analisar a inscrição, organizar campeonatos, súmulas e estatísticas, e entrar em contato comigo. <Link href="/privacidade" target="_blank">Política de privacidade</Link></small></span></label>
             <label className="cat"><input type="checkbox" checked={aceiteImagem} onChange={e => setAceiteImagem(e.target.checked)} />
               <span><b>Uso da minha imagem e dados para divulgação</b><small>Autorizo a divulgar meu nome, fotos, vídeos, resultados e estatísticas esportivas no site e nas redes da associação, no contexto esportivo e institucional. <Link href="/termos" target="_blank">Termos de uso</Link></small></span></label>
-            <div className="acoes"><button className="btn" onClick={() => setPasso(3)}>Voltar</button>
+            <div className="acoes"><button className="btn" onClick={() => setPasso(soAssociacao ? 1 : 3)}>Voltar</button>
               <button className="btn primary" onClick={() => { setErro(''); if (!aceiteDados || !aceiteImagem) return setErro('Marque as duas autorizações para continuar.'); setPasso(5); }}>Continuar</button></div>
           </>
         )}
@@ -327,14 +357,16 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
               <dt>CPF</dt><dd>{pessoa.cpfMascarado}</dd>
               <dt>Nascimento</dt><dd>{isoParaBr(pessoa.nascimento)} ({t.ano - Number(pessoa.nascimento.slice(0, 4))} anos em {t.ano})</dd>
               <dt>Contato</dt><dd>{sessao.usuario.email}{telefone ? ` · ${telefone}` : ''}</dd>
+              {soAssociacao ? <><dt>Tipo</dt><dd>Só associação (sem categoria)</dd></> : <>
               <dt>Ficha</dt><dd>{[ficha.altura && `${ficha.altura} cm`, ficha.peso && `${ficha.peso} kg`, ficha.posicao, ficha.plano === 'sim' ? `Plano: ${ficha.nomePlano}` : 'Sem plano de saúde'].filter(Boolean).join(' · ')}</dd>
               <dt>Categorias</dt><dd>{preparo.categorias.filter(c => escolhidas.has(c.id)).map(c => c.nome).join(', ')}</dd>
-              {t.indicacaoHabilitada && indicadoPor.trim() && <><dt>Indicado por</dt><dd>{indicadoPor.trim()}</dd></>}
+              </>}
+              {!soAssociacao && t.indicacaoHabilitada && indicadoPor.trim() && <><dt>Indicado por</dt><dd>{indicadoPor.trim()}</dd></>}
               <dt>Autorizações</dt><dd>Dados (LGPD) ✓ · Imagem e divulgação ✓</dd>
             </dl>
-            {preparo.categorias.filter(c => escolhidas.has(c.id)).flatMap(c => alertas(c).map(m => <p className="aviso warn" key={c.id}>{c.nome}: {m}. A diretoria decide se aceita.</p>))}
-            <p className="muted small">Ao enviar, a diretoria analisa o pedido. <b>Nada é cobrado agora</b>: se for aprovado, você recebe as instruções de pagamento da taxa pela associação.</p>
-            <div className="acoes"><button className="btn" onClick={() => setPasso(4)}>Voltar</button><button className="btn primary" onClick={enviar} disabled={ocupado}>{ocupado ? 'Enviando...' : 'Enviar inscrição'}</button></div>
+            {!soAssociacao && preparo.categorias.filter(c => escolhidas.has(c.id)).flatMap(c => alertas(c).map(m => <p className="aviso warn" key={c.id}>{c.nome}: {m}. A diretoria decide se aceita.</p>))}
+            <p className="muted small">Ao enviar, a diretoria analisa o pedido. <b>Nada é cobrado agora</b>: se for aprovado, você recebe as instruções de pagamento da taxa pela associação.{soAssociacao ? ' Com a taxa paga, sua associação nesta temporada está efetivada.' : ''}</p>
+            <div className="acoes"><button className="btn" onClick={() => setPasso(4)}>Voltar</button><button className="btn primary" onClick={enviar} disabled={ocupado}>{ocupado ? 'Enviando...' : soAssociacao ? 'Enviar pedido de associação' : 'Enviar inscrição'}</button></div>
           </>
         )}
       </div>

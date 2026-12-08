@@ -11,6 +11,9 @@ export interface DetalheDaInscricao {
   ano: number | null;
   temporadaId: string;
   situacao: SituacaoDaFicha;
+  /** Ficha só de associação: sem categoria. */
+  soAssociacao?: boolean;
+  motivoRecusaAssociacao?: string | null;
   categorias: { id: string; nome: string; status: StatusDoPedido; motivoRecusa: string | null; recusadaEm: string | null; equipe: string | null }[];
   financeiro: {
     taxa: number | null; pago: number; taxaPaga: boolean; algumPedidoAprovado: boolean;

@@ -36,7 +36,7 @@ public class ParticipanteController : MainController
 
     public sealed record EnvioRequest(Guid TemporadaId, Guid CodigoDeEnvio, int? AlturaCm, int? PesoKg, string? Posicao, bool PossuiPlanoSaude,
         string? NomePlanoSaude, bool AceiteDados, bool AceiteImagem, string? VersaoTermos, List<Guid>? CategoriaIds,
-        string? IndicadoPor = null);
+        string? IndicadoPor = null, bool SoAssociacao = false);
 
     /// <summary>O que o formulário precisa: a temporada, o cadastro ligado (se houver), a última ficha e as categorias (com os pedidos já ativos).</summary>
     [HttpGet("temporadas/{temporadaId:guid}/inscricao/preparo")]
@@ -121,7 +121,7 @@ public class ParticipanteController : MainController
         {
             var i = await _servico.EnviarAsync(ContaId, corpo.TemporadaId, corpo.CodigoDeEnvio,
                 new FichaDoSite(corpo.AlturaCm, corpo.PesoKg, corpo.Posicao, corpo.PossuiPlanoSaude, corpo.NomePlanoSaude, corpo.IndicadoPor),
-                corpo.AceiteDados, corpo.AceiteImagem, corpo.VersaoTermos ?? string.Empty, corpo.CategoriaIds ?? [], RelogioLocal.Agora, ct);
+                corpo.AceiteDados, corpo.AceiteImagem, corpo.VersaoTermos ?? string.Empty, corpo.CategoriaIds ?? [], RelogioLocal.Agora, ct, corpo.SoAssociacao);
             return CustomResponse(new { i.Protocolo, EnviadaEm = i.DataEnvio, Categorias = i.Categorias.Count });
         }
         catch (DomainException ex)

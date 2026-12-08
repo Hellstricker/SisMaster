@@ -85,6 +85,7 @@ export default function MinhasInscricoes() {
             <span className={`badge st-${i.situacao}`}>{ROTULO_FICHA[i.situacao]}</span>
           </div>
           <div className="cats">
+            {i.soAssociacao && <span>Só associação (sem categoria)</span>}
             {i.categorias.map(c => <span key={c.id}>{c.nome} <b className={`badge st-${c.status}`}>{ROTULO_PEDIDO[c.status]}</b></span>)}
           </div>
         </Link>

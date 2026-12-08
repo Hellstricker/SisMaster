@@ -76,7 +76,12 @@ export interface CategoriaPedida {
   recusadaEm: string | null;
   motivoRecusa: string | null;
   foraDoEsperado: string[];
+  /** Pedido "virtual" de uma ficha só de associação (sem categoria): o id é o da ficha e as ações usam as rotas da associação. */
+  ehAssociacao?: boolean;
 }
+
+/** Valor de `temporadaCategoriaId` do pedido virtual de associação (serve ao filtro de categoria da lista). */
+export const ID_ASSOCIACAO = '__associacao';
 
 /** Ficha de um envio: a pessoa, seus dados, a conta financeira e as categorias pedidas. */
 export interface Ficha {
@@ -118,6 +123,8 @@ export interface Ficha {
   indicacao: Indicacao | null;
   /** Descontos individuais dados a esta ficha. */
   descontos: DescontoDaFicha[];
+  /** Ficha só de associação: sem categoria; o processo termina ao pagar a taxa. A lista traz um pedido virtual ("Só associação") em `categorias`. */
+  soAssociacao: boolean;
   categorias: CategoriaPedida[];
 }
 
@@ -137,12 +144,34 @@ export interface NovaInscricao {
   nomePlanoSaude?: string;
   consentimentoLgpd: boolean;
   temporadaCategoriaIds: string[];
+  /** Só associação: sem categoria (a pessoa vira associada na temporada ao pagar a taxa). */
+  soAssociacao?: boolean;
   /** Nome de quem indicou (só vale em temporada com desconto por indicação). */
   indicadoPorTexto?: string;
 }
 
-export function listarFichasDaTemporada(temporadaId: string): Promise<Ficha[]> {
-  return obter<Ficha[]>(`/api/temporadas/${temporadaId}/inscricoes`, 'Erro ao carregar inscrições');
+interface FichaDoServidor extends Omit<Ficha, 'categorias'> {
+  categorias: CategoriaPedida[];
+  associacao: { status: StatusInscricao; motivo: string | null; recusadaEm: string | null } | null;
+}
+
+/** A ficha só de associação ganha um pedido virtual, para entrar nos mesmos filtros, contagens e ações dos pedidos de categoria. */
+export async function listarFichasDaTemporada(temporadaId: string): Promise<Ficha[]> {
+  const fichas = await obter<FichaDoServidor[]>(`/api/temporadas/${temporadaId}/inscricoes`, 'Erro ao carregar inscrições');
+  return fichas.map(({ associacao, ...f }) => (!f.soAssociacao || !associacao ? f : {
+    ...f,
+    categorias: [{
+      id: f.id,
+      temporadaCategoriaId: ID_ASSOCIACAO,
+      nome: 'Só associação',
+      status: associacao.status,
+      justificativaExcecao: null,
+      recusadaEm: associacao.recusadaEm,
+      motivoRecusa: associacao.motivo,
+      foraDoEsperado: [],
+      ehAssociacao: true,
+    }],
+  }));
 }
 
 export function enviarInscricao(dados: NovaInscricao): Promise<void> {
@@ -155,6 +184,38 @@ export function aprovarInscricao(id: string, justificativaExcecao?: string, avis
 
 export function recusarInscricao(id: string, motivo: string, avisarPorEmail = false): Promise<void> {
   return enviar('PATCH', `/api/inscricoes-categorias/${id}/recusar`, { motivo, avisarPorEmail }, 'Erro ao recusar inscrição');
+}
+
+// ---- Ficha só de associação (a taxa usa o mesmo registro de pagamento)
+
+export function aprovarAssociacao(inscricaoId: string, avisarPorEmail = false): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/associacao/aprovar`, { avisarPorEmail }, 'Erro ao aprovar a associação');
+}
+
+export function recusarAssociacao(inscricaoId: string, motivo: string, avisarPorEmail = false): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/associacao/recusar`, { motivo, avisarPorEmail }, 'Erro ao recusar a associação');
+}
+
+export function desfazerAprovacaoDeAssociacao(inscricaoId: string, motivo: string): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/associacao/desfazer-aprovacao`, { motivo }, 'Erro ao desfazer a aprovação');
+}
+
+export function reabrirAssociacao(inscricaoId: string): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/associacao/reabrir`, undefined, 'Erro ao reabrir a associação');
+}
+
+export interface InclusaoEmCategoria {
+  temporadaCategoriaId: string;
+  alturaCm?: number;
+  pesoKg?: number;
+  posicao?: string;
+  possuiPlanoSaude: boolean;
+  nomePlanoSaude?: string;
+}
+
+/** A diretoria passa o associado a participar do campeonato: a ficha ganha a categoria (pedido pendente). */
+export function incluirEmCategoria(inscricaoId: string, dados: InclusaoEmCategoria): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/incluir-em-categoria`, dados, 'Erro ao incluir na categoria');
 }
 
 export function registrarPagamentoTaxa(inscricaoId: string, dataPagamento: string, avisarPorEmail = false): Promise<void> {
@@ -267,7 +328,8 @@ export interface FiltroDeExportacao {
 export async function exportarCsv(temporadaId: string, filtro: FiltroDeExportacao, nomeDoArquivo: string): Promise<void> {
   const q = new URLSearchParams();
   if (filtro.status !== 'Todas') q.set('status', filtro.status);
-  if (filtro.categoriaId !== 'todas') q.set('categoriaId', filtro.categoriaId);
+  if (filtro.categoriaId === ID_ASSOCIACAO) q.set('soAssociacao', 'true');
+  else if (filtro.categoriaId !== 'todas') q.set('categoriaId', filtro.categoriaId);
   if (filtro.busca.trim()) q.set('busca', filtro.busca.trim());
   q.set('cpf', String(filtro.cpf));
   q.set('contato', String(filtro.contato));

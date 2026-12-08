@@ -35,7 +35,13 @@ export interface Preparo {
     id: string; campeonato: string; ano: number; abertas: boolean; dataInicioInscricoes: string; dataFimInscricoes: string;
     /** A temporada dá desconto a quem indica: o formulário pergunta "Quem indicou você?". */
     indicacaoHabilitada?: boolean; indicacaoPercentual?: number | null; indicacaoLimitePercentual?: number | null;
+    /** Torneio aberto: sem associação, só inscrição em categoria. */
+    aberta?: boolean;
   };
+  /** A pessoa já tem inscrição só de associação ativa nesta temporada (quem inclui em categoria é a diretoria). */
+  associacaoAtiva?: boolean;
+  /** A pessoa já tem alguma inscrição ativa nesta temporada (então não pede só associação). */
+  inscricaoAtiva?: boolean;
   pessoa: PessoaDoSite | null;
   ultimaFicha: FichaAnterior | null;
   categorias: CategoriaDoFormulario[];
@@ -119,6 +125,8 @@ export interface MinhaInscricao {
   campeonato: string | null;
   ano: number | null;
   situacao: SituacaoDaFicha;
+  /** Ficha só de associação: sem categoria. */
+  soAssociacao?: boolean;
   categorias: { id: string; nome: string; status: StatusDoPedido }[];
 }
 

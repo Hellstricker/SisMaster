@@ -29,7 +29,7 @@ public class InscricaoMapping : IEntityTypeConfiguration<Inscricao>
                .HasForeignKey(i => i.PessoaId)
                .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne<Temporada>()
+        builder.HasOne(i => i.Temporada)
                .WithMany()
                .HasForeignKey(i => i.TemporadaId)
                .OnDelete(DeleteBehavior.Restrict);
@@ -66,6 +66,11 @@ public class InscricaoMapping : IEntityTypeConfiguration<Inscricao>
         builder.Ignore(i => i.ValorFinal);
         builder.Ignore(i => i.Saldo);
         builder.Ignore(i => i.CategoriasCobradas);
+
+        builder.Property(i => i.SoAssociacao).HasDefaultValue(false);
+        builder.Property(i => i.StatusAssociacao).HasDefaultValue(StatusInscricaoCategoria.Pendente);
+        builder.Property(i => i.MotivoRecusaAssociacao).HasMaxLength(500);
+        builder.Ignore(i => i.AssociacaoEfetivada);
 
         builder.HasIndex(i => new { i.TemporadaId, i.PessoaId });
 
