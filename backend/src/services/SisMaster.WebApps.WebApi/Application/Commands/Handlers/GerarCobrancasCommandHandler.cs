@@ -1,6 +1,7 @@
 using FluentValidation.Results;
 using SisMaster.Core.Communications;
 using SisMaster.Core.DomainObjects;
+using SisMaster.WebApps.WebApi.Application.Services;
 using SisMaster.WebApps.WebApi.Domain.Associacao;
 using SisMaster.WebApps.WebApi.Domain.Participantes;
 
@@ -10,9 +11,11 @@ public class GerarCobrancasCommandHandler : IRequestHandler<GerarCobrancasComman
 {
     private readonly ITemporadaRepository _temporadaRepository;
     private readonly IInscricaoRepository _inscricaoRepository;
+    private readonly IDescontoIndividualRepository _descontos;
 
-    public GerarCobrancasCommandHandler(ITemporadaRepository temporadaRepository, IInscricaoRepository inscricaoRepository)
+    public GerarCobrancasCommandHandler(ITemporadaRepository temporadaRepository, IInscricaoRepository inscricaoRepository, IDescontoIndividualRepository descontos)
     {
+        _descontos = descontos;
         _temporadaRepository = temporadaRepository;
         _inscricaoRepository = inscricaoRepository;
     }
@@ -41,8 +44,8 @@ public class GerarCobrancasCommandHandler : IRequestHandler<GerarCobrancasComman
             }
 
             var fichas = await _inscricaoRepository.ListarPorTemporadaAsync(temporada.Id, cancellationToken);
-            var cobrancas = new List<(Inscricao Ficha, decimal Total, decimal Desconto, decimal DescontoIndicacao)>();
-            var semValor = new SortedSet<string>();
+            var cobrancas = new List<(Inscricao Ficha, CalculoDaCobranca.Resultado Conta)>();
+            var individuais = await _descontos.ListarPorFichasAsync(fichas.Select(f => f.Id).ToList(), cancellationToken);
 
             // Indicações válidas por indicador: quem foi indicado já pagou a taxa e tem pedido efetivado.
             var indicacoesValidas = fichas
@@ -52,35 +55,15 @@ public class GerarCobrancasCommandHandler : IRequestHandler<GerarCobrancasComman
 
             foreach (var ficha in fichas)
             {
-                var cobradas = ficha.CategoriasCobradas;
-                if (cobradas.Count == 0) continue;
+                if (ficha.CategoriasCobradas.Count == 0) continue;
                 if (request.ApenasSemCobranca && ficha.CobrancaGerada) continue;
 
-                decimal total = 0;
-                foreach (var ic in cobradas)
-                {
-                    var tc = temporada.Categorias.First(c => c.Id == ic.TemporadaCategoriaId);
-                    if (tc.Valor is null) semValor.Add(tc.Nome);
-                    else total += tc.Valor.Value;
-                }
-
-                var porCombinacao = temporada.CalcularDesconto(cobradas.Select(c => c.TemporadaCategoriaId).ToList(), total);
-                // A indicação incide sobre o total das categorias já descontada a combinação; a taxa fixa está dentro desse valor.
-                var porIndicacao = temporada.CalcularDescontoPorIndicacao(
-                    indicacoesValidas.GetValueOrDefault(ficha.Id), total - porCombinacao);
-                cobrancas.Add((ficha, total, porCombinacao, porIndicacao));
+                cobrancas.Add((ficha, CalculoDaCobranca.Calcular(temporada, ficha, indicacoesValidas.GetValueOrDefault(ficha.Id),
+                    individuais.GetValueOrDefault(ficha.Id) ?? [])));
             }
 
-            if (semValor.Count > 0)
-            {
-                request.ValidationResult.Errors.Add(new ValidationFailure(string.Empty,
-                    $"Defina o valor das categorias antes de gerar as cobranças: {string.Join(", ", semValor)}"));
-                return request.ValidationResult;
-            }
-
-            foreach (var (ficha, total, desconto, descontoIndicacao) in cobrancas)
-                ficha.GerarCobranca(total, desconto, descontoIndicacao);
-
+            foreach (var (ficha, c) in cobrancas)
+                ficha.GerarCobranca(c.Total, c.PorCombinacao, c.PorIndicacao, c.Individual);
             await _inscricaoRepository.UnitOfWork.Commit();
 
             return request.ValidationResult;

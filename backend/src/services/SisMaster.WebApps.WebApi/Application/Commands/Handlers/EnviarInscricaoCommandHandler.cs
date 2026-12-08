@@ -55,6 +55,8 @@ public class EnviarInscricaoCommandHandler : IRequestHandler<EnviarInscricaoComm
             var pessoa = await _pessoaRepository.ObterPorCpfAsync(cpf, cancellationToken);
             var pessoaNova = pessoa is null;
             pessoa ??= new Pessoa(request.Nome, request.Cpf, request.Nascimento, request.Sexo, request.Email, request.Telefone);
+            // O apelido só entra na pessoa nova ou quando a pessoa ainda não tem um (nunca troca o que já está cadastrado).
+            if (!string.IsNullOrWhiteSpace(request.Apelido) && string.IsNullOrWhiteSpace(pessoa.Apelido)) pessoa.DefinirApelido(request.Apelido);
 
             if (!pessoaNova)
             {

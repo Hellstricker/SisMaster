@@ -2,7 +2,9 @@ import { useState } from 'react';
 import type { DadosDesconto, Desconto, TemporadaCategoria, TipoDesconto } from '../../api/temporadas';
 import DataInput, { dataValida, ddmmParaIso, hojeDdmm } from '../../components/DataInput/DataInput';
 import { formatarMoeda, paraNumero } from '../../utils/formatacao';
+import type { DadosDoTipoDeDesconto, TipoDeDesconto } from '../../api/inscricoes';
 import Modal from './Modal';
+import { SecaoTiposDeDesconto } from './ModaisDescontos';
 import styles from './Inscricoes.module.css';
 
 type Confirmar<T> = (valor: T) => Promise<void>;
@@ -140,10 +142,13 @@ export function ModalValoresCategorias({ categorias, onSalvar, onFechar }: {
 
 // ---- Cobrança da temporada: taxa fixa + descontos por combinação de categorias
 
-export function ModalCobranca({ taxaAtual, descontos, categorias, onSalvarTaxa, onSalvarDesconto, onRemoverDesconto, onFechar }: {
+export function ModalCobranca({ taxaAtual, descontos, categorias, tipos, onSalvarTipo, onRemoverTipo, onSalvarTaxa, onSalvarDesconto, onRemoverDesconto, onFechar }: {
   taxaAtual: number | null;
   descontos: Desconto[];
   categorias: TemporadaCategoria[];
+  tipos: TipoDeDesconto[];
+  onSalvarTipo: (id: string | null, dados: DadosDoTipoDeDesconto) => Promise<void>;
+  onRemoverTipo: Confirmar<TipoDeDesconto>;
   onSalvarTaxa: Confirmar<number | null>;
   onSalvarDesconto: Confirmar<DadosDesconto>;
   onRemoverDesconto: Confirmar<Desconto>;
@@ -252,6 +257,8 @@ export function ModalCobranca({ taxaAtual, descontos, categorias, onSalvarTaxa, 
           <button type="button" className={styles.btnSecondary} onClick={salvarDesconto} disabled={salvando || categorias.length < 2}>Salvar</button>
         </div>
       </div>
+
+      <SecaoTiposDeDesconto tipos={tipos} onSalvar={onSalvarTipo} onRemover={onRemoverTipo} />
     </Modal>
   );
 }

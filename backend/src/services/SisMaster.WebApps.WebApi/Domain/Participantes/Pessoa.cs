@@ -15,6 +15,12 @@ public class Pessoa : Entity, IAggregateRoot
     public Sexo Sexo { get; private set; }
     public string Email { get; private set; } = string.Empty;
     public string? Telefone { get; private set; }
+
+    /// <summary>Como a pessoa é chamada (opcional). Por enquanto só aparece na gestão.</summary>
+    public string? Apelido { get; private set; }
+
+    public const int TamanhoMaximoDoApelido = 30;
+
     public PerfilPessoa Perfil { get; private set; }
 
     /// <summary>Id da conta do site (Identidade) ligada a este cadastro. Uma conta tem um cadastro e um cadastro tem uma conta.</summary>
@@ -39,6 +45,15 @@ public class Pessoa : Entity, IAggregateRoot
         Email = email.Trim();
         Telefone = string.IsNullOrWhiteSpace(telefone) ? null : telefone.Trim();
         Perfil = PerfilPessoa.Convidado;
+    }
+
+    /// <summary>Define o apelido (vazio apaga).</summary>
+    public void DefinirApelido(string? apelido)
+    {
+        var limpo = string.IsNullOrWhiteSpace(apelido) ? null : apelido.Trim();
+        Validacoes.ValidarSeVerdadeiro(limpo is not null && limpo.Length > TamanhoMaximoDoApelido,
+            $"O apelido deve ter até {TamanhoMaximoDoApelido} caracteres");
+        Apelido = limpo;
     }
 
     /// <summary>Liga o cadastro à conta do site. Nunca troca uma ligação existente (isso é com a diretoria).</summary>

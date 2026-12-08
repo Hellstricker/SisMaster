@@ -40,8 +40,11 @@ public class EditarDadosFichaCommandHandler(
 
             ficha.AtualizarDados(request.AlturaCm, request.PesoKg, request.Posicao, request.PossuiPlanoSaude, request.NomePlanoSaude);
             ficha.Pessoa.AtualizarContato(request.Email, request.Telefone);
+            var apelidoAntes = ficha.Pessoa.Apelido;
+            if (request.Apelido is not null) ficha.Pessoa.DefinirApelido(request.Apelido);
 
             var mudou = new List<string>();
+            if (apelidoAntes != ficha.Pessoa.Apelido) mudou.Add("apelido");
             if (antes.AlturaCm != ficha.AlturaCm) mudou.Add("altura");
             if (antes.PesoKg != ficha.PesoKg) mudou.Add("peso");
             if (antes.Posicao != ficha.Posicao) mudou.Add("posição");

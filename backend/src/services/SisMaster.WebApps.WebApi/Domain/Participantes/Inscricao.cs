@@ -47,6 +47,9 @@ public class Inscricao : Entity, IAggregateRoot
     /// <summary>Parte de <see cref="ValorDesconto"/> que veio de indicações (o resto é o desconto por combinação de categorias).</summary>
     public decimal? ValorDescontoIndicacao { get; private set; }
 
+    /// <summary>Parte de <see cref="ValorDesconto"/> que veio dos descontos individuais (ex.: ABABAS CAMP).</summary>
+    public decimal? ValorDescontoIndividual { get; private set; }
+
     // Indicação: quem indicou esta pessoa. O texto é o que ela digitou no site; o vínculo é feito (ou corrigido) pela diretoria.
     public Guid? IndicadoPorInscricaoId { get; private set; }
     public string? IndicadoPorTexto { get; private set; }
@@ -222,14 +225,17 @@ public class Inscricao : Entity, IAggregateRoot
 
     /// <param name="desconto">Desconto por combinação de categorias.</param>
     /// <param name="descontoPorIndicacao">Desconto por indicações; soma-se ao anterior, sem passar do total.</param>
-    public void GerarCobranca(decimal total, decimal desconto, decimal descontoPorIndicacao = 0m)
+    /// <param name="descontoIndividual">Descontos individuais dados à ficha; soma-se aos anteriores, sem passar do total.</param>
+    public void GerarCobranca(decimal total, decimal desconto, decimal descontoPorIndicacao = 0m, decimal descontoIndividual = 0m)
     {
         Validacoes.ValidarSeMenorQue(total, 0m, "Total inválido");
         Validacoes.ValidarSeMenorQue(desconto, 0m, "Desconto inválido");
         Validacoes.ValidarSeMenorQue(descontoPorIndicacao, 0m, "Desconto por indicação inválido");
+        Validacoes.ValidarSeMenorQue(descontoIndividual, 0m, "Desconto individual inválido");
         ValorTotal = total;
-        ValorDesconto = Math.Min(desconto + descontoPorIndicacao, total);
+        ValorDesconto = Math.Min(desconto + descontoPorIndicacao + descontoIndividual, total);
         ValorDescontoIndicacao = descontoPorIndicacao;
+        ValorDescontoIndividual = descontoIndividual;
         CobrancaGeradaEm = DateTime.UtcNow;
     }
 

@@ -17,6 +17,9 @@ public class EditarDadosFichaCommand : Command
     public string Email { get; set; } = string.Empty;
     public string? Telefone { get; set; }
 
+    /// <summary>Apelido da pessoa. Nulo = não mexer (clientes antigos); vazio apaga.</summary>
+    public string? Apelido { get; set; }
+
     public override bool EhValido()
     {
         ValidationResult = new EditarDadosFichaCommandValidation().Validate(this);

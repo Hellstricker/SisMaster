@@ -7,7 +7,7 @@ using Cpf = SisMaster.WebApps.WebApi.Domain.Participantes.Cpf;
 
 namespace SisMaster.WebApps.WebApi.Application.Services;
 
-public sealed record DadosDaPessoaDoSite(string Nome, string Cpf, DateOnly Nascimento, Sexo Sexo, string? Telefone);
+public sealed record DadosDaPessoaDoSite(string Nome, string Cpf, DateOnly Nascimento, Sexo Sexo, string? Telefone, string? Apelido = null);
 
 public enum SituacaoDoVinculo { Vinculada, Bloqueada, Menor }
 
@@ -61,11 +61,19 @@ public class InscricaoDoParticipanteServico
         var propria = await _pessoas.ObterPorContaAsync(contaId, ct);
         if (propria is not null)
         {
+            var mudou = false;
             if (!string.IsNullOrWhiteSpace(d.Telefone) && d.Telefone.Trim() != propria.Telefone)
             {
                 propria.AtualizarContato(propria.Email, d.Telefone);
-                await _pessoas.UnitOfWork.Commit();
+                mudou = true;
             }
+            // Apelido nulo = não mexer (cliente que não envia o campo); vazio apaga.
+            if (d.Apelido is not null && d.Apelido.Trim() != (propria.Apelido ?? string.Empty))
+            {
+                propria.DefinirApelido(d.Apelido);
+                mudou = true;
+            }
+            if (mudou) await _pessoas.UnitOfWork.Commit();
             return new ResultadoDoVinculo(Pessoa.EhMenorDeIdade(propria.Nascimento, hoje) ? SituacaoDoVinculo.Menor : SituacaoDoVinculo.Vinculada, propria);
         }
 
@@ -77,6 +85,7 @@ public class InscricaoDoParticipanteServico
         if (existente is null)
         {
             var nova = new Pessoa(d.Nome, cpf, d.Nascimento, d.Sexo, contaEmail, d.Telefone);
+            nova.DefinirApelido(d.Apelido);
             nova.VincularConta(contaId);
             _pessoas.Adicionar(nova);
             await _pessoas.UnitOfWork.Commit();
@@ -88,6 +97,7 @@ public class InscricaoDoParticipanteServico
             if (Pessoa.EhMenorDeIdade(existente.Nascimento, hoje)) return new ResultadoDoVinculo(SituacaoDoVinculo.Menor, null);
             existente.VincularConta(contaId);
             if (!string.IsNullOrWhiteSpace(d.Telefone) && d.Telefone.Trim() != existente.Telefone) existente.AtualizarContato(existente.Email, d.Telefone);
+            if (!string.IsNullOrWhiteSpace(d.Apelido) && string.IsNullOrWhiteSpace(existente.Apelido)) existente.DefinirApelido(d.Apelido);
             await _pessoas.UnitOfWork.Commit();
             return new ResultadoDoVinculo(SituacaoDoVinculo.Vinculada, existente);
         }
@@ -133,6 +143,7 @@ public class InscricaoDoParticipanteServico
                 Nascimento = pessoa.Nascimento.ToString("yyyy-MM-dd"),
                 Sexo = pessoa.Sexo.ToString(),
                 pessoa.Telefone,
+                pessoa.Apelido,
                 Email = pessoa.Email,
                 Menor = Pessoa.EhMenorDeIdade(pessoa.Nascimento, hoje)
             },

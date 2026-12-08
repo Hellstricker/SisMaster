@@ -41,6 +41,7 @@ export interface DadosEditados {
   nomePlanoSaude: string | null;
   email: string;
   telefone: string | null;
+  apelido: string;
 }
 
 export function ModalEditarFicha({ ficha, onConfirmar, onFechar }: { ficha: Ficha; onConfirmar: Confirmar<DadosEditados>; onFechar: () => void }) {
@@ -52,6 +53,7 @@ export function ModalEditarFicha({ ficha, onConfirmar, onFechar }: { ficha: Fich
     nomePlano: ficha.dados.nomePlanoSaude ?? '',
     email: ficha.pessoa.email,
     telefone: aplicarMascaraTelefone(ficha.pessoa.telefone ?? ''),
+    apelido: ficha.pessoa.apelido ?? '',
   });
   const { erro, setErro, salvando, salvar } = useSalvar(onConfirmar);
   const campo = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => { setF(p => ({ ...p, [k]: v })); setErro(''); };
@@ -69,6 +71,7 @@ export function ModalEditarFicha({ ficha, onConfirmar, onFechar }: { ficha: Fich
       nomePlanoSaude: f.plano ? f.nomePlano.trim() : null,
       email: f.email.trim(),
       telefone: tel || null,
+      apelido: f.apelido.trim(),
     });
   }
 
@@ -87,6 +90,8 @@ export function ModalEditarFicha({ ficha, onConfirmar, onFechar }: { ficha: Fich
           </select></div>
         <div className={styles.field}><label htmlFor="e-tel">Telefone</label>
           <input id="e-tel" className={styles.input} inputMode="tel" value={f.telefone} onChange={e => campo('telefone', aplicarMascaraTelefone(e.target.value))} /></div>
+        <div className={styles.field}><label htmlFor="e-apelido">Apelido</label>
+          <input id="e-apelido" className={styles.input} maxLength={30} value={f.apelido} onChange={e => campo('apelido', e.target.value)} /></div>
         <div className={`${styles.field} ${styles.cheio}`}><label htmlFor="e-email">E-mail</label>
           <input id="e-email" className={styles.input} type="email" value={f.email} onChange={e => campo('email', e.target.value)} /></div>
         <label className={`${styles.check} ${styles.cheio}`}>

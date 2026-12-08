@@ -27,11 +27,13 @@ public class InscricoesController : MainController
     private readonly UniaoDeCadastros _uniao;
     private readonly IPessoaRepository _pessoas;
     private readonly Domain.Auditoria.IAuditoria _auditoria;
+    private readonly IDescontoIndividualRepository _descontos;
 
     public InscricoesController(IMediatorHandler mediator, IInscricaoRepository repository, ITemporadaRepository temporadaRepository,
         ExportacaoDeInscricoesQuery exportacao, ImportacaoDeInscricoes importacao, UniaoDeCadastros uniao,
-        IPessoaRepository pessoas, Domain.Auditoria.IAuditoria auditoria)
+        IPessoaRepository pessoas, Domain.Auditoria.IAuditoria auditoria, IDescontoIndividualRepository descontos)
     {
+        _descontos = descontos;
         _uniao = uniao;
         _pessoas = pessoas;
         _auditoria = auditoria;
@@ -50,6 +52,7 @@ public class InscricoesController : MainController
         i.ValorTotal,
         i.ValorDesconto,
         i.ValorDescontoIndicacao,
+        i.ValorDescontoIndividual,
         i.ValorFinal,
         i.Saldo,
         Pagamentos = i.Pagamentos.OrderBy(p => p.Data).ThenBy(p => p.Id).Select(p => new
@@ -69,7 +72,8 @@ public class InscricoesController : MainController
         p.Sexo,
         p.Perfil,
         p.Email,
-        p.Telefone
+        p.Telefone,
+        p.Apelido
     };
 
     /// <summary>Fichas da temporada: uma por envio, com os pedidos de categoria dentro (a tela principal de inscrições).</summary>
@@ -81,6 +85,7 @@ public class InscricoesController : MainController
 
         var fichas = await _repository.ListarFichasPorTemporadaAsync(temporadaId, ct);
         var porId = fichas.ToDictionary(f => f.Id);
+        var descontosDasFichas = await _descontos.ListarPorFichasAsync(fichas.Select(f => f.Id).ToList(), ct);
         // Indicações válidas de cada indicador: o indicado já pagou a taxa e tem pedido efetivado.
         var validas = fichas.Where(f => f.IndicadoPorInscricaoId is not null && f.ContaComoIndicacao)
             .GroupBy(f => f.IndicadoPorInscricaoId!.Value).ToDictionary(g => g.Key, g => g.Count());
@@ -112,6 +117,7 @@ public class InscricoesController : MainController
             TorneioAberto = temporada.Aberta,
             Autorizacoes = new { Dados = RelogioLocal.DeUtc(i.ConsentimentoLgpdEm), Imagem = RelogioLocal.DeUtc(i.ConsentimentoImagemEm), i.VersaoTermos },
             Financeiro = ProjetarFinanceiro(i),
+            Descontos = (descontosDasFichas.GetValueOrDefault(i.Id) ?? []).Select(d => new { d.Id, d.Nome, d.Tipo, d.Valor, d.Teto, d.Observacao, d.CriadoEm }),
             Categorias = i.Categorias
                 .OrderBy(c => c.TemporadaCategoria.Nome)
                 .Select(c => new

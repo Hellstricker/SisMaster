@@ -18,6 +18,13 @@ import {
   estornarPagamento,
   reabrirPedido,
   definirIndicador,
+  aplicarDescontoIndividual,
+  removerDescontoIndividual,
+  listarTiposDeDesconto,
+  criarTipoDeDesconto,
+  atualizarTipoDeDesconto,
+  removerTipoDeDesconto,
+  type TipoDeDesconto,
 } from '../../api/inscricoes';
 import {
   type TemporadaDetalhe,
@@ -43,6 +50,7 @@ import {
 import {
   ModalDesfazerAprovacao, ModalEditarFicha, ModalExportar, ModalIdentificacao, ModalImportar, ModalIndicacao, ModalLigacaoDeConta, ModalPagamentos, ModalReabrir, ModalUnir,
 } from './ModaisG7';
+import { ModalDescontosDaFicha } from './ModaisDescontos';
 import styles from './Inscricoes.module.css';
 
 const STATUS: StatusInscricao[] = ['Pendente', 'AguardandoPagamento', 'Efetivada', 'Recusada'];
@@ -78,6 +86,7 @@ type Modal =
   | { tipo: 'ligacao'; ficha: Ficha }
   | { tipo: 'indicacao'; ficha: Ficha }
   | { tipo: 'pagamentos'; ficha: Ficha }
+  | { tipo: 'descontos'; ficha: Ficha }
   | { tipo: 'reabrir'; ficha: Ficha; pedido: CategoriaPedida }
   | { tipo: 'desfazer'; ficha: Ficha; pedido: CategoriaPedida }
   | { tipo: 'exportar' }
@@ -100,6 +109,7 @@ export default function InscricoesTemporada() {
 
   const [temporada, setTemporada] = useState<TemporadaDetalhe | null>(null);
   const [fichas, setFichas] = useState<Ficha[]>([]);
+  const [tipos, setTipos] = useState<TipoDeDesconto[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
   const [filtro, setFiltro] = useState<StatusInscricao | 'Todas'>('Todas');
@@ -130,9 +140,10 @@ export default function InscricoesTemporada() {
     if (!id) return;
     try {
       setErro('');
-      const [t, f] = await Promise.all([obterTemporada(id), listarFichasDaTemporada(id)]);
+      const [t, f, tp] = await Promise.all([obterTemporada(id), listarFichasDaTemporada(id), listarTiposDeDesconto(id)]);
       setTemporada(t);
       setFichas(f);
+      setTipos(tp);
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível carregar as inscrições.');
     } finally {
@@ -221,7 +232,7 @@ export default function InscricoesTemporada() {
     const digitos = busca.replace(/\D/g, '');
     return fichas.filter(f =>
       f.categorias.some(casa) &&
-      (termo === '' || f.pessoa.nome.toLowerCase().includes(termo) || (digitos !== '' && f.pessoa.cpf.replace(/\D/g, '').includes(digitos))));
+      (termo === '' || f.pessoa.nome.toLowerCase().includes(termo) || (f.pessoa.apelido ?? '').toLowerCase().includes(termo) || (digitos !== '' && f.pessoa.cpf.replace(/\D/g, '').includes(digitos))));
   }, [fichas, casa, busca]);
 
   const ordenadas = useMemo(() => {
@@ -298,7 +309,7 @@ export default function InscricoesTemporada() {
       {temporada.categorias.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
     </select>
   );
-  const campoBusca = <input className={`${styles.input} ${styles.busca}`} placeholder="Buscar por nome ou CPF" value={busca} onChange={e => setBusca(e.target.value)} />;
+  const campoBusca = <input className={`${styles.input} ${styles.busca}`} placeholder="Buscar por nome, apelido ou CPF" value={busca} onChange={e => setBusca(e.target.value)} />;
   const botoesAbas = (['Todas', ...STATUS] as const).map(s => (
     <button key={s} className={`${styles.tab} ${filtro === s ? styles.tabAtiva : ''}`} onClick={() => setFiltro(s)}>
       {s === 'Todas' ? 'Todas' : celular && s === 'AguardandoPagamento' ? 'Aguardando' : ROTULO[s]}<small>{contagem[s]}</small>
@@ -378,6 +389,9 @@ export default function InscricoesTemporada() {
             )}
             <div className={styles.menuSep} />
             <div className={styles.menuGrupo}>Financeiro</div>
+            <button className={styles.menuItem} role="menuitem" onClick={() => { setMenuAberto(null); setModal({ tipo: 'descontos', ficha: f }); }}>
+              Descontos…<small>{f.descontos.length === 0 ? 'nenhum aplicado' : `${f.descontos.length} aplicado(s)`}</small>
+            </button>
             <button className={styles.menuItem} role="menuitem" disabled={fin.pagamentos.length === 0} onClick={() => { setMenuAberto(null); setModal({ tipo: 'pagamentos', ficha: f }); }}>
               Ver / estornar pagamentos<small>{fin.pagamentos.length === 0 ? 'sem pagamentos' : `${fin.pagamentos.length} lançamento(s)`}</small>
             </button>
@@ -418,7 +432,7 @@ export default function InscricoesTemporada() {
       <article key={f.id} className={`${styles.ficha} ${temPendente ? styles.fichaPendente : ''}`} data-testid="ficha-cartao">
         <div className={styles.fichaTopo}>
           <div className={styles.fichaQuem}>
-            <b>{f.pessoa.nome}</b>
+            <b>{f.pessoa.nome}{f.pessoa.apelido && <span className={styles.apelido}>“{f.pessoa.apelido}”</span>}</b>
             <span>{f.pessoa.cpf} · {f.pessoa.idade} anos · {f.torneioAberto ? 'Torneio aberto (sem vínculo)' : f.associadoNaTemporada ? 'Associado na temporada' : 'Não associado na temporada'}</span>
             {renderIndicacao(f)}
           </div>
@@ -724,7 +738,7 @@ export default function InscricoesTemporada() {
               <div role="cell" className={styles.quem}>
                 <span className={styles.avatar} aria-hidden="true">{iniciais(f.pessoa.nome)}</span>
                 <div>
-                  <b>{f.pessoa.nome}</b>
+                  <b>{f.pessoa.nome}</b>{f.pessoa.apelido && <span className={styles.apelido}>“{f.pessoa.apelido}”</span>}
                   <span className={styles.quemL2}>
                     {f.pessoa.cpf} · {f.pessoa.idade} anos · {f.dados.alturaCm ? `${f.dados.alturaCm} cm` : '—'} · {f.dados.pesoKg ? `${f.dados.pesoKg} kg` : '—'} · {f.dados.posicao ?? '—'}
                   </span>
@@ -775,7 +789,8 @@ export default function InscricoesTemporada() {
                       <>
                         <div className={styles.mini}>
                           Final {formatarMoeda(fin.valorFinal ?? 0)} (desc. {formatarMoeda(fin.valorDesconto ?? 0)}
-                          {(fin.valorDescontoIndicacao ?? 0) > 0 && <>, indicação {formatarMoeda(fin.valorDescontoIndicacao ?? 0)}</>})
+                          {(fin.valorDescontoIndicacao ?? 0) > 0 && <>, indicação {formatarMoeda(fin.valorDescontoIndicacao ?? 0)}</>}
+                          {(fin.valorDescontoIndividual ?? 0) > 0 && <>, {f.descontos.map(d => d.nome).join(' + ')} {formatarMoeda(fin.valorDescontoIndividual ?? 0)}</>})
                         </div>
                         {pago !== null && <div className={styles.barra} aria-hidden="true"><i style={{ width: `${pago}%` }} /></div>}
                         <div className={styles.saldoLinha}>
@@ -873,6 +888,11 @@ export default function InscricoesTemporada() {
         <ModalPagamentos ficha={fichas.find(x => x.id === modal.ficha.id) ?? modal.ficha} somenteLeitura={encerrada} onFechar={() => setModal(null)}
           onEstornar={(pagamentoId, motivo) => executar(() => estornarPagamento(modal.ficha.id, pagamentoId, motivo), 'Pagamento estornado e registrado no histórico.')} />
       )}
+      {modal?.tipo === 'descontos' && (
+        <ModalDescontosDaFicha ficha={fichas.find(x => x.id === modal.ficha.id) ?? modal.ficha} tipos={tipos} somenteLeitura={encerrada} onFechar={() => setModal(null)}
+          onAplicar={async dados => { await aplicarDescontoIndividual(modal.ficha.id, dados); setAviso({ texto: 'Desconto aplicado.', erro: false }); await carregar(); }}
+          onRemover={async d => { await removerDescontoIndividual(modal.ficha.id, d.id); setAviso({ texto: 'Desconto removido.', erro: false }); await carregar(); }} />
+      )}
       {modal?.tipo === 'reabrir' && (
         <ModalReabrir nome={`${modal.ficha.pessoa.nome} — ${modal.pedido.nome}`} motivoAnterior={modal.pedido.motivoRecusa} onFechar={() => setModal(null)}
           onConfirmar={() => executar(() => reabrirPedido(modal.pedido.id), 'Pedido reaberto: está pendente.')} />
@@ -907,6 +927,12 @@ export default function InscricoesTemporada() {
           taxaAtual={taxa}
           descontos={temporada.descontos}
           categorias={temporada.categorias}
+          tipos={tipos}
+          onSalvarTipo={async (tipoId, dados) => {
+            if (tipoId) await atualizarTipoDeDesconto(temporada.id, tipoId, dados); else await criarTipoDeDesconto(temporada.id, dados);
+            setAviso({ texto: 'Tipo de desconto salvo.', erro: false }); await carregar();
+          }}
+          onRemoverTipo={async t => { await removerTipoDeDesconto(temporada.id, t.id); setAviso({ texto: 'Tipo de desconto removido.', erro: false }); await carregar(); }}
           onFechar={() => setModal(null)}
           onSalvarTaxa={async v => { await definirTaxaInscricao(temporada.id, v); setAviso({ texto: 'Taxa salva.', erro: false }); await carregar(); }}
           onSalvarDesconto={async d => { await definirDesconto(temporada.id, d); setAviso({ texto: 'Desconto salvo.', erro: false }); await carregar(); }}

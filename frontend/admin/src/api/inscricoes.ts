@@ -24,6 +24,8 @@ export interface Financeiro {
   valorDesconto: number | null;
   /** Parte do desconto que veio de indicações (o resto é o desconto por combinação de categorias). */
   valorDescontoIndicacao: number | null;
+  /** Parte do desconto que veio dos descontos individuais (ex.: ABABAS CAMP). */
+  valorDescontoIndividual: number | null;
   valorFinal: number | null;
   saldo: number | null;
   pagamentos: PagamentoInscricao[];
@@ -42,6 +44,26 @@ export interface Indicacao {
   percentual: number;
   /** Fichas que esta pessoa indicou; `conta` = já vale (taxa paga). */
   indicados: { id: string; nome: string; conta: boolean }[] | null;
+}
+
+/** Desconto individual dado a uma ficha (guarda a regra do momento em que foi dado). */
+export interface DescontoDaFicha {
+  id: string;
+  nome: string;
+  tipo: 'Percentual' | 'Valor';
+  valor: number;
+  teto: number | null;
+  observacao: string | null;
+  criadoEm: string;
+}
+
+/** Tipo de desconto individual oferecido pela temporada (ex.: ABABAS CAMP, 25% com teto de R$ 200,00). */
+export interface TipoDeDesconto {
+  id: string;
+  nome: string;
+  tipo: 'Percentual' | 'Valor';
+  valor: number;
+  teto: number | null;
 }
 
 /** Pedido de uma categoria dentro da ficha (cada um segue o seu fluxo). */
@@ -69,6 +91,7 @@ export interface Ficha {
     perfil: PerfilPessoa;
     email: string;
     telefone: string | null;
+    apelido: string | null;
   };
   dados: {
     alturaCm: number | null;
@@ -93,6 +116,8 @@ export interface Ficha {
   financeiro: Financeiro;
   /** Nulo quando a temporada não tem desconto por indicação. */
   indicacao: Indicacao | null;
+  /** Descontos individuais dados a esta ficha. */
+  descontos: DescontoDaFicha[];
   categorias: CategoriaPedida[];
 }
 
@@ -104,6 +129,7 @@ export interface NovaInscricao {
   sexo: Sexo;
   email: string;
   telefone?: string;
+  apelido?: string;
   alturaCm?: number;
   pesoKg?: number;
   posicao?: string;
@@ -144,6 +170,38 @@ export function definirIndicador(inscricaoId: string, indicadorInscricaoId: stri
   return enviar('PUT', `/api/inscricoes/${inscricaoId}/indicador`, { indicadorInscricaoId }, 'Erro ao salvar a indicação');
 }
 
+// ---- Descontos individuais
+
+export function listarTiposDeDesconto(temporadaId: string): Promise<TipoDeDesconto[]> {
+  return obter<TipoDeDesconto[]>(`/api/temporadas/${temporadaId}/tipos-de-desconto`, 'Erro ao carregar os tipos de desconto');
+}
+
+export type DadosDoTipoDeDesconto = Omit<TipoDeDesconto, 'id'>;
+
+export function criarTipoDeDesconto(temporadaId: string, dados: DadosDoTipoDeDesconto): Promise<void> {
+  return enviar('POST', `/api/temporadas/${temporadaId}/tipos-de-desconto`, dados, 'Erro ao criar o tipo de desconto');
+}
+
+export function atualizarTipoDeDesconto(temporadaId: string, tipoId: string, dados: DadosDoTipoDeDesconto): Promise<void> {
+  return enviar('PUT', `/api/temporadas/${temporadaId}/tipos-de-desconto/${tipoId}`, dados, 'Erro ao salvar o tipo de desconto');
+}
+
+export function removerTipoDeDesconto(temporadaId: string, tipoId: string): Promise<void> {
+  return enviar('DELETE', `/api/temporadas/${temporadaId}/tipos-de-desconto/${tipoId}`, undefined, 'Erro ao remover o tipo de desconto');
+}
+
+/** Aplica um tipo cadastrado ou, sem `tipoDeDescontoId`, um desconto de valor livre ("Outro") com `tipo` e `valor`. */
+export function aplicarDescontoIndividual(
+  inscricaoId: string,
+  dados: { tipoDeDescontoId?: string; tipo?: 'Percentual' | 'Valor'; valor?: number; observacao?: string },
+): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/descontos`, dados, 'Erro ao aplicar o desconto');
+}
+
+export function removerDescontoIndividual(inscricaoId: string, descontoId: string): Promise<void> {
+  return enviar('DELETE', `/api/inscricoes/${inscricaoId}/descontos/${descontoId}`, undefined, 'Erro ao remover o desconto');
+}
+
 // ---- G7: correções, exportação e importação
 
 export interface DadosDaFicha {
@@ -154,6 +212,8 @@ export interface DadosDaFicha {
   nomePlanoSaude: string | null;
   email: string;
   telefone: string | null;
+  /** Apelido da pessoa; vazio apaga. */
+  apelido?: string | null;
 }
 
 export function editarDadosDaFicha(inscricaoId: string, dados: DadosDaFicha): Promise<void> {

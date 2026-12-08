@@ -121,6 +121,7 @@ test('I2/I3/I5: assistente de inscrição pela conta, com vínculo pelo CPF e pr
     await expect(page.getByLabel('Data de nascimento')).toHaveValue('10/05/1975');
     await expect(page.getByRole('dialog', { name: 'Calendário' })).toHaveCount(0);
     await page.getByLabel('Telefone / WhatsApp').fill('71988887777');
+    await page.getByLabel('Apelido').fill('Dudu');
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByRole('heading', { name: 'Ficha esportiva' })).toBeVisible();
   });
@@ -196,7 +197,9 @@ test('I2/I3/I5: assistente de inscrição pela conta, com vínculo pelo CPF e pr
     await expect(page.getByLabel('Nome completo')).toHaveAttribute('readonly', '');
     await expect(page.getByLabel('CPF')).toHaveValue(`***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**`);
     await expect(page.getByLabel('Telefone / WhatsApp')).toHaveValue('(71) 98888-7777');
+    await expect(page.getByLabel('Apelido')).toHaveValue('Dudu');       // o apelido digitado na primeira inscrição ficou no cadastro
     await page.getByLabel('Telefone / WhatsApp').fill('71977776666');   // o telefone é o único dado editável
+    await page.getByLabel('Apelido').fill('Dudão');                     // e o apelido também pode ser atualizado
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByLabel('Altura (cm)')).toHaveValue('182');    // ficha da última inscrição
     await expect(page.getByLabel('Peso (kg)')).toHaveValue('84');

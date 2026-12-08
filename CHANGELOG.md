@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.4.0 — apelido e descontos individuais (ABABAS CAMP)
+
+Migration: sim (aditiva: coluna `Apelido` em Pessoas, coluna `ValorDescontoIndividual` em Inscricoes e as tabelas `TiposDeDescontoIndividual` e `DescontosIndividuais`).
+
+- **Apelido** (opcional): preenchido na inscrição pelo site (passo "Seus dados"), em "Nova inscrição" e em "Corrigir dados da ficha". Aparece só na lista de inscrições da gestão, no formato Nome “Apelido”, e entra na busca; não vai para a súmula, o placar nem páginas públicas.
+- **Gestão**: em "Taxa e descontos" da temporada, novos **tipos de desconto individual** (percentual ou valor fixo, com teto opcional). O ABABAS CAMP é um tipo (25%, teto R$ 200,00) aplicado sobre o total das categorias já com o desconto por combinação.
+- **Gestão**: menu "Ações ▾ › Descontos…" da ficha aplica ou remove descontos (tipo cadastrado ou valor livre, com observação). Entram no cálculo ao gerar as cobranças e, se a ficha já tem cobrança, ela é recalculada na hora; o sistema recusa se a ficha já pagou mais que o novo valor final.
+- Os descontos somam com os de combinação e indicação, sem passar do total; mudar ou apagar um tipo não altera descontos já dados.
+
 
 ## 1.3.1 — lista de inscrições e menu de ações mais claros
 

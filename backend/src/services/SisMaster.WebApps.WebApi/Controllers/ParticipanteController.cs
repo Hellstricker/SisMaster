@@ -32,7 +32,7 @@ public class ParticipanteController : MainController
     private string? ContaId => _acesso.Id;
     private string? ContaEmail => User.FindFirst("email")?.Value ?? User.FindFirst(ClaimTypes.Email)?.Value;
 
-    public sealed record VinculoRequest(string? Nome, string? Cpf, DateOnly Nascimento, Sexo Sexo, string? Telefone);
+    public sealed record VinculoRequest(string? Nome, string? Cpf, DateOnly Nascimento, Sexo Sexo, string? Telefone, string? Apelido = null);
 
     public sealed record EnvioRequest(Guid TemporadaId, Guid CodigoDeEnvio, int? AlturaCm, int? PesoKg, string? Posicao, bool PossuiPlanoSaude,
         string? NomePlanoSaude, bool AceiteDados, bool AceiteImagem, string? VersaoTermos, List<Guid>? CategoriaIds,
@@ -64,7 +64,7 @@ public class ParticipanteController : MainController
         try
         {
             var r = await _servico.VincularAsync(ContaId, ContaEmail,
-                new DadosDaPessoaDoSite(corpo.Nome, corpo.Cpf ?? string.Empty, corpo.Nascimento, corpo.Sexo, corpo.Telefone), RelogioLocal.Hoje, ct);
+                new DadosDaPessoaDoSite(corpo.Nome, corpo.Cpf ?? string.Empty, corpo.Nascimento, corpo.Sexo, corpo.Telefone, corpo.Apelido), RelogioLocal.Hoje, ct);
             return CustomResponse(new
             {
                 Situacao = r.Situacao.ToString(),
@@ -74,7 +74,8 @@ public class ParticipanteController : MainController
                     CpfMascarado = InscricaoDoParticipanteServico.Mascarar(r.Pessoa.Cpf.Numero),
                     Nascimento = r.Pessoa.Nascimento.ToString("yyyy-MM-dd"),
                     Sexo = r.Pessoa.Sexo.ToString(),
-                    r.Pessoa.Telefone
+                    r.Pessoa.Telefone,
+                    r.Pessoa.Apelido
                 }
             });
         }

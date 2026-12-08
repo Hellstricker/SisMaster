@@ -7,6 +7,7 @@ export interface PessoaDoSite {
   nascimento: string;
   sexo: 'Masculino' | 'Feminino';
   telefone: string | null;
+  apelido?: string | null;
   email?: string;
   menor?: boolean;
 }

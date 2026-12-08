@@ -22,7 +22,7 @@ const POSICOES = ['Armador', 'Ala Armador', 'Ala', 'Ala Pivô', 'Pivô'];
 
 export default function ModalNovaInscricao({ temporadaId, anoTemporada, categorias, categoriasIniciais, comIndicacao, onFechar, onEnviado }: Props) {
   const [form, setForm] = useState({
-    nome: '', cpf: '', nascimento: '', sexo: 'Masculino' as Sexo, email: '', telefone: '',
+    nome: '', cpf: '', nascimento: '', sexo: 'Masculino' as Sexo, email: '', telefone: '', apelido: '',
     alturaCm: '', pesoKg: '', posicao: '', possuiPlano: false, nomePlano: '', lgpd: false, indicadoPor: '',
   });
   const [selecionadas, setSelecionadas] = useState<string[]>(categoriasIniciais);
@@ -74,6 +74,7 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
         sexo: form.sexo,
         email: form.email.trim(),
         telefone: form.telefone.replace(/\D/g, '') || undefined,
+        apelido: form.apelido.trim() || undefined,
         alturaCm: form.alturaCm ? Number(form.alturaCm) : undefined,
         pesoKg: form.pesoKg ? Number(form.pesoKg) : undefined,
         posicao: form.posicao || undefined,
@@ -103,6 +104,10 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
         <div className={`${styles.field} ${styles.cheio}`}>
           <label htmlFor="n-nome">Nome completo</label>
           <input id="n-nome" className={styles.input} value={form.nome} onChange={e => campo('nome', e.target.value)} />
+        </div>
+        <div className={`${styles.field} ${styles.cheio}`}>
+          <label htmlFor="n-apelido">Apelido <small>(opcional)</small></label>
+          <input id="n-apelido" className={styles.input} maxLength={30} value={form.apelido} onChange={e => campo('apelido', e.target.value)} />
         </div>
         <div className={styles.field}>
           <label htmlFor="n-nasc">Nascimento</label>

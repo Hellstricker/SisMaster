@@ -50,6 +50,7 @@ public static class DependenciesConfiguration
         services.AddScoped<ILocalRepository, LocalRepository>();
         services.AddScoped<IPaginaPublicaRepository, PaginaPublicaRepository>();
         services.AddScoped<Domain.Noticias.INoticiaRepository, NoticiaRepository>();
+        services.AddScoped<Domain.Participantes.IDescontoIndividualRepository, DescontoIndividualRepository>();
         services.AddScoped<IVersaoLegalRepository, VersaoLegalRepository>();
         services.AddScoped<DetalheFaseQuery>();
         services.AddScoped<ClassificacaoFaseQuery>();

@@ -44,6 +44,7 @@ public class InscricaoMapping : IEntityTypeConfiguration<Inscricao>
         builder.Property(i => i.ValorTotal).HasPrecision(10, 2);
         builder.Property(i => i.ValorDesconto).HasPrecision(10, 2);
         builder.Property(i => i.ValorDescontoIndicacao).HasPrecision(10, 2);
+        builder.Property(i => i.ValorDescontoIndividual).HasPrecision(10, 2);
         builder.Property(i => i.IndicadoPorTexto).HasMaxLength(Inscricao.TamanhoMaximoDoTextoDeIndicacao);
         // Quem indicou: outra ficha da mesma tabela. Restrict: apagar a ficha de quem indicou não leva as indicadas junto.
         builder.HasOne<Inscricao>()
