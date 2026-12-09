@@ -264,6 +264,24 @@ public class Temporada : Entity
 
     public const int MaximoDeParcelas = 24;
 
+    // ---- Aviso de atraso nos jogos
+
+    /// <summary>Avisa a diretoria, no jogo, que o atleta tem parcela atrasada. Só avisa: nunca impede de jogar.</summary>
+    public bool AvisoDeAtrasoNosJogos { get; private set; } = true;
+
+    /// <summary>Dias de atraso (da parcela vencida mais antiga em aberto) para o aviso aparecer.</summary>
+    public int AvisoDeAtrasoDias { get; private set; } = 30;
+
+    public void DefinirAvisoDeAtraso(bool avisoNosJogos, int avisoDias)
+    {
+        if (Status == StatusTemporada.Encerrada)
+            throw new DomainException("Temporada encerrada não aceita alteração do aviso de atraso");
+        if (avisoDias is < 1 or > 365)
+            throw new DomainException("O aviso nos jogos deve valer de 1 a 365 dias de atraso");
+        AvisoDeAtrasoNosJogos = avisoNosJogos;
+        AvisoDeAtrasoDias = avisoDias;
+    }
+
     /// <summary>Define (ou, com tudo vazio, remove) o plano de parcelas da cobrança final. As parcelas de cada ficha são calculadas a partir dele.</summary>
     public void DefinirPlanoDePagamento(DateOnly? primeiraParcela, int? numeroParcelas, int? diaVencimento)
     {

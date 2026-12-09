@@ -285,6 +285,9 @@ export interface DetalheJogo {
   motivoSemReabrirSumula: string | null;
   /** W.O. registrados e desfeitos, do mais antigo ao mais recente. */
   historico: { em: string; acao: string; detalhe: string }[];
+  /** Atletas com parcela atrasada além do limite da temporada (só a diretoria vê; só avisa, nunca impede de jogar). */
+  avisosFinanceiros: { equipe: string; pessoa: string; diasEmAtraso: number }[];
+  avisoFinanceiroDias: number;
   podePrepararSumula: boolean;
   motivoSemSumula: string | null;
   sumula: { id: string; status: StatusSumula; codigoExterno: string | null; importadaEm: string | null; times: ResumoTimeSumula[] } | null;

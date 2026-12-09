@@ -50,6 +50,9 @@ export interface TemporadaDetalhe {
   planoPrimeiraParcela: string | null;
   planoNumeroParcelas: number | null;
   planoDiaVencimento: number | null;
+  /** Aviso da diretoria, nos jogos, de atleta com parcela atrasada. */
+  avisoDeAtrasoNosJogos: boolean;
+  avisoDeAtrasoDias: number;
   /** Desconto por indicação (% por indicação e teto); nulos = desligado. */
   indicacaoPercentual: number | null;
   indicacaoLimitePercentual: number | null;
@@ -171,4 +174,9 @@ export function configurarBonificacao(campeonatoId: string, temporadaId: string,
 /** Define o plano de parcelas da cobrança final; tudo nulo remove o plano. */
 export function definirPlanoDePagamento(temporadaId: string, plano: { primeiraParcela: string | null; numeroParcelas: number | null; diaVencimento: number | null }): Promise<void> {
   return enviar('PATCH', `/api/temporadas/${temporadaId}/plano-de-pagamento`, plano, 'Erro ao salvar o plano de pagamento');
+}
+
+/** Liga/desliga o aviso, aos diretores, de atleta com parcela atrasada e define a partir de quantos dias. */
+export function definirRegrasDeAtraso(temporadaId: string, regras: { avisoDeAtrasoNosJogos: boolean; avisoDeAtrasoDias: number }): Promise<void> {
+  return enviar('PATCH', `/api/temporadas/${temporadaId}/regras-de-atraso`, regras, 'Erro ao salvar o aviso de atraso');
 }

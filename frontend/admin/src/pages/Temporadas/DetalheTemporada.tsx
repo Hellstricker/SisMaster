@@ -7,7 +7,7 @@ import {
   type ResumoTemporada, type TemporadaDetalhe, type TipoDesconto,
   adicionarCategoria, alterarDatas, alterarInscricoesHabilitadas, configurarBonificacao, configurarIndicacao, definirDesconto,
   definirPublico,
-  definirComposicaoPorIdade, definirPlanoDePagamento, definirRegrasDeJogo, definirTaxaInscricao, definirValorCategoria, gerarCobrancas, obterResumo, obterTemporada, removerCategoria, removerDesconto,
+  definirComposicaoPorIdade, definirPlanoDePagamento, definirRegrasDeAtraso, definirRegrasDeJogo, definirTaxaInscricao, definirValorCategoria, gerarCobrancas, obterResumo, obterTemporada, removerCategoria, removerDesconto,
 } from '../../api/temporadas';
 import DataInput, { dataValida, ddmmParaIso } from '../../components/DataInput/DataInput';
 import { listarEquipesInscritas } from '../../api/equipesInscritas';
@@ -70,6 +70,8 @@ export default function DetalheTemporada() {
   const [planoMes, setPlanoMes] = useState('');
   const [planoN, setPlanoN] = useState('');
   const [planoDia, setPlanoDia] = useState('');
+  const [avisoJogos, setAvisoJogos] = useState(true);
+  const [avisoDias, setAvisoDias] = useState('30');
   const [bonif, setBonif] = useState('');
   const [indicLigada, setIndicLigada] = useState(false);
   const [indicPct, setIndicPct] = useState('10');
@@ -103,6 +105,8 @@ export default function DetalheTemporada() {
       setPlanoMes(t.planoPrimeiraParcela ? t.planoPrimeiraParcela.slice(5, 7) + '/' + t.planoPrimeiraParcela.slice(0, 4) : '');
       setPlanoN(t.planoNumeroParcelas ? String(t.planoNumeroParcelas) : '');
       setPlanoDia(t.planoDiaVencimento ? String(t.planoDiaVencimento) : '');
+      setAvisoJogos(t.avisoDeAtrasoNosJogos);
+      setAvisoDias(String(t.avisoDeAtrasoDias));
       setIndicLigada((t.indicacaoPercentual ?? 0) > 0);
       setIndicPct(String(t.indicacaoPercentual ?? 10).replace('.', ','));
       setIndicTeto(String(t.indicacaoLimitePercentual ?? 30).replace('.', ','));
@@ -222,6 +226,13 @@ export default function DetalheTemporada() {
     if (!Number.isInteger(n) || n < 1 || n > 24) return setAviso({ tipo: 'erro', texto: 'O número de parcelas deve ficar entre 1 e 24.' });
     if (!Number.isInteger(d) || d < 1 || d > 28) return setAviso({ tipo: 'erro', texto: 'O dia do vencimento deve ficar entre 1 e 28.' });
     void executar(() => definirPlanoDePagamento(temporada.id, { primeiraParcela: `${m[2]}-${m[1].padStart(2, '0')}`, numeroParcelas: n, diaVencimento: d }), 'Plano de pagamento salvo.');
+  }
+
+  function salvarRegrasDeAtraso() {
+    if (!temporada) return;
+    const d = Number(avisoDias);
+    if (!Number.isInteger(d) || d < 1 || d > 365) return setAviso({ tipo: 'erro', texto: 'O aviso nos jogos vale de 1 a 365 dias de atraso.' });
+    void executar(() => definirRegrasDeAtraso(temporada.id, { avisoDeAtrasoNosJogos: avisoJogos, avisoDeAtrasoDias: d }), 'Aviso de atraso salvo.');
   }
 
   function salvarIndicacao() {
@@ -524,6 +535,15 @@ export default function DetalheTemporada() {
             <div className={styles.field}><label htmlFor="plano-dia">Dia do vencimento</label>
               <input id="plano-dia" className={styles.input} inputMode="numeric" value={planoDia} onChange={e => setPlanoDia(e.target.value)} placeholder="1 a 28" disabled={encerrada} /></div>
             <button className={styles.btnSecondary} onClick={salvarPlano} disabled={encerrada || salvando}>Salvar plano</button>
+          </div>
+
+          <h3 className={styles.h3}>Aviso de atraso nos jogos</h3>
+          <p className={styles.dica}>Mostra, no detalhe do jogo, quem tem parcela atrasada. Só a diretoria vê, e o aviso nunca impede de jogar.</p>
+          <div className={styles.linha}>
+            <label><input type="checkbox" checked={avisoJogos} onChange={e => setAvisoJogos(e.target.checked)} disabled={encerrada} /> Avisar a diretoria no jogo</label>
+            <div className={styles.field}><label htmlFor="aviso-dias">Após quantos dias de atraso</label>
+              <input id="aviso-dias" className={styles.input} inputMode="numeric" value={avisoDias} onChange={e => setAvisoDias(e.target.value)} disabled={encerrada || !avisoJogos} /></div>
+            <button className={styles.btnSecondary} onClick={salvarRegrasDeAtraso} disabled={encerrada || salvando}>Salvar aviso</button>
           </div>
 
           <div className={styles.linha}>

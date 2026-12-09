@@ -27,6 +27,8 @@ public class TemporadaMapping : IEntityTypeConfiguration<Temporada>
         builder.Property(t => t.PlanoNumeroParcelas);
         builder.Property(t => t.PlanoDiaVencimento);
         builder.Ignore(t => t.TemPlanoDePagamento);
+        builder.Property(t => t.AvisoDeAtrasoNosJogos).IsRequired().HasDefaultValue(true);
+        builder.Property(t => t.AvisoDeAtrasoDias).IsRequired().HasDefaultValue(30);
         builder.Property(t => t.IndicacaoPercentual).HasPrecision(5, 2);
         builder.Property(t => t.IndicacaoLimitePercentual).HasPrecision(5, 2);
         builder.Ignore(t => t.IndicacaoHabilitada);

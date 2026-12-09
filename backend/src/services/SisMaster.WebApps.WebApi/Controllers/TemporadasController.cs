@@ -51,6 +51,8 @@ public class TemporadasController : MainController
             PlanoPrimeiraParcela = t.PlanoPrimeiraParcela?.ToString("yyyy-MM"),
             t.PlanoNumeroParcelas,
             t.PlanoDiaVencimento,
+            t.AvisoDeAtrasoNosJogos,
+            t.AvisoDeAtrasoDias,
             t.IndicacaoPercentual,
             t.IndicacaoLimitePercentual,
             t.DuracaoDoQuartoMinutos,
@@ -162,6 +164,27 @@ public class TemporadasController : MainController
         try
         {
             t.DefinirPlanoDePagamento(primeira, corpo.NumeroParcelas, corpo.DiaVencimento);
+            await _repository.UnitOfWork.Commit();
+            return NoContent();
+        }
+        catch (SisMaster.Core.DomainObjects.DomainException ex)
+        {
+            AdicionarErro(ex.Message);
+            return CustomResponse();
+        }
+    }
+
+    public sealed record RegrasDeAtrasoRequest(bool AvisoDeAtrasoNosJogos, int AvisoDeAtrasoDias);
+
+    /// <summary>Aviso de parcela atrasada nos jogos (só a diretoria vê; só avisa, nunca bloqueia).</summary>
+    [HttpPatch("{id:guid}/regras-de-atraso")]
+    public async Task<ActionResult> DefinirRegrasDeAtraso(Guid id, [FromBody] RegrasDeAtrasoRequest corpo, CancellationToken ct)
+    {
+        var t = await _repository.ObterPorIdAsync(id, ct);
+        if (t is null) return NotFound();
+        try
+        {
+            t.DefinirAvisoDeAtraso(corpo.AvisoDeAtrasoNosJogos, corpo.AvisoDeAtrasoDias);
             await _repository.UnitOfWork.Commit();
             return NoContent();
         }

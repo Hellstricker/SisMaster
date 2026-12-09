@@ -159,6 +159,15 @@ export default function DetalheJogo() {
         <div className={`${base.banner} ${base.bannerAviso}`}><span><b>Sem súmula.</b> Comece a prepará-la e informe a relação dos jogadores antes do jogo.</span></div>
       )}
 
+      {dados.avisosFinanceiros?.length > 0 && (
+        <div className={`${base.banner} ${base.bannerAviso}`}>
+          <span>
+            <b>Parcela atrasada (aviso para a diretoria).</b> {dados.avisosFinanceiros.map(a => `${a.pessoa} (${a.equipe}, ${a.diasEmAtraso} dias)`).join('; ')}.
+            {' '}É só um aviso: não impede de jogar.
+          </span>
+        </div>
+      )}
+
       <div className={styles.grade2}>
         <div className={styles.cartaoInfo}>
           <h3>Agendamento</h3>

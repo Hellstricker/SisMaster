@@ -257,6 +257,16 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<int>("Ano")
                         .HasColumnType("int");
 
+                    b.Property<int>("AvisoDeAtrasoDias")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(30);
+
+                    b.Property<bool>("AvisoDeAtrasoNosJogos")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<DateTime?>("CadastroFasesEncerradoEm")
                         .HasColumnType("datetime2");
 

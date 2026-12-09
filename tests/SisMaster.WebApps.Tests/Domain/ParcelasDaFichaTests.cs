@@ -128,3 +128,39 @@ public class ParcelasDaFichaTests
         acao.Should().Throw<DomainException>();
     }
 }
+
+/// <summary>Aviso de atraso nos jogos: vem ligado, com 30 dias, e só aceita limites razoáveis.</summary>
+public class AvisoDeAtrasoTests
+{
+    [Fact]
+    public void Por_padrao_avisa_nos_jogos_apos_30_dias()
+    {
+        var t = new Temporada(Guid.NewGuid(), 2027, new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+
+        t.AvisoDeAtrasoNosJogos.Should().BeTrue();
+        t.AvisoDeAtrasoDias.Should().Be(30);
+    }
+
+    [Fact]
+    public void Permite_desligar_e_mudar_os_dias()
+    {
+        var t = new Temporada(Guid.NewGuid(), 2027, new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+
+        t.DefinirAvisoDeAtraso(false, 45);
+
+        t.AvisoDeAtrasoNosJogos.Should().BeFalse();
+        t.AvisoDeAtrasoDias.Should().Be(45);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(366)]
+    public void Valida_os_dias(int dias)
+    {
+        var t = new Temporada(Guid.NewGuid(), 2027, new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+
+        var acao = () => t.DefinirAvisoDeAtraso(true, dias);
+
+        acao.Should().Throw<DomainException>();
+    }
+}

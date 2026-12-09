@@ -4,6 +4,7 @@ using SisMaster.WebApps.WebApi.Domain.Auditoria;
 using SisMaster.WebApps.WebApi.Domain.Equipes;
 using SisMaster.WebApps.WebApi.Domain.Fases;
 using SisMaster.WebApps.WebApi.Domain.Jogos;
+using SisMaster.WebApps.WebApi.Domain.Participantes;
 using SisMaster.WebApps.WebApi.Domain.Sumula;
 
 namespace SisMaster.WebApps.WebApi.Application.Queries;
@@ -76,8 +77,27 @@ public class DetalheJogoQuery
         var motivoSemReabrir = reabrivel ? await _desfazerWO.MotivoQueImpedeReabrirAsync(jogo, ct) : null;
         var historico = (await _auditoria.ListarAsync("Jogo", jogo.Id, ct)).Select(r => new { r.Em, r.Acao, r.Detalhe }).ToList();
 
+        // Aviso de parcela atrasada: só para a diretoria (esta consulta é da gestão), só informa e nunca impede de jogar.
+        var avisosFinanceiros = new List<object>();
+        if (temporada.AvisoDeAtrasoNosJogos && temporada.TemPlanoDePagamento)
+        {
+            var hoje = DateOnly.FromDateTime(DateTime.Today);
+            foreach (var equipe in new[] { jogo.Casa.EquipeId, jogo.Visitante.EquipeId }.Where(id => id is not null).Select(id => equipes.FirstOrDefault(e => e.Id == id)).OfType<Equipe>())
+            {
+                foreach (var atleta in equipe.Atletas.Where(a => a.Ativo))
+                {
+                    var ficha = atleta.InscricaoCategoria.Inscricao;
+                    var atraso = ParcelasDaFicha.Calcular(temporada, ficha, hoje).Where(p => p.Situacao == SituacaoDaParcela.Atrasada).Select(p => p.DiasEmAtraso).DefaultIfEmpty(0).Max();
+                    if (atraso >= temporada.AvisoDeAtrasoDias)
+                        avisosFinanceiros.Add(new { Equipe = equipe.Nome, Pessoa = ficha.Pessoa.Nome, DiasEmAtraso = atraso });
+                }
+            }
+        }
+
         return new
         {
+            AvisosFinanceiros = avisosFinanceiros,
+            AvisoFinanceiroDias = temporada.AvisoDeAtrasoDias,
             jogo.Id,
             jogo.Numero,
             jogo.Rodada,
