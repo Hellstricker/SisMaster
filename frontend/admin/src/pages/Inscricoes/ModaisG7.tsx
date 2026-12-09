@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Sexo } from '../../api/categorias';
 import {
   type FiltroDeExportacao, type Ficha, type Identificacao, type PreviaDaImportacao, type ResultadoDaImportacao,
-  exportarCsv, importarPlanilha, previaDaImportacao,
+  abrirComprovante, exportarCsv, importarPlanilha, previaDaImportacao,
 } from '../../api/inscricoes';
 import DataInput, { dataValida, ddmmParaIso } from '../../components/DataInput/DataInput';
 import { aplicarMascaraCpf, aplicarMascaraTelefone, formatarData, formatarMoeda } from '../../utils/formatacao';
@@ -227,6 +227,7 @@ export function ModalPagamentos({ ficha, somenteLeitura, onEstornar, onFechar }:
                 <span className={p.estornado ? styles.estornado : ''}>
                   <b>{p.tipo}</b> {formatarMoeda(p.valor)} <span className={styles.mutado}>em {formatarData(p.data)}</span>
                   {p.estornado && <span className={styles.mutado}> · estornado em {formatarData(p.estornadoEm!)}: {p.motivoEstorno}</span>}
+                  {p.comprovanteId && <> <button type="button" className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => void abrirComprovante(ficha.id, p.comprovanteId!)}>📎 {p.comprovanteNome ?? 'comprovante'}</button></>}
                 </span>
                 {!p.estornado && !somenteLeitura && (
                   <button className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} disabled={salvando} onClick={() => estornar(p.id)}>Estornar</button>

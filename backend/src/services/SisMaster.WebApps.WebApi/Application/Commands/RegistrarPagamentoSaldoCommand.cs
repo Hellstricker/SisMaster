@@ -10,6 +10,12 @@ public class RegistrarPagamentoSaldoCommand : Command
     public decimal Valor { get; set; }
     public DateOnly DataPagamento { get; set; }
 
+    /// <summary>Comprovante já enviado (POST .../comprovantes) para ligar a este pagamento. Opcional.</summary>
+    public Guid? ComprovanteId { get; set; }
+
+    /// <summary>Obrigatório quando o arquivo do comprovante já foi usado em outro pagamento.</summary>
+    public string? MotivoDeReuso { get; set; }
+
     public override bool EhValido()
     {
         ValidationResult = new RegistrarPagamentoSaldoCommandValidation().Validate(this);

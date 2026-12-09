@@ -9,6 +9,12 @@ public class RegistrarPagamentoTaxaCommand : Command
     public Guid InscricaoId { get; set; }
     public DateOnly DataPagamento { get; set; }
 
+    /// <summary>Comprovante já enviado (POST .../comprovantes) para ligar a este pagamento. Opcional.</summary>
+    public Guid? ComprovanteId { get; set; }
+
+    /// <summary>Obrigatório quando o arquivo do comprovante já foi usado em outro pagamento.</summary>
+    public string? MotivoDeReuso { get; set; }
+
     /// <summary>Avisar a pessoa por e-mail mesmo que a ficha seja da diretoria (quem se inscreveu pelo site é sempre avisado).</summary>
     public bool AvisarPorEmail { get; set; }
 

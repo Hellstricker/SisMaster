@@ -11,6 +11,9 @@ export interface PagamentoInscricao {
   data: string;
   /** Estornado: continua no histórico, mas não conta no total pago. */
   estornado: boolean;
+  /** Comprovante guardado deste pagamento (só a diretoria o vê). */
+  comprovanteId: string | null;
+  comprovanteNome: string | null;
   estornadoEm: string | null;
   motivoEstorno: string | null;
 }
@@ -231,12 +234,47 @@ export function incluirEmCategoria(inscricaoId: string, dados: InclusaoEmCategor
   return enviar('POST', `/api/inscricoes/${inscricaoId}/incluir-em-categoria`, dados, 'Erro ao incluir na categoria');
 }
 
-export function registrarPagamentoTaxa(inscricaoId: string, dataPagamento: string, avisarPorEmail = false): Promise<void> {
-  return enviar('POST', `/api/inscricoes/${inscricaoId}/pagamentos/taxa`, { dataPagamento, avisarPorEmail }, 'Erro ao registrar a taxa');
+/** Comprovante já enviado, para ligar ao pagamento que está sendo registrado. */
+export interface ComprovanteDoPagamento {
+  comprovanteId: string;
+  /** Obrigatório quando o arquivo já foi usado em outro pagamento. */
+  motivoDeReuso?: string;
 }
 
-export function registrarPagamentoSaldo(inscricaoId: string, valor: number, dataPagamento: string): Promise<void> {
-  return enviar('POST', `/api/inscricoes/${inscricaoId}/pagamentos/saldo`, { valor, dataPagamento }, 'Erro ao registrar o pagamento');
+export interface ComprovanteEnviado {
+  id: string;
+  nome: string;
+  tamanho: number;
+  tipoDoArquivo: string;
+  /** Pagamentos que já usam um arquivo igual (vazio = arquivo novo). */
+  usadoAntes: { pessoa: string; tipo: 'Taxa' | 'Saldo'; valor: number; data: string; estornado: boolean }[];
+}
+
+/** Guarda o arquivo (JPG, PNG ou PDF, até 5 MB) e diz se ele já foi usado. Só se liga ao pagamento ao registrá-lo. */
+export async function enviarComprovante(inscricaoId: string, arquivo: File): Promise<ComprovanteEnviado> {
+  const form = new FormData();
+  form.append('arquivo', arquivo);
+  // Sem Content-Type: o navegador monta o multipart com o limite certo.
+  const res = await fetch(`${BASE}/api/inscricoes/${inscricaoId}/comprovantes`, { method: 'POST', body: form });
+  if (!res.ok) throw await lerErro(res, 'Erro ao enviar o comprovante');
+  return (await res.json()) as ComprovanteEnviado;
+}
+
+/** Abre o comprovante numa aba nova (a API exige o login, então o arquivo é baixado e aberto daqui). */
+export async function abrirComprovante(inscricaoId: string, comprovanteId: string): Promise<void> {
+  const res = await fetch(`${BASE}/api/inscricoes/${inscricaoId}/comprovantes/${comprovanteId}`);
+  if (!res.ok) throw await lerErro(res, 'Erro ao abrir o comprovante');
+  const url = URL.createObjectURL(await res.blob());
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export function registrarPagamentoTaxa(inscricaoId: string, dataPagamento: string, avisarPorEmail = false, comprovante?: ComprovanteDoPagamento): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/pagamentos/taxa`, { dataPagamento, avisarPorEmail, ...comprovante }, 'Erro ao registrar a taxa');
+}
+
+export function registrarPagamentoSaldo(inscricaoId: string, valor: number, dataPagamento: string, comprovante?: ComprovanteDoPagamento): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/pagamentos/saldo`, { valor, dataPagamento, ...comprovante }, 'Erro ao registrar o pagamento');
 }
 
 /** Liga esta ficha à de quem indicou; sem id, desfaz o vínculo. Vale nas cobranças geradas depois. */
@@ -427,4 +465,9 @@ export function registrarAvisoPorWhatsapp(inscricaoId: string, tipo: TipoDeAviso
 
 export function enviarAvisoPorEmail(inscricaoId: string, tipo: TipoDeAviso): Promise<void> {
   return enviar('POST', `/api/inscricoes/${inscricaoId}/aviso/email`, { tipo }, 'Erro ao enviar o e-mail');
+}
+
+/** Do que a janela de pagamento devolve para o que a API espera (sem comprovante = nada). */
+export function comprovanteDe(c: { comprovanteId?: string; motivoDeReuso?: string }): ComprovanteDoPagamento | undefined {
+  return c.comprovanteId ? { comprovanteId: c.comprovanteId, motivoDeReuso: c.motivoDeReuso } : undefined;
 }

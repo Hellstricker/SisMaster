@@ -61,7 +61,7 @@ public class InscricoesController : MainController
         }).ToList(),
         Pagamentos = i.Pagamentos.OrderBy(p => p.Data).ThenBy(p => p.Id).Select(p => new
         {
-            p.Id, p.Tipo, p.Valor, Data = p.Data.ToString("yyyy-MM-dd"),
+            p.Id, p.Tipo, p.Valor, Data = p.Data.ToString("yyyy-MM-dd"), p.ComprovanteId, p.ComprovanteNome,
             Estornado = !p.Ativo, p.EstornadoEm, p.MotivoEstorno,
         })
     };

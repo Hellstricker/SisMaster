@@ -25,6 +25,16 @@ public class PagamentoInscricao : Entity
 
     public bool Ativo => EstornadoEm is null;
 
+    /// <summary>Comprovante guardado deste pagamento (opcional). Continua ligado mesmo depois de um estorno.</summary>
+    public Guid? ComprovanteId { get; private set; }
+    public string? ComprovanteNome { get; private set; }
+
+    internal void AnexarComprovante(Guid comprovanteId, string nome)
+    {
+        ComprovanteId = comprovanteId;
+        ComprovanteNome = nome;
+    }
+
     protected PagamentoInscricao() { }
 
     internal PagamentoInscricao(Guid inscricaoId, TipoPagamento tipo, decimal valor, DateOnly data)

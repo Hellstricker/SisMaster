@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   type Ficha,
+  abrirComprovante,
   estornarPagamento,
   listarFichasDaTemporada,
+  comprovanteDe,
+  enviarComprovante,
   registrarPagamentoSaldo,
   registrarPagamentoTaxa,
 } from '../../api/inscricoes';
@@ -334,7 +337,7 @@ export default function FinanceiroTemporada() {
                     <td>{p.ficha.pessoa.nome}</td>
                     <td>{p.tipo === 'Taxa' ? 'Taxa de inscrição' : 'Cobrança final'}</td>
                     <td className={styles.direita}>{formatarMoeda(p.valor)}</td>
-                    <td>{p.estornado ? `Estornado${p.estornadoEm ? ' em ' + formatarData(p.estornadoEm) : ''}${p.motivoEstorno ? ` — ${p.motivoEstorno}` : ''}` : 'Registrado'}</td>
+                    <td>{p.estornado ? `Estornado${p.estornadoEm ? ' em ' + formatarData(p.estornadoEm) : ''}${p.motivoEstorno ? ` — ${p.motivoEstorno}` : ''}` : 'Registrado'}{p.comprovanteId && <> · <button type="button" className={styles.btnSecondary} style={{ padding: '0 6px' }} onClick={() => void abrirComprovante(p.ficha.id, p.comprovanteId!)}>📎 {p.comprovanteNome ?? 'comprovante'}</button></>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -345,13 +348,13 @@ export default function FinanceiroTemporada() {
       )}
 
       {modal?.tipo === 'taxa' && (
-        <ModalPagamento tipo="taxa" nome={modal.ficha.pessoa.nome} taxa={temporada.taxaInscricao} avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} onFechar={() => setModal(null)}
-          onConfirmar={({ dataIso, avisar }) => executar(() => registrarPagamentoTaxa(modal.ficha.id, dataIso, avisar),
+        <ModalPagamento tipo="taxa" nome={modal.ficha.pessoa.nome} taxa={temporada.taxaInscricao} avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} enviarComprovante={arq => enviarComprovante(modal.ficha.id, arq)} onFechar={() => setModal(null)}
+          onConfirmar={({ dataIso, avisar, ...comp }) => executar(() => registrarPagamentoTaxa(modal.ficha.id, dataIso, avisar, comprovanteDe(comp)),
             `Taxa registrada: ${modal.ficha.pessoa.nome} agora é Associado.`)} />
       )}
       {modal?.tipo === 'saldo' && (
-        <ModalPagamento tipo="saldo" nome={modal.ficha.pessoa.nome} saldo={fichaAtual(modal.ficha).financeiro.saldo ?? 0} onFechar={() => setModal(null)}
-          onConfirmar={({ valor, dataIso }) => executar(() => registrarPagamentoSaldo(modal.ficha.id, valor!, dataIso), 'Pagamento registrado.')} />
+        <ModalPagamento tipo="saldo" nome={modal.ficha.pessoa.nome} saldo={fichaAtual(modal.ficha).financeiro.saldo ?? 0} enviarComprovante={arq => enviarComprovante(modal.ficha.id, arq)} onFechar={() => setModal(null)}
+          onConfirmar={({ valor, dataIso, ...comp }) => executar(() => registrarPagamentoSaldo(modal.ficha.id, valor!, dataIso, comprovanteDe(comp)), 'Pagamento registrado.')} />
       )}
       {modal?.tipo === 'parcelas' && (
         <div className={styles.overlay} onMouseDown={e => { if (e.target === e.currentTarget) setModal(null); }}>

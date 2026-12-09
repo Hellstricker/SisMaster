@@ -69,6 +69,7 @@ public static class DependenciesConfiguration
         services.AddScoped<JogosDaTemporadaQuery>();
         services.AddScoped<SisMaster.WebApps.WebApi.Application.Services.ConferenciaDeAgendaServico>();
         services.AddScoped<DetalheJogoQuery>();
+        services.AddScoped<Application.Services.ComprovantesServico>();
         services.AddScoped<ResumoDaTemporadaQuery>();
         services.AddScoped<ExportacaoDeInscricoesQuery>();
         services.AddScoped<Application.Importacao.ImportacaoDeInscricoes>();

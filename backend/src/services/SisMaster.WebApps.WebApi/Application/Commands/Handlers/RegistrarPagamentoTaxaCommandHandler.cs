@@ -13,14 +13,16 @@ public class RegistrarPagamentoTaxaCommandHandler : IRequestHandler<RegistrarPag
     private readonly ITemporadaRepository _temporadaRepository;
     private readonly AvisosDeInscricao _avisos;
     private readonly InscricaoDeEquipeServico _equipes;
+    private readonly ComprovantesServico _comprovantes;
 
     public RegistrarPagamentoTaxaCommandHandler(IInscricaoRepository inscricaoRepository, ITemporadaRepository temporadaRepository, AvisosDeInscricao avisos,
-        InscricaoDeEquipeServico equipes)
+        InscricaoDeEquipeServico equipes, ComprovantesServico comprovantes)
     {
         _inscricaoRepository = inscricaoRepository;
         _temporadaRepository = temporadaRepository;
         _avisos = avisos;
         _equipes = equipes;
+        _comprovantes = comprovantes;
     }
 
     public async Task<ValidationResult> Handle(RegistrarPagamentoTaxaCommand request, CancellationToken cancellationToken)
@@ -45,6 +47,7 @@ public class RegistrarPagamentoTaxaCommandHandler : IRequestHandler<RegistrarPag
 
             var pagamento = ficha.RegistrarPagamentoTaxa(temporada.TaxaInscricao, request.DataPagamento);
             _inscricaoRepository.AdicionarPagamento(pagamento);
+            await _comprovantes.AnexarAsync(pagamento, request.ComprovanteId, request.MotivoDeReuso, cancellationToken);
 
             // Regra: quem paga a inscrição passa a ser Associado automaticamente
             // (só em temporada de associados: em torneio aberto, participar não cria vínculo)
