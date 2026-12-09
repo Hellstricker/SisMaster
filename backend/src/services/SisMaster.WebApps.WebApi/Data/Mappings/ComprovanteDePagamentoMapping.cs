@@ -18,6 +18,8 @@ public class ComprovanteDePagamentoMapping : IEntityTypeConfiguration<Comprovant
         builder.Property(c => c.Hash).HasMaxLength(64).IsRequired();
         builder.Property(c => c.EnviadoPor).HasMaxLength(100);
 
+        builder.Property(c => c.ValorInformado).HasPrecision(10, 2);
+
         builder.HasIndex(c => c.Hash);
         builder.HasIndex(c => c.InscricaoId);
 

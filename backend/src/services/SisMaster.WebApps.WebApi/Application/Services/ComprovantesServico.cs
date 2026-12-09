@@ -9,6 +9,9 @@ namespace SisMaster.WebApps.WebApi.Application.Services;
 /// <summary>Onde o arquivo já foi usado antes: o mesmo comprovante em outro pagamento da diretoria.</summary>
 public sealed record UsoAnteriorDoComprovante(string Pessoa, string Tipo, decimal Valor, DateOnly Data, bool Estornado);
 
+/// <summary>Comprovante que a própria pessoa enviou pelo site e que ainda não foi ligado a um pagamento.</summary>
+public sealed record ComprovanteAConferir(Guid Id, string Nome, int Tamanho, string TipoDoArquivo, DateTime EnviadoEm, decimal? ValorInformado, IReadOnlyList<UsoAnteriorDoComprovante> UsadoAntes);
+
 public sealed record ComprovanteEnviado(Guid Id, string Nome, int Tamanho, string TipoDoArquivo, IReadOnlyList<UsoAnteriorDoComprovante> UsadoAntes);
 
 /// <summary>
@@ -25,6 +28,16 @@ public class ComprovantesServico(CampeonatoDbContext contexto, IAuditoria audito
             throw new DomainException("Inscrição não encontrada");
 
         var comprovante = new ComprovanteDePagamento(inscricaoId, dados, nome, usuario, DateTime.UtcNow);
+        var usos = await UsosDoArquivoAsync(comprovante.Hash, ct);
+        contexto.ComprovantesDePagamento.Add(comprovante);
+        await contexto.SaveChangesAsync(ct);
+        return new ComprovanteEnviado(comprovante.Id, comprovante.NomeOriginal, comprovante.Tamanho, comprovante.Tipo, usos);
+    }
+
+    /// <summary>Comprovante enviado pela própria pessoa, pelo site: fica "a conferir"; só a diretoria o liga a um pagamento.</summary>
+    public async Task<ComprovanteEnviado> EnviarDaPessoaAsync(Guid inscricaoId, byte[] dados, string nome, string? usuario, decimal? valorInformado, CancellationToken ct)
+    {
+        var comprovante = new ComprovanteDePagamento(inscricaoId, dados, nome, usuario, DateTime.UtcNow, enviadoPelaPessoa: true, valorInformado: valorInformado);
         var usos = await UsosDoArquivoAsync(comprovante.Hash, ct);
         contexto.ComprovantesDePagamento.Add(comprovante);
         await contexto.SaveChangesAsync(ct);
@@ -57,6 +70,21 @@ public class ComprovantesServico(CampeonatoDbContext contexto, IAuditoria audito
         }
 
         pagamento.AnexarComprovante(comprovante.Id, comprovante.NomeOriginal);
+    }
+
+    /// <summary>Os comprovantes que a pessoa enviou pelo site e a diretoria ainda não ligou a um pagamento (mais antigos primeiro).</summary>
+    public async Task<IReadOnlyList<ComprovanteAConferir>> ListarAConferirAsync(Guid inscricaoId, CancellationToken ct)
+    {
+        var usados = contexto.PagamentosInscricao.Where(p => p.InscricaoId == inscricaoId && p.ComprovanteId != null).Select(p => p.ComprovanteId!.Value);
+        var lista = await contexto.ComprovantesDePagamento.AsNoTracking()
+            .Where(c => c.InscricaoId == inscricaoId && c.EnviadoPelaPessoa && !usados.Contains(c.Id))
+            .OrderBy(c => c.EnviadoEm)
+            .Select(c => new { c.Id, c.NomeOriginal, c.Tamanho, c.Tipo, c.EnviadoEm, c.ValorInformado, c.Hash })
+            .ToListAsync(ct);
+        var resultado = new List<ComprovanteAConferir>(lista.Count);
+        foreach (var c in lista)
+            resultado.Add(new ComprovanteAConferir(c.Id, c.NomeOriginal, c.Tamanho, c.Tipo, c.EnviadoEm, c.ValorInformado, await UsosDoArquivoAsync(c.Hash, ct, exceto: c.Id)));
+        return resultado;
     }
 
     /// <summary>Guarda o comprovante de um pagamento de equipe: fica na ficha de um dos atletas e serve para todos os que forem pagos junto.</summary>

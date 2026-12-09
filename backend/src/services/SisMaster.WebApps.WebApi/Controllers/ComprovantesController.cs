@@ -43,6 +43,23 @@ public class ComprovantesController(ComprovantesServico servico, CampeonatoDbCon
         catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
     }
 
+    /// <summary>Comprovantes que a pessoa enviou pelo site e esperam conferência: a diretoria escolhe um ao registrar o pagamento.</summary>
+    [HttpGet("a-conferir")]
+    public async Task<ActionResult> AConferir(Guid inscricaoId, CancellationToken ct)
+    {
+        var lista = await servico.ListarAConferirAsync(inscricaoId, ct);
+        return CustomResponse(lista.Select(c => new
+        {
+            c.Id,
+            c.Nome,
+            c.Tamanho,
+            c.TipoDoArquivo,
+            EnviadoEm = RelogioLocal.DeUtc(c.EnviadoEm),
+            c.ValorInformado,
+            UsadoAntes = c.UsadoAntes.Select(u => new { u.Pessoa, u.Tipo, u.Valor, Data = u.Data.ToString("yyyy-MM-dd"), u.Estornado }),
+        }));
+    }
+
     /// <summary>O arquivo, para abrir na tela (a diretoria vê o comprovante mesmo de pagamento estornado).</summary>
     [HttpGet("{comprovanteId:guid}")]
     public async Task<ActionResult> Obter(Guid inscricaoId, Guid comprovanteId, CancellationToken ct)

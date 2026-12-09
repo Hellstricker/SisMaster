@@ -8,6 +8,7 @@ using SisMaster.WebApi.Core.Controllers;
 using SisMaster.WebApi.Core.Usuarios;
 using SisMaster.WebApps.WebApi.Application.Services;
 using SisMaster.WebApps.WebApi.Domain.Associacao;
+using SisMaster.WebApps.WebApi.Domain.Participantes;
 using SisMaster.WebApps.WebApi.Seguranca;
 
 namespace SisMaster.WebApps.WebApi.Controllers;
@@ -23,9 +24,12 @@ public class ParticipanteController : MainController
     private readonly InscricaoDoParticipanteServico _servico;
     private readonly IAcessoDoUsuario _acesso;
 
-    public ParticipanteController(InscricaoDoParticipanteServico servico, IAcessoDoUsuario acesso)
+    private readonly ParcelasDaMinhaContaServico _parcelas;
+
+    public ParticipanteController(InscricaoDoParticipanteServico servico, IAcessoDoUsuario acesso, ParcelasDaMinhaContaServico parcelas)
     {
         _servico = servico;
+        _parcelas = parcelas;
         _acesso = acesso;
     }
 
@@ -92,6 +96,38 @@ public class ParticipanteController : MainController
     {
         if (ContaId is null) return Unauthorized();
         return CustomResponse(await _servico.MinhaContaAsync(ContaId, ct));
+    }
+
+    /// <summary>Cobrança, parcelas e comprovantes enviados das fichas da própria conta.</summary>
+    [HttpGet("parcelas")]
+    public async Task<ActionResult> MinhasParcelas(CancellationToken ct)
+    {
+        if (ContaId is null) return Unauthorized();
+        return CustomResponse(await _parcelas.ListarAsync(ContaId, RelogioLocal.Hoje, ct));
+    }
+
+    /// <summary>A pessoa envia o comprovante de um pagamento. Fica "a conferir": não dá baixa; a diretoria registra o pagamento.</summary>
+    [EnableRateLimiting("comprovante-pessoa")]
+    [IdEh(Recurso.Inscricao)]
+    [HttpPost("inscricoes/{id:guid}/comprovantes")]
+    [RequestSizeLimit(ComprovanteDePagamento.TamanhoMaximo + 100 * 1024)]
+    public async Task<ActionResult> EnviarComprovante(Guid id, IFormFile? arquivo, [FromForm] decimal? valor, CancellationToken ct)
+    {
+        if (ContaId is null) return Unauthorized();
+        if (arquivo is null || arquivo.Length == 0) { AdicionarErro("Escolha um arquivo"); return CustomResponse(); }
+        if (arquivo.Length > ComprovanteDePagamento.TamanhoMaximo) { AdicionarErro("O comprovante deve ter até 5 MB"); return CustomResponse(); }
+        try
+        {
+            using var memoria = new MemoryStream();
+            await arquivo.CopyToAsync(memoria, ct);
+            var e = await _parcelas.EnviarComprovanteAsync(ContaId, id, memoria.ToArray(), arquivo.FileName, valor, ct);
+            return CustomResponse(new { e.Id, e.Nome });
+        }
+        catch (DomainException ex)
+        {
+            AdicionarErro(ex.Message);
+            return CustomResponse();
+        }
     }
 
     /// <summary>As inscrições da própria conta (I6), da mais recente à mais antiga.</summary>

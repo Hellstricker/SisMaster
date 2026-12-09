@@ -926,6 +926,9 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<DateTime>("EnviadoEm")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("EnviadoPelaPessoa")
+                        .HasColumnType("bit");
+
                     b.Property<string>("EnviadoPor")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -950,6 +953,10 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
+
+                    b.Property<decimal?>("ValorInformado")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
 
                     b.HasKey("Id");
 

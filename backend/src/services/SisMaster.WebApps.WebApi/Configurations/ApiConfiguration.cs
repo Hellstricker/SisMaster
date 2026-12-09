@@ -59,6 +59,10 @@ public static class ApiConfiguration
                     Window = TimeSpan.FromMinutes(contexto.RequestServices.GetRequiredService<IConfiguration>().GetValue("Seguranca:MinutosEntreReenvios", 10)),
                     QueueLimit = 0
                 }));
+            // Comprovante enviado pela pessoa (arquivo de até 5 MB guardado no banco): poucos por hora por conta.
+            o.AddPolicy("comprovante-pessoa", contexto => RateLimitPartition.GetFixedWindowLimiter(
+                "comprovante:" + (contexto.User.FindFirst("sub")?.Value ?? contexto.Connection.RemoteIpAddress?.ToString() ?? "desconhecido"),
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = contexto.RequestServices.GetRequiredService<IConfiguration>().GetValue("Seguranca:LimiteDeComprovantesPorHora", 10), Window = TimeSpan.FromHours(1), QueueLimit = 0 }));
             // Consulta do link de convite (sem login): o código tem 256 bits, o limite só barra abuso.
             o.AddPolicy("convite", contexto => RateLimitPartition.GetFixedWindowLimiter(
                 contexto.Connection.RemoteIpAddress?.ToString() ?? "desconhecido",

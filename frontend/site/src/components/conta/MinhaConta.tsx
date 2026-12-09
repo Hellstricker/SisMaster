@@ -6,6 +6,7 @@ import { isoParaBr, mascaraTelefone } from '@/lib/inscricao';
 import { dataEHora } from '@/lib/detalhe';
 import { chamarApi, iniciarSessao, lerSessao, sair, type SessaoDoSite } from '@/lib/sessao';
 import CampoSenha, { senhaValida } from './CampoSenha';
+import ParcelasDaConta from './ParcelasDaConta';
 
 interface DadosDaConta {
   pessoa: { nome: string; cpfMascarado: string; nascimento: string; sexo: string; telefone: string | null; email: string } | null;
@@ -13,8 +14,8 @@ interface DadosDaConta {
   autorizacoes: { protocolo: string | null; campeonato: string | null; ano: number | null; dados: string; imagem: string | null; versao: string | null }[];
 }
 
-type Aba = 'dados' | 'senha' | 'associacao' | 'autorizacoes';
-const ABAS: { id: Aba; nome: string }[] = [{ id: 'dados', nome: 'Dados pessoais' }, { id: 'senha', nome: 'Senha' }, { id: 'associacao', nome: 'Associação' }, { id: 'autorizacoes', nome: 'Autorizações' }];
+type Aba = 'dados' | 'senha' | 'associacao' | 'parcelas' | 'autorizacoes';
+const ABAS: { id: Aba; nome: string }[] = [{ id: 'dados', nome: 'Dados pessoais' }, { id: 'senha', nome: 'Senha' }, { id: 'associacao', nome: 'Associação' }, { id: 'parcelas', nome: 'Parcelas' }, { id: 'autorizacoes', nome: 'Autorizações' }];
 const ROTULO_SITUACAO = { Associado: 'Associado', Participante: 'Participante (torneio aberto)', EmAndamento: 'Em andamento', SemVinculo: 'Sem vínculo' } as const;
 const CLASSE_SITUACAO = { Associado: 'st-Efetivada', Participante: 'st-Efetivada', EmAndamento: 'st-Pendente', SemVinculo: 'st-Recusada' } as const;
 
@@ -164,6 +165,8 @@ export default function MinhaConta() {
           <p className="small muted">Para encerrar um vínculo ou tirar uma dúvida sobre ele, fale com a diretoria: <Link href="/contato">contato</Link>.</p>
         </section>
       )}
+
+      {aba === 'parcelas' && <ParcelasDaConta />}
 
       {aba === 'autorizacoes' && (
         <section className="card" aria-label="Autorizações">

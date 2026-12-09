@@ -295,3 +295,6 @@ a.card.noticia h3 { margin: 4px 0 6px; }
 .noticia-texto .corpo p { margin: 0 0 14px; }
 .noticia-texto .corpo ul, .noticia-texto .corpo ol { margin: 0 0 14px 22px; padding: 0; }
 .noticia-texto .corpo a { color: var(--brand); text-decoration: underline; }
+
+.lista-simples { list-style: none; padding: 0; margin: 0 0 12px; } .lista-simples li { padding: 6px 0; border-top: 1px solid var(--border); } .lista-simples li:first-child { border-top: 0; }
+.envio-comprovante { margin-top: 16px; padding-top: 4px; border-top: 1px solid var(--border); }

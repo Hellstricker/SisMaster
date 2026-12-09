@@ -7,6 +7,7 @@ import {
   listarFichasDaTemporada,
   comprovanteDe,
   enviarComprovante,
+  listarComprovantesAConferir,
   registrarPagamentoSaldo,
   registrarPagamentoTaxa,
 } from '../../api/inscricoes';
@@ -357,12 +358,12 @@ export default function FinanceiroTemporada() {
       )}
 
       {modal?.tipo === 'taxa' && (
-        <ModalPagamento tipo="taxa" nome={modal.ficha.pessoa.nome} taxa={temporada.taxaInscricao} avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} enviarComprovante={arq => enviarComprovante(modal.ficha.id, arq)} onFechar={() => setModal(null)}
+        <ModalPagamento tipo="taxa" nome={modal.ficha.pessoa.nome} taxa={temporada.taxaInscricao} avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} enviarComprovante={arq => enviarComprovante(modal.ficha.id, arq)} buscarAConferir={() => listarComprovantesAConferir(modal.ficha.id)} onFechar={() => setModal(null)}
           onConfirmar={({ dataIso, avisar, ...comp }) => executar(() => registrarPagamentoTaxa(modal.ficha.id, dataIso, avisar, comprovanteDe(comp)),
             `Taxa registrada: ${modal.ficha.pessoa.nome} agora é Associado.`)} />
       )}
       {modal?.tipo === 'saldo' && (
-        <ModalPagamento tipo="saldo" nome={modal.ficha.pessoa.nome} saldo={fichaAtual(modal.ficha).financeiro.saldo ?? 0} enviarComprovante={arq => enviarComprovante(modal.ficha.id, arq)} onFechar={() => setModal(null)}
+        <ModalPagamento tipo="saldo" nome={modal.ficha.pessoa.nome} saldo={fichaAtual(modal.ficha).financeiro.saldo ?? 0} enviarComprovante={arq => enviarComprovante(modal.ficha.id, arq)} buscarAConferir={() => listarComprovantesAConferir(modal.ficha.id)} onFechar={() => setModal(null)}
           onConfirmar={({ valor, dataIso, ...comp }) => executar(() => registrarPagamentoSaldo(modal.ficha.id, valor!, dataIso, comprovanteDe(comp)), 'Pagamento registrado.')} />
       )}
       {modal?.tipo === 'parcelas' && (

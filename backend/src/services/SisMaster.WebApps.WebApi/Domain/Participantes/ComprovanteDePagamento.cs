@@ -18,10 +18,13 @@ public class ComprovanteDePagamento : Entity
     public int Tamanho { get; private set; }
     public DateTime EnviadoEm { get; private set; }
     public string? EnviadoPor { get; private set; }
+    /// <summary>Enviado pela própria pessoa, pelo site: fica "a conferir" até a diretoria registrar o pagamento. Nunca dá baixa sozinho.</summary>
+    public bool EnviadoPelaPessoa { get; private set; }
+    public decimal? ValorInformado { get; private set; }
 
     protected ComprovanteDePagamento() { }
 
-    public ComprovanteDePagamento(Guid inscricaoId, byte[] dados, string nomeOriginal, string? enviadoPor, DateTime agora)
+    public ComprovanteDePagamento(Guid inscricaoId, byte[] dados, string nomeOriginal, string? enviadoPor, DateTime agora, bool enviadoPelaPessoa = false, decimal? valorInformado = null)
     {
         Validacoes.ValidarSeVerdadeiro(dados.Length == 0, "Escolha um arquivo");
         Validacoes.ValidarSeVerdadeiro(dados.Length > TamanhoMaximo, "O comprovante deve ter até 5 MB");
@@ -35,6 +38,8 @@ public class ComprovanteDePagamento : Entity
         NomeOriginal = LimparNome(nomeOriginal);
         EnviadoEm = agora;
         EnviadoPor = enviadoPor;
+        EnviadoPelaPessoa = enviadoPelaPessoa;
+        ValorInformado = valorInformado;
     }
 
     /// <summary>Confere pelos primeiros bytes (não pelo nome nem pelo tipo informado).</summary>

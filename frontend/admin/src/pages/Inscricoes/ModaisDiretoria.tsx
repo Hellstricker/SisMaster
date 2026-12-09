@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { DadosDesconto, Desconto, TemporadaCategoria, TipoDesconto } from '../../api/temporadas';
 import DataInput, { dataValida, ddmmParaIso, hojeDdmm } from '../../components/DataInput/DataInput';
 import { formatarMoeda, paraNumero } from '../../utils/formatacao';
-import type { ComprovanteEnviado, DadosDoTipoDeDesconto, TipoDeDesconto } from '../../api/inscricoes';
+import type { ComprovanteAConferir, ComprovanteEnviado, DadosDoTipoDeDesconto, TipoDeDesconto } from '../../api/inscricoes';
 import Modal from './Modal';
 import { SecaoTiposDeDesconto } from './ModaisDescontos';
 import styles from './Inscricoes.module.css';
@@ -273,7 +273,10 @@ export function ModalCobranca({ taxaAtual, descontos, categorias, tipos, onSalva
 // ---- Comprovante (compartilhado entre a janela de um atleta e a de uma equipe)
 
 /** Estado do campo de comprovante: envia o arquivo, guarda se já foi usado e exige o motivo para repetir. */
-export function useComprovante(enviarArquivo: ((arquivo: File) => Promise<ComprovanteEnviado>) | undefined, setErro: (m: string) => void) {
+export function useComprovante(enviarArquivo: ((arquivo: File) => Promise<ComprovanteEnviado>) | undefined, setErro: (m: string) => void, buscarAConferir?: () => Promise<ComprovanteAConferir[]>) {
+  const [aConferir, setAConferir] = useState<ComprovanteAConferir[]>([]);
+  useEffect(() => { void buscarAConferir?.().then(setAConferir).catch(() => setAConferir([])); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [comprovante, setComprovante] = useState<ComprovanteEnviado | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [motivoDeReuso, setMotivoDeReuso] = useState('');
@@ -294,13 +297,26 @@ export function useComprovante(enviarArquivo: ((arquivo: File) => Promise<Compro
     return comprovante ? { comprovanteId: comprovante.id, motivoDeReuso: reuso ? motivoDeReuso.trim() : undefined } : {};
   }
 
-  return { comprovante, enviando, motivoDeReuso, setMotivoDeReuso, escolher, extra };
+  /** Usa o arquivo que a própria pessoa enviou pelo site (já guardado), no lugar de escolher outro. */
+  function usarEnviadoPelaPessoa(c: ComprovanteAConferir) { setComprovante(c); setMotivoDeReuso(""); setErro(""); }
+
+  return { comprovante, enviando, motivoDeReuso, setMotivoDeReuso, escolher, extra, aConferir, usarEnviadoPelaPessoa };
 }
 
 export function CampoComprovante({ c, setErro, exemplo = 'Ex.: mesmo Pix pagou a taxa de dois irmãos' }: { c: ReturnType<typeof useComprovante>; setErro: (m: string) => void; exemplo?: string }) {
-  const { comprovante, enviando, motivoDeReuso, setMotivoDeReuso, escolher } = c;
+  const { comprovante, enviando, motivoDeReuso, setMotivoDeReuso, escolher, aConferir, usarEnviadoPelaPessoa } = c;
   return (
     <div className={styles.field}>
+      {aConferir.length > 0 && (
+        <div className={styles.banner}>
+          <span><b>Enviado pela pessoa pelo site, a conferir:</b> escolha um para usar neste pagamento (ou envie outro arquivo abaixo).</span>
+          {aConferir.map(a => (
+            <button key={a.id} type="button" className={styles.btnSecondary} aria-pressed={comprovante?.id === a.id} onClick={() => usarEnviadoPelaPessoa(a)}>
+              📎 {a.nome}{a.valorInformado != null ? ` · informou ${formatarMoeda(a.valorInformado)}` : ""}{a.enviadoEm ? ` · ${new Date(a.enviadoEm).toLocaleDateString("pt-BR")}` : ""}{comprovante?.id === a.id ? " ✓" : ""}
+            </button>
+          ))}
+        </div>
+      )}
       <label htmlFor="pg-comprovante">Comprovante <small>(opcional · JPG, PNG ou PDF até 5 MB · só a diretoria vê)</small></label>
       <input id="pg-comprovante" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
         onChange={e => void escolher(e.target.files?.[0])} />
@@ -325,7 +341,7 @@ export function CampoComprovante({ c, setErro, exemplo = 'Ex.: mesmo Pix pagou a
 
 // ---- Pagamento (taxa ou saldo)
 
-export function ModalPagamento({ tipo, nome, saldo, taxa, avisoDaDiretoria = false, enviarComprovante, onConfirmar, onFechar }: {
+export function ModalPagamento({ tipo, nome, saldo, taxa, avisoDaDiretoria = false, enviarComprovante, buscarAConferir, onConfirmar, onFechar }: {
   tipo: 'taxa' | 'saldo';
   nome: string;
   saldo?: number;
@@ -333,6 +349,8 @@ export function ModalPagamento({ tipo, nome, saldo, taxa, avisoDaDiretoria = fal
   avisoDaDiretoria?: boolean;
   /** Guarda o arquivo no servidor e devolve se ele já foi usado em outro pagamento. Sem isto, o campo de comprovante não aparece. */
   enviarComprovante?: (arquivo: File) => Promise<ComprovanteEnviado>;
+  /** Comprovantes que a pessoa enviou pelo site para esta ficha (a conferir). */
+  buscarAConferir?: () => Promise<ComprovanteAConferir[]>;
   onConfirmar: Confirmar<{ valor?: number; dataIso: string; avisar: boolean; comprovanteId?: string; motivoDeReuso?: string }>;
   onFechar: () => void;
 }) {
@@ -340,7 +358,7 @@ export function ModalPagamento({ tipo, nome, saldo, taxa, avisoDaDiretoria = fal
   const [avisar, setAvisar] = useState(false);
   const [valor, setValor] = useState(saldo != null ? String(saldo.toFixed(2)).replace('.', ',') : '');
   const { erro, setErro, salvando, salvar } = useSalvar(onConfirmar);
-  const comp = useComprovante(enviarComprovante, setErro);
+  const comp = useComprovante(enviarComprovante, setErro, buscarAConferir);
 
   function confirmar() {
     if (comp.enviando) return;

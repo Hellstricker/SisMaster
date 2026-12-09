@@ -61,4 +61,15 @@ public class ComprovanteDePagamentoTests
 
         c.NomeOriginal.Should().NotContain("\\").And.NotContain("/").And.NotContain("\n");
     }
+    [Fact]
+    public void Comprovante_enviado_pela_pessoa_guarda_o_valor_informado_e_o_marcador()
+    {
+        var daPessoa = new ComprovanteDePagamento(Guid.NewGuid(), Png, "pix.png", "conta", Agora, enviadoPelaPessoa: true, valorInformado: 100m);
+        var daDiretoria = new ComprovanteDePagamento(Guid.NewGuid(), Png, "pix.png", "u", Agora);
+
+        daPessoa.EnviadoPelaPessoa.Should().BeTrue();
+        daPessoa.ValorInformado.Should().Be(100m);
+        daDiretoria.EnviadoPelaPessoa.Should().BeFalse();
+        daDiretoria.ValorInformado.Should().BeNull();
+    }
 }

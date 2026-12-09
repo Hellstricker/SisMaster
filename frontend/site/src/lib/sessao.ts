@@ -137,8 +137,8 @@ export async function chamarApi<T = unknown>(metodo: 'GET' | 'POST' | 'PUT' | 'D
   try {
     const r = await fetch(caminho, {
       method: metodo,
-      headers: { Authorization: `Bearer ${sessao.accessToken}`, ...(corpo === undefined ? {} : { 'Content-Type': 'application/json' }) },
-      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      headers: { Authorization: `Bearer ${sessao.accessToken}`, ...(corpo === undefined || corpo instanceof FormData ? {} : { 'Content-Type': 'application/json' }) },
+      body: corpo === undefined ? undefined : corpo instanceof FormData ? corpo : JSON.stringify(corpo),
     });
     if (r.status === 401) { sair(); return { ok: false, status: 401, erro: 'Sua sessão terminou. Entre de novo para continuar.', expirou: true }; }
     if (r.ok) return { ok: true, dados: (await r.json().catch(() => ({}))) as T };

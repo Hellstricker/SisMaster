@@ -260,6 +260,16 @@ export async function enviarComprovante(inscricaoId: string, arquivo: File): Pro
   return (await res.json()) as ComprovanteEnviado;
 }
 
+/** Comprovante que a própria pessoa enviou pelo site e que espera a diretoria registrar o pagamento. */
+export interface ComprovanteAConferir extends ComprovanteEnviado {
+  enviadoEm: string | null;
+  valorInformado: number | null;
+}
+
+export function listarComprovantesAConferir(inscricaoId: string): Promise<ComprovanteAConferir[]> {
+  return obter<ComprovanteAConferir[]>(`/api/inscricoes/${inscricaoId}/comprovantes/a-conferir`, "Erro ao buscar os comprovantes enviados pela pessoa");
+}
+
 /** Abre o comprovante numa aba nova (a API exige o login, então o arquivo é baixado e aberto daqui). */
 export async function abrirComprovante(inscricaoId: string, comprovanteId: string): Promise<void> {
   const res = await fetch(`${BASE}/api/inscricoes/${inscricaoId}/comprovantes/${comprovanteId}`);
