@@ -617,6 +617,7 @@ export default function InscricoesTemporada() {
             : <><b>Inscrições desabilitadas.</b> Nenhuma nova ficha é aceita{encerrada ? '' : '; já é possível gerar as cobranças finais'}.</>}
         </span>
         <span className={styles.bannerAcoes}>
+          <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => navigate(`/temporadas/${temporada.id}/financeiro`)}>Financeiro ›</button>
           <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'cobranca' })} disabled={encerrada}>Taxa e descontos</button>
           <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'valores' })} disabled={encerrada}>Valores das categorias</button>
           <button

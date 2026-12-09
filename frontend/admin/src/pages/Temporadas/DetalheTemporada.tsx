@@ -523,6 +523,10 @@ export default function DetalheTemporada() {
           <button className={styles.btnSecondary} onClick={salvarIndicacao} disabled={encerrada || salvando} style={{ marginBottom: 16 }}>Salvar desconto por indicação</button>
 
           <h3 className={styles.h3}>Cobranças</h3>
+          <p className={styles.dica} style={{ marginTop: -4, marginBottom: 10 }}>
+            Para acompanhar o que foi recebido e o que falta, abra o{' '}
+            <a href={`/admin/temporadas/${temporada.id}/financeiro`} onClick={e => { e.preventDefault(); navigate(`/temporadas/${temporada.id}/financeiro`); }}>Financeiro da temporada ›</a>.
+          </p>
           {cobrancaGerada ? (
             <div className={`${styles.faixa} ${styles.faixaOk}`}>
               <b>Cobranças geradas em {formatarData(cobranca.geradaEm!)}.</b> {cobranca.fichasComCobranca} fichas · previsto {formatarMoeda(cobranca.previsto)} · recebido {formatarMoeda(cobranca.recebido)}.

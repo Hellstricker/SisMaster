@@ -13,6 +13,7 @@ import DetalheCampeonato from './pages/Campeonatos/DetalheCampeonato';
 import DetalheTemporada from './pages/Temporadas/DetalheTemporada';
 import CategoriasAssociacao from './pages/Categorias/CategoriasAssociacao';
 import InscricoesTemporada from './pages/Inscricoes/InscricoesTemporada';
+import FinanceiroTemporada from './pages/Financeiro/FinanceiroTemporada';
 import EquipesTemporada from './pages/Equipes/EquipesTemporada';
 import EquipesInscritas from './pages/Inscricoes/EquipesInscritas';
 import FasesTemporada from './pages/Fases/FasesTemporada';
@@ -74,6 +75,7 @@ export default function App() {
                     <Route path="/campeonatos/:id" element={<DetalheCampeonato />} />
                     <Route path="/temporadas/:id" element={<DetalheTemporada />} />
                     <Route path="/temporadas/:id/inscricoes" element={<InscricoesTemporada />} />
+                    <Route path="/temporadas/:id/financeiro" element={<FinanceiroTemporada />} />
                     <Route path="/temporadas/:id/equipes" element={<EquipesTemporada />} />
                     <Route path="/temporadas/:id/equipes-inscritas" element={<EquipesInscritas />} />
                     <Route path="/temporadas/:id/fases" element={<FasesTemporada />} />
