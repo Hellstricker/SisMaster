@@ -3,6 +3,17 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.7.0 — Financeiro da temporada
+
+Migration: sim (aditiva: tabela `ComprovantesDePagamento`, colunas de comprovante em pagamentos, plano de pagamento e regras de atraso na temporada, `EnviadoPelaPessoa` e `ValorInformado` no comprovante).
+
+- **Gestão**: nova tela **Financeiro da temporada** com resumo (recebido, a receber, previsto, em atraso), fichas com devido/pago/saldo, filtros e busca, e **extrato** de lançamentos com estorno.
+- **Plano de parcelas**: a temporada define mês da 1ª parcela, número de parcelas e dia do vencimento; a cobrança final (valor final menos a taxa) é dividida em parcelas mensais, e cada pagamento quita as mais antigas em aberto. Sem multa nem juros.
+- **Aviso de atraso nos jogos** (opcional, só diretoria): avisa quando um atleta com parcela vencida é relacionado; nunca impede de jogar.
+- **Comprovante de pagamento**: anexo (JPG, PNG ou PDF, até 5 MB, só a diretoria vê) ao registrar taxa ou saldo, com aviso de arquivo repetido (SHA-256); repetir exige motivo, que vai para a auditoria.
+- **Aba Por equipe** (torneio aberto): registra de uma vez a taxa de vários atletas da equipe com um comprovante só; cada atleta mantém a própria taxa e entra no elenco ao ser registrada.
+- **Site**: nova aba **Minha conta › Parcelas** com a cobrança e as parcelas da pessoa e envio de comprovante. O comprovante enviado fica **a conferir** e não dá baixa; a diretoria o escolhe ao registrar o pagamento (selo "📎 a conferir" na ficha) e o site passa a mostrar "Pagamento registrado".
+
 ## 1.6.1 — menu de ações da ficha cabe na janela
 
 Migration: não.
