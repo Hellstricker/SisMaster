@@ -7,7 +7,7 @@ import {
   type ResumoTemporada, type TemporadaDetalhe, type TipoDesconto,
   adicionarCategoria, alterarDatas, alterarInscricoesHabilitadas, configurarBonificacao, configurarIndicacao, definirDesconto,
   definirPublico,
-  definirComposicaoPorIdade, definirRegrasDeJogo, definirTaxaInscricao, definirValorCategoria, gerarCobrancas, obterResumo, obterTemporada, removerCategoria, removerDesconto,
+  definirComposicaoPorIdade, definirPlanoDePagamento, definirRegrasDeJogo, definirTaxaInscricao, definirValorCategoria, gerarCobrancas, obterResumo, obterTemporada, removerCategoria, removerDesconto,
 } from '../../api/temporadas';
 import DataInput, { dataValida, ddmmParaIso } from '../../components/DataInput/DataInput';
 import { listarEquipesInscritas } from '../../api/equipesInscritas';
@@ -67,6 +67,9 @@ export default function DetalheTemporada() {
   const [datas, setDatas] = useState({ inscIni: '', inscFim: '', compIni: '', compFim: '' });
   const [erroDatas, setErroDatas] = useState('');
   const [taxa, setTaxa] = useState('');
+  const [planoMes, setPlanoMes] = useState('');
+  const [planoN, setPlanoN] = useState('');
+  const [planoDia, setPlanoDia] = useState('');
   const [bonif, setBonif] = useState('');
   const [indicLigada, setIndicLigada] = useState(false);
   const [indicPct, setIndicPct] = useState('10');
@@ -97,6 +100,9 @@ export default function DetalheTemporada() {
       } else setEquipesInscritas(null);
       setDatas({ inscIni: isoParaDdmm(t.dataInicioInscricoes), inscFim: isoParaDdmm(t.dataFimInscricoes), compIni: isoParaDdmm(t.dataInicioCompeticao), compFim: isoParaDdmm(t.dataFimCompeticao) });
       setTaxa(dinheiro(t.taxaInscricao));
+      setPlanoMes(t.planoPrimeiraParcela ? t.planoPrimeiraParcela.slice(5, 7) + '/' + t.planoPrimeiraParcela.slice(0, 4) : '');
+      setPlanoN(t.planoNumeroParcelas ? String(t.planoNumeroParcelas) : '');
+      setPlanoDia(t.planoDiaVencimento ? String(t.planoDiaVencimento) : '');
       setIndicLigada((t.indicacaoPercentual ?? 0) > 0);
       setIndicPct(String(t.indicacaoPercentual ?? 10).replace('.', ','));
       setIndicTeto(String(t.indicacaoLimitePercentual ?? 30).replace('.', ','));
@@ -203,6 +209,19 @@ export default function DetalheTemporada() {
     const n = taxa.trim() === '' ? null : paraNumero(taxa);
     if (n !== null && (Number.isNaN(n) || n < 0)) return setAviso({ tipo: 'erro', texto: 'Informe um valor válido para a taxa.' });
     void executar(() => definirTaxaInscricao(temporada.id, n), 'Taxa salva.');
+  }
+
+  function salvarPlano() {
+    if (!temporada) return;
+    const vazio = !planoMes.trim() && !planoN.trim() && !planoDia.trim();
+    if (vazio) return void executar(() => definirPlanoDePagamento(temporada.id, { primeiraParcela: null, numeroParcelas: null, diaVencimento: null }), 'Plano de pagamento removido.');
+    const m = /^(\d{1,2})\/(\d{4})$/.exec(planoMes.trim());
+    const n = Number(planoN);
+    const d = Number(planoDia);
+    if (!m || Number(m[1]) < 1 || Number(m[1]) > 12) return setAviso({ tipo: 'erro', texto: 'Informe o mês da primeira parcela como mm/aaaa (ex.: 03/2027).' });
+    if (!Number.isInteger(n) || n < 1 || n > 24) return setAviso({ tipo: 'erro', texto: 'O número de parcelas deve ficar entre 1 e 24.' });
+    if (!Number.isInteger(d) || d < 1 || d > 28) return setAviso({ tipo: 'erro', texto: 'O dia do vencimento deve ficar entre 1 e 28.' });
+    void executar(() => definirPlanoDePagamento(temporada.id, { primeiraParcela: `${m[2]}-${m[1].padStart(2, '0')}`, numeroParcelas: n, diaVencimento: d }), 'Plano de pagamento salvo.');
   }
 
   function salvarIndicacao() {
@@ -495,6 +514,18 @@ export default function DetalheTemporada() {
               <input id="taxa" className={styles.input} inputMode="decimal" value={taxa} onChange={e => setTaxa(e.target.value)} placeholder="a definir" disabled={encerrada} /></div>
             <button className={styles.btnSecondary} onClick={salvarTaxa} disabled={encerrada || salvando}>Salvar</button>
           </div>
+          <h3 className={styles.h3}>Plano de parcelas da cobrança final</h3>
+          <p className={styles.dica}>A cobrança final (menos a taxa) é dividida em parcelas mensais. Tudo vazio = pagamento sem parcelas.</p>
+          <div className={styles.linha}>
+            <div className={styles.field}><label htmlFor="plano-mes">1ª parcela (mm/aaaa)</label>
+              <input id="plano-mes" className={styles.input} value={planoMes} onChange={e => setPlanoMes(e.target.value)} placeholder="03/2027" disabled={encerrada} /></div>
+            <div className={styles.field}><label htmlFor="plano-n">Nº de parcelas</label>
+              <input id="plano-n" className={styles.input} inputMode="numeric" value={planoN} onChange={e => setPlanoN(e.target.value)} placeholder="1 a 24" disabled={encerrada} /></div>
+            <div className={styles.field}><label htmlFor="plano-dia">Dia do vencimento</label>
+              <input id="plano-dia" className={styles.input} inputMode="numeric" value={planoDia} onChange={e => setPlanoDia(e.target.value)} placeholder="1 a 28" disabled={encerrada} /></div>
+            <button className={styles.btnSecondary} onClick={salvarPlano} disabled={encerrada || salvando}>Salvar plano</button>
+          </div>
+
           <div className={styles.linha}>
             <div className={styles.field}><label htmlFor="bonif">Bonificação por atleta no rodízio (pontos)</label>
               <input id="bonif" className={styles.input} inputMode="decimal" value={bonif} onChange={e => setBonif(e.target.value)} disabled={encerrada} /></div>

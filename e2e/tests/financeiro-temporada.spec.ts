@@ -113,6 +113,24 @@ test('Financeiro da temporada: resumo, fichas, extrato e estorno', async ({ page
     await page.getByPlaceholder(/Buscar por nome, apelido ou CPF/).fill('');
   });
 
+  await test.step('com plano de 3 parcelas a partir de 2 meses atrás, a ficha mostra parcela paga e atrasada', async () => {
+    const inicio = new Date(hoje.getFullYear(), hoje.getMonth() - 2, 1);
+    const mes = `${inicio.getFullYear()}-${String(inicio.getMonth() + 1).padStart(2, '0')}`;
+    await chamar(request, token, 'PATCH', `/api/temporadas/${temporadaId}/plano-de-pagamento`, { primeiraParcela: mes, numeroParcelas: 3, diaVencimento: 10 });
+    await page.reload();
+    // R$ 1.000 − taxa R$ 100 = R$ 900 em 3 parcelas de R$ 300; o pagamento de R$ 300 quita a primeira.
+    await expect(linha(nomePago).getByRole('button', { name: 'Parcelas (1/3)' })).toBeVisible();
+    await expect(linha(nomePago)).toContainText(/Atrasada \d+ d/);
+    await linha(nomePago).getByRole('button', { name: /^Parcelas/ }).click();
+    await expect(page.getByRole('heading', { name: new RegExp(`Parcelas — ${nomePago}`) })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Paga', exact: true })).toHaveCount(1);
+    await expect(page.getByRole('cell', { name: /Atrasada há \d+ d/ }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Fechar' }).click();
+    await page.getByRole('button', { name: 'Com parcela atrasada' }).click();
+    await expect(linha(nomePago)).toBeVisible();
+    await page.getByRole('button', { name: 'Todas' }).click();
+  });
+
   await test.step('o extrato lista a taxa e o pagamento; estornar pela ficha marca o lançamento', async () => {
     await page.getByRole('button', { name: /Extrato de lançamentos/ }).click();
     await expect(page.getByRole('row').filter({ hasText: nomePago })).toHaveCount(2);

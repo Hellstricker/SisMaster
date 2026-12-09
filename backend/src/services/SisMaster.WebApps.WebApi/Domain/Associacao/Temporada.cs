@@ -253,6 +253,40 @@ public class Temporada : Entity
         if (usaCoringa is not null) UsaCoringa = usaCoringa.Value;   // nulo = mantém (quem não conhece a regra não a desliga sem querer)
     }
 
+    /// <summary>Mês da primeira parcela da cobrança final (guardado como o dia 1 do mês). Nulo = sem plano: a cobrança final é um valor só.</summary>
+    public DateOnly? PlanoPrimeiraParcela { get; private set; }
+    public int? PlanoNumeroParcelas { get; private set; }
+
+    /// <summary>Dia fixo do vencimento (1 a 28, para existir em todo mês).</summary>
+    public int? PlanoDiaVencimento { get; private set; }
+
+    public bool TemPlanoDePagamento => PlanoPrimeiraParcela is not null && PlanoNumeroParcelas is not null && PlanoDiaVencimento is not null;
+
+    public const int MaximoDeParcelas = 24;
+
+    /// <summary>Define (ou, com tudo vazio, remove) o plano de parcelas da cobrança final. As parcelas de cada ficha são calculadas a partir dele.</summary>
+    public void DefinirPlanoDePagamento(DateOnly? primeiraParcela, int? numeroParcelas, int? diaVencimento)
+    {
+        if (Status == StatusTemporada.Encerrada)
+            throw new DomainException("Temporada encerrada não aceita alteração do plano de pagamento");
+        if (primeiraParcela is null && numeroParcelas is null && diaVencimento is null)
+        {
+            PlanoPrimeiraParcela = null;
+            PlanoNumeroParcelas = null;
+            PlanoDiaVencimento = null;
+            return;
+        }
+        if (primeiraParcela is null || numeroParcelas is null || diaVencimento is null)
+            throw new DomainException("Informe o mês da primeira parcela, o número de parcelas e o dia do vencimento");
+        if (numeroParcelas is < 1 or > MaximoDeParcelas)
+            throw new DomainException($"O número de parcelas deve ficar entre 1 e {MaximoDeParcelas}");
+        if (diaVencimento is < 1 or > 28)
+            throw new DomainException("O dia do vencimento deve ficar entre 1 e 28");
+        PlanoPrimeiraParcela = new DateOnly(primeiraParcela.Value.Year, primeiraParcela.Value.Month, 1);
+        PlanoNumeroParcelas = numeroParcelas;
+        PlanoDiaVencimento = diaVencimento;
+    }
+
     public void DefinirTaxaInscricao(decimal? taxa)
     {
         if (Status == StatusTemporada.Encerrada)

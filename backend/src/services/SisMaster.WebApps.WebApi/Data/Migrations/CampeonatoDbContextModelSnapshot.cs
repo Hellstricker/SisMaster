@@ -306,6 +306,15 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(5);
 
+                    b.Property<int?>("PlanoDiaVencimento")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("PlanoNumeroParcelas")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("PlanoPrimeiraParcela")
+                        .HasColumnType("date");
+
                     b.Property<int>("Publico")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")

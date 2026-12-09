@@ -15,6 +15,15 @@ export interface PagamentoInscricao {
   motivoEstorno: string | null;
 }
 
+export interface ParcelaDaFicha {
+  numero: number;
+  vencimento: string;
+  valor: number;
+  pago: number;
+  situacao: 'Paga' | 'Parcial' | 'AVencer' | 'Atrasada';
+  diasEmAtraso: number;
+}
+
 /** Conta financeira da ficha (compartilhada por todas as categorias do mesmo envio). */
 export interface Financeiro {
   taxaPaga: boolean;
@@ -28,6 +37,8 @@ export interface Financeiro {
   valorDescontoIndividual: number | null;
   valorFinal: number | null;
   saldo: number | null;
+  /** Parcelas da cobrança final (vazio sem plano na temporada). */
+  parcelas: ParcelaDaFicha[] | null;
   pagamentos: PagamentoInscricao[];
 }
 

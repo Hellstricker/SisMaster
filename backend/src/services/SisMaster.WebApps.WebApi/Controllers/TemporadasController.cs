@@ -48,6 +48,9 @@ public class TemporadasController : MainController
             t.InscricoesHabilitadas,
             t.ValorBonificacaoPorAtleta,
             t.TaxaInscricao,
+            PlanoPrimeiraParcela = t.PlanoPrimeiraParcela?.ToString("yyyy-MM"),
+            t.PlanoNumeroParcelas,
+            t.PlanoDiaVencimento,
             t.IndicacaoPercentual,
             t.IndicacaoLimitePercentual,
             t.DuracaoDoQuartoMinutos,
@@ -135,6 +138,38 @@ public class TemporadasController : MainController
         command.TemporadaId = id;
         var result = await _mediator.EnviarComando(command);
         return CustomResponse(result);
+    }
+
+    /// <param name="PrimeiraParcela">Mês da primeira parcela, no formato aaaa-mm.</param>
+    public sealed record PlanoDePagamentoRequest(string? PrimeiraParcela, int? NumeroParcelas, int? DiaVencimento);
+
+    /// <summary>Define o plano de parcelas da cobrança final desta temporada; tudo vazio remove o plano.</summary>
+    [HttpPatch("{id:guid}/plano-de-pagamento")]
+    public async Task<ActionResult> DefinirPlanoDePagamento(Guid id, [FromBody] PlanoDePagamentoRequest corpo, CancellationToken ct)
+    {
+        var t = await _repository.ObterPorIdAsync(id, ct);
+        if (t is null) return NotFound();
+        DateOnly? primeira = null;
+        if (!string.IsNullOrWhiteSpace(corpo.PrimeiraParcela))
+        {
+            if (!DateOnly.TryParseExact(corpo.PrimeiraParcela.Trim() + "-01", "yyyy-MM-dd", out var d))
+            {
+                AdicionarErro("Informe o mês da primeira parcela no formato aaaa-mm");
+                return CustomResponse();
+            }
+            primeira = d;
+        }
+        try
+        {
+            t.DefinirPlanoDePagamento(primeira, corpo.NumeroParcelas, corpo.DiaVencimento);
+            await _repository.UnitOfWork.Commit();
+            return NoContent();
+        }
+        catch (SisMaster.Core.DomainObjects.DomainException ex)
+        {
+            AdicionarErro(ex.Message);
+            return CustomResponse();
+        }
     }
 
     public sealed record IndicacaoRequest(decimal? Percentual, decimal? Limite);

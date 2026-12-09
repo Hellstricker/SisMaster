@@ -46,6 +46,10 @@ export interface TemporadaDetalhe {
   inscricoesHabilitadas: boolean;
   valorBonificacaoPorAtleta: number;
   taxaInscricao: number | null;
+  /** Plano de parcelas da cobrança final: mês da 1ª parcela (aaaa-mm), quantidade e dia do vencimento; nulos = sem plano. */
+  planoPrimeiraParcela: string | null;
+  planoNumeroParcelas: number | null;
+  planoDiaVencimento: number | null;
   /** Desconto por indicação (% por indicação e teto); nulos = desligado. */
   indicacaoPercentual: number | null;
   indicacaoLimitePercentual: number | null;
@@ -162,4 +166,9 @@ export function configurarBonificacao(campeonatoId: string, temporadaId: string,
     { valorPorAtleta },
     'Erro ao salvar a bonificação',
   );
+}
+
+/** Define o plano de parcelas da cobrança final; tudo nulo remove o plano. */
+export function definirPlanoDePagamento(temporadaId: string, plano: { primeiraParcela: string | null; numeroParcelas: number | null; diaVencimento: number | null }): Promise<void> {
+  return enviar('PATCH', `/api/temporadas/${temporadaId}/plano-de-pagamento`, plano, 'Erro ao salvar o plano de pagamento');
 }

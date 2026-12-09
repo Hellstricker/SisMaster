@@ -44,7 +44,7 @@ public class InscricoesController : MainController
         _importacao = importacao;
     }
 
-    private static object ProjetarFinanceiro(Inscricao i) => new
+    private static object ProjetarFinanceiro(Inscricao i, Temporada? temporada = null) => new
     {
         i.TaxaPaga,
         i.TotalPago,
@@ -55,6 +55,10 @@ public class InscricoesController : MainController
         i.ValorDescontoIndividual,
         i.ValorFinal,
         i.Saldo,
+        Parcelas = temporada is null ? null : ParcelasDaFicha.Calcular(temporada, i, DateOnly.FromDateTime(DateTime.Today)).Select(p => new
+        {
+            p.Numero, Vencimento = p.Vencimento.ToString("yyyy-MM-dd"), p.Valor, p.Pago, Situacao = p.Situacao.ToString(), p.DiasEmAtraso,
+        }).ToList(),
         Pagamentos = i.Pagamentos.OrderBy(p => p.Data).ThenBy(p => p.Id).Select(p => new
         {
             p.Id, p.Tipo, p.Valor, Data = p.Data.ToString("yyyy-MM-dd"),
@@ -119,7 +123,7 @@ public class InscricoesController : MainController
             Associacao = i.SoAssociacao ? new { Status = i.StatusAssociacao, Motivo = i.MotivoRecusaAssociacao, RecusadaEm = i.AssociacaoRecusadaEm } : null,
             TorneioAberto = temporada.Aberta,
             Autorizacoes = new { Dados = RelogioLocal.DeUtc(i.ConsentimentoLgpdEm), Imagem = RelogioLocal.DeUtc(i.ConsentimentoImagemEm), i.VersaoTermos },
-            Financeiro = ProjetarFinanceiro(i),
+            Financeiro = ProjetarFinanceiro(i, temporada),
             Descontos = (descontosDasFichas.GetValueOrDefault(i.Id) ?? []).Select(d => new { d.Id, d.Nome, d.Tipo, d.Valor, d.Teto, d.Observacao, d.CriadoEm }),
             Categorias = i.Categorias
                 .OrderBy(c => c.TemporadaCategoria.Nome)

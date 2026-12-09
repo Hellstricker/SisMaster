@@ -14,9 +14,9 @@ import { ModalPagamentos } from '../Inscricoes/ModaisG7';
 import styles from '../Inscricoes/Inscricoes.module.css';
 
 type Situacao = 'Recusada' | 'Pendente' | 'TaxaAReceber' | 'SemCobranca' | 'EmAberto' | 'Quitada';
-type Filtro = 'todas' | 'aberto' | 'quitada' | 'semcobranca' | 'soassoc';
+type Filtro = 'todas' | 'aberto' | 'atrasadas' | 'quitada' | 'semcobranca' | 'soassoc';
 type Aba = 'fichas' | 'extrato';
-type Modal = { tipo: 'taxa' | 'saldo' | 'pagamentos'; ficha: Ficha };
+type Modal = { tipo: 'taxa' | 'saldo' | 'pagamentos' | 'parcelas'; ficha: Ficha };
 
 const ROTULO: Record<Situacao, string> = {
   Recusada: 'Recusada',
@@ -43,6 +43,11 @@ function situacaoDa(f: Ficha): Situacao {
   if (fin.cobrancaGerada) return (fin.saldo ?? 0) > 0.004 ? 'EmAberto' : 'Quitada';
   if (!fin.taxaPaga) return ativas.some(c => c.status === 'AguardandoPagamento') ? 'TaxaAReceber' : 'Pendente';
   return f.soAssociacao ? 'Quitada' : 'SemCobranca';
+}
+
+/** Dias da parcela vencida mais antiga ainda em aberto (0 = nenhuma atrasada). */
+function atrasoDa(f: Ficha): number {
+  return Math.max(0, ...(f.financeiro.parcelas ?? []).filter(p => p.situacao === 'Atrasada').map(p => p.diasEmAtraso));
 }
 
 /** Quanto falta pagar da ficha: o saldo, se há cobrança; senão a taxa, se ainda não foi paga e o pedido foi aprovado. */
@@ -139,6 +144,7 @@ export default function FinanceiroTemporada() {
       .filter(f => {
         const s = situacaoDa(f);
         if (filtro === 'aberto') return s === 'EmAberto' || s === 'TaxaAReceber';
+        if (filtro === 'atrasadas') return atrasoDa(f) > 0;
         if (filtro === 'quitada') return s === 'Quitada';
         if (filtro === 'semcobranca') return s === 'SemCobranca';
         if (filtro === 'soassoc') return f.soAssociacao;
@@ -249,7 +255,7 @@ export default function FinanceiroTemporada() {
         <>
           <div className={styles.toolbar}>
             <div className={styles.tabs}>
-              {([['todas', 'Todas'], ['aberto', 'Em aberto'], ['quitada', 'Quitadas'], ['semcobranca', 'Sem cobrança ainda'], ['soassoc', 'Só associação']] as [Filtro, string][]).map(([k, r]) => (
+              {([['todas', 'Todas'], ['aberto', 'Em aberto'], ['atrasadas', 'Com parcela atrasada'], ['quitada', 'Quitadas'], ['semcobranca', 'Sem cobrança ainda'], ['soassoc', 'Só associação']] as [Filtro, string][]).map(([k, r]) => (
                 <button key={k} className={`${styles.tab} ${filtro === k ? styles.tabAtiva : ''}`} onClick={() => setFiltro(k)}>{r}</button>
               ))}
             </div>
@@ -270,7 +276,7 @@ export default function FinanceiroTemporada() {
                     <tr key={f.id}>
                       <td className={styles.pessoa}><b>{f.pessoa.nome}{f.pessoa.apelido ? ` “${f.pessoa.apelido}”` : ''}</b><span>{f.pessoa.cpf}</span></td>
                       <td>{nomesDasCategorias(f)}</td>
-                      <td><span className={`${styles.selo} ${ESTILO[s]}`}>{ROTULO[s]}</span></td>
+                      <td><span className={`${styles.selo} ${ESTILO[s]}`}>{ROTULO[s]}</span>{atrasoDa(f) > 0 && <> <span className={`${styles.selo} ${styles.stRecusada}`}>Atrasada {atrasoDa(f)} d</span></>}</td>
                       <td className={styles.direita}>{devido == null ? '—' : formatarMoeda(devido)}</td>
                       <td className={styles.direita}>{formatarMoeda(fin.totalPago)}</td>
                       <td className={styles.direita}>{s === 'SemCobranca' || s === 'Recusada' ? '—' : <b>{formatarMoeda(falta)}</b>}</td>
@@ -280,6 +286,11 @@ export default function FinanceiroTemporada() {
                             <button className={`${styles.btnPrimary} ${styles.btnSm}`} disabled={encerrada}
                               onClick={() => setModal({ tipo: s === 'TaxaAReceber' ? 'taxa' : 'saldo', ficha: f })}>
                               {s === 'TaxaAReceber' ? 'Registrar taxa…' : 'Registrar pagamento…'}
+                            </button>
+                          )}
+                          {(fin.parcelas?.length ?? 0) > 0 && (
+                            <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'parcelas', ficha: f })}>
+                              Parcelas ({fin.parcelas!.filter(p => p.situacao === 'Paga').length}/{fin.parcelas!.length})
                             </button>
                           )}
                           <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'pagamentos', ficha: f })}>
@@ -341,6 +352,30 @@ export default function FinanceiroTemporada() {
       {modal?.tipo === 'saldo' && (
         <ModalPagamento tipo="saldo" nome={modal.ficha.pessoa.nome} saldo={fichaAtual(modal.ficha).financeiro.saldo ?? 0} onFechar={() => setModal(null)}
           onConfirmar={({ valor, dataIso }) => executar(() => registrarPagamentoSaldo(modal.ficha.id, valor!, dataIso), 'Pagamento registrado.')} />
+      )}
+      {modal?.tipo === 'parcelas' && (
+        <div className={styles.overlay} onMouseDown={e => { if (e.target === e.currentTarget) setModal(null); }}>
+          <div className={styles.modal}>
+            <h2 className={styles.modalTitulo}>Parcelas — {modal.ficha.pessoa.nome}</h2>
+            <p className={styles.modalTexto}>
+              Cobrança final de {formatarMoeda(fichaAtual(modal.ficha).financeiro.valorFinal ?? 0)}, menos a taxa de {formatarMoeda(taxa)}, dividida em parcelas.
+              O que foi pago quita as parcelas em ordem (pagar adiantado quita as seguintes).
+            </p>
+            <table className={styles.tabela}>
+              <thead><tr><th>#</th><th>Vencimento</th><th className={styles.direita}>Valor</th><th className={styles.direita}>Pago</th><th>Situação</th></tr></thead>
+              <tbody>
+                {(fichaAtual(modal.ficha).financeiro.parcelas ?? []).map(p => (
+                  <tr key={p.numero}>
+                    <td>{p.numero}</td><td>{formatarData(p.vencimento)}</td>
+                    <td className={styles.direita}>{formatarMoeda(p.valor)}</td><td className={styles.direita}>{formatarMoeda(p.pago)}</td>
+                    <td>{p.situacao === 'Paga' ? 'Paga' : p.situacao === 'Parcial' ? 'Paga em parte' : p.situacao === 'Atrasada' ? `Atrasada há ${p.diasEmAtraso} d` : 'A vencer'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div className={styles.modalFooter}><button className={styles.btnSecondary} onClick={() => setModal(null)}>Fechar</button></div>
+          </div>
+        </div>
       )}
       {modal?.tipo === 'pagamentos' && (
         <ModalPagamentos ficha={fichaAtual(modal.ficha)} somenteLeitura={encerrada} onFechar={() => setModal(null)}
