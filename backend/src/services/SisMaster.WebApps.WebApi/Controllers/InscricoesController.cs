@@ -28,11 +28,13 @@ public class InscricoesController : MainController
     private readonly IPessoaRepository _pessoas;
     private readonly Domain.Auditoria.IAuditoria _auditoria;
     private readonly IDescontoIndividualRepository _descontos;
+    private readonly ComprovantesServico _comprovantes;
 
     public InscricoesController(IMediatorHandler mediator, IInscricaoRepository repository, ITemporadaRepository temporadaRepository,
         ExportacaoDeInscricoesQuery exportacao, ImportacaoDeInscricoes importacao, UniaoDeCadastros uniao,
-        IPessoaRepository pessoas, Domain.Auditoria.IAuditoria auditoria, IDescontoIndividualRepository descontos)
+        IPessoaRepository pessoas, Domain.Auditoria.IAuditoria auditoria, IDescontoIndividualRepository descontos, ComprovantesServico comprovantes)
     {
+        _comprovantes = comprovantes;
         _descontos = descontos;
         _uniao = uniao;
         _pessoas = pessoas;
@@ -89,6 +91,7 @@ public class InscricoesController : MainController
 
         var fichas = await _repository.ListarFichasPorTemporadaAsync(temporadaId, ct);
         var porId = fichas.ToDictionary(f => f.Id);
+        var aConferir = await _comprovantes.ContarAConferirAsync(fichas.Select(f => f.Id).ToList(), ct);
         var descontosDasFichas = await _descontos.ListarPorFichasAsync(fichas.Select(f => f.Id).ToList(), ct);
         // Indicações válidas de cada indicador: o indicado já pagou a taxa e tem pedido efetivado.
         var validas = fichas.Where(f => f.IndicadoPorInscricaoId is not null && f.ContaComoIndicacao)
@@ -124,6 +127,7 @@ public class InscricoesController : MainController
             TorneioAberto = temporada.Aberta,
             Autorizacoes = new { Dados = RelogioLocal.DeUtc(i.ConsentimentoLgpdEm), Imagem = RelogioLocal.DeUtc(i.ConsentimentoImagemEm), i.VersaoTermos },
             Financeiro = ProjetarFinanceiro(i, temporada),
+            ComprovantesAConferir = aConferir.GetValueOrDefault(i.Id),
             Descontos = (descontosDasFichas.GetValueOrDefault(i.Id) ?? []).Select(d => new { d.Id, d.Nome, d.Tipo, d.Valor, d.Teto, d.Observacao, d.CriadoEm }),
             Categorias = i.Categorias
                 .OrderBy(c => c.TemporadaCategoria.Nome)

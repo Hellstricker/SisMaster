@@ -133,6 +133,8 @@ export interface Ficha {
   /** A temporada é um torneio aberto: participar não cria vínculo de associado. */
   torneioAberto: boolean;
   financeiro: Financeiro;
+  /** Comprovantes que a pessoa enviou pelo site e a diretoria ainda não ligou a um pagamento. */
+  comprovantesAConferir: number;
   /** Nulo quando a temporada não tem desconto por indicação. */
   indicacao: Indicacao | null;
   /** Descontos individuais dados a esta ficha. */

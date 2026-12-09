@@ -87,6 +87,17 @@ public class ComprovantesServico(CampeonatoDbContext contexto, IAuditoria audito
         return resultado;
     }
 
+    /// <summary>Quantos comprovantes enviados pela pessoa esperam conferência, por ficha (só as que têm algum).</summary>
+    public async Task<IReadOnlyDictionary<Guid, int>> ContarAConferirAsync(IReadOnlyCollection<Guid> inscricaoIds, CancellationToken ct)
+    {
+        var usados = contexto.PagamentosInscricao.Where(p => p.ComprovanteId != null).Select(p => p.ComprovanteId!.Value);
+        return await contexto.ComprovantesDePagamento.AsNoTracking()
+            .Where(c => c.EnviadoPelaPessoa && inscricaoIds.Contains(c.InscricaoId) && !usados.Contains(c.Id))
+            .GroupBy(c => c.InscricaoId)
+            .Select(g => new { Id = g.Key, Quantos = g.Count() })
+            .ToDictionaryAsync(x => x.Id, x => x.Quantos, ct);
+    }
+
     /// <summary>Guarda o comprovante de um pagamento de equipe: fica na ficha de um dos atletas e serve para todos os que forem pagos junto.</summary>
     public Task<ComprovanteEnviado> EnviarDaEquipeAsync(IReadOnlySet<Guid> fichasDaEquipe, byte[] dados, string nome, string? usuario, CancellationToken ct)
     {

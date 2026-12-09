@@ -284,7 +284,7 @@ export default function FinanceiroTemporada() {
                     <tr key={f.id}>
                       <td className={styles.pessoa}><b>{f.pessoa.nome}{f.pessoa.apelido ? ` “${f.pessoa.apelido}”` : ''}</b><span>{f.pessoa.cpf}</span></td>
                       <td>{nomesDasCategorias(f)}</td>
-                      <td><span className={`${styles.selo} ${ESTILO[s]}`}>{ROTULO[s]}</span>{atrasoDa(f) > 0 && <> <span className={`${styles.selo} ${styles.stRecusada}`}>Atrasada {atrasoDa(f)} d</span></>}</td>
+                      <td><span className={`${styles.selo} ${ESTILO[s]}`}>{ROTULO[s]}</span>{atrasoDa(f) > 0 && <> <span className={`${styles.selo} ${styles.stRecusada}`}>Atrasada {atrasoDa(f)} d</span></>}{f.comprovantesAConferir > 0 && <> <span className={`${styles.selo} ${styles.stAguardandoPagamento}`} title="A pessoa enviou comprovante pelo site. Registre o pagamento escolhendo o arquivo na janela de pagamento.">📎 {f.comprovantesAConferir} a conferir</span></>}</td>
                       <td className={styles.direita}>{devido == null ? '—' : formatarMoeda(devido)}</td>
                       <td className={styles.direita}>{formatarMoeda(fin.totalPago)}</td>
                       <td className={styles.direita}>{s === 'SemCobranca' || s === 'Recusada' ? '—' : <b>{formatarMoeda(falta)}</b>}</td>

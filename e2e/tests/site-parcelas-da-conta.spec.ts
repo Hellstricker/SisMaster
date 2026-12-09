@@ -137,12 +137,15 @@ test('Minha conta: parcelas e comprovante a conferir', async ({ page, request })
   });
 
   await test.step('a diretoria vê o comprovante a conferir e registra o pagamento com ele', async () => {
+    const doFichas = async () => (dados(await chamar(request, token, 'GET', `/api/temporadas/${temporada}/inscricoes`)) as any[]).find(x => x.id === fichaId);
+    expect((await doFichas()).comprovantesAConferir).toBe(1);
     const lista = dados(await chamar(request, token, 'GET', `/api/inscricoes/${fichaId}/comprovantes/a-conferir`)) as any[];
     expect(lista).toHaveLength(1);
     expect(lista[0].valorInformado).toBe(300);
     expect(lista[0].usadoAntes).toHaveLength(0);
     await chamar(request, token, 'POST', `/api/inscricoes/${fichaId}/pagamentos/saldo`, { valor: 300, dataPagamento: hojeIso, comprovanteId: lista[0].id });
     expect(dados(await chamar(request, token, 'GET', `/api/inscricoes/${fichaId}/comprovantes/a-conferir`))).toHaveLength(0);
+    expect((await doFichas()).comprovantesAConferir).toBe(0);
   });
 
   await test.step('o site passa a mostrar "Pagamento registrado" e a parcela 1 paga', async () => {
