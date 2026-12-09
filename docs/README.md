@@ -7,7 +7,8 @@
 Gestão da associação, em `/admin`.
 
 - [1. Preparar a temporada](manual-diretoria.md#1-preparar-a-temporada) — categorias, locais, página pública, textos legais, campeonato e temporada, abertura das inscrições.
-- [2. Inscrições](manual-diretoria.md#2-inscrições) — aprovar/recusar, taxa, correções, cadastro duplicado, ligação de conta, exportar, gerar cobranças.
+- [Taxa e descontos](manual-diretoria.md#taxa-e-descontos) — tipos de desconto (combinação, indicação, individual), Pix da associação.
+- [2. Inscrições](manual-diretoria.md#2-inscrições) — aprovar/recusar, taxa, só associação, apelido, correções, cadastro duplicado, ligação de conta, aviso de pagamento (e-mail/WhatsApp), exportar, gerar cobranças.
 - [2B. Torneio aberto e equipes inscritas](manual-diretoria.md#2b-torneio-aberto-e-equipes-inscritas) — campeonato aberto, inscrição de equipe pelo responsável, confirmação dos atletas, aprovação e taxa por atleta.
 - [3. Equipes, fases e jogos](manual-diretoria.md#3-equipes-fases-e-jogos) — formar equipes, montar fases, gerar e acompanhar a agenda, W.O.
 - [4. Durante e depois do jogo](manual-diretoria.md#4-durante-e-depois-do-jogo) — importação FIBA LiveStats, reabrir súmula, classificação.
