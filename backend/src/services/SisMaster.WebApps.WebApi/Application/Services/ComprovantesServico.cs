@@ -32,16 +32,20 @@ public class ComprovantesServico(CampeonatoDbContext contexto, IAuditoria audito
     }
 
     /// <summary>Liga o comprovante ao pagamento recém-criado (antes do Commit do chamador). Sem comprovante, não faz nada.</summary>
-    public async Task AnexarAsync(PagamentoInscricao pagamento, Guid? comprovanteId, string? motivoDeReuso, CancellationToken ct)
+    public async Task AnexarAsync(PagamentoInscricao pagamento, Guid? comprovanteId, string? motivoDeReuso, CancellationToken ct, bool compartilhado = false)
     {
         if (comprovanteId is null) return;
 
         var comprovante = await contexto.ComprovantesDePagamento.AsNoTracking().FirstOrDefaultAsync(c => c.Id == comprovanteId, ct)
             ?? throw new DomainException("Comprovante não encontrado");
-        if (comprovante.InscricaoId != pagamento.InscricaoId)
-            throw new DomainException("Este comprovante foi enviado para outra ficha");
-        if (await contexto.PagamentosInscricao.AnyAsync(p => p.ComprovanteId == comprovante.Id, ct))
-            throw new DomainException("Este comprovante já está ligado a outro pagamento");
+        // Comprovante da equipe (um Pix para vários atletas): vale para mais de um pagamento; o controller já conferiu que é da equipe.
+        if (!compartilhado)
+        {
+            if (comprovante.InscricaoId != pagamento.InscricaoId)
+                throw new DomainException("Este comprovante foi enviado para outra ficha");
+            if (await contexto.PagamentosInscricao.AnyAsync(p => p.ComprovanteId == comprovante.Id, ct))
+                throw new DomainException("Este comprovante já está ligado a outro pagamento");
+        }
 
         var usos = await UsosDoArquivoAsync(comprovante.Hash, ct, exceto: comprovante.Id);
         if (usos.Count > 0)
@@ -54,6 +58,17 @@ public class ComprovantesServico(CampeonatoDbContext contexto, IAuditoria audito
 
         pagamento.AnexarComprovante(comprovante.Id, comprovante.NomeOriginal);
     }
+
+    /// <summary>Guarda o comprovante de um pagamento de equipe: fica na ficha de um dos atletas e serve para todos os que forem pagos junto.</summary>
+    public Task<ComprovanteEnviado> EnviarDaEquipeAsync(IReadOnlySet<Guid> fichasDaEquipe, byte[] dados, string nome, string? usuario, CancellationToken ct)
+    {
+        if (fichasDaEquipe.Count == 0) throw new DomainException("A equipe ainda não tem atletas confirmados");
+        return EnviarAsync(fichasDaEquipe.Order().First(), dados, nome, usuario, ct);
+    }
+
+    /// <summary>O comprovante foi guardado na ficha de algum atleta desta equipe?</summary>
+    public Task<bool> EhDaEquipeAsync(Guid comprovanteId, IReadOnlySet<Guid> fichasDaEquipe, CancellationToken ct) =>
+        contexto.ComprovantesDePagamento.AsNoTracking().AnyAsync(c => c.Id == comprovanteId && fichasDaEquipe.Contains(c.InscricaoId), ct);
 
     /// <summary>Pagamentos que já usam um comprovante com o mesmo conteúdo (estornados também: o arquivo continua usado).</summary>
     private async Task<IReadOnlyList<UsoAnteriorDoComprovante>> UsosDoArquivoAsync(string hash, CancellationToken ct, Guid? exceto = null)

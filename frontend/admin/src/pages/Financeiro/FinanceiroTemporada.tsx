@@ -14,11 +14,12 @@ import { type TemporadaDetalhe, obterTemporada } from '../../api/temporadas';
 import { formatarData, formatarMoeda } from '../../utils/formatacao';
 import { ModalPagamento } from '../Inscricoes/ModaisDiretoria';
 import { ModalPagamentos } from '../Inscricoes/ModaisG7';
+import PorEquipe from './PorEquipe';
 import styles from '../Inscricoes/Inscricoes.module.css';
 
 type Situacao = 'Recusada' | 'Pendente' | 'TaxaAReceber' | 'SemCobranca' | 'EmAberto' | 'Quitada';
 type Filtro = 'todas' | 'aberto' | 'atrasadas' | 'quitada' | 'semcobranca' | 'soassoc';
-type Aba = 'fichas' | 'extrato';
+type Aba = 'fichas' | 'equipes' | 'extrato';
 type Modal = { tipo: 'taxa' | 'saldo' | 'pagamentos' | 'parcelas'; ficha: Ficha };
 
 const ROTULO: Record<Situacao, string> = {
@@ -250,6 +251,9 @@ export default function FinanceiroTemporada() {
       <div className={styles.toolbar} style={{ marginTop: 16 }}>
         <div className={styles.tabs}>
           <button className={`${styles.tab} ${aba === 'fichas' ? styles.tabAtiva : ''}`} onClick={() => setAba('fichas')}>Fichas</button>
+          {temporada.publico === 'Aberto' && (
+            <button className={`${styles.tab} ${aba === 'equipes' ? styles.tabAtiva : ''}`} onClick={() => setAba('equipes')}>Por equipe</button>
+          )}
           <button className={`${styles.tab} ${aba === 'extrato' ? styles.tabAtiva : ''}`} onClick={() => setAba('extrato')}>Extrato de lançamentos <small>{extrato.length}</small></button>
         </div>
       </div>
@@ -322,6 +326,11 @@ export default function FinanceiroTemporada() {
             Descontos, link de pagamento e avisos continuam no menu de ações da ficha, em Inscrições.
           </p>
         </>
+      )}
+
+      {aba === 'equipes' && temporada.publico === 'Aberto' && (
+        <PorEquipe temporadaId={temporada.id} fichas={fichas} taxa={taxa} somenteLeitura={encerrada}
+          onRegistrado={async texto => { setAviso({ texto, erro: false }); await carregar(); }} />
       )}
 
       {aba === 'extrato' && (

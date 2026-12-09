@@ -15,6 +15,9 @@ public class RegistrarPagamentoTaxaCommand : Command
     /// <summary>Obrigatório quando o arquivo do comprovante já foi usado em outro pagamento.</summary>
     public string? MotivoDeReuso { get; set; }
 
+    /// <summary>Só o pagamento de equipe liga o mesmo comprovante a vários atletas (o endpoint da equipe confere que ele é da equipe).</summary>
+    public bool ComprovanteDaEquipe { get; set; }
+
     /// <summary>Avisar a pessoa por e-mail mesmo que a ficha seja da diretoria (quem se inscreveu pelo site é sempre avisado).</summary>
     public bool AvisarPorEmail { get; set; }
 

@@ -47,7 +47,8 @@ public class ComprovantesController(ComprovantesServico servico, CampeonatoDbCon
     [HttpGet("{comprovanteId:guid}")]
     public async Task<ActionResult> Obter(Guid inscricaoId, Guid comprovanteId, CancellationToken ct)
     {
-        var c = await contexto.ComprovantesDePagamento.AsNoTracking().FirstOrDefaultAsync(x => x.Id == comprovanteId && x.InscricaoId == inscricaoId, ct);
+        var c = await contexto.ComprovantesDePagamento.AsNoTracking().FirstOrDefaultAsync(x => x.Id == comprovanteId
+            && (x.InscricaoId == inscricaoId || contexto.PagamentosInscricao.Any(p => p.ComprovanteId == x.Id && p.InscricaoId == inscricaoId)), ct);
         if (c is null) return NotFound();
         Response.Headers.CacheControl = "private, no-store";
         Response.Headers.XContentTypeOptions = "nosniff";

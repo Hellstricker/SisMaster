@@ -270,6 +270,59 @@ export function ModalCobranca({ taxaAtual, descontos, categorias, tipos, onSalva
   );
 }
 
+// ---- Comprovante (compartilhado entre a janela de um atleta e a de uma equipe)
+
+/** Estado do campo de comprovante: envia o arquivo, guarda se já foi usado e exige o motivo para repetir. */
+export function useComprovante(enviarArquivo: ((arquivo: File) => Promise<ComprovanteEnviado>) | undefined, setErro: (m: string) => void) {
+  const [comprovante, setComprovante] = useState<ComprovanteEnviado | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [motivoDeReuso, setMotivoDeReuso] = useState('');
+
+  async function escolher(arquivo: File | undefined) {
+    setComprovante(null);
+    setMotivoDeReuso('');
+    if (!arquivo || !enviarArquivo) return;
+    setEnviando(true);
+    setErro('');
+    try { setComprovante(await enviarArquivo(arquivo)); } catch (e) { setErro(e instanceof Error ? e.message : 'Erro ao enviar o comprovante.'); } finally { setEnviando(false); }
+  }
+
+  /** O que vai junto com o pagamento; nulo (com a mensagem no setErro) se falta o motivo de repetir o arquivo. */
+  function extra(): { comprovanteId?: string; motivoDeReuso?: string } | null {
+    const reuso = (comprovante?.usadoAntes.length ?? 0) > 0;
+    if (reuso && motivoDeReuso.trim().length < 5) { setErro('Este comprovante já foi usado em outro pagamento. Explique o motivo para registrar mesmo assim.'); return null; }
+    return comprovante ? { comprovanteId: comprovante.id, motivoDeReuso: reuso ? motivoDeReuso.trim() : undefined } : {};
+  }
+
+  return { comprovante, enviando, motivoDeReuso, setMotivoDeReuso, escolher, extra };
+}
+
+export function CampoComprovante({ c, setErro, exemplo = 'Ex.: mesmo Pix pagou a taxa de dois irmãos' }: { c: ReturnType<typeof useComprovante>; setErro: (m: string) => void; exemplo?: string }) {
+  const { comprovante, enviando, motivoDeReuso, setMotivoDeReuso, escolher } = c;
+  return (
+    <div className={styles.field}>
+      <label htmlFor="pg-comprovante">Comprovante <small>(opcional · JPG, PNG ou PDF até 5 MB · só a diretoria vê)</small></label>
+      <input id="pg-comprovante" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+        onChange={e => void escolher(e.target.files?.[0])} />
+      {enviando && <span className={styles.mutado}>Enviando o arquivo…</span>}
+      {comprovante && comprovante.usadoAntes.length === 0 && (
+        <span className={styles.mutado}>📎 {comprovante.nome} · {Math.max(1, Math.round(comprovante.tamanho / 1024))} KB · arquivo novo, nunca usado antes</span>
+      )}
+      {comprovante && comprovante.usadoAntes.length > 0 && (
+        <div className={styles.banner}>
+          <span>
+            <b>Este arquivo já foi usado.</b>{' '}
+            {comprovante.usadoAntes.map(u => `${u.pessoa} (${u.tipo === 'Taxa' ? 'taxa' : 'pagamento'} de ${formatarMoeda(u.valor)}${u.estornado ? ', estornado' : ''})`).join('; ')}.
+            Para registrar mesmo assim (por exemplo, um Pix que cobre duas pessoas), explique o motivo:
+          </span>
+          <input id="pg-motivo-reuso" className={styles.input} maxLength={200} value={motivoDeReuso} placeholder={exemplo}
+            aria-label="Motivo de usar o mesmo comprovante" onChange={e => { setMotivoDeReuso(e.target.value); setErro(''); }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---- Pagamento (taxa ou saldo)
 
 export function ModalPagamento({ tipo, nome, saldo, taxa, avisoDaDiretoria = false, enviarComprovante, onConfirmar, onFechar }: {
@@ -283,29 +336,17 @@ export function ModalPagamento({ tipo, nome, saldo, taxa, avisoDaDiretoria = fal
   onConfirmar: Confirmar<{ valor?: number; dataIso: string; avisar: boolean; comprovanteId?: string; motivoDeReuso?: string }>;
   onFechar: () => void;
 }) {
-  const [comprovante, setComprovante] = useState<ComprovanteEnviado | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  const [motivoDeReuso, setMotivoDeReuso] = useState('');
   const [data, setData] = useState(hojeDdmm());
   const [avisar, setAvisar] = useState(false);
   const [valor, setValor] = useState(saldo != null ? String(saldo.toFixed(2)).replace('.', ',') : '');
   const { erro, setErro, salvando, salvar } = useSalvar(onConfirmar);
-
-  async function escolherArquivo(arquivo: File | undefined) {
-    setComprovante(null);
-    setMotivoDeReuso('');
-    if (!arquivo || !enviarComprovante) return;
-    setEnviando(true);
-    setErro('');
-    try { setComprovante(await enviarComprovante(arquivo)); } catch (e) { setErro(e instanceof Error ? e.message : 'Erro ao enviar o comprovante.'); } finally { setEnviando(false); }
-  }
+  const comp = useComprovante(enviarComprovante, setErro);
 
   function confirmar() {
-    if (enviando) return;
+    if (comp.enviando) return;
     if (!dataValida(data)) { setErro('Informe uma data válida.'); return; }
-    const reuso = (comprovante?.usadoAntes.length ?? 0) > 0;
-    if (reuso && motivoDeReuso.trim().length < 5) { setErro('Este comprovante já foi usado em outro pagamento. Explique o motivo para registrar mesmo assim.'); return; }
-    const extra = comprovante ? { comprovanteId: comprovante.id, motivoDeReuso: reuso ? motivoDeReuso.trim() : undefined } : {};
+    const extra = comp.extra();
+    if (extra === null) return;
     if (tipo === 'saldo') {
       const n = paraNumero(valor);
       if (Number.isNaN(n) || n <= 0) { setErro('Informe um valor válido.'); return; }
@@ -336,28 +377,7 @@ export function ModalPagamento({ tipo, nome, saldo, taxa, avisoDaDiretoria = fal
         <label htmlFor="pg-data">Data do pagamento</label>
         <DataInput id="pg-data" value={data} onChange={v => { setData(v); setErro(''); }} anoMin={2000} anoMax={2100} />
       </div>
-      {enviarComprovante && (
-        <div className={styles.field}>
-          <label htmlFor="pg-comprovante">Comprovante <small>(opcional · JPG, PNG ou PDF até 5 MB · só a diretoria vê)</small></label>
-          <input id="pg-comprovante" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-            onChange={e => void escolherArquivo(e.target.files?.[0])} />
-          {enviando && <span className={styles.mutado}>Enviando o arquivo…</span>}
-          {comprovante && comprovante.usadoAntes.length === 0 && (
-            <span className={styles.mutado}>📎 {comprovante.nome} · {Math.max(1, Math.round(comprovante.tamanho / 1024))} KB · arquivo novo, nunca usado antes</span>
-          )}
-          {comprovante && comprovante.usadoAntes.length > 0 && (
-            <div className={styles.banner}>
-              <span>
-                <b>Este arquivo já foi usado.</b>{' '}
-                {comprovante.usadoAntes.map(u => `${u.pessoa} (${u.tipo === 'Taxa' ? 'taxa' : 'pagamento'} de ${formatarMoeda(u.valor)}${u.estornado ? ', estornado' : ''})`).join('; ')}.
-                Para registrar mesmo assim (por exemplo, um Pix que cobre duas pessoas), explique o motivo:
-              </span>
-              <input id="pg-motivo-reuso" className={styles.input} maxLength={200} value={motivoDeReuso} placeholder="Ex.: mesmo Pix pagou a taxa de dois irmãos"
-                aria-label="Motivo de usar o mesmo comprovante" onChange={e => { setMotivoDeReuso(e.target.value); setErro(''); }} />
-            </div>
-          )}
-        </div>
-      )}
+      {enviarComprovante && <CampoComprovante c={comp} setErro={setErro} />}
       {avisoDaDiretoria && tipo === 'taxa' && (
         <label className={styles.check}>
           <input id="av-pagamento" type="checkbox" checked={avisar} onChange={e => setAvisar(e.target.checked)} /> Avisar a pessoa por e-mail <small>(ficha feita pela diretoria: o e-mail do cadastro pode estar desatualizado)</small>

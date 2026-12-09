@@ -11,10 +11,13 @@ import {
   obterEquipeInscrita,
   recusarEquipeInscrita,
   registrarTaxasDaEquipe,
+  enviarComprovanteDaEquipe,
 } from '../../api/equipesInscritas';
 import DataInput, { dataValida, ddmmParaIso, hojeDdmm } from '../../components/DataInput/DataInput';
 import { formatarData, formatarMoeda } from '../../utils/formatacao';
+import { comprovanteDe } from '../../api/inscricoes';
 import Modal from './Modal';
+import { CampoComprovante, useComprovante } from './ModaisDiretoria';
 import styles from './Inscricoes.module.css';
 import cartoes from '../../components/TabelaCartoes.module.css';
 
@@ -253,12 +256,16 @@ function ModalTaxaEmLote({ equipe, atletas, taxa, onFechar, onConcluir }: {
   const [data, setData] = useState(hojeDdmm());
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const comp = useComprovante(arq => enviarComprovanteDaEquipe(equipe.id, arq), setErro);
 
   async function confirmar() {
+    if (comp.enviando) return;
     if (!dataValida(data)) { setErro('Informe uma data válida.'); return; }
+    const extra = comp.extra();
+    if (extra === null) return;
     setSalvando(true); setErro('');
     try {
-      const r = await registrarTaxasDaEquipe(equipe.id, ddmmParaIso(data), atletas.map(a => a.fichaId!));
+      const r = await registrarTaxasDaEquipe(equipe.id, ddmmParaIso(data), atletas.map(a => a.fichaId!), comprovanteDe(extra));
       const falhas = r.resultados.filter(x => !x.ok).map(x => `${atletas.find(a => a.fichaId === x.inscricaoId)?.nome ?? 'atleta'}: ${x.erro}`);
       await onConcluir(r.resultados.length - falhas.length, falhas);
     } catch (e) {
@@ -277,6 +284,7 @@ function ModalTaxaEmLote({ equipe, atletas, taxa, onFechar, onConcluir }: {
         <label htmlFor="taxa-data">Data do pagamento</label>
         <DataInput id="taxa-data" value={data} onChange={setData} />
       </div>
+      <CampoComprovante c={comp} setErro={setErro} exemplo="Ex.: mesmo Pix de outra equipe, pago junto" />
       <ul className={styles.mutado}>{atletas.map(a => <li key={a.id}>{a.nome}{taxa != null ? ` — ${formatarMoeda(taxa)}` : ''}</li>)}</ul>
       <div className={`${styles.banner} ${styles.bannerOn}`}>Cada atleta fica <b>efetivado</b> e entra no elenco da equipe. Um e-mail avisa quem se inscreveu pelo site.</div>
     </Modal>

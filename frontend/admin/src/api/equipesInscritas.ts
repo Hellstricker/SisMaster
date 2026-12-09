@@ -1,4 +1,5 @@
-import { enviar, enviarComResposta, obter } from './http';
+import { BASE, enviar, enviarComResposta, lerErro, obter } from './http';
+import type { ComprovanteDoPagamento, ComprovanteEnviado } from './inscricoes';
 
 export type SituacaoEquipeInscrita = 'AguardandoConfirmacoes' | 'EmAnalise' | 'Aprovada' | 'Recusada';
 export type StatusConvite = 'Enviado' | 'Confirmado' | 'Recusou' | 'Vencido';
@@ -73,6 +74,15 @@ export const aprovarEquipeInscrita = (id: string, justificativaExcecao?: string)
 export const recusarEquipeInscrita = (id: string, motivo: string) =>
   enviar('POST', `/api/equipes-inscritas/${id}/recusar`, { motivo }, 'Erro ao recusar a equipe');
 
-/** Registra a taxa de vários atletas (a data é ISO AAAA-MM-DD). Os que falham voltam com o motivo, sem desfazer os demais. */
-export const registrarTaxasDaEquipe = (id: string, dataPagamento: string, inscricaoIds: string[]) =>
-  enviarComResposta<{ resultados: ResultadoDaTaxa[] }>('POST', `/api/equipes-inscritas/${id}/taxas`, { dataPagamento, inscricaoIds }, 'Erro ao registrar as taxas');
+/** Guarda o comprovante do pagamento da equipe (um arquivo para vários atletas) e diz se já foi usado antes. */
+export async function enviarComprovanteDaEquipe(id: string, arquivo: File): Promise<ComprovanteEnviado> {
+  const form = new FormData();
+  form.append('arquivo', arquivo);
+  const res = await fetch(`${BASE}/api/equipes-inscritas/${id}/comprovantes`, { method: 'POST', body: form });
+  if (!res.ok) throw await lerErro(res, 'Erro ao enviar o comprovante');
+  return (await res.json()) as ComprovanteEnviado;
+}
+
+/** Registra a taxa de vários atletas (a data é ISO AAAA-MM-DD), com um comprovante só. Os que falham voltam com o motivo, sem desfazer os demais. */
+export const registrarTaxasDaEquipe = (id: string, dataPagamento: string, inscricaoIds: string[], comprovante?: ComprovanteDoPagamento) =>
+  enviarComResposta<{ resultados: ResultadoDaTaxa[] }>('POST', `/api/equipes-inscritas/${id}/taxas`, { dataPagamento, inscricaoIds, ...comprovante }, 'Erro ao registrar as taxas');

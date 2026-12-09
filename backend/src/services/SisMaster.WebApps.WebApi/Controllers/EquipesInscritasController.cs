@@ -160,17 +160,19 @@ public class EquipesInscritasController : MainController
     private readonly InscricaoDeEquipeServico _servico;
     private readonly IMediatorHandler _mediator;
     private readonly IAcessoDoUsuario _acesso;
+    private readonly ComprovantesServico _comprovantes;
 
-    public EquipesInscritasController(InscricaoDeEquipeServico servico, IMediatorHandler mediator, IAcessoDoUsuario acesso)
+    public EquipesInscritasController(InscricaoDeEquipeServico servico, IMediatorHandler mediator, IAcessoDoUsuario acesso, ComprovantesServico comprovantes)
     {
         _servico = servico;
         _mediator = mediator;
         _acesso = acesso;
+        _comprovantes = comprovantes;
     }
 
     public sealed record AprovarRequest(string? JustificativaExcecao);
     public sealed record RecusarRequest(string? Motivo);
-    public sealed record TaxasRequest(DateOnly DataPagamento, List<Guid>? InscricaoIds);
+    public sealed record TaxasRequest(DateOnly DataPagamento, List<Guid>? InscricaoIds, Guid? ComprovanteId, string? MotivoDeReuso);
 
     private string? Usuario => User.FindFirst("email")?.Value ?? _acesso.Id;
 
@@ -208,6 +210,27 @@ public class EquipesInscritasController : MainController
         return new { Ok = true };
     });
 
+    /// <summary>Guarda o comprovante de um pagamento de equipe (um só arquivo para vários atletas) e diz se já foi usado antes.</summary>
+    [HttpPost("equipes-inscritas/{inscricaoDeEquipeId:guid}/comprovantes")]
+    [RequestSizeLimit(Domain.Participantes.ComprovanteDePagamento.TamanhoMaximo + 100 * 1024)]
+    public async Task<ActionResult> EnviarComprovante(Guid inscricaoDeEquipeId, IFormFile? arquivo, CancellationToken ct)
+    {
+        if (arquivo is null || arquivo.Length == 0) { AdicionarErro("Escolha um arquivo"); return CustomResponse(); }
+        if (arquivo.Length > Domain.Participantes.ComprovanteDePagamento.TamanhoMaximo) { AdicionarErro("O comprovante deve ter até 5 MB"); return CustomResponse(); }
+        try
+        {
+            using var memoria = new MemoryStream();
+            await arquivo.CopyToAsync(memoria, ct);
+            var enviado = await _comprovantes.EnviarDaEquipeAsync(await _servico.FichasDaEquipeAsync(inscricaoDeEquipeId, ct), memoria.ToArray(), arquivo.FileName, _acesso.Id, ct);
+            return CustomResponse(new
+            {
+                enviado.Id, enviado.Nome, enviado.Tamanho, enviado.TipoDoArquivo,
+                UsadoAntes = enviado.UsadoAntes.Select(u => new { u.Pessoa, u.Tipo, u.Valor, Data = u.Data.ToString("yyyy-MM-dd"), u.Estornado }),
+            });
+        }
+        catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
+    }
+
     /// <summary>Registra a taxa de vários atletas de uma vez (cada um entra no elenco ao ser efetivado). Os que falharem voltam com o motivo, sem desfazer os demais.</summary>
     [HttpPost("equipes-inscritas/{inscricaoDeEquipeId:guid}/taxas")]
     public Task<ActionResult> RegistrarTaxas(Guid inscricaoDeEquipeId, [FromBody] TaxasRequest c, CancellationToken ct) => Executar(async () =>
@@ -215,11 +238,13 @@ public class EquipesInscritasController : MainController
         var detalhe = await _servico.DetalharParaDiretoriaAsync(inscricaoDeEquipeId, ct);
         if (detalhe is null) return null;
         var permitidos = await _servico.FichasDaEquipeAsync(inscricaoDeEquipeId, ct);
+        if (c.ComprovanteId is { } comp && !await _comprovantes.EhDaEquipeAsync(comp, permitidos, ct))
+            throw new DomainException("Comprovante não encontrado para esta equipe");
         var resultados = new List<object>();
         foreach (var fichaId in (c.InscricaoIds ?? []).Distinct())
         {
             if (!permitidos.Contains(fichaId)) { resultados.Add(new { InscricaoId = fichaId, Ok = false, Erro = "Atleta não pertence a esta equipe" }); continue; }
-            var r = await _mediator.EnviarComando(new RegistrarPagamentoTaxaCommand { InscricaoId = fichaId, DataPagamento = c.DataPagamento, AvisarPorEmail = true });
+            var r = await _mediator.EnviarComando(new RegistrarPagamentoTaxaCommand { InscricaoId = fichaId, DataPagamento = c.DataPagamento, AvisarPorEmail = true, ComprovanteId = c.ComprovanteId, MotivoDeReuso = c.MotivoDeReuso, ComprovanteDaEquipe = true });
             resultados.Add(new { InscricaoId = fichaId, Ok = r.IsValid, Erro = r.IsValid ? null : string.Join("; ", r.Errors.Select(e => e.ErrorMessage)) });
         }
         return new { Resultados = resultados };
