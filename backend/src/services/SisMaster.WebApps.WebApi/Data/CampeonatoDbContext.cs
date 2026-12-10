@@ -41,7 +41,6 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
     public DbSet<Domain.Noticias.Noticia> Noticias { get; set; }
     public DbSet<TipoDeDescontoIndividual> TiposDeDescontoIndividual { get; set; }
     public DbSet<Domain.Participantes.DescontoIndividual> DescontosIndividuais { get; set; }
-    public DbSet<MembroDaDiretoria> MembrosDaDiretoria { get; set; }
     public DbSet<VersaoLegal> VersoesLegais { get; set; }
     public DbSet<Domain.Torneio.InscricaoDeEquipe> InscricoesDeEquipe { get; set; }
     public DbSet<Domain.Torneio.ConviteDeAtleta> ConvitesDeAtleta { get; set; }

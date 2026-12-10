@@ -61,12 +61,12 @@ export default function DiretoriaDoPeriodo() {
     if (a) mudar(i, { pessoaId: a.pessoaId, nome: a.nome, associado: true });
   }
 
-  async function usarModelo(origem: 'anterior' | 'pagina') {
+  async function copiarDoAnterior() {
     if (!id || !periodoId) return;
     if (linhas.length > 0 && !window.confirm('Isto substitui a lista que está na tela (só grava quando você salvar). Continuar?')) return;
     try {
-      const modelo = await modeloDaDiretoria(id, periodoId, origem);
-      if (modelo.length === 0) { setAviso(origem === 'anterior' ? 'Nenhum período anterior tem diretoria.' : 'A página pública não tem diretoria.'); return; }
+      const modelo = await modeloDaDiretoria(id, periodoId);
+      if (modelo.length === 0) { setAviso('Nenhum período anterior tem diretoria.'); return; }
       setLinhas(modelo.map(paraLinha));
       setAviso('Lista carregada: confira e salve.');
     } catch (e) {
@@ -111,8 +111,7 @@ export default function DiretoriaDoPeriodo() {
       {erro && <p className={base.erroGlobal} role="alert">{erro}</p>}
 
       <div className={base.toolbar}>
-        <button className={base.btnSecondary} onClick={() => void usarModelo('anterior')}>Copiar do período anterior</button>
-        <button className={base.btnSecondary} onClick={() => void usarModelo('pagina')}>Importar da página pública</button>
+        <button className={base.btnSecondary} onClick={() => void copiarDoAnterior()}>Copiar do período anterior</button>
         <span style={{ flex: 1 }} />
         <button className={base.btnSecondary} onClick={() => setLinhas(l => [...l, { cargo: '', pessoaId: null, nome: '', inicio: '', fim: '', associado: false }])} disabled={linhas.length >= 30}>+ Novo cargo</button>
         <button className={base.btnPrimary} onClick={() => void salvar()} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar diretoria'}</button>

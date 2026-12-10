@@ -25,20 +25,6 @@ public class PaginaPublicaMapping : IEntityTypeConfiguration<PaginaPublica>
         builder.Property(p => p.ForoCidade).HasMaxLength(100);
 
         builder.HasOne<Associacao>().WithMany().HasForeignKey(p => p.AssociacaoId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasMany(p => p.Diretoria).WithOne().HasForeignKey(m => m.PaginaPublicaId).OnDelete(DeleteBehavior.Cascade);
-        builder.Navigation(p => p.Diretoria).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Ignore(p => p.Notificacoes);
-    }
-}
-
-public class MembroDaDiretoriaMapping : IEntityTypeConfiguration<MembroDaDiretoria>
-{
-    public void Configure(EntityTypeBuilder<MembroDaDiretoria> builder)
-    {
-        builder.ToTable("MembrosDaDiretoria");
-        builder.HasKey(m => m.Id);
-        builder.Property(m => m.Cargo).HasMaxLength(60).IsRequired();
-        builder.Property(m => m.Nome).HasMaxLength(100);
-        builder.Ignore(m => m.Notificacoes);
     }
 }

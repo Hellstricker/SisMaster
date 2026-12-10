@@ -203,9 +203,8 @@ public class AssociacoesController : MainController
         catch (SisMaster.Core.DomainObjects.DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
     }
 
-    public sealed record MembroRequest(string? Cargo, string? Nome);
     public sealed record PaginaPublicaRequest(string? Missao, string? QuemSomos, string? GestaoDaDiretoria, string? Whatsapp, string? Instagram,
-        string? Email, string? OndeJogamos, List<MembroRequest>? Diretoria, string? Cnpj = null, string? Endereco = null, string? EncarregadoDeDados = null,
+        string? Email, string? OndeJogamos, string? Cnpj = null, string? Endereco = null, string? EncarregadoDeDados = null,
         string? EmailPrivacidade = null, string? ForoCidade = null);
 
     /// <summary>O conteúdo das páginas "A associação" e "Contato" do site público (vazio se ainda não preenchido).</summary>
@@ -228,12 +227,11 @@ public class AssociacoesController : MainController
             Endereco = p?.Endereco,
             EncarregadoDeDados = p?.EncarregadoDeDados,
             EmailPrivacidade = p?.EmailPrivacidade,
-            ForoCidade = p?.ForoCidade,
-            Diretoria = (p?.Diretoria ?? []).OrderBy(m => m.Ordem).Select(m => new { m.Cargo, m.Nome }).ToList()
+            ForoCidade = p?.ForoCidade
         });
     }
 
-    /// <summary>Grava o conteúdo (substitui o anterior; a diretoria é a lista inteira, na ordem). Administrador ou Administrador da associação.</summary>
+    /// <summary>Grava o conteúdo (substitui o anterior; a diretoria é por período, em Períodos › Diretoria). Administrador ou Administrador da associação.</summary>
     [Authorize(Policy = Politicas.Gestao)]
     [HttpPut("{id:guid}/pagina-publica")]
     public async Task<ActionResult> SalvarPaginaPublica(Guid id, [FromBody] PaginaPublicaRequest corpo, CancellationToken ct)
@@ -244,13 +242,11 @@ public class AssociacoesController : MainController
             var pagina = await _paginaRepository.ObterDaAssociacaoAsync(id, ct);
             var nova = pagina is null;
             pagina ??= new PaginaPublica(id);
-            var (removidos, adicionados) = pagina.Atualizar(corpo.Missao, corpo.QuemSomos, corpo.GestaoDaDiretoria, corpo.Whatsapp, corpo.Instagram,
-                corpo.Email, corpo.OndeJogamos, (corpo.Diretoria ?? []).Select(m => (m.Cargo ?? string.Empty, m.Nome)).ToList(),
+            pagina.Atualizar(corpo.Missao, corpo.QuemSomos, corpo.GestaoDaDiretoria, corpo.Whatsapp, corpo.Instagram,
+                corpo.Email, corpo.OndeJogamos,
                 new DadosLegais(corpo.Cnpj, corpo.Endereco, corpo.EncarregadoDeDados, corpo.EmailPrivacidade, corpo.ForoCidade));
 
             if (nova) _paginaRepository.Adicionar(pagina);
-            _paginaRepository.RemoverMembros(removidos);
-            _paginaRepository.AdicionarMembros(adicionados);
             await _paginaRepository.UnitOfWork.Commit();
             return NoContent();
         }

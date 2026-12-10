@@ -307,34 +307,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.ToTable("DespesasDoPeriodo", (string)null);
                 });
 
-            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.MembroDaDiretoria", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<string>("Cargo")
-                        .IsRequired()
-                        .HasMaxLength(60)
-                        .HasColumnType("nvarchar(60)");
-
-                    b.Property<string>("Nome")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<int>("Ordem")
-                        .HasColumnType("int");
-
-                    b.Property<Guid>("PaginaPublicaId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("PaginaPublicaId");
-
-                    b.ToTable("MembrosDaDiretoria", (string)null);
-                });
-
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.PaginaPublica", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2103,15 +2075,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
-            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.MembroDaDiretoria", b =>
-                {
-                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.PaginaPublica", null)
-                        .WithMany("Diretoria")
-                        .HasForeignKey("PaginaPublicaId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.PaginaPublica", b =>
                 {
                     b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.Associacao", null)
@@ -2626,11 +2589,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.Campeonato", b =>
                 {
                     b.Navigation("Temporadas");
-                });
-
-            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.PaginaPublica", b =>
-                {
-                    b.Navigation("Diretoria");
                 });
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.Temporada", b =>

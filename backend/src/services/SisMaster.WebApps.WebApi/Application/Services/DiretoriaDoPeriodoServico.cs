@@ -49,15 +49,10 @@ public class DiretoriaDoPeriodoServico(CampeonatoDbContext contexto, PeriodosSer
         contexto.CargosDoPeriodo.AddRange(novos);
     }
 
-    /// <summary>Um ponto de partida para o editor (não grava): a diretoria do período anterior ou a lista da página pública do site.</summary>
-    public async Task<IReadOnlyList<object>> ModeloAsync(Guid associacaoId, Guid periodoId, string origem, CancellationToken ct)
+    /// <summary>Um ponto de partida para o editor (não grava): a diretoria do período anterior.</summary>
+    public async Task<IReadOnlyList<object>> ModeloAsync(Guid associacaoId, Guid periodoId, CancellationToken ct)
     {
         var periodo = await PeriodoAsync(associacaoId, periodoId, ct);
-        if (origem == "pagina")
-        {
-            var pagina = await contexto.PaginasPublicas.AsNoTracking().Include(p => p.Diretoria).FirstOrDefaultAsync(p => p.AssociacaoId == associacaoId, ct);
-            return (pagina?.Diretoria ?? []).OrderBy(m => m.Ordem).Select(m => (object)new { m.Cargo, PessoaId = (Guid?)null, m.Nome }).ToList();
-        }
         var anterior = await contexto.PeriodosDaAssociacao.AsNoTracking()
             .Where(p => p.AssociacaoId == associacaoId && p.Fim < periodo.Inicio && contexto.CargosDoPeriodo.Any(c => c.PeriodoId == p.Id))
             .OrderByDescending(p => p.Fim).FirstOrDefaultAsync(ct);

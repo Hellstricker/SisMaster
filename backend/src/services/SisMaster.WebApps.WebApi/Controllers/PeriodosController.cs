@@ -34,10 +34,10 @@ public class PeriodosController(DiretoriaDoPeriodoServico diretoria, BalancoDoPe
     public Task<ActionResult> ListarDiretoria(Guid id, Guid periodoId, CancellationToken ct) =>
         Executar(async () => CustomResponse(await diretoria.ListarAsync(id, periodoId, ct)));
 
-    /// <summary>Ponto de partida para o editor (não grava): origem = anterior (diretoria do período anterior) ou pagina (lista da página pública).</summary>
+    /// <summary>Ponto de partida para o editor (não grava): a diretoria do período anterior.</summary>
     [HttpGet("diretoria/modelo")]
-    public Task<ActionResult> Modelo(Guid id, Guid periodoId, [FromQuery] string? origem, CancellationToken ct) =>
-        Executar(async () => CustomResponse(await diretoria.ModeloAsync(id, periodoId, origem == "pagina" ? "pagina" : "anterior", ct)));
+    public Task<ActionResult> Modelo(Guid id, Guid periodoId, CancellationToken ct) =>
+        Executar(async () => CustomResponse(await diretoria.ModeloAsync(id, periodoId, ct)));
 
     [HttpPut("diretoria")]
     public Task<ActionResult> SalvarDiretoria(Guid id, Guid periodoId, [FromBody] DiretoriaRequest corpo, CancellationToken ct) => Executar(async () =>

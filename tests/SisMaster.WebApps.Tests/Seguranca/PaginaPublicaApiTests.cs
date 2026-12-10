@@ -7,7 +7,7 @@ using Xunit;
 namespace SisMaster.WebApps.Tests.Seguranca;
 
 /// <summary>
-/// V5: o conteúdo de "A associação" e "Contato" é cadastrado por associação (missão, quem somos, diretoria, contatos), só o
+/// V5: o conteúdo de "A associação" e "Contato" é cadastrado por associação (missão, quem somos, contatos; a diretoria é por período), só o
 /// Administrador e o Administrador da própria associação editam, e o site mostra só o que está preenchido.
 /// Exigem SQL Server (SISMASTER_TESTE_SEM_BANCO=1 os dispensa).
 /// </summary>
@@ -35,7 +35,7 @@ public class PaginaPublicaApiTests
         return (resp.StatusCode, await resp.Content.ReadAsStringAsync());
     }
 
-    private static object Conteudo(object? diretoria = null) => new
+    private static object Conteudo() => new
     {
         missao = "Aqui o basquete vive.",
         quemSomos = "Primeiro parágrafo.\n\nSegundo parágrafo.",
@@ -44,12 +44,6 @@ public class PaginaPublicaApiTests
         instagram = "@ababas",
         email = "contato@exemplo.org",
         ondeJogamos = "Ginásio Municipal",
-        diretoria = diretoria ?? new[]
-        {
-            new { cargo = "Presidente", nome = (string?)"Ana Souza" },
-            new { cargo = "Vice-presidente", nome = (string?)"Bruno Lima" },
-            new { cargo = "Secretário", nome = (string?)null },
-        }
     };
 
     private async Task<JsonElement> Publica(string sigla)
@@ -84,18 +78,18 @@ public class PaginaPublicaApiTests
 
         var gestao = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/associacoes/{id}/pagina-publica")).Corpo).RootElement;
         var dados = gestao.TryGetProperty("data", out var d) ? d : gestao;
-        dados.GetProperty("diretoria").GetArrayLength().Should().Be(3, "a gestão vê todos os cargos, inclusive o sem nome");
+        dados.TryGetProperty("diretoria", out _).Should().BeFalse("a diretoria não é mais da página: é por período");
         dados.GetProperty("whatsapp").GetString().Should().Be("(71) 90000-0000");
 
         var p = await Publica("PagSalva");
         p.GetProperty("missao").GetString().Should().Be("Aqui o basquete vive.");
         p.GetProperty("gestao").GetString().Should().Be("2025/2026");
-        p.GetProperty("diretoria").EnumerateArray().Select(m => m.GetProperty("cargo").GetString()).Should().Equal("Presidente", "Vice-presidente");
+        p.GetProperty("diretoria").GetArrayLength().Should().Be(0, "sem diretoria em nenhum período, a lista vai vazia");
         p.GetProperty("contato").GetProperty("email").GetString().Should().Be("contato@exemplo.org");
     }
 
     [Fact]
-    public async Task Salvar_de_novo_substitui_a_diretoria_na_ordem_da_lista_e_limpa_campos_vazios()
+    public async Task Salvar_de_novo_substitui_o_conteudo_e_limpa_campos_vazios()
     {
         if (SemBanco) return;
         var id = await NovaAssociacaoAsync("PagTroca");
@@ -105,14 +99,12 @@ public class PaginaPublicaApiTests
         var segundo = new
         {
             missao = "  ", quemSomos = (string?)null, gestaoDaDiretoria = "2027", whatsapp = "", instagram = (string?)null, email = (string?)null, ondeJogamos = (string?)null,
-            diretoria = new[] { new { cargo = "Tesoureiro", nome = (string?)"Carla" }, new { cargo = "Presidente", nome = (string?)"Ana Souza" } }
         };
         (await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{id}/pagina-publica", segundo)).Status.Should().Be(HttpStatusCode.NoContent);
 
         var p = await Publica("PagTroca");
         p.GetProperty("missao").ValueKind.Should().Be(JsonValueKind.Null);
         p.GetProperty("contato").GetProperty("whatsapp").ValueKind.Should().Be(JsonValueKind.Null);
-        p.GetProperty("diretoria").EnumerateArray().Select(m => m.GetProperty("cargo").GetString()).Should().Equal("Tesoureiro", "Presidente");
     }
 
     [Fact]
@@ -123,17 +115,13 @@ public class PaginaPublicaApiTests
         var admin = _fabrica.ClienteCom(ApiFactory.Token("Administrador"));
         var url = $"/api/associacoes/{id}/pagina-publica";
 
-        var longa = await Chamar(admin, HttpMethod.Put, url, new { missao = new string('a', 161), diretoria = Array.Empty<object>() });
+        var longa = await Chamar(admin, HttpMethod.Put, url, new { missao = new string('a', 161) });
         longa.Status.Should().Be(HttpStatusCode.BadRequest);
         longa.Corpo.Should().Contain("missão");
 
-        var email = await Chamar(admin, HttpMethod.Put, url, new { email = "sem-arroba", diretoria = Array.Empty<object>() });
+        var email = await Chamar(admin, HttpMethod.Put, url, new { email = "sem-arroba" });
         email.Status.Should().Be(HttpStatusCode.BadRequest);
         email.Corpo.Should().Contain("E-mail inválido");
-
-        var cargo = await Chamar(admin, HttpMethod.Put, url, new { diretoria = new[] { new { cargo = " ", nome = "Alguém" } } });
-        cargo.Status.Should().Be(HttpStatusCode.BadRequest);
-        cargo.Corpo.Should().Contain("cargo");
     }
 
     [Fact]

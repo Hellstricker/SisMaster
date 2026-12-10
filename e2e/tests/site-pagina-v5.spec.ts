@@ -43,7 +43,7 @@ test('V5: a gestão preenche a página pública e o site mostra só o que está 
     if (!existente) await chamar(request, token, 'POST', '/api/associacoes', { nome: 'Associação do Site E2E', sigla: 'SITEE2E', uf: 'BA' });
     assocId = existente?.id ?? (dados(await chamar(request, token, 'GET', '/api/associacoes')) as any[]).find(a => a.nome === 'Associação do Site E2E').id;
     // começa do zero: sem conteúdo
-    await chamar(request, token, 'PUT', `/api/associacoes/${assocId}/pagina-publica`, { diretoria: [] });
+    await chamar(request, token, 'PUT', `/api/associacoes/${assocId}/pagina-publica`, {});
   });
 
   await test.step('sem conteúdo o site avisa que ainda não há nada publicado', async () => {
@@ -64,17 +64,10 @@ test('V5: a gestão preenche a página pública e o site mostra só o que está 
     await expect(page.getByRole('heading', { name: 'Página pública' })).toBeVisible();
   });
 
-  await test.step('preenche missão, quem somos, diretoria (com um cargo sem nome) e contatos', async () => {
+  await test.step('preenche missão, quem somos e contatos', async () => {
     await page.getByLabel(/Missão/).fill(`Aqui, o basquete vive ${sufixo}.`);
     await page.getByLabel('Quem somos').fill(`Primeiro parágrafo ${sufixo}.\n\nSegundo parágrafo com <b>tag</b> e <script>window.__xss=1</script>.`);
     await page.getByLabel('Gestão').fill('2026/2027');
-    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '+ Adicionar cargo' }).click();
-    await page.locator('#pp-cargo-0').fill('Presidente');
-    await page.locator('#pp-nome-0').fill(`Ana Souza ${sufixo}`);
-    await page.locator('#pp-cargo-1').fill('Secretário');           // sem nome: não vai para o site
-    await page.locator('#pp-cargo-2').fill('Tesoureiro');
-    await page.locator('#pp-nome-2').fill('Carla Dias');
-    await page.getByRole('button', { name: 'Subir Tesoureiro' }).click();   // Tesoureiro passa a ser o 2º
     await page.getByLabel('WhatsApp').fill('(71) 9 8888-7777');
     await page.getByLabel('Instagram').fill('@ababas_oficial');
     await page.getByLabel('E-mail', { exact: true }).fill('contato@exemplo.org');
@@ -84,15 +77,11 @@ test('V5: a gestão preenche a página pública e o site mostra só o que está 
     await expect(page.getByText('Página salva. Já está no site.')).toBeVisible();
   });
 
-  await test.step('o site mostra a missão, os parágrafos e a diretoria na ordem, sem o cargo sem nome', async () => {
+  await test.step('o site mostra a missão e os parágrafos (a diretoria é por período e não está cadastrada)', async () => {
     await page.goto('/a-associacao');
     await expect(page.getByText(`Aqui, o basquete vive ${sufixo}.`)).toBeVisible();
     await expect(page.getByText(`Primeiro parágrafo ${sufixo}.`)).toBeVisible();
-    await expect(page.getByText('gestão 2026/2027')).toBeVisible();
-    const cargos = await page.locator('.membro .cargo').allTextContents();
-    expect(cargos).toEqual(['Presidente', 'Tesoureiro']);
-    await expect(page.getByText(`Ana Souza ${sufixo}`)).toBeVisible();
-    await expect(page.getByText('Secretário')).toHaveCount(0);
+    await expect(page.locator('.membro .cargo')).toHaveCount(0);
     await page.screenshot({ path: 'test-results/v5-site-associacao.png', fullPage: true });
   });
 
@@ -111,7 +100,7 @@ test('V5: a gestão preenche a página pública e o site mostra só o que está 
   });
 
   await test.step('canal apagado na gestão some do site', async () => {
-    await chamar(request, token, 'PUT', `/api/associacoes/${assocId}/pagina-publica`, { missao: 'x', whatsapp: null, instagram: null, email: 'contato@exemplo.org', diretoria: [] });
+    await chamar(request, token, 'PUT', `/api/associacoes/${assocId}/pagina-publica`, { missao: 'x', whatsapp: null, instagram: null, email: 'contato@exemplo.org' });
     await page.goto('/contato');
     await expect(page.getByRole('link', { name: /WhatsApp/ })).toHaveCount(0);
     await expect(page.getByRole('link', { name: /E-mail/ })).toBeVisible();

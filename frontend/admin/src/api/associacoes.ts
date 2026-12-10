@@ -87,7 +87,6 @@ export interface PaginaPublicaDados {
   instagram: string;
   email: string;
   ondeJogamos: string;
-  diretoria: { cargo: string; nome: string }[];
   /** Dados da controladora que entram na política de privacidade e nos termos de uso do site. */
   cnpj: string;
   endereco: string;
@@ -104,7 +103,6 @@ export interface PaginaPublicaApi {
   instagram: string | null;
   email: string | null;
   ondeJogamos: string | null;
-  diretoria: { cargo: string; nome: string | null }[];
   cnpj: string | null;
   endereco: string | null;
   encarregadoDeDados: string | null;

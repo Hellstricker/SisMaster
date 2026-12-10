@@ -4,7 +4,7 @@ import { type PaginaPublicaDados, obterAssociacao, obterPaginaPublica, salvarPag
 import base from '../Fases/Fases.module.css';
 
 const VAZIA: PaginaPublicaDados = {
-  missao: '', quemSomos: '', gestaoDaDiretoria: '', whatsapp: '', instagram: '', email: '', ondeJogamos: '', diretoria: [],
+  missao: '', quemSomos: '', gestaoDaDiretoria: '', whatsapp: '', instagram: '', email: '', ondeJogamos: '',
   cnpj: '', endereco: '', encarregadoDeDados: '', emailPrivacidade: '', foroCidade: '',
 };
 
@@ -31,7 +31,6 @@ export default function PaginaPublica() {
       setDados({
         missao: p.missao ?? '', quemSomos: p.quemSomos ?? '', gestaoDaDiretoria: p.gestaoDaDiretoria ?? '', whatsapp: p.whatsapp ?? '',
         instagram: p.instagram ?? '', email: p.email ?? '', ondeJogamos: p.ondeJogamos ?? '',
-        diretoria: p.diretoria.map(m => ({ cargo: m.cargo, nome: m.nome ?? '' })),
         cnpj: p.cnpj ?? '', endereco: p.endereco ?? '', encarregadoDeDados: p.encarregadoDeDados ?? '',
         emailPrivacidade: p.emailPrivacidade ?? '', foroCidade: p.foroCidade ?? '',
       });
@@ -50,16 +49,7 @@ export default function PaginaPublica() {
     return () => clearTimeout(t);
   }, [aviso]);
 
-  const campo = (k: keyof Omit<PaginaPublicaDados, 'diretoria'>, v: string) => setDados(d => ({ ...d, [k]: v }));
-  const membro = (i: number, k: 'cargo' | 'nome', v: string) =>
-    setDados(d => ({ ...d, diretoria: d.diretoria.map((m, j) => (j === i ? { ...m, [k]: v } : m)) }));
-  const mover = (i: number, delta: number) => setDados(d => {
-    const lista = [...d.diretoria];
-    const j = i + delta;
-    if (j < 0 || j >= lista.length) return d;
-    [lista[i], lista[j]] = [lista[j], lista[i]];
-    return { ...d, diretoria: lista };
-  });
+  const campo = (k: keyof PaginaPublicaDados, v: string) => setDados(d => ({ ...d, [k]: v }));
 
   async function salvar() {
     if (!id) return;
@@ -105,31 +95,11 @@ export default function PaginaPublica() {
 
       <section className={base.card} style={{ marginBottom: 14 }}>
         <h2 className={base.modalTitulo}>Diretoria</h2>
-        <p className={base.dica}>A diretoria agora é por período (Períodos › Diretoria). Se o período em andamento tiver diretoria, é ela que o site mostra; esta lista só vale enquanto nenhum período tiver.</p>
+        <p className={base.dica}>Os cargos e os nomes da diretoria são cadastrados por período (Períodos › Diretoria). O site mostra a diretoria do período em andamento. Aqui fica só o texto da gestão.</p>
         <div className={base.field} style={{ maxWidth: 220 }}>
           <label htmlFor="pp-gestao">Gestão</label>
           <input id="pp-gestao" className={base.input} maxLength={30} placeholder="2025/2026" value={dados.gestaoDaDiretoria} onChange={e => campo('gestaoDaDiretoria', e.target.value)} />
         </div>
-        {dados.diretoria.map((m, i) => (
-          <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr auto', gap: 8, alignItems: 'end', marginBottom: 8 }}>
-            <div className={base.field} style={{ margin: 0 }}>
-              <label htmlFor={`pp-cargo-${i}`}>Cargo</label>
-              <input id={`pp-cargo-${i}`} className={base.input} maxLength={60} value={m.cargo} onChange={e => membro(i, 'cargo', e.target.value)} />
-            </div>
-            <div className={base.field} style={{ margin: 0 }}>
-              <label htmlFor={`pp-nome-${i}`}>Nome</label>
-              <input id={`pp-nome-${i}`} className={base.input} maxLength={100} value={m.nome} onChange={e => membro(i, 'nome', e.target.value)} />
-            </div>
-            <div style={{ display: 'flex', gap: 4 }}>
-              <button className={`${base.btnSecondary} ${base.btnSm}`} aria-label={`Subir ${m.cargo}`} onClick={() => mover(i, -1)} disabled={i === 0}>↑</button>
-              <button className={`${base.btnSecondary} ${base.btnSm}`} aria-label={`Descer ${m.cargo}`} onClick={() => mover(i, 1)} disabled={i === dados.diretoria.length - 1}>↓</button>
-              <button className={`${base.btnSecondary} ${base.btnSm}`} aria-label={`Remover ${m.cargo}`} onClick={() => setDados(d => ({ ...d, diretoria: d.diretoria.filter((_, j) => j !== i) }))}>Remover</button>
-            </div>
-          </div>
-        ))}
-        <button className={`${base.btnSecondary} ${base.btnSm}`} disabled={dados.diretoria.length >= 30}
-          onClick={() => setDados(d => ({ ...d, diretoria: [...d.diretoria, { cargo: '', nome: '' }] }))}>+ Adicionar cargo</button>
-        <p className={base.dica} style={{ marginTop: 8 }}>Cargo sem nome não aparece no site.</p>
       </section>
 
       <section className={base.card} style={{ marginBottom: 14 }}>

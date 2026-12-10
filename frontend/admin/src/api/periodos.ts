@@ -76,8 +76,8 @@ export interface DiretoriaDoPeriodo {
 export const obterDiretoriaDoPeriodo = (associacaoId: string, periodoId: string) =>
   obter<DiretoriaDoPeriodo>(`/api/associacoes/${associacaoId}/periodos/${periodoId}/diretoria`, 'Erro ao carregar a diretoria');
 
-export const modeloDaDiretoria = (associacaoId: string, periodoId: string, origem: 'anterior' | 'pagina') =>
-  obter<CargoDaDiretoria[]>(`/api/associacoes/${associacaoId}/periodos/${periodoId}/diretoria/modelo?origem=${origem}`, 'Erro ao buscar o modelo da diretoria');
+export const modeloDaDiretoria = (associacaoId: string, periodoId: string) =>
+  obter<CargoDaDiretoria[]>(`/api/associacoes/${associacaoId}/periodos/${periodoId}/diretoria/modelo`, 'Erro ao buscar o modelo da diretoria');
 
 export const salvarDiretoriaDoPeriodo = (associacaoId: string, periodoId: string, cargos: CargoDaDiretoria[]) =>
   enviar('PUT', `/api/associacoes/${associacaoId}/periodos/${periodoId}/diretoria`,

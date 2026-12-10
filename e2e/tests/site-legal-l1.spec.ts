@@ -41,7 +41,7 @@ test('L1: política de privacidade e termos de uso no site, com os dados da asso
     const existente = (dados(await chamar(request, token, 'GET', '/api/associacoes')) as any[]).find(a => a.nome === 'Associação do Site E2E');
     if (!existente) await chamar(request, token, 'POST', '/api/associacoes', { nome: 'Associação do Site E2E', sigla: 'SITEE2E', uf: 'BA' });
     assocId = existente?.id ?? (dados(await chamar(request, token, 'GET', '/api/associacoes')) as any[]).find(a => a.nome === 'Associação do Site E2E').id;
-    await chamar(request, token, 'PUT', `/api/associacoes/${assocId}/pagina-publica`, { diretoria: [] });
+    await chamar(request, token, 'PUT', `/api/associacoes/${assocId}/pagina-publica`, {});
   });
 
   await test.step('o rodapé leva às duas páginas', async () => {
@@ -63,7 +63,7 @@ test('L1: política de privacidade e termos de uso no site, com os dados da asso
 
   await test.step('na gestão, a diretoria preenche os dados e o site passa a mostrá-los', async () => {
     await chamar(request, token, 'PUT', `/api/associacoes/${assocId}/pagina-publica`, {
-      diretoria: [], cnpj: '12345678000195', endereco: 'Rua das Palmeiras, 100 - Salvador/BA', encarregadoDeDados: 'Maria Silva',
+      cnpj: '12345678000195', endereco: 'Rua das Palmeiras, 100 - Salvador/BA', encarregadoDeDados: 'Maria Silva',
       emailPrivacidade: 'privacidade@exemplo.org', foroCidade: 'Salvador/BA',
     });
     await page.goto('/privacidade');
