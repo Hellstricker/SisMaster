@@ -109,7 +109,12 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
             using var req = new HttpRequestMessage(metodo, _o.BaseUrl.TrimEnd('/') + caminho);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             req.Headers.Add("Company-number", _o.CompanyNumber);
-            if (corpoJson is not null) req.Content = new StringContent(corpoJson, Encoding.UTF8, "application/json");
+            if (corpoJson is not null)
+            {
+                req.Content = new StringContent(corpoJson, Encoding.UTF8);
+                // Sem "; charset=utf-8": o simulador da Rede responde 404 (não casa a requisição) quando o Content-Type traz o charset.
+                req.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+            }
 
             HttpResponseMessage resposta;
             try { resposta = await fabrica.CreateClient(ClienteHttp).SendAsync(req, ct); }

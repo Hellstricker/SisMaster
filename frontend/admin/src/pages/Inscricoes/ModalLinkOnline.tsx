@@ -77,7 +77,11 @@ export function ModalLinkOnline({ ficha, taxa, onMudou, onFechar }: { ficha: Fic
         <p className={styles.mutado}>O pagamento online está desligado nesta associação (ou o ambiente ainda não tem provedor). Quem liga é a configuração de pagamento da associação.</p>
       )}
 
-      {config?.disponivel && (
+      {config?.disponivel && !taxaPendente && saldo <= 0 && (
+        <p className={styles.mutado}>Não há nada a cobrar nesta ficha agora: a taxa já está paga e não há saldo em aberto (a cobrança final é gerada depois do fim das inscrições).</p>
+      )}
+
+      {config?.disponivel && (taxaPendente || saldo > 0) && (
         <div className={styles.fieldset}>
           <span className={styles.legenda}>Gerar um link novo</span>
           <div className={styles.field}>
