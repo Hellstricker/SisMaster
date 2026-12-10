@@ -27,10 +27,12 @@ public class InscricaoDoParticipanteServico
     private readonly ITemporadaRepository _temporadas;
     private readonly IEnviadorDeEmail _email;
     private readonly ILogger<InscricaoDoParticipanteServico> _log;
+    private readonly DevidoDaFichaServico _devido;
 
     public InscricaoDoParticipanteServico(IPessoaRepository pessoas, IInscricaoRepository inscricoes, ITemporadaRepository temporadas,
-        IEnviadorDeEmail email, ILogger<InscricaoDoParticipanteServico> log)
+        IEnviadorDeEmail email, ILogger<InscricaoDoParticipanteServico> log, DevidoDaFichaServico devido)
     {
+        _devido = devido;
         _pessoas = pessoas;
         _inscricoes = inscricoes;
         _temporadas = temporadas;
@@ -229,6 +231,7 @@ public class InscricaoDoParticipanteServico
         if (i is null) return null;
 
         var temporada = i.Temporada;
+        var devido = temporada is null ? null : await _devido.CalcularAsync(i, temporada, ct);
         var equipes = await _inscricoes.ListarEquipesDosPedidosAsync(i.Categorias.Select(c => c.Id).ToList(), ct);
         var algumPedidoAprovado = i.SoAssociacao
             ? i.StatusAssociacao is StatusInscricaoCategoria.AguardandoPagamento or StatusInscricaoCategoria.Efetivada
@@ -258,7 +261,15 @@ public class InscricaoDoParticipanteServico
             // Dinheiro só para leitura: sem pagamento online. A taxa só importa quando algum pedido foi aprovado.
             Financeiro = todosRecusados ? null : new
             {
-                Taxa = temporada?.TaxaInscricao,
+                // O que falta para efetivar: a taxa do torneio e, em campeonato de associados, a anuidade do período (uma vez por período).
+                Taxa = i.TaxaPaga ? i.Pagamentos.Where(p => p.Ativo && p.Tipo == TipoPagamento.Taxa).Sum(p => p.Valor)
+                    : devido is null ? temporada?.TaxaInscricao : (devido.Total > 0m ? devido.Total : null),
+                // Da taxa total, quanto é anuidade do período e quanto é do torneio (já paga: o que foi pago; senão, o que falta).
+                Anuidade = i.TaxaPaga ? (i.TotalAnuidadePaga > 0m ? i.TotalAnuidadePaga : (decimal?)null) : (devido?.Anuidade > 0m ? devido.Anuidade : (decimal?)null),
+                TaxaDoTorneio = i.TaxaPaga
+                    ? (i.Pagamentos.Where(p => p.Ativo && p.Tipo == TipoPagamento.Taxa).Sum(p => p.Valor - p.ValorAnuidade) is var torneioPago && torneioPago > 0m ? torneioPago : (decimal?)null)
+                    : (devido?.Torneio > 0m ? devido.Torneio : (decimal?)null),
+                JaAssociadoNoPeriodo = devido?.JaAssociado ?? false,
                 Pago = i.TotalPago,
                 TaxaPaga = i.TaxaPaga,
                 AlgumPedidoAprovado = algumPedidoAprovado,

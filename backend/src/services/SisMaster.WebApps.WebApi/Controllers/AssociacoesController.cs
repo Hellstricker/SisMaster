@@ -170,6 +170,15 @@ public class AssociacoesController : MainController
     public async Task<ActionResult> ListarPeriodos(Guid id, [FromServices] Application.Services.PeriodosServico periodos, CancellationToken ct) =>
         CustomResponse(await periodos.ListarAsync(id, ct));
 
+    /// <summary>O quadro de associados do período.</summary>
+    [Authorize(Policy = Politicas.Gestao)]
+    [HttpGet("{id:guid}/periodos/{periodoId:guid}/associados")]
+    public async Task<ActionResult> AssociadosDoPeriodo(Guid id, Guid periodoId, [FromServices] Application.Services.PeriodosServico periodos, CancellationToken ct)
+    {
+        var r = await periodos.AssociadosAsync(id, periodoId, ct);
+        return r is null ? NotFound() : CustomResponse(r);
+    }
+
     [Authorize(Policy = Politicas.Gestao)]
     [HttpPost("{id:guid}/periodos")]
     public async Task<ActionResult> CriarPeriodo(Guid id, [FromBody] PeriodoRequest c, [FromServices] Application.Services.PeriodosServico periodos, CancellationToken ct)

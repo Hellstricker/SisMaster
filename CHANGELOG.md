@@ -3,6 +3,17 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.9.0 — Períodos da associação e anuidade
+
+Migration: sim (aditiva: tabela `PeriodosDaAssociacao`, período na temporada e valor de anuidade no pagamento). Cria um período por associação e ano (1º de janeiro a 31 de dezembro, anuidade R$ 300,00) e liga cada temporada ao seu período.
+
+- **Período da associação** (o ano dela): datas livres, sem sobreposição, com a sua anuidade. Gestão: botão "Períodos" na associação; a temporada mostra o seu período e nasce no período escolhido ou no que contém o ano (criado sozinho se não existir). Duas edições do mesmo campeonato no mesmo período são aceitas.
+- **Anuidade uma vez por período**: entrar num campeonato de associados torna a pessoa associada no período e cobra a anuidade; no segundo campeonato do mesmo período ela já é associada e paga só a taxa do torneio (se houver). Campeonato aberto não cobra anuidade nem cria vínculo.
+- **Nada a pagar**: quem já é associado e entra num torneio sem taxa é efetivado na própria aprovação; pagar a anuidade numa ficha efetiva as outras fichas do período que ficaram sem nada a dever.
+- A anuidade fica dentro do pagamento da taxa e não abate o valor final da ficha. Aparece na conta da ficha, nas mensagens de pagamento, no link da Rede, no financeiro e no site.
+- **Migration de dados**: a taxa de temporadas de associados que ainda não receberam nenhuma taxa passa a ser a anuidade do período; as que já têm taxa paga ficam como estão (a taxa paga continua abatendo o valor final).
+- Quadro de associados do período disponível na API (`GET associacoes/{id}/periodos/{periodoId}/associados`); a tela fica para a próxima versão.
+
 ## 1.8.0 — Pagamento online por link
 
 Migration: sim (aditiva: tabelas `CobrancasOnline` e `ItensDeCobrancaOnline`, configuração de pagamento online na associação, data limite da taxa na temporada, item de origem no pagamento).

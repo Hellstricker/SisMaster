@@ -1,0 +1,100 @@
+using Microsoft.EntityFrameworkCore;
+using SisMaster.WebApps.WebApi.Data;
+using SisMaster.WebApps.WebApi.Domain.Associacao;
+using SisMaster.WebApps.WebApi.Domain.Participantes;
+
+namespace SisMaster.WebApps.WebApi.Application.Services;
+
+/// <summary>O que uma ficha deve para ser efetivada: a anuidade do período (só em temporada de associados e só de quem ainda não é associado nele) e a taxa do torneio.</summary>
+public sealed record DevidoDaFicha(decimal Anuidade, decimal Torneio, bool JaAssociado)
+{
+    public decimal Total => Anuidade + Torneio;
+
+    /// <summary>
+    /// Nada a pagar porque a pessoa já é associada no período e o torneio não tem taxa: aprovar já efetiva. Temporada sem nenhuma taxa definida
+    /// (ainda sem configuração) não entra aqui: ela espera a taxa, como sempre.
+    /// </summary>
+    public bool NadaADever => Total <= 0m && JaAssociado;
+}
+
+/// <summary>
+/// Regra do período: participar de um campeonato de associados torna a pessoa associada no período do campeonato e a anuidade é paga uma vez por período.
+/// Num segundo campeonato de associados do mesmo período a pessoa já é associada: não paga anuidade de novo, só a taxa do torneio (se houver).
+/// Campeonato aberto não cria vínculo nem cobra anuidade.
+/// </summary>
+public class DevidoDaFichaServico(CampeonatoDbContext contexto)
+{
+    /// <summary>Quando só se tem a ficha: carrega a temporada (com o período) dela.</summary>
+    public async Task<DevidoDaFicha> CalcularAsync(Inscricao ficha, CancellationToken ct)
+    {
+        var temporada = await contexto.Temporadas.Include(t => t.Periodo).FirstAsync(t => t.Id == ficha.TemporadaId, ct);
+        return await CalcularAsync(ficha, temporada, ct);
+    }
+
+    public async Task<DevidoDaFicha> CalcularAsync(Inscricao ficha, Temporada temporada, CancellationToken ct)
+    {
+        var torneio = temporada.TaxaInscricao ?? 0m;
+        var anuidade = 0m;
+        var jaAssociado = false;
+        if (temporada.Publico != TipoDePublico.Aberto && temporada.PeriodoId is { } periodoId)
+        {
+            var valor = temporada.Periodo?.Anuidade
+                ?? (await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.Id == periodoId).Select(p => p.Anuidade).FirstOrDefaultAsync(ct));
+            jaAssociado = await JaAssociadoAsync(ficha.PessoaId, periodoId, ficha.Id, ct);
+            if (valor is > 0m && !jaAssociado) anuidade = valor.Value;
+        }
+        return new DevidoDaFicha(anuidade, torneio, jaAssociado);
+    }
+
+    /// <summary>O devido de várias fichas da mesma temporada, com uma consulta só para saber quem já é associado no período.</summary>
+    public async Task<Dictionary<Guid, DevidoDaFicha>> CalcularEmLoteAsync(IReadOnlyCollection<Inscricao> fichas, Temporada temporada, CancellationToken ct)
+    {
+        var torneio = temporada.TaxaInscricao ?? 0m;
+        var resultado = new Dictionary<Guid, DevidoDaFicha>(fichas.Count);
+        if (temporada.Publico == TipoDePublico.Aberto || temporada.PeriodoId is not { } periodoId)
+        {
+            foreach (var f in fichas) resultado[f.Id] = new DevidoDaFicha(0m, torneio, false);
+            return resultado;
+        }
+        var anuidade = temporada.Periodo?.Anuidade
+            ?? await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.Id == periodoId).Select(p => p.Anuidade).FirstOrDefaultAsync(ct);
+        var pessoas = fichas.Select(f => f.PessoaId).Distinct().ToList();
+        // Quem já tem ficha efetivada no período (a própria ficha incluída: para quem já pagou, o "devido" já não importa).
+        var associados = (await contexto.Inscricoes.AsNoTracking()
+            .Where(i => pessoas.Contains(i.PessoaId) && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
+                && (i.StatusAssociacao == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)))
+            .Select(i => i.PessoaId).Distinct().ToListAsync(ct)).ToHashSet();
+        foreach (var f in fichas)
+        {
+            var ja = associados.Contains(f.PessoaId);
+            resultado[f.Id] = new DevidoDaFicha(anuidade is > 0m && !ja ? anuidade.Value : 0m, torneio, ja);
+        }
+        return resultado;
+    }
+
+    /// <summary>
+    /// Depois de a pessoa se associar no período, as outras fichas dela aprovadas e ainda sem pagar que ficaram sem nada a dever são efetivadas
+    /// (ex.: dois campeonatos de associados no mesmo período, sem taxa de torneio: uma anuidade vale para os dois). Grava junto com quem chamou.
+    /// </summary>
+    public async Task EfetivarOutrasFichasSemDevidoAsync(Inscricao ficha, CancellationToken ct)
+    {
+        var temporada = await contexto.Temporadas.Include(t => t.Periodo).FirstAsync(t => t.Id == ficha.TemporadaId, ct);
+        if (temporada.Publico == TipoDePublico.Aberto || temporada.PeriodoId is not { } periodoId) return;
+        var outras = await contexto.Inscricoes.Include(i => i.Categorias).Include(i => i.Pagamentos)
+            .Where(i => i.PessoaId == ficha.PessoaId && i.Id != ficha.Id && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
+                && (i.StatusAssociacao == StatusInscricaoCategoria.AguardandoPagamento || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento)))
+            .AsSplitQuery().ToListAsync(ct);
+        foreach (var outra in outras)
+        {
+            // A ficha que acabou de ser efetivada ainda não está gravada, então o vínculo dela não aparece na consulta: aqui ele já vale.
+            var devido = await CalcularAsync(outra, ct);
+            if (devido.Torneio <= 0m) outra.EfetivarPorNadaADever();
+        }
+    }
+
+    /// <summary>A pessoa já é associada no período: outra ficha dela, em campeonato de associados dele, já foi efetivada.</summary>
+    public Task<bool> JaAssociadoAsync(Guid pessoaId, Guid periodoId, Guid? exetoFichaId, CancellationToken ct) =>
+        contexto.Inscricoes.AsNoTracking().AnyAsync(i => i.PessoaId == pessoaId && i.Id != exetoFichaId
+            && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
+            && (i.StatusAssociacao == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)), ct);
+}

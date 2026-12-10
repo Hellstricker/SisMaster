@@ -20,8 +20,17 @@ public sealed record AvisoMontado(TipoDeAviso Tipo, string Assunto, string Texto
 /// Monta as mensagens de pagamento num lugar só (e-mail e WhatsApp usam o mesmo texto): valor, chave Pix da associação, link de pagamento
 /// da ficha e o pedido para enviar o comprovante à diretoria. A baixa do pagamento continua manual.
 /// </summary>
-public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRepository associacoes, CobrancasOnlineServico cobrancas)
+public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRepository associacoes, CobrancasOnlineServico cobrancas, DevidoDaFichaServico devidoDaFicha)
 {
+    /// <summary>"R$ 500,00 (anuidade R$ 300,00 + taxa do torneio R$ 200,00)": o total, e de onde ele vem quando há anuidade.</summary>
+    private static string? DescreverDevido(DevidoDaFicha d)
+    {
+        if (d.Total <= 0m) return null;
+        return d.Anuidade > 0m && d.Torneio > 0m ? $"{Dinheiro(d.Total)} (anuidade {Dinheiro(d.Anuidade)} + taxa do torneio {Dinheiro(d.Torneio)})"
+            : d.Anuidade > 0m ? $"{Dinheiro(d.Total)} (anuidade do período)"
+            : Dinheiro(d.Total);
+    }
+
     private static string Dinheiro(decimal v) => v.ToString("C2", new System.Globalization.CultureInfo("pt-BR"));
 
     private static string RotuloDaChave(TipoDeChavePix t) => t switch
@@ -83,7 +92,7 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
         var referencia = AvisosDeInscricao.Referencia(ficha);
         var linkOnline = tipo is TipoDeAviso.Aprovacao or TipoDeAviso.LembreteDeTaxa ? await LinkOnlineDaTaxaAsync(ficha, ct) : null;
         var bloco = Bloco(ficha, a, linkOnline);
-        var taxa = temporada.TaxaInscricao is > 0 ? Dinheiro(temporada.TaxaInscricao.Value) : null;
+        var taxa = DescreverDevido(await devidoDaFicha.CalcularAsync(ficha, temporada, ct));
         string Com(string texto) => bloco.Length > 0 ? $"{texto}\n\n{bloco}" : texto;
 
         switch (tipo)

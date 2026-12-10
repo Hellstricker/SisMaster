@@ -142,9 +142,10 @@ export default function DetalheDaInscricao({ id }: { id: string }) {
               <>
                 {f.taxa != null ? (
                   <div className="dinheiro">
-                    <span>Taxa de inscrição</span><b>{brl(f.taxa)}</b>
-                    <span>Pago</span><b className={f.pago ? 'pago' : ''}>{brl(f.pago)}</b>
-                    <span className="tot">{f.taxaPaga ? 'Taxa quitada' : 'Taxa a pagar'}</span><span className="tot">{brl(f.taxaPaga ? 0 : Math.max(0, f.taxa - f.pago))}</span>
+                    {(f.anuidade ?? 0) > 0 && <><span>Anuidade da associação{f.jaAssociadoNoPeriodo ? '' : ' (paga uma vez no período)'}</span><b>{brl(f.anuidade ?? 0)}</b></>}
+                    {((f.taxaDoTorneio ?? 0) > 0 || (f.anuidade ?? 0) <= 0) && <><span>Taxa de inscrição</span><b>{brl(f.taxaDoTorneio ?? f.taxa)}</b></>}
+                    <span>Pago</span><b className={f.pago || f.taxaPaga ? 'pago' : ''}>{brl(f.pago + (f.taxaPaga ? (f.anuidade ?? 0) : 0))}</b>
+                    <span className="tot">{f.taxaPaga ? 'Taxa quitada' : 'Taxa a pagar'}</span><span className="tot">{brl(f.taxaPaga ? 0 : f.taxa)}</span>
                   </div>
                 ) : <p className="muted">O valor da taxa ainda será definido pela associação.</p>}
                 {f.cobrancaGerada && f.valorFinal != null && (

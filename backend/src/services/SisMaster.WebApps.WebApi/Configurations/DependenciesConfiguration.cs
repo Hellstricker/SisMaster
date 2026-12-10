@@ -78,6 +78,7 @@ public static class DependenciesConfiguration
         services.AddScoped<Application.Pagamentos.ProvedoresDePagamento>();
         services.AddScoped<Application.Services.CobrancasOnlineServico>();
         services.AddScoped<Application.Services.PeriodosServico>();
+        services.AddScoped<Application.Services.DevidoDaFichaServico>();
         services.AddHostedService<Application.Pagamentos.VerificadorDeCobrancasOnline>();
         services.AddScoped<ResumoDaTemporadaQuery>();
         services.AddScoped<ExportacaoDeInscricoesQuery>();

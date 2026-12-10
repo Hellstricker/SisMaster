@@ -14,10 +14,12 @@ public class RegistrarPagamentoTaxaCommandHandler : IRequestHandler<RegistrarPag
     private readonly AvisosDeInscricao _avisos;
     private readonly InscricaoDeEquipeServico _equipes;
     private readonly ComprovantesServico _comprovantes;
+    private readonly DevidoDaFichaServico _devido;
 
     public RegistrarPagamentoTaxaCommandHandler(IInscricaoRepository inscricaoRepository, ITemporadaRepository temporadaRepository, AvisosDeInscricao avisos,
-        InscricaoDeEquipeServico equipes, ComprovantesServico comprovantes)
+        InscricaoDeEquipeServico equipes, ComprovantesServico comprovantes, DevidoDaFichaServico devido)
     {
+        _devido = devido;
         _inscricaoRepository = inscricaoRepository;
         _temporadaRepository = temporadaRepository;
         _avisos = avisos;
@@ -45,7 +47,9 @@ public class RegistrarPagamentoTaxaCommandHandler : IRequestHandler<RegistrarPag
                 return request.ValidationResult;
             }
 
-            var pagamento = ficha.RegistrarPagamentoTaxa(temporada.TaxaInscricao, request.DataPagamento);
+            // O valor é a taxa do torneio mais a anuidade do período, que só entra se a pessoa ainda não é associada nele.
+            var devido = await _devido.CalcularAsync(ficha, temporada, cancellationToken);
+            var pagamento = ficha.RegistrarPagamentoTaxa(devido.Total, devido.Anuidade, request.DataPagamento);
             if (request.ItemDaCobrancaId is { } itemId) pagamento.VincularItemDaCobranca(itemId);
             _inscricaoRepository.AdicionarPagamento(pagamento);
             await _comprovantes.AnexarAsync(pagamento, request.ComprovanteId, request.MotivoDeReuso, cancellationToken, request.ComprovanteDaEquipe);
@@ -53,6 +57,7 @@ public class RegistrarPagamentoTaxaCommandHandler : IRequestHandler<RegistrarPag
             // Regra: quem paga a inscrição passa a ser Associado automaticamente
             // (só em temporada de associados: em torneio aberto, participar não cria vínculo)
             if (!temporada.Aberta) ficha.Pessoa.TornarAssociado();
+            await _devido.EfetivarOutrasFichasSemDevidoAsync(ficha, cancellationToken);
 
             // Atleta que veio por convite de equipe aprovada entra no elenco ao ser efetivado (na mesma gravação).
             await _equipes.ColocarNaEquipeAsync(ficha, cancellationToken);

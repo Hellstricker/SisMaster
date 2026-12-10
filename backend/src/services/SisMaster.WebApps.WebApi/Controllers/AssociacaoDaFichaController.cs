@@ -21,10 +21,12 @@ public class AssociacaoDaFichaController : MainController
     private readonly ITemporadaRepository _temporadas;
     private readonly Domain.Auditoria.IAuditoria _auditoria;
     private readonly AvisosDeInscricao _avisos;
+    private readonly DevidoDaFichaServico _devido;
 
     public AssociacaoDaFichaController(IInscricaoRepository fichas, ITemporadaRepository temporadas,
-        Domain.Auditoria.IAuditoria auditoria, AvisosDeInscricao avisos)
+        Domain.Auditoria.IAuditoria auditoria, AvisosDeInscricao avisos, DevidoDaFichaServico devido)
     {
+        _devido = devido;
         _fichas = fichas;
         _temporadas = temporadas;
         _auditoria = auditoria;
@@ -55,7 +57,7 @@ public class AssociacaoDaFichaController : MainController
             var (ficha, erro) = await Carregar(inscricaoId, ct);
             if (ficha is null) return erro!;
             if (corpo?.LinkDePagamento is not null) ficha.DefinirLinkDePagamento(corpo.LinkDePagamento);
-            ficha.AprovarAssociacao();
+            ficha.AprovarAssociacao((await _devido.CalcularAsync(ficha, ct)).NadaADever);
             _auditoria.Registrar("AssociacaoAprovada", "Inscricao", ficha.Id, $"Associação de {ficha.Pessoa.Nome} aprovada");
             await _fichas.UnitOfWork.Commit();
             await _avisos.AssociacaoAprovadaAsync(ficha, corpo?.AvisarPorEmail ?? false, ct);

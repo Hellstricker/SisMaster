@@ -312,6 +312,14 @@ export default function InscricoesTemporada() {
   const habilitadas = temporada.inscricoesHabilitadas;
   const encerrada = temporada.status === 'Encerrada';
   const taxa = temporada.taxaInscricao;
+  /** O que a ficha deve para efetivar: taxa do torneio + anuidade do período (só de quem ainda não é associado nele). */
+  const anuidadeDoPeriodo = temporada.publico !== 'Aberto' ? (temporada.periodoAnuidade ?? 0) : 0;
+  const textoDaTaxa = [anuidadeDoPeriodo > 0 ? `anuidade ${formatarMoeda(anuidadeDoPeriodo)} (1× por período)` : null, taxa != null ? `taxa do torneio ${formatarMoeda(taxa)}` : null]
+    .filter(Boolean).join(' + ') || 'a definir';
+  const devidoDe = (f: Ficha) => f.financeiro.taxaDevida ?? taxa ?? 0;
+  const descricaoDoDevido = (f: Ficha) => (f.financeiro.anuidadeDevida ?? 0) > 0
+    ? `Anuidade do período ${formatarMoeda(f.financeiro.anuidadeDevida!)}${(f.financeiro.taxaDoTorneio ?? 0) > 0 ? ` + taxa do torneio ${formatarMoeda(f.financeiro.taxaDoTorneio!)}` : ''}`
+    : `Taxa de ${formatarMoeda(devidoDe(f))}`;
   const haCobranca = fichas.some(f => f.financeiro.cobrancaGerada);
   const fichasSemCobranca = fichas.filter(f => !f.financeiro.cobrancaGerada && !f.soAssociacao && f.categorias.some(c => c.status !== 'Recusada')).length;
 
@@ -516,10 +524,10 @@ export default function InscricoesTemporada() {
                 {temAguardando ? 'Taxa pendente' : <>Saldo <b>{formatarMoeda(fin.saldo ?? 0)}</b></>}
               </span>
               {temAguardando ? (
-                <button className={`${styles.btnPrimary} ${styles.btnGrande}`} disabled={taxa == null}
-                  title={taxa == null ? 'Defina a taxa de inscrição da temporada' : ''}
+                <button className={`${styles.btnPrimary} ${styles.btnGrande}`} disabled={!(devidoDe(f) > 0)}
+                  title={devidoDe(f) > 0 ? descricaoDoDevido(f) : 'Defina a taxa de inscrição da temporada (ou a anuidade do período)'}
                   onClick={() => setModal({ tipo: 'taxa', ficha: f })}>
-                  Registrar taxa{taxa != null ? ` (${formatarMoeda(taxa)})` : ''}
+                  Registrar taxa{devidoDe(f) > 0 ? ` (${formatarMoeda(devidoDe(f))})` : ''}
                 </button>
               ) : (
                 <button className={`${styles.btnPrimary} ${styles.btnGrande}`} onClick={() => setModal({ tipo: 'saldo', ficha: f })}>Registrar saldo</button>
@@ -584,7 +592,7 @@ export default function InscricoesTemporada() {
           {explicacaoAberta && <p className={styles.sub}>{textoApresentacao}</p>}
           <div className={styles.card}>
             <div className={styles.linhaTaxa}>
-              <span>Taxa por ficha: <b>{taxa == null ? 'a definir' : formatarMoeda(taxa)}</b></span>
+              <span>Taxa por ficha: <b>{textoDaTaxa}</b></span>
               <span>Desconto: <b>{descontoTexto}</b></span>
             </div>
             <button className={styles.recolhe} aria-expanded={regrasAbertas} onClick={() => setRegrasAbertas(v => !v)}>
@@ -607,7 +615,7 @@ export default function InscricoesTemporada() {
 
           <div className={styles.card}>
             <div className={styles.chips}>
-              <span className={styles.chip}>Taxa de inscrição (fixa, 1× por ficha): <b>{taxa == null ? 'a definir' : formatarMoeda(taxa)}</b></span>
+              <span className={styles.chip}>Taxa de inscrição (fixa, 1× por ficha): <b>{textoDaTaxa}</b></span>
               <span className={styles.chip}>
                 Desconto:{' '}
                 <b>{descontoTexto}</b>
@@ -855,10 +863,10 @@ export default function InscricoesTemporada() {
               <div role="cell" className={styles.acaoColuna}>
                 {temPendente && <span className={styles.acaoNota}>decida o pedido</span>}
                 {temAguardando && (
-                  <button className={`${styles.btnPrimary} ${styles.btnSm}`} disabled={taxa == null}
-                    title={taxa == null ? 'Defina a taxa de inscrição da temporada' : `Taxa de ${formatarMoeda(taxa)}`}
+                  <button className={`${styles.btnPrimary} ${styles.btnSm}`} disabled={!(devidoDe(f) > 0)}
+                    title={devidoDe(f) > 0 ? descricaoDoDevido(f) : 'Defina a taxa de inscrição da temporada (ou a anuidade do período)'}
                     onClick={() => setModal({ tipo: 'taxa', ficha: f })}>
-                    Registrar taxa{taxa != null ? ` (${formatarMoeda(taxa)})` : ''}
+                    Registrar taxa{devidoDe(f) > 0 ? ` (${formatarMoeda(devidoDe(f))})` : ''}
                   </button>
                 )}
                 {temEfetivada && saldoAberto && (
@@ -907,7 +915,7 @@ export default function InscricoesTemporada() {
             celular ? `${modal.ficha.pessoa.nome}: ${modal.pedido.nome} recusada e mantida no histórico.` : 'Categoria recusada e mantida no histórico.')} />
       )}
       {modal?.tipo === 'taxa' && (
-        <ModalPagamento tipo="taxa" nome={modal.ficha.pessoa.nome} taxa={taxa} avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} enviarComprovante={arq => enviarComprovante(modal.ficha.id, arq)} buscarAConferir={() => listarComprovantesAConferir(modal.ficha.id)} onFechar={() => setModal(null)}
+        <ModalPagamento tipo="taxa" nome={modal.ficha.pessoa.nome} taxa={devidoDe(modal.ficha) > 0 ? devidoDe(modal.ficha) : null} avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} enviarComprovante={arq => enviarComprovante(modal.ficha.id, arq)} buscarAConferir={() => listarComprovantesAConferir(modal.ficha.id)} onFechar={() => setModal(null)}
           onConfirmar={({ dataIso, avisar, ...comp }) => executar(() => registrarPagamentoTaxa(modal.ficha.id, dataIso, avisar, comprovanteDe(comp)),
             `Taxa registrada: ${modal.ficha.pessoa.nome} agora é Associado.`)} />
       )}
@@ -945,7 +953,7 @@ export default function InscricoesTemporada() {
           onRemover={async d => { await removerDescontoIndividual(modal.ficha.id, d.id); setAviso({ texto: 'Desconto removido.', erro: false }); await carregar(); }} />
       )}
       {modal?.tipo === 'link-online' && (
-        <ModalLinkOnline ficha={modal.ficha} taxa={temporada.taxaInscricao} onMudou={carregar} onFechar={() => setModal(null)} />
+        <ModalLinkOnline ficha={modal.ficha} taxa={devidoDe(modal.ficha) > 0 ? devidoDe(modal.ficha) : null} onMudou={carregar} onFechar={() => setModal(null)} />
       )}
       {modal?.tipo === 'link' && (
         <ModalLinkDePagamento ficha={modal.ficha} onFechar={() => setModal(null)}

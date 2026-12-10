@@ -42,6 +42,7 @@ public class TemporadasController : MainController
             t.Ano,
             t.PeriodoId,
             PeriodoNome = t.Periodo?.Nome,
+            PeriodoAnuidade = t.Periodo?.Anuidade,
             t.Status,
             DataInicioInscricoes = t.DataInicioInscricoes.ToString("yyyy-MM-dd"),
             DataFimInscricoes = t.DataFimInscricoes.ToString("yyyy-MM-dd"),

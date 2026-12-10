@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Data;
 using SisMaster.WebApps.WebApi.Domain.Associacao;
+using SisMaster.WebApps.WebApi.Domain.Participantes;
 
 namespace SisMaster.WebApps.WebApi.Application.Services;
 
@@ -14,14 +15,53 @@ public class PeriodosServico(CampeonatoDbContext contexto)
         var periodos = await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.AssociacaoId == associacaoId).OrderByDescending(p => p.Inicio).ToListAsync(ct);
         var contagem = await contexto.Temporadas.AsNoTracking().Where(t => t.PeriodoId != null && t.Periodo!.AssociacaoId == associacaoId)
             .GroupBy(t => t.PeriodoId!.Value).Select(g => new { Id = g.Key, Quantas = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Quantas, ct);
+        var associados = (await FichasDeAssociadosDaAssociacao(associacaoId).Select(i => new { i.Temporada!.PeriodoId, i.PessoaId }).Distinct().ToListAsync(ct))
+            .GroupBy(x => x.PeriodoId!.Value).ToDictionary(g => g.Key, g => g.Count());
         return periodos.Select(p => (object)new
         {
             p.Id, p.Nome,
             Inicio = p.Inicio.ToString("yyyy-MM-dd"), Fim = p.Fim.ToString("yyyy-MM-dd"),
             p.Anuidade,
             Temporadas = contagem.GetValueOrDefault(p.Id),
+            Associados = associados.GetValueOrDefault(p.Id),
             Situacao = hoje < p.Inicio ? "Futuro" : hoje > p.Fim ? "Encerrado" : "EmAndamento"
         }).ToList();
+    }
+
+    /// <summary>
+    /// Fichas que tornam a pessoa associada: de temporada de associados, com algum pedido efetivado (taxa paga) ou só de associação efetivada.
+    /// O vínculo não é gravado à parte: é isto que existe nas fichas, então estornar a taxa desfaz o vínculo sozinho.
+    /// </summary>
+    private IQueryable<Inscricao> FichasDeAssociadosDaAssociacao(Guid associacaoId) =>
+        contexto.Inscricoes.AsNoTracking().Where(i => i.Temporada!.PeriodoId != null && i.Temporada!.Periodo!.AssociacaoId == associacaoId
+            && i.Temporada!.Publico != TipoDePublico.Aberto
+            && (i.StatusAssociacao == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)));
+
+    /// <summary>O quadro de associados de um período: cada pessoa uma vez, desde o primeiro pagamento da taxa e com onde se associou.</summary>
+    public async Task<object?> AssociadosAsync(Guid associacaoId, Guid periodoId, CancellationToken ct)
+    {
+        var periodo = await contexto.PeriodosDaAssociacao.AsNoTracking().FirstOrDefaultAsync(p => p.Id == periodoId && p.AssociacaoId == associacaoId, ct);
+        if (periodo is null) return null;
+        var fichas = await FichasDeAssociadosDaAssociacao(associacaoId).Where(i => i.Temporada!.PeriodoId == periodoId)
+            .Include(i => i.Pessoa).Include(i => i.Pagamentos).Include(i => i.Temporada!).ThenInclude(t => t.Campeonato).AsSplitQuery().ToListAsync(ct);
+        var associados = fichas.GroupBy(f => f.PessoaId).Select(g =>
+        {
+            var pessoa = g.First().Pessoa;
+            var taxas = g.SelectMany(f => f.Pagamentos).Where(p => p.Ativo && p.Tipo == TipoPagamento.Taxa).ToList();
+            return new
+            {
+                PessoaId = g.Key, Nome = pessoa.Nome, Cpf = pessoa.Cpf.Numero,
+                Desde = taxas.Count > 0 ? taxas.Min(p => p.Data).ToString("yyyy-MM-dd") : null,
+                Origem = string.Join(", ", g.Select(f => f.Temporada!.Campeonato.Nome).Distinct().OrderBy(n => n)),
+                Pago = taxas.Sum(p => p.Valor),
+                InscricaoIds = g.Select(f => f.Id).ToList()
+            };
+        }).OrderBy(a => a.Nome).ToList();
+        return new
+        {
+            Periodo = new { periodo.Id, periodo.Nome, Inicio = periodo.Inicio.ToString("yyyy-MM-dd"), Fim = periodo.Fim.ToString("yyyy-MM-dd"), periodo.Anuidade },
+            Associados = associados
+        };
     }
 
     public async Task<PeriodoDaAssociacao> CriarAsync(Guid associacaoId, string? nome, DateOnly inicio, DateOnly fim, decimal? anuidade, CancellationToken ct)

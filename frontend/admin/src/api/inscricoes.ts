@@ -30,7 +30,14 @@ export interface ParcelaDaFicha {
 /** Conta financeira da ficha (compartilhada por todas as categorias do mesmo envio). */
 export interface Financeiro {
   taxaPaga: boolean;
+  /** Pago pela inscrição no torneio (taxa e saldo): a anuidade do período não entra aqui, porque não abate o valor final. */
   totalPago: number;
+  totalAnuidadePaga?: number;
+  /** O que falta para efetivar: anuidade do período (de quem ainda não é associado nele) + taxa do torneio. Nulo fora da listagem da temporada. */
+  taxaDevida?: number | null;
+  anuidadeDevida?: number | null;
+  taxaDoTorneio?: number | null;
+  jaAssociadoNoPeriodo?: boolean | null;
   cobrancaGerada: boolean;
   valorTotal: number | null;
   valorDesconto: number | null;

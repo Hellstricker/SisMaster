@@ -41,6 +41,8 @@ export interface TemporadaDetalhe {
   /** Período da associação a que a temporada pertence (o ano dela). */
   periodoId: string | null;
   periodoNome: string | null;
+  /** Anuidade do período: cobrada uma vez por pessoa, só em campeonato de associados. */
+  periodoAnuidade: number | null;
   status: string;
   dataInicioInscricoes: string;
   dataFimInscricoes: string;

@@ -127,8 +127,10 @@ export default function FinanceiroTemporada() {
         if (p.tipo === 'Taxa') taxaRecebida += p.valor; else saldoRecebido += p.valor;
       }
       const s = situacaoDa(f);
-      if (s === 'TaxaAReceber') taxaAReceber += taxa;
-      if (s === 'Pendente') taxaEmAnalise += taxa;
+      // O que a ficha deve de taxa: a do torneio mais a anuidade do período, de quem ainda não é associado nele.
+      const devidoTaxa = fin.taxaDevida ?? taxa;
+      if (s === 'TaxaAReceber') taxaAReceber += devidoTaxa;
+      if (s === 'Pendente') taxaEmAnalise += devidoTaxa;
       if (fin.cobrancaGerada) {
         comCobranca++;
         previsto += fin.valorFinal ?? 0;
@@ -278,8 +280,8 @@ export default function FinanceiroTemporada() {
               <tbody>
                 {linhas.length === 0 && <tr><td colSpan={7} className={styles.vazio}>Nenhuma ficha neste filtro.</td></tr>}
                 {linhas.map(f => {
-                  const s = situacaoDa(f), fin = f.financeiro, falta = faltaDa(f, taxa);
-                  const devido = fin.cobrancaGerada ? fin.valorFinal : (s === 'TaxaAReceber' || s === 'Pendente' ? taxa : null);
+                  const s = situacaoDa(f), fin = f.financeiro, falta = faltaDa(f, fin.taxaDevida ?? taxa);
+                  const devido = fin.cobrancaGerada ? fin.valorFinal : (s === 'TaxaAReceber' || s === 'Pendente' ? (fin.taxaDevida ?? taxa) : null);
                   return (
                     <tr key={f.id}>
                       <td className={styles.pessoa}><b>{f.pessoa.nome}{f.pessoa.apelido ? ` “${f.pessoa.apelido}”` : ''}</b><span>{f.pessoa.cpf}</span></td>
@@ -358,7 +360,7 @@ export default function FinanceiroTemporada() {
       )}
 
       {modal?.tipo === 'taxa' && (
-        <ModalPagamento tipo="taxa" nome={modal.ficha.pessoa.nome} taxa={temporada.taxaInscricao} avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} enviarComprovante={arq => enviarComprovante(modal.ficha.id, arq)} buscarAConferir={() => listarComprovantesAConferir(modal.ficha.id)} onFechar={() => setModal(null)}
+        <ModalPagamento tipo="taxa" nome={modal.ficha.pessoa.nome} taxa={modal.ficha.financeiro.taxaDevida ?? temporada.taxaInscricao} avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} enviarComprovante={arq => enviarComprovante(modal.ficha.id, arq)} buscarAConferir={() => listarComprovantesAConferir(modal.ficha.id)} onFechar={() => setModal(null)}
           onConfirmar={({ dataIso, avisar, ...comp }) => executar(() => registrarPagamentoTaxa(modal.ficha.id, dataIso, avisar, comprovanteDe(comp)),
             `Taxa registrada: ${modal.ficha.pessoa.nome} agora é Associado.`)} />
       )}

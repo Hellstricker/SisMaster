@@ -29,11 +29,13 @@ public class InscricoesController : MainController
     private readonly Domain.Auditoria.IAuditoria _auditoria;
     private readonly IDescontoIndividualRepository _descontos;
     private readonly ComprovantesServico _comprovantes;
+    private readonly DevidoDaFichaServico _devido;
 
     public InscricoesController(IMediatorHandler mediator, IInscricaoRepository repository, ITemporadaRepository temporadaRepository,
         ExportacaoDeInscricoesQuery exportacao, ImportacaoDeInscricoes importacao, UniaoDeCadastros uniao,
-        IPessoaRepository pessoas, Domain.Auditoria.IAuditoria auditoria, IDescontoIndividualRepository descontos, ComprovantesServico comprovantes)
+        IPessoaRepository pessoas, Domain.Auditoria.IAuditoria auditoria, IDescontoIndividualRepository descontos, ComprovantesServico comprovantes, DevidoDaFichaServico devido)
     {
+        _devido = devido;
         _comprovantes = comprovantes;
         _descontos = descontos;
         _uniao = uniao;
@@ -46,10 +48,16 @@ public class InscricoesController : MainController
         _importacao = importacao;
     }
 
-    private static object ProjetarFinanceiro(Inscricao i, Temporada? temporada = null) => new
+    private static object ProjetarFinanceiro(Inscricao i, Temporada? temporada = null, DevidoDaFicha? devido = null) => new
     {
         i.TaxaPaga,
         i.TotalPago,
+        i.TotalAnuidadePaga,
+        // O que falta para efetivar: anuidade do período (só de quem ainda não é associado nele) + taxa do torneio.
+        TaxaDevida = devido?.Total,
+        AnuidadeDevida = devido?.Anuidade,
+        TaxaDoTorneio = devido?.Torneio,
+        JaAssociadoNoPeriodo = devido?.JaAssociado,
         i.CobrancaGerada,
         i.ValorTotal,
         i.ValorDesconto,
@@ -63,7 +71,7 @@ public class InscricoesController : MainController
         }).ToList(),
         Pagamentos = i.Pagamentos.OrderBy(p => p.Data).ThenBy(p => p.Id).Select(p => new
         {
-            p.Id, p.Tipo, p.Valor, Data = p.Data.ToString("yyyy-MM-dd"), p.ComprovanteId, p.ComprovanteNome,
+            p.Id, p.Tipo, p.Valor, p.ValorAnuidade, Data = p.Data.ToString("yyyy-MM-dd"), p.ComprovanteId, p.ComprovanteNome,
             Estornado = !p.Ativo, p.EstornadoEm, p.MotivoEstorno,
         })
     };
@@ -91,6 +99,7 @@ public class InscricoesController : MainController
 
         var fichas = await _repository.ListarFichasPorTemporadaAsync(temporadaId, ct);
         var porId = fichas.ToDictionary(f => f.Id);
+        var devidos = await _devido.CalcularEmLoteAsync(fichas, temporada, ct);
         var aConferir = await _comprovantes.ContarAConferirAsync(fichas.Select(f => f.Id).ToList(), ct);
         var descontosDasFichas = await _descontos.ListarPorFichasAsync(fichas.Select(f => f.Id).ToList(), ct);
         // Indicações válidas de cada indicador: o indicado já pagou a taxa e tem pedido efetivado.
@@ -126,7 +135,7 @@ public class InscricoesController : MainController
             Associacao = i.SoAssociacao ? new { Status = i.StatusAssociacao, Motivo = i.MotivoRecusaAssociacao, RecusadaEm = i.AssociacaoRecusadaEm } : null,
             TorneioAberto = temporada.Aberta,
             Autorizacoes = new { Dados = RelogioLocal.DeUtc(i.ConsentimentoLgpdEm), Imagem = RelogioLocal.DeUtc(i.ConsentimentoImagemEm), i.VersaoTermos },
-            Financeiro = ProjetarFinanceiro(i, temporada),
+            Financeiro = ProjetarFinanceiro(i, temporada, devidos.GetValueOrDefault(i.Id)),
             ComprovantesAConferir = aConferir.GetValueOrDefault(i.Id),
             Descontos = (descontosDasFichas.GetValueOrDefault(i.Id) ?? []).Select(d => new { d.Id, d.Nome, d.Tipo, d.Valor, d.Teto, d.Observacao, d.CriadoEm }),
             Categorias = i.Categorias

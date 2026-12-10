@@ -11,9 +11,11 @@ public class AprovarInscricaoCategoriaCommandHandler : IRequestHandler<AprovarIn
     private readonly IInscricaoRepository _repository;
     private readonly AvisosDeInscricao _avisos;
     private readonly InscricaoDeEquipeServico _equipes;
+    private readonly DevidoDaFichaServico _devido;
 
-    public AprovarInscricaoCategoriaCommandHandler(IInscricaoRepository repository, AvisosDeInscricao avisos, InscricaoDeEquipeServico equipes)
+    public AprovarInscricaoCategoriaCommandHandler(IInscricaoRepository repository, AvisosDeInscricao avisos, InscricaoDeEquipeServico equipes, DevidoDaFichaServico devido)
     {
+        _devido = devido;
         _repository = repository;
         _avisos = avisos;
         _equipes = equipes;
@@ -38,8 +40,9 @@ public class AprovarInscricaoCategoriaCommandHandler : IRequestHandler<AprovarIn
 
             if (request.LinkDePagamento is not null) ficha.DefinirLinkDePagamento(request.LinkDePagamento);
 
-            // Se a taxa da ficha já foi paga, o pedido aprovado já é efetivado.
-            ficha.AprovarCategoria(ic.Id, request.JustificativaExcecao, motivos.Count > 0);
+            // Se a taxa da ficha já foi paga, ou não há nada a pagar (já é associado no período e o torneio não tem taxa), o pedido aprovado já é efetivado.
+            var devido = await _devido.CalcularAsync(ficha, cancellationToken);
+            ficha.AprovarCategoria(ic.Id, request.JustificativaExcecao, motivos.Count > 0, devido.NadaADever);
 
             // Atleta de convite cuja equipe já foi aprovada e cuja taxa já estava paga: o pedido efetivado entra no elenco.
             await _equipes.ColocarNaEquipeAsync(ficha, cancellationToken);

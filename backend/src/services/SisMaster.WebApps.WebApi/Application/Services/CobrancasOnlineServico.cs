@@ -25,7 +25,7 @@ public sealed record PedidoDeCobranca(IReadOnlyList<ItemPedido> Itens, int Parce
 /// <see cref="IProvedorDePagamento"/>: nada aqui conhece a Rede.
 /// </summary>
 public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePagamento provedores, IMediatorHandler mediator,
-    IAuditoria auditoria, IPessoaRepository pessoas, ILogger<CobrancasOnlineServico> log)
+    IAuditoria auditoria, IPessoaRepository pessoas, ILogger<CobrancasOnlineServico> log, DevidoDaFichaServico devidoDaFicha)
 {
     // Uma consulta por vez no processo: o verificador e um clique da diretoria não podem dar baixa duas vezes no mesmo link.
     private static readonly SemaphoreSlim Trava = new(1, 1);
@@ -75,10 +75,11 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
                 var ativa = await CobrancaAtivaDaTaxaAsync(ficha.Id, hoje, ct);
                 if (ativa is not null && pedido.Itens.Count == 1 && ativa.Itens.Count == 1) return ativa;   // reaproveita o link da taxa que já está ativo
                 if (ativa is not null) throw new DomainException("Esta ficha já tem um link de taxa ativo. Cancele-o antes de gerar outro");
-                ValidarTaxaPendente(ficha, temporada);
+                var devido = await devidoDaFicha.CalcularAsync(ficha, temporada, ct);
+                ValidarTaxaPendente(ficha, devido);
                 if (temporada.DataLimiteDaTaxa is { } limite && limite < hoje)
                     throw new DomainException("A data limite para pagar a taxa já passou. A diretoria pode registrar o pagamento à mão");
-                itens.Add((ficha.Id, TipoPagamento.Taxa, temporada.TaxaInscricao!.Value));
+                itens.Add((ficha.Id, TipoPagamento.Taxa, devido.Total));
             }
             else
             {
@@ -155,9 +156,9 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         return dataLimiteDaTaxa is { } limite && limite < validade ? limite : validade;
     }
 
-    private static void ValidarTaxaPendente(Inscricao ficha, Temporada temporada)
+    private static void ValidarTaxaPendente(Inscricao ficha, DevidoDaFicha devido)
     {
-        if (temporada.TaxaInscricao is null or <= 0m) throw new DomainException("A taxa de inscrição da temporada ainda não foi definida");
+        if (devido.Total <= 0m) throw new DomainException(devido.JaAssociado ? "Não há nada a cobrar: a pessoa já é associada neste período e o torneio não tem taxa" : "A taxa de inscrição da temporada ainda não foi definida");
         if (ficha.TaxaPaga) throw new DomainException("A taxa desta inscrição já foi paga");
         var aprovada = ficha.SoAssociacao
             ? ficha.StatusAssociacao == StatusInscricaoCategoria.AguardandoPagamento

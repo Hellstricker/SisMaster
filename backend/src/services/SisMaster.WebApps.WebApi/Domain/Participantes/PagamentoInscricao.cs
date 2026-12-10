@@ -16,6 +16,9 @@ public class PagamentoInscricao : Entity
     public Guid InscricaoId { get; private set; }
     public TipoPagamento Tipo { get; private set; }
     public decimal Valor { get; private set; }
+
+    /// <summary>Quanto de <see cref="Valor"/> é anuidade do período (associação), e não da inscrição no torneio: não abate o valor final da ficha.</summary>
+    public decimal ValorAnuidade { get; private set; }
     public DateOnly Data { get; private set; }
 
     /// <summary>Pagamento estornado: continua no histórico, mas deixa de contar no total pago.</summary>
@@ -42,9 +45,11 @@ public class PagamentoInscricao : Entity
 
     protected PagamentoInscricao() { }
 
-    internal PagamentoInscricao(Guid inscricaoId, TipoPagamento tipo, decimal valor, DateOnly data)
+    internal PagamentoInscricao(Guid inscricaoId, TipoPagamento tipo, decimal valor, DateOnly data, decimal valorAnuidade = 0m)
     {
         Validacoes.ValidarSeMenorQue(valor, 0.01m, "Valor do pagamento deve ser maior que zero");
+        Validacoes.ValidarSeVerdadeiro(valorAnuidade < 0m || valorAnuidade > valor, "A anuidade não pode ser maior que o valor do pagamento");
+        ValorAnuidade = valorAnuidade;
         InscricaoId = inscricaoId;
         Tipo = tipo;
         Valor = valor;

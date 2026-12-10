@@ -14,6 +14,7 @@ public class PagamentoInscricaoMapping : IEntityTypeConfiguration<PagamentoInscr
 
         builder.Property(p => p.Tipo).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(p => p.Valor).HasPrecision(10, 2).IsRequired();
+        builder.Property(p => p.ValorAnuidade).HasPrecision(10, 2).HasDefaultValue(0m);
         builder.Property(p => p.Data).IsRequired();
         builder.Property(p => p.ComprovanteNome).HasMaxLength(150);
 

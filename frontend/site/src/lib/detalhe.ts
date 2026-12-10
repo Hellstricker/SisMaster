@@ -16,7 +16,7 @@ export interface DetalheDaInscricao {
   motivoRecusaAssociacao?: string | null;
   categorias: { id: string; nome: string; status: StatusDoPedido; motivoRecusa: string | null; recusadaEm: string | null; equipe: string | null }[];
   financeiro: {
-    taxa: number | null; pago: number; taxaPaga: boolean; algumPedidoAprovado: boolean;
+    taxa: number | null; /** Da taxa, o que é anuidade do período e o que é do torneio. */ anuidade?: number | null; taxaDoTorneio?: number | null; jaAssociadoNoPeriodo?: boolean; pago: number; taxaPaga: boolean; algumPedidoAprovado: boolean;
     cobrancaGerada: boolean; valorTotal: number | null; desconto: number | null; valorFinal: number | null; saldo: number | null;
   } | null;
   ficha: {

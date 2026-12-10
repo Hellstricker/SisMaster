@@ -131,7 +131,9 @@ public class Inscricao : Entity, IAggregateRoot
 
     // Pagamentos estornados continuam no histórico, mas não contam.
     public bool TaxaPaga => _pagamentos.Any(p => p.Ativo && p.Tipo == TipoPagamento.Taxa);
-    public decimal TotalPago => _pagamentos.Where(p => p.Ativo).Sum(p => p.Valor);
+    /// <summary>O que foi pago pela inscrição no torneio (taxa e saldo). A anuidade do período fica de fora: ela não abate o valor final.</summary>
+    public decimal TotalPago => _pagamentos.Where(p => p.Ativo).Sum(p => p.Valor - p.ValorAnuidade);
+    public decimal TotalAnuidadePaga => _pagamentos.Where(p => p.Ativo).Sum(p => p.ValorAnuidade);
     public bool CobrancaGerada => CobrancaGeradaEm is not null;
 
     /// <summary>Total das categorias menos o desconto. Nulo até a cobrança ser gerada.</summary>
@@ -173,12 +175,13 @@ public class Inscricao : Entity, IAggregateRoot
     /// <summary>A taxa desta ficha efetivou a associação da pessoa (quando a ficha foi só de associação).</summary>
     public bool AssociacaoEfetivada => StatusAssociacao == StatusInscricaoCategoria.Efetivada;
 
-    public void AprovarAssociacao()
+    /// <param name="nadaADever">Não há nada a pagar nesta ficha (já é associado no período e o torneio não tem taxa): aprovar já efetiva.</param>
+    public void AprovarAssociacao(bool nadaADever = false)
     {
         ExigirSoAssociacao();
         if (StatusAssociacao != StatusInscricaoCategoria.Pendente)
             throw new DomainException("Só é possível aprovar uma associação pendente");
-        StatusAssociacao = TaxaPaga ? StatusInscricaoCategoria.Efetivada : StatusInscricaoCategoria.AguardandoPagamento;
+        StatusAssociacao = TaxaPaga || nadaADever ? StatusInscricaoCategoria.Efetivada : StatusInscricaoCategoria.AguardandoPagamento;
     }
 
     public void RecusarAssociacao(string motivo)
@@ -238,11 +241,12 @@ public class Inscricao : Entity, IAggregateRoot
     /// Aprova o pedido. Se a taxa da ficha já foi paga, o pedido aprovado já é efetivado
     /// (a taxa é paga uma vez por ficha, não por categoria).
     /// </summary>
-    public void AprovarCategoria(Guid inscricaoCategoriaId, string? justificativaExcecao, bool foraDoEsperado)
+    /// <param name="nadaADever">Não há nada a pagar nesta ficha (já é associado no período e o torneio não tem taxa): aprovar já efetiva.</param>
+    public void AprovarCategoria(Guid inscricaoCategoriaId, string? justificativaExcecao, bool foraDoEsperado, bool nadaADever = false)
     {
         var ic = ObterCategoria(inscricaoCategoriaId);
         ic.Aprovar(justificativaExcecao, foraDoEsperado);
-        if (TaxaPaga) ic.Efetivar();
+        if (TaxaPaga || nadaADever) ic.Efetivar();
     }
 
     public void DesfazerAprovacao(Guid inscricaoCategoriaId) => ObterCategoria(inscricaoCategoriaId).DesfazerAprovacao();
@@ -290,11 +294,17 @@ public class Inscricao : Entity, IAggregateRoot
 
     // ---- Pagamentos
 
-    /// <summary>Registra a taxa fixa da temporada e efetiva as categorias já aprovadas.</summary>
-    public PagamentoInscricao RegistrarPagamentoTaxa(decimal? taxaDaTemporada, DateOnly data)
+    /// <summary>Taxa sem anuidade (torneio, ou período sem anuidade).</summary>
+    public PagamentoInscricao RegistrarPagamentoTaxa(decimal? taxaDoTorneio, DateOnly data) => RegistrarPagamentoTaxa(taxaDoTorneio, 0m, data);
+
+    /// <summary>
+    /// Registra o primeiro pagamento da ficha e efetiva as categorias já aprovadas. O valor é a taxa do torneio mais a anuidade do período
+    /// (quando a pessoa ainda não é associada nele); <paramref name="anuidadeNoValor"/> diz quanto desse valor é anuidade.
+    /// </summary>
+    public PagamentoInscricao RegistrarPagamentoTaxa(decimal? valorDevido, decimal anuidadeNoValor, DateOnly data)
     {
-        if (taxaDaTemporada is null || taxaDaTemporada <= 0)
-            throw new DomainException("A taxa de inscrição da temporada ainda não foi definida");
+        if (valorDevido is null || valorDevido <= 0)
+            throw new DomainException("Não há taxa a cobrar nesta inscrição");
         if (TaxaPaga)
             throw new DomainException("A taxa desta inscrição já foi paga");
 
@@ -307,11 +317,23 @@ public class Inscricao : Entity, IAggregateRoot
         else if (aguardando.Count == 0)
             throw new DomainException("Nenhuma categoria aprovada aguardando pagamento nesta inscrição");
 
-        var pagamento = new PagamentoInscricao(Id, TipoPagamento.Taxa, taxaDaTemporada.Value, data);
+        var pagamento = new PagamentoInscricao(Id, TipoPagamento.Taxa, valorDevido.Value, data, anuidadeNoValor);
         _pagamentos.Add(pagamento);
         foreach (var ic in aguardando) ic.Efetivar();
         if (SoAssociacao) StatusAssociacao = StatusInscricaoCategoria.Efetivada;
         return pagamento;
+    }
+
+    /// <summary>
+    /// Efetiva o que está aguardando pagamento quando já não há nada a pagar (a pessoa se associou no período por outra ficha e o torneio não tem taxa).
+    /// Devolve se algo mudou.
+    /// </summary>
+    public bool EfetivarPorNadaADever()
+    {
+        var mudou = false;
+        foreach (var ic in _categorias.Where(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento)) { ic.Efetivar(); mudou = true; }
+        if (SoAssociacao && StatusAssociacao == StatusInscricaoCategoria.AguardandoPagamento) { StatusAssociacao = StatusInscricaoCategoria.Efetivada; mudou = true; }
+        return mudou;
     }
 
     /// <summary>Registra pagamento (parcial ou total) do valor final cobrado.</summary>
