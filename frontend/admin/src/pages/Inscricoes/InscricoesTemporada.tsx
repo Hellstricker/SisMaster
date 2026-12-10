@@ -40,6 +40,7 @@ import {
   type TemporadaDetalhe,
   alterarInscricoesHabilitadas,
   definirDesconto,
+  definirDataLimiteDaTaxa,
   definirTaxaInscricao,
   removerDesconto,
   definirValorCategoria,
@@ -63,6 +64,7 @@ import {
 } from './ModaisG7';
 import { ModalDescontosDaFicha } from './ModaisDescontos';
 import { ModalAviso, ModalLinkDePagamento } from './ModaisAviso';
+import { ModalLinkOnline } from './ModalLinkOnline';
 import styles from './Inscricoes.module.css';
 
 const STATUS: StatusInscricao[] = ['Pendente', 'AguardandoPagamento', 'Efetivada', 'Recusada'];
@@ -100,6 +102,7 @@ type Modal =
   | { tipo: 'pagamentos'; ficha: Ficha }
   | { tipo: 'descontos'; ficha: Ficha }
   | { tipo: 'link'; ficha: Ficha }
+  | { tipo: 'link-online'; ficha: Ficha }
   | { tipo: 'whatsapp'; ficha: Ficha }
   | { tipo: 'aviso-email'; ficha: Ficha }
   | { tipo: 'incluir'; ficha: Ficha }
@@ -428,6 +431,9 @@ export default function InscricoesTemporada() {
             </button>
             <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'link', ficha: f }); }}>
               Link de pagamento…<small>{f.linkDePagamento ?? 'nenhum informado'}</small>
+            </button>
+            <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'link-online', ficha: f }); }}>
+              Cobrança online (cartão/Pix)…<small>gera o link (cartão ou Pix) e dá baixa sozinho</small>
             </button>
             <div className={styles.menuSep} />
             <div className={styles.menuGrupo}>Avisar</div>
@@ -938,6 +944,9 @@ export default function InscricoesTemporada() {
           onAplicar={async dados => { await aplicarDescontoIndividual(modal.ficha.id, dados); setAviso({ texto: 'Desconto aplicado.', erro: false }); await carregar(); }}
           onRemover={async d => { await removerDescontoIndividual(modal.ficha.id, d.id); setAviso({ texto: 'Desconto removido.', erro: false }); await carregar(); }} />
       )}
+      {modal?.tipo === 'link-online' && (
+        <ModalLinkOnline ficha={modal.ficha} taxa={temporada.taxaInscricao} onMudou={carregar} onFechar={() => setModal(null)} />
+      )}
       {modal?.tipo === 'link' && (
         <ModalLinkDePagamento ficha={modal.ficha} onFechar={() => setModal(null)}
           onConfirmar={link => executar(() => definirLinkDePagamento(modal.ficha.id, link), link ? 'Link de pagamento salvo.' : 'Link de pagamento removido.')} />
@@ -982,6 +991,8 @@ export default function InscricoesTemporada() {
       {modal?.tipo === 'cobranca' && (
         <ModalCobranca
           taxaAtual={taxa}
+          dataLimiteAtual={temporada.dataLimiteDaTaxa}
+          onSalvarDataLimite={async v => { await definirDataLimiteDaTaxa(temporada.id, v); setAviso({ texto: 'Data limite salva.', erro: false }); await carregar(); }}
           descontos={temporada.descontos}
           categorias={temporada.categorias}
           tipos={tipos}

@@ -35,6 +35,11 @@ public class PagamentoInscricao : Entity
         ComprovanteNome = nome;
     }
 
+    /// <summary>Item da cobrança online que originou este lançamento (baixa automática). Nulo nos lançamentos manuais.</summary>
+    public Guid? ItemDaCobrancaId { get; private set; }
+
+    public void VincularItemDaCobranca(Guid itemId) => ItemDaCobrancaId = itemId;
+
     protected PagamentoInscricao() { }
 
     internal PagamentoInscricao(Guid inscricaoId, TipoPagamento tipo, decimal valor, DateOnly data)

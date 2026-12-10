@@ -21,6 +21,9 @@ public class RegistrarPagamentoTaxaCommand : Command
     /// <summary>Avisar a pessoa por e-mail mesmo que a ficha seja da diretoria (quem se inscreveu pelo site é sempre avisado).</summary>
     public bool AvisarPorEmail { get; set; }
 
+    /// <summary>Baixa automática de um link de pagamento: o item da cobrança que originou este lançamento (liga o lançamento ao link).</summary>
+    public Guid? ItemDaCobrancaId { get; set; }
+
     public override bool EhValido()
     {
         ValidationResult = new RegistrarPagamentoTaxaCommandValidation().Validate(this);

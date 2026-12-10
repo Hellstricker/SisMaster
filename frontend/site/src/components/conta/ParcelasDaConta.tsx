@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { isoParaBr } from '@/lib/inscricao';
 import { dataEHora } from '@/lib/detalhe';
 import { chamarApi } from '@/lib/sessao';
+import PagarOnline from './PagarOnline';
 
 interface Parcela { numero: number; vencimento: string; valor: number; pago: number; situacao: 'Paga' | 'Parcial' | 'AVencer' | 'Atrasada'; diasEmAtraso: number }
 interface ComprovanteEnviado { id: string; nome: string; enviadoEm: string | null; valorInformado: number | null; situacao: 'AConferir' | 'Conferido' }
@@ -117,6 +118,8 @@ function FichaDeCobranca({ ficha: f, aoEnviar }: { ficha: Ficha; aoEnviar: () =>
           ))}
         </ul>
       )}
+
+      {(f.saldo ?? 0) > 0 && <PagarOnline inscricaoId={f.id} tipo="Saldo" saldo={f.saldo ?? 0} aoMudar={aoEnviar} />}
 
       {(f.saldo ?? 0) > 0 && (
         f.podeEnviar ? (

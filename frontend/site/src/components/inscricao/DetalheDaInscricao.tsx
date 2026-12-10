@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ROTULO_FICHA, ROTULO_PEDIDO, dataCurta } from '@/lib/inscricao';
 import { type DetalheDaInscricao as Dados, brl, dataEHora } from '@/lib/detalhe';
 import { chamarApi, lerSessao, type SessaoDoSite } from '@/lib/sessao';
+import PagarOnline from '@/components/conta/PagarOnline';
 
 type Pedido = Dados['categorias'][number];
 
@@ -153,11 +154,13 @@ export default function DetalheDaInscricao({ id }: { id: string }) {
                     <span className="tot">Saldo em aberto</span><span className="tot">{brl(Math.max(0, f.saldo ?? 0))}</span>
                   </div>
                 )}
+                {f.taxa != null && !f.taxaPaga && <PagarOnline inscricaoId={id} tipo="Taxa" aoMudar={() => window.location.reload()} />}
+                {f.cobrancaGerada && (f.saldo ?? 0) > 0 && f.taxaPaga && <PagarOnline inscricaoId={id} tipo="Saldo" saldo={f.saldo ?? 0} aoMudar={() => window.location.reload()} />}
                 <p className="small muted" style={{ margin: '12px 0 0' }}>
                   {f.cobrancaGerada
-                    ? 'Pagamento online em breve. Por enquanto, a associação confirma os pagamentos por aqui.'
+                    ? 'Você também pode pagar por Pix e enviar o comprovante na aba Parcelas da sua conta; a associação confirma os pagamentos por aqui.'
                     : f.algumPedidoAprovado && !f.taxaPaga
-                      ? 'Pagamento online em breve. Por enquanto, a associação envia as instruções e confirma o pagamento por aqui.'
+                      ? 'Se preferir, a associação envia as instruções de pagamento e confirma o pagamento por aqui.'
                       : 'O valor das categorias é definido após o encerramento das inscrições. Você será avisado.'}
                 </p>
               </>

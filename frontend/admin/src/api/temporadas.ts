@@ -46,6 +46,8 @@ export interface TemporadaDetalhe {
   inscricoesHabilitadas: boolean;
   valorBonificacaoPorAtleta: number;
   taxaInscricao: number | null;
+  /** Último dia para pagar a taxa (aaaa-mm-dd); limita os links de pagamento da taxa. */
+  dataLimiteDaTaxa: string | null;
   /** Plano de parcelas da cobrança final: mês da 1ª parcela (aaaa-mm), quantidade e dia do vencimento; nulos = sem plano. */
   planoPrimeiraParcela: string | null;
   planoNumeroParcelas: number | null;
@@ -94,6 +96,10 @@ export function definirRegrasDeJogo(temporadaId: string, duracaoDoQuartoMinutos:
 
 export function definirComposicaoPorIdade(temporadaId: string, categoriaId: string, exigencias: { idadeMinima: number; quantidade: number }[]): Promise<void> {
   return enviar('PUT', `/api/temporadas/${temporadaId}/categorias/${categoriaId}/composicao-por-idade`, { exigencias }, 'Erro ao salvar a composição de idade');
+}
+
+export function definirDataLimiteDaTaxa(temporadaId: string, data: string | null): Promise<void> {
+  return enviar('PATCH', `/api/temporadas/${temporadaId}/data-limite-da-taxa`, { data }, 'Erro ao definir a data limite da taxa');
 }
 
 export function definirTaxaInscricao(temporadaId: string, taxa: number | null): Promise<void> {

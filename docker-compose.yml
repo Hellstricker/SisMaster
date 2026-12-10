@@ -73,6 +73,13 @@ services:
       SISMASTER_VERSAO: "${SISMASTER_VERSAO:-desenvolvimento}"
       SISMASTER_COMMIT: "${SISMASTER_COMMIT:-local}"
       Seguranca__LimiteDeVinculosPorHora: "${LIMITE_VINCULOS_POR_HORA:-8}"
+      # Pagamento online por link: vazio = desligado no ambiente; "Falso" = links de mentira (só dev/teste); "Rede" = Rede/Itaú (credenciais abaixo).
+      Pagamentos__Provedor: "${PAGAMENTOS_PROVEDOR:-}"
+      Pagamentos__Rede__ClientId: "${REDE_CLIENT_ID:-}"
+      Pagamentos__Rede__ClientSecret: "${REDE_CLIENT_SECRET:-}"
+      Pagamentos__Rede__CompanyNumber: "${REDE_PV:-}"
+      Pagamentos__Rede__BaseUrl: "${REDE_BASE_URL:-https://payments-apisandbox.useredecloud.com.br/payment-link}"
+      Pagamentos__Rede__TokenUrl: "${REDE_TOKEN_URL:-https://rl7-sandbox-api.useredecloud.com.br/oauth2/token}"
       App__UrlPublica: "${APP_URL:-http://localhost:3000}"
       ConnectionStrings__CampeonatoConnection: "Server=sqlserver,1433;Database=${DB_NAME:-SisMaster};User Id=${DB_USUARIO:-sa};Password=${DB_SENHA:-${SA_PASSWORD:?Defina SA_PASSWORD no arquivo .env}};MultipleActiveResultSets=true;TrustServerCertificate=True"
     depends_on:

@@ -41,6 +41,8 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
     public DbSet<VersaoLegal> VersoesLegais { get; set; }
     public DbSet<Domain.Torneio.InscricaoDeEquipe> InscricoesDeEquipe { get; set; }
     public DbSet<Domain.Torneio.ConviteDeAtleta> ConvitesDeAtleta { get; set; }
+    public DbSet<Domain.Pagamentos.CobrancaOnline> CobrancasOnline { get; set; }
+    public DbSet<Domain.Pagamentos.ItemDaCobranca> ItensDeCobrancaOnline { get; set; }
 
     public CampeonatoDbContext(DbContextOptions<CampeonatoDbContext> options) : base(options) { }
 

@@ -175,3 +175,30 @@ export function obterPagamentoDaAssociacao(associacaoId: string): Promise<Pagame
 export function salvarPagamentoDaAssociacao(associacaoId: string, d: PagamentoDaAssociacao): Promise<void> {
   return enviar('PUT', `/api/associacoes/${associacaoId}/pagamento`, d, 'Erro ao salvar os dados de pagamento');
 }
+
+/** Pagamento online por link (provedor configurado no ambiente). */
+export interface PagamentoOnline {
+  habilitado: boolean;
+  maximoDeParcelas: number;
+  validadePadraoEmDias: number;
+  pessoaPodeGerar: boolean;
+  baixaAutomatica: boolean;
+  aceitaCartao: boolean;
+  aceitaPix: boolean;
+}
+
+export interface PagamentoOnlineConfig extends PagamentoOnline {
+  /** O ambiente tem provedor com credenciais; sem isso o recurso não pode ser ligado. */
+  disponivel: boolean;
+  provedor: string | null;
+  validadeMaximaEmDias: number;
+  parcelasMaximas: number;
+}
+
+export function obterPagamentoOnline(associacaoId: string): Promise<PagamentoOnlineConfig> {
+  return obter<PagamentoOnlineConfig>(`/api/associacoes/${associacaoId}/pagamento-online`, 'Erro ao carregar o pagamento online');
+}
+
+export function salvarPagamentoOnline(associacaoId: string, d: PagamentoOnline): Promise<void> {
+  return enviar('PUT', `/api/associacoes/${associacaoId}/pagamento-online`, d, 'Erro ao salvar o pagamento online');
+}

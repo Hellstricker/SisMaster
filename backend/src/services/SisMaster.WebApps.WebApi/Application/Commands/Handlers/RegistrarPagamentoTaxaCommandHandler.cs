@@ -46,6 +46,7 @@ public class RegistrarPagamentoTaxaCommandHandler : IRequestHandler<RegistrarPag
             }
 
             var pagamento = ficha.RegistrarPagamentoTaxa(temporada.TaxaInscricao, request.DataPagamento);
+            if (request.ItemDaCobrancaId is { } itemId) pagamento.VincularItemDaCobranca(itemId);
             _inscricaoRepository.AdicionarPagamento(pagamento);
             await _comprovantes.AnexarAsync(pagamento, request.ComprovanteId, request.MotivoDeReuso, cancellationToken, request.ComprovanteDaEquipe);
 

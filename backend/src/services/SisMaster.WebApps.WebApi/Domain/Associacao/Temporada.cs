@@ -305,6 +305,18 @@ public class Temporada : Entity
         PlanoDiaVencimento = diaVencimento;
     }
 
+    /// <summary>Último dia para pagar a taxa de inscrição (opcional). Os links de pagamento da taxa nunca valem além dela; depois dela o sistema não gera link novo.</summary>
+    public DateOnly? DataLimiteDaTaxa { get; private set; }
+
+    public void DefinirDataLimiteDaTaxa(DateOnly? data, DateOnly hoje)
+    {
+        if (Status == StatusTemporada.Encerrada)
+            throw new DomainException("Temporada encerrada não aceita alteração da data limite da taxa");
+        if (data is not null && data < hoje && data != DataLimiteDaTaxa)
+            throw new DomainException("A data limite da taxa não pode ser anterior a hoje");
+        DataLimiteDaTaxa = data;
+    }
+
     public void DefinirTaxaInscricao(decimal? taxa)
     {
         if (Status == StatusTemporada.Encerrada)

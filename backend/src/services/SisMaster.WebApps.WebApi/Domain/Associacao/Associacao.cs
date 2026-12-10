@@ -14,6 +14,17 @@ public class Associacao : Entity, SisMaster.Core.DomainObjects.IAggregateRoot
     public string? ChavePix { get; private set; }
     public string? FavorecidoPix { get; private set; }
 
+    // Pagamento online por link (provedor configurado no ambiente). Desligado por padrão: a diretoria liga por associação.
+    public bool PagamentoOnlineHabilitado { get; private set; }
+    public int PagamentoOnlineMaximoDeParcelas { get; private set; } = 12;
+    public int PagamentoOnlineValidadePadraoEmDias { get; private set; } = 7;
+    /// <summary>A própria pessoa pode gerar o link (site). Falso: só a diretoria gera.</summary>
+    public bool PagamentoOnlinePessoaPodeGerar { get; private set; } = true;
+    /// <summary>Dar baixa sozinho quando o provedor confirma. Falso: o pagamento confirmado fica "a conferir" para a diretoria lançar.</summary>
+    public bool PagamentoOnlineBaixaAutomatica { get; private set; } = true;
+    public bool PagamentoOnlineAceitaCartao { get; private set; } = true;
+    public bool PagamentoOnlineAceitaPix { get; private set; } = true;
+
     private readonly List<Campeonato> _campeonatos = [];
     public IReadOnlyCollection<Campeonato> Campeonatos => _campeonatos.AsReadOnly();
 
@@ -78,6 +89,20 @@ public class Associacao : Entity, SisMaster.Core.DomainObjects.IAggregateRoot
         TipoChavePix = tipo;
         ChavePix = c;
         FavorecidoPix = fav;
+    }
+
+    public void DefinirPagamentoOnline(bool habilitado, int maximoDeParcelas, int validadePadraoEmDias, bool pessoaPodeGerar, bool baixaAutomatica, bool aceitaCartao, bool aceitaPix)
+    {
+        if (maximoDeParcelas is < 1 or > 12) throw new DomainException("O máximo de parcelas deve ficar entre 1 e 12");
+        if (validadePadraoEmDias is < 1 or > 15) throw new DomainException("A validade padrão do link deve ficar entre 1 e 15 dias");
+        if (habilitado && !aceitaCartao && !aceitaPix) throw new DomainException("Escolha ao menos uma forma de pagamento (cartão ou Pix)");
+        PagamentoOnlineHabilitado = habilitado;
+        PagamentoOnlineMaximoDeParcelas = maximoDeParcelas;
+        PagamentoOnlineValidadePadraoEmDias = validadePadraoEmDias;
+        PagamentoOnlinePessoaPodeGerar = pessoaPodeGerar;
+        PagamentoOnlineBaixaAutomatica = baixaAutomatica;
+        PagamentoOnlineAceitaCartao = aceitaCartao;
+        PagamentoOnlineAceitaPix = aceitaPix;
     }
 
     public Campeonato AdicionarCampeonato(string nome)

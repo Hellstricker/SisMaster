@@ -16,6 +16,9 @@ public class RegistrarPagamentoSaldoCommand : Command
     /// <summary>Obrigatório quando o arquivo do comprovante já foi usado em outro pagamento.</summary>
     public string? MotivoDeReuso { get; set; }
 
+    /// <summary>Baixa automática de um link de pagamento: o item da cobrança que originou este lançamento (liga o lançamento ao link).</summary>
+    public Guid? ItemDaCobrancaId { get; set; }
+
     public override bool EhValido()
     {
         ValidationResult = new RegistrarPagamentoSaldoCommandValidation().Validate(this);

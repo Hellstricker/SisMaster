@@ -156,7 +156,7 @@ test('I6: minhas inscrições com situação por categoria, ação necessária, 
     await expect(hiper).toContainText('Fora da idade');
     await expect(page.getByText(`Sua inscrição em ${nomes.master} foi aprovada.`)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Nova inscrição' })).toBeVisible();   // há pedido recusado
-    await expect(page.getByTestId('pagamento')).toContainText('Pagamento online em breve');
+    await expect(page.getByTestId('pagamento')).toContainText('a associação envia as instruções de pagamento');
     await expect(page.getByText('182 cm / 84 kg')).toBeVisible();
     await expect(page.getByText(/Dados e imagem · termos v1\.0/)).toBeVisible();
     await page.screenshot({ path: 'test-results/i7-detalhe.png', fullPage: true });

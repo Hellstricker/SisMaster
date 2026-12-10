@@ -483,3 +483,64 @@ export function enviarAvisoPorEmail(inscricaoId: string, tipo: TipoDeAviso): Pro
 export function comprovanteDe(c: { comprovanteId?: string; motivoDeReuso?: string }): ComprovanteDoPagamento | undefined {
   return c.comprovanteId ? { comprovanteId: c.comprovanteId, motivoDeReuso: c.motivoDeReuso } : undefined;
 }
+
+// ---- Links de pagamento online (provedor do ambiente)
+
+export type StatusDoLink = 'Criada' | 'Paga' | 'Cancelada' | 'Rejeitada' | 'Estornada' | 'Expirada';
+
+export interface LinkDePagamentoOnline {
+  id: string;
+  provedor: string;
+  url: string | null;
+  valor: number;
+  parcelas: number;
+  formas: string;
+  descricao: string;
+  expiraEm: string;
+  status: StatusDoLink;
+  ativa: boolean;
+  criadaEm: string;
+  pagaEm: string | null;
+  criadaPor: string | null;
+  /** Algo que a diretoria precisa olhar (ex.: pago, mas a baixa não coube na ficha). */
+  atencao: string | null;
+  itens: { inscricaoId: string; tipo: 'Taxa' | 'Saldo'; valor: number }[];
+}
+
+export interface ConfigDoLink {
+  disponivel: boolean;
+  provedor?: string | null;
+  maximoDeParcelas?: number;
+  validadePadraoEmDias?: number;
+  validadeMaximaEmDias?: number;
+  aceitaCartao?: boolean;
+  aceitaPix?: boolean;
+  pagamentoOnlineBaixaAutomatica?: boolean;
+  dataLimiteDaTaxa?: string | null;
+}
+
+export interface DadosDoLink {
+  tipo: 'Taxa' | 'Saldo';
+  valor: number | null;
+  parcelas: number;
+  cartao: boolean;
+  pix: boolean;
+  validadeEmDias: number;
+  avisarPorEmail: boolean;
+}
+
+export function listarLinksDePagamento(inscricaoId: string): Promise<{ config: ConfigDoLink; links: LinkDePagamentoOnline[] }> {
+  return obter(`/api/inscricoes/${inscricaoId}/links-de-pagamento`, 'Erro ao carregar os links de pagamento');
+}
+
+export function gerarLinkDePagamento(inscricaoId: string, d: DadosDoLink): Promise<LinkDePagamentoOnline> {
+  return enviarComResposta<LinkDePagamentoOnline>('POST', `/api/inscricoes/${inscricaoId}/links-de-pagamento`, d, 'Erro ao gerar o link de pagamento');
+}
+
+export function atualizarLinkDePagamento(inscricaoId: string, cobrancaId: string): Promise<LinkDePagamentoOnline> {
+  return enviarComResposta<LinkDePagamentoOnline>('POST', `/api/inscricoes/${inscricaoId}/links-de-pagamento/${cobrancaId}/atualizar`, undefined, 'Erro ao consultar o link');
+}
+
+export function cancelarLinkDePagamento(inscricaoId: string, cobrancaId: string): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/links-de-pagamento/${cobrancaId}/cancelar`, undefined, 'Erro ao cancelar o link');
+}

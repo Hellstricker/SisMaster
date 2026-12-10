@@ -20,7 +20,7 @@ public sealed record AvisoMontado(TipoDeAviso Tipo, string Assunto, string Texto
 /// Monta as mensagens de pagamento num lugar só (e-mail e WhatsApp usam o mesmo texto): valor, chave Pix da associação, link de pagamento
 /// da ficha e o pedido para enviar o comprovante à diretoria. A baixa do pagamento continua manual.
 /// </summary>
-public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRepository associacoes)
+public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRepository associacoes, CobrancasOnlineServico cobrancas)
 {
     private static string Dinheiro(decimal v) => v.ToString("C2", new System.Globalization.CultureInfo("pt-BR"));
 
@@ -44,22 +44,36 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
     public async Task<string> BlocoDePagamentoAsync(Inscricao ficha, CancellationToken ct)
     {
         var (_, a) = await CarregarAsync(ficha, ct);
-        return Bloco(ficha, a);
+        return Bloco(ficha, a, await LinkOnlineDaTaxaAsync(ficha, ct));
     }
 
-    private static string Bloco(Inscricao ficha, Associacao? a)
+    /// <summary>Link de pagamento online da taxa (gerado agora se preciso). Só para fichas que ainda devem a taxa; nulo se não houver.</summary>
+    private async Task<string?> LinkOnlineDaTaxaAsync(Inscricao ficha, CancellationToken ct)
+    {
+        if (ficha.TaxaPaga) return null;
+        var c = await cobrancas.GarantirLinkDaTaxaAsync(ficha.Id, ct);
+        return c?.Url is null ? null : $"{c.Url} (valor {Dinheiro(c.Valor)}, vale até {c.ExpiraEm:dd/MM/yyyy})";
+    }
+
+    private static string Bloco(Inscricao ficha, Associacao? a, string? linkOnline = null)
     {
         var partes = new List<string>();
+        var manual = false;
+        if (linkOnline is not null) partes.Add($"Pague online, com cartão ou Pix, pelo link: {linkOnline}");
         if (a?.ChavePix is not null && a.TipoChavePix is { } tipo)
         {
             var pix = $"Pix ({RotuloDaChave(tipo)}): {a.ChavePix}";
             if (a.FavorecidoPix is not null) pix += $"\nFavorecido: {a.FavorecidoPix}";
             partes.Add(pix);
+            manual = true;
         }
         if (ficha.LinkDePagamento is not null)
+        {
             partes.Add($"{(partes.Count > 0 ? "Ou pague" : "Pague")} pelo link: {ficha.LinkDePagamento}");
+            manual = true;
+        }
         if (partes.Count == 0) return string.Empty;
-        partes.Add("Depois de pagar, envie o comprovante para a diretoria da associação.");
+        if (manual) partes.Add(linkOnline is null ? "Depois de pagar, envie o comprovante para a diretoria da associação." : "Se pagar por Pix ou link manual, envie o comprovante para a diretoria da associação. O pagamento online é confirmado sozinho.");
         return string.Join("\n\n", partes);
     }
 
@@ -67,7 +81,8 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
     {
         var (temporada, a) = await CarregarAsync(ficha, ct);
         var referencia = AvisosDeInscricao.Referencia(ficha);
-        var bloco = Bloco(ficha, a);
+        var linkOnline = tipo is TipoDeAviso.Aprovacao or TipoDeAviso.LembreteDeTaxa ? await LinkOnlineDaTaxaAsync(ficha, ct) : null;
+        var bloco = Bloco(ficha, a, linkOnline);
         var taxa = temporada.TaxaInscricao is > 0 ? Dinheiro(temporada.TaxaInscricao.Value) : null;
         string Com(string texto) => bloco.Length > 0 ? $"{texto}\n\n{bloco}" : texto;
 

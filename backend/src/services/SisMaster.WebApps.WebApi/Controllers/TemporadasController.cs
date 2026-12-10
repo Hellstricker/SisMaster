@@ -48,6 +48,7 @@ public class TemporadasController : MainController
             t.InscricoesHabilitadas,
             t.ValorBonificacaoPorAtleta,
             t.TaxaInscricao,
+            DataLimiteDaTaxa = t.DataLimiteDaTaxa?.ToString("yyyy-MM-dd"),
             PlanoPrimeiraParcela = t.PlanoPrimeiraParcela?.ToString("yyyy-MM"),
             t.PlanoNumeroParcelas,
             t.PlanoDiaVencimento,
@@ -164,6 +165,27 @@ public class TemporadasController : MainController
         try
         {
             t.DefinirPlanoDePagamento(primeira, corpo.NumeroParcelas, corpo.DiaVencimento);
+            await _repository.UnitOfWork.Commit();
+            return NoContent();
+        }
+        catch (SisMaster.Core.DomainObjects.DomainException ex)
+        {
+            AdicionarErro(ex.Message);
+            return CustomResponse();
+        }
+    }
+
+    public sealed record DataLimiteDaTaxaRequest(DateOnly? Data);
+
+    /// <summary>Último dia para pagar a taxa de inscrição (vazio remove). Só limita os links de pagamento novos.</summary>
+    [HttpPatch("{id:guid}/data-limite-da-taxa")]
+    public async Task<ActionResult> DefinirDataLimiteDaTaxa(Guid id, [FromBody] DataLimiteDaTaxaRequest corpo, CancellationToken ct)
+    {
+        var t = await _repository.ObterPorIdAsync(id, ct);
+        if (t is null) return NotFound();
+        try
+        {
+            t.DefinirDataLimiteDaTaxa(corpo.Data, SisMaster.WebApps.WebApi.Application.Services.RelogioLocal.Hoje);
             await _repository.UnitOfWork.Commit();
             return NoContent();
         }

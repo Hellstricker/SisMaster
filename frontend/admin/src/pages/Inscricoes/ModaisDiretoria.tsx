@@ -149,8 +149,11 @@ export function ModalValoresCategorias({ categorias, onSalvar, onFechar }: {
 
 // ---- Cobrança da temporada: taxa fixa + descontos por combinação de categorias
 
-export function ModalCobranca({ taxaAtual, descontos, categorias, tipos, onSalvarTipo, onRemoverTipo, onSalvarTaxa, onSalvarDesconto, onRemoverDesconto, onFechar }: {
+export function ModalCobranca({ taxaAtual, dataLimiteAtual, onSalvarDataLimite, descontos, categorias, tipos, onSalvarTipo, onRemoverTipo, onSalvarTaxa, onSalvarDesconto, onRemoverDesconto, onFechar }: {
   taxaAtual: number | null;
+  /** Último dia para pagar a taxa, em aaaa-mm-dd. */
+  dataLimiteAtual: string | null;
+  onSalvarDataLimite: Confirmar<string | null>;
   descontos: Desconto[];
   categorias: TemporadaCategoria[];
   tipos: TipoDeDesconto[];
@@ -162,6 +165,7 @@ export function ModalCobranca({ taxaAtual, descontos, categorias, tipos, onSalva
   onFechar: () => void;
 }) {
   const [taxa, setTaxa] = useState(taxaAtual == null ? '' : String(taxaAtual).replace('.', ','));
+  const [limite, setLimite] = useState(() => (dataLimiteAtual ? dataLimiteAtual.split('-').reverse().join('/') : ''));
   const [escolhidas, setEscolhidas] = useState<string[]>([]);
   const [tipo, setTipo] = useState<TipoDesconto>('Percentual');
   const [valor, setValor] = useState('');
@@ -178,6 +182,11 @@ export function ModalCobranca({ taxaAtual, descontos, categorias, tipos, onSalva
     const n = taxa.trim() === '' ? null : paraNumero(taxa);
     if (n !== null && (Number.isNaN(n) || n < 0)) { setErro('Taxa inválida.'); return; }
     executar(() => onSalvarTaxa(n));
+  }
+
+  function salvarLimite() {
+    if (limite.trim() !== '' && !dataValida(limite)) { setErro('Data limite inválida.'); return; }
+    executar(() => onSalvarDataLimite(limite.trim() === '' ? null : ddmmParaIso(limite)));
   }
 
   function alternar(id: string) {
@@ -216,6 +225,15 @@ export function ModalCobranca({ taxaAtual, descontos, categorias, tipos, onSalva
             onChange={e => { setTaxa(e.target.value); setErro(''); }} />
         </div>
         <button type="button" className={styles.btnSecondary} onClick={salvarTaxa} disabled={salvando}>Salvar taxa</button>
+      </div>
+
+      <div className={styles.descLinha} style={{ gridTemplateColumns: '1fr auto' }}>
+        <div className={styles.field}>
+          <label htmlFor="taxa-limite">Data limite para pagar a taxa <small>(opcional)</small></label>
+          <DataInput id="taxa-limite" anoMin={2000} anoMax={2100} value={limite} onChange={v => { setLimite(v); setErro(''); }} />
+          <small className={styles.mutado}>Os links de pagamento online da taxa nunca valem além desta data, e depois dela o sistema não gera link novo. A diretoria ainda pode registrar o pagamento à mão.</small>
+        </div>
+        <button type="button" className={styles.btnSecondary} onClick={salvarLimite} disabled={salvando}>Salvar data</button>
       </div>
 
       <div className={styles.fieldset}>

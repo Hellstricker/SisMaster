@@ -115,6 +115,53 @@ public class AssociacoesController : MainController
         }
     }
 
+    public sealed record PagamentoOnlineRequest(bool Habilitado, int MaximoDeParcelas, int ValidadePadraoEmDias, bool PessoaPodeGerar, bool BaixaAutomatica, bool AceitaCartao, bool AceitaPix);
+
+    /// <summary>Configuração do pagamento online por link. "Disponivel" diz se o ambiente tem provedor configurado.</summary>
+    [Authorize(Policy = Politicas.Gestao)]
+    [HttpGet("{id:guid}/pagamento-online")]
+    public async Task<ActionResult> ObterPagamentoOnline(Guid id, [FromServices] SisMaster.WebApps.WebApi.Application.Pagamentos.ProvedoresDePagamento provedores, CancellationToken ct)
+    {
+        var a = await _repository.ObterPorIdAsync(id, ct);
+        if (a is null) return NotFound();
+        var p = provedores.Ativo();
+        return CustomResponse(new
+        {
+            Disponivel = p is not null,
+            Provedor = p?.Nome,
+            ValidadeMaximaEmDias = p?.ValidadeMaximaEmDias ?? 15,
+            ParcelasMaximas = p?.ParcelasMaximas ?? 12,
+            Habilitado = a.PagamentoOnlineHabilitado,
+            MaximoDeParcelas = a.PagamentoOnlineMaximoDeParcelas,
+            ValidadePadraoEmDias = a.PagamentoOnlineValidadePadraoEmDias,
+            PessoaPodeGerar = a.PagamentoOnlinePessoaPodeGerar,
+            BaixaAutomatica = a.PagamentoOnlineBaixaAutomatica,
+            AceitaCartao = a.PagamentoOnlineAceitaCartao,
+            AceitaPix = a.PagamentoOnlineAceitaPix
+        });
+    }
+
+    [Authorize(Policy = Politicas.Gestao)]
+    [HttpPut("{id:guid}/pagamento-online")]
+    public async Task<ActionResult> SalvarPagamentoOnline(Guid id, [FromBody] PagamentoOnlineRequest corpo, [FromServices] SisMaster.WebApps.WebApi.Application.Pagamentos.ProvedoresDePagamento provedores, CancellationToken ct)
+    {
+        var a = await _repository.ObterPorIdAsync(id, ct);
+        if (a is null) return NotFound();
+        try
+        {
+            if (corpo.Habilitado && provedores.Ativo() is null)
+                throw new SisMaster.Core.DomainObjects.DomainException("Este ambiente ainda não tem provedor de pagamento configurado");
+            a.DefinirPagamentoOnline(corpo.Habilitado, corpo.MaximoDeParcelas, corpo.ValidadePadraoEmDias, corpo.PessoaPodeGerar, corpo.BaixaAutomatica, corpo.AceitaCartao, corpo.AceitaPix);
+            await _repository.UnitOfWork.Commit();
+            return NoContent();
+        }
+        catch (SisMaster.Core.DomainObjects.DomainException ex)
+        {
+            AdicionarErro(ex.Message);
+            return CustomResponse();
+        }
+    }
+
     public sealed record MembroRequest(string? Cargo, string? Nome);
     public sealed record PaginaPublicaRequest(string? Missao, string? QuemSomos, string? GestaoDaDiretoria, string? Whatsapp, string? Instagram,
         string? Email, string? OndeJogamos, List<MembroRequest>? Diretoria, string? Cnpj = null, string? Endereco = null, string? EncarregadoDeDados = null,

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   ROTULOS_CHAVE_PIX, type TipoDeChavePix, obterAssociacao, obterPagamentoDaAssociacao, salvarPagamentoDaAssociacao,
 } from '../../api/associacoes';
+import PagamentoOnlineDaAssociacao from './PagamentoOnlineDaAssociacao';
 import base from '../Fases/Fases.module.css';
 
 const TIPOS = Object.keys(ROTULOS_CHAVE_PIX) as TipoDeChavePix[];
@@ -96,6 +97,8 @@ export default function PagamentoDaAssociacao() {
         <button className={base.btnPrimary} onClick={salvar} disabled={salvando} type="button">{salvando ? 'Salvando...' : 'Salvar'}</button>
       </section>
       {aviso && <div className={base.toast} role="status">{aviso}</div>}
+
+      {id && <PagamentoOnlineDaAssociacao associacaoId={id} />}
     </div>
   );
 }

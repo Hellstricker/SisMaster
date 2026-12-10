@@ -59,6 +59,16 @@ Na temporada, **Financeiro da temporada** mostra o dinheiro em um só lugar:
 
 **Comprovante enviado pela pessoa.** Em **Minha conta > Parcelas** no site, a pessoa vê as parcelas e envia o comprovante de um pagamento. Ele **não dá baixa**: aparece na ficha como **📎 a conferir**. Para registrar, abra o pagamento da ficha e escolha o arquivo em *Enviado pela pessoa pelo site, a conferir*. Depois disso o site mostra "Pagamento registrado".
 
+### Pagamento online por link (cartão ou Pix)
+
+Convive com o Pix e o comprovante. Fica **desligado** até a associação ligar em **Pagamento da associação › Pagamento online** (só liga se o ambiente tem a Rede configurada).
+
+- **Configurar**: formas (cartão/Pix), máximo de parcelas, validade padrão do link (1 a 15 dias), se a própria pessoa pode gerar no site e se a baixa é automática.
+- **Gerar na ficha**: ⋯ › **Cobrança online (cartão/Pix)…**; escolha taxa ou saldo, parcelas e validade, e copie o link para enviar. Dá para consultar o pagamento na hora ou cancelar o link.
+- **Taxa de inscrição**: o link vai no e-mail de aprovação. Em **Taxa e descontos** há a **data limite para pagar a taxa**: o link nunca passa dela e, depois dela, não sai link novo (você ainda registra o pagamento à mão).
+- **Baixa**: paga pelo link, o sistema lança o pagamento sozinho (se a baixa automática estiver ligada) e o extrato mostra a origem. Se algo não couber (taxa já paga, por exemplo), o link mostra um aviso em vermelho para você conferir.
+- A pessoa paga na página da operadora; os dados do cartão nunca passam pelo sistema.
+
 ## 2B. Torneio aberto e equipes inscritas
 
 Na temporada, o campo **Público do campeonato** pode ser **Aberto (qualquer pessoa)**: participar **não cria vínculo de associado** (a pessoa aparece como *Participante*). Em campeonato aberto, o site pergunta se a pessoa é **responsável por uma equipe** ou quer jogar **sem equipe** (inscrição individual, como sempre).

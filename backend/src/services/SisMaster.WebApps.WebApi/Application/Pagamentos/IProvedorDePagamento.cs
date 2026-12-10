@@ -1,0 +1,41 @@
+using SisMaster.WebApps.WebApi.Domain.Pagamentos;
+
+namespace SisMaster.WebApps.WebApi.Application.Pagamentos;
+
+/// <summary>O que o sistema pede ao provedor para criar um link. Valor fixo, em reais; a data é só o dia (hora local da associação).</summary>
+public sealed record PedidoDeLink(decimal Valor, DateOnly ExpiraEm, int Parcelas, FormasDePagamento Formas, string Descricao, string? Observacao, string CriadoPor);
+
+public sealed record LinkCriado(string IdExterno, string Url);
+
+/// <summary>A situação do link no provedor, já traduzida para os status do sistema.</summary>
+public sealed record SituacaoDoLink(StatusDaCobranca Status, DateTime? PagaEmUtc, string? DetalheBruto);
+
+/// <summary>
+/// Contrato único com qualquer provedor de link de pagamento. O restante do sistema só conhece este contrato e os status normalizados:
+/// trocar de provedor é escrever um adaptador novo e escolher o nome na configuração. Tudo o que difere por provedor (validade máxima,
+/// parcelas, formas, formato do identificador) fica dentro do adaptador.
+/// </summary>
+public interface IProvedorDePagamento
+{
+    /// <summary>Nome gravado na cobrança, para consultar depois no provedor certo mesmo que a configuração mude.</summary>
+    string Nome { get; }
+
+    /// <summary>Maior validade (em dias) que o provedor aceita para um link.</summary>
+    int ValidadeMaximaEmDias { get; }
+
+    /// <summary>Maior número de parcelas no cartão que o provedor aceita.</summary>
+    int ParcelasMaximas { get; }
+
+    /// <summary>O provedor está configurado (credenciais presentes) e pode ser usado.</summary>
+    bool Configurado { get; }
+
+    Task<LinkCriado> CriarLinkAsync(PedidoDeLink pedido, CancellationToken ct);
+
+    Task<SituacaoDoLink> ConsultarAsync(string idExterno, CancellationToken ct);
+
+    /// <summary>Cancela um link ainda não pago.</summary>
+    Task CancelarAsync(string idExterno, CancellationToken ct);
+}
+
+/// <summary>O provedor recusou ou falhou: a mensagem é segura para mostrar à diretoria.</summary>
+public sealed class ProvedorDePagamentoException(string mensagem, Exception? interna = null) : Exception(mensagem, interna);

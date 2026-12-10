@@ -3,6 +3,18 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## Em desenvolvimento — Pagamento online por link
+
+Migration: sim (aditiva: tabelas `CobrancasOnline` e `ItensDeCobrancaOnline`, configuração de pagamento online na associação, data limite da taxa na temporada, item de origem no pagamento).
+
+- **Link de pagamento (cartão ou Pix)** pela API da Rede (Itaú), com provedor trocável: a Rede é só um adaptador; há também um provedor de mentira para desenvolver e testar sem rede. Desligado por padrão, ligado por associação.
+- **Gestão**: na ficha, "Cobrança online (cartão/Pix)…" gera o link da taxa ou do saldo (parcelas de 1x a 12x, validade de 1 a 15 dias), copia, consulta e cancela. Configuração em Pagamento da associação.
+- **Baixa automática**: quando a Rede confirma, o sistema lança a taxa ou o saldo, sem duplicar; estorno do provedor estorna o saldo e avisa quando é a taxa. Opcional: sem baixa automática, a diretoria registra.
+- **Taxa**: o link da taxa vai no e-mail de aprovação (se falhar, a aprovação segue sem link) e é refeito no lembrete se expirou. Nova **data limite para pagar a taxa** por temporada: o link vale até ela e, depois dela, não se gera link novo (a diretoria ainda registra à mão).
+- **Site**: "Pagar online" na aba Parcelas e no detalhe da inscrição; a pessoa paga na página da operadora, sem dados de cartão no sistema.
+- Convive com o Pix e o comprovante, que continuam funcionando.
+- Configuração do ambiente: `PAGAMENTOS_PROVEDOR`, `REDE_CLIENT_ID`, `REDE_CLIENT_SECRET`, `REDE_PV` (no `.env`, nunca no Git).
+
 ## 1.7.0 — Financeiro da temporada
 
 Migration: sim (aditiva: tabela `ComprovantesDePagamento`, colunas de comprovante em pagamentos, plano de pagamento e regras de atraso na temporada, `EnviadoPelaPessoa` e `ValorInformado` no comprovante).
