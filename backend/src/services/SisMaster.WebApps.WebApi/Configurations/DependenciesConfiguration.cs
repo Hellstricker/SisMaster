@@ -77,6 +77,7 @@ public static class DependenciesConfiguration
         services.AddHttpClient(Application.Pagamentos.ProvedorRede.ClienteHttp, c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddScoped<Application.Pagamentos.ProvedoresDePagamento>();
         services.AddScoped<Application.Services.CobrancasOnlineServico>();
+        services.AddScoped<Application.Services.PeriodosServico>();
         services.AddHostedService<Application.Pagamentos.VerificadorDeCobrancasOnline>();
         services.AddScoped<ResumoDaTemporadaQuery>();
         services.AddScoped<ExportacaoDeInscricoesQuery>();

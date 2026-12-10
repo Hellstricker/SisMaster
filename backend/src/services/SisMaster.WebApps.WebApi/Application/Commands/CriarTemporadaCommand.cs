@@ -8,6 +8,9 @@ public class CriarTemporadaCommand : Command
 {
     public Guid CampeonatoId { get; set; }
     public int Ano { get; set; }
+
+    /// <summary>Período da associação a que a temporada pertence. Nulo = o que contém o ano (ou o do ano, criado na hora).</summary>
+    public Guid? PeriodoId { get; set; }
     public DateTime DataInicioInscricoes { get; set; }
     public DateTime DataFimInscricoes { get; set; }
     public DateTime? DataInicioCompeticao { get; set; }

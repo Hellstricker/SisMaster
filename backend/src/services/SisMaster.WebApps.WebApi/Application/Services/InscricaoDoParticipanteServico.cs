@@ -418,7 +418,9 @@ public class InscricaoDoParticipanteServico
         {
             await _email.EnviarAsync(pessoa.Email, $"Inscrição recebida — #{inscricao.Protocolo}",
                 $"Olá, {pessoa.Nome.Split(' ')[0]}!\n\nRecebemos o seu pedido de inscrição no {temporada.Campeonato?.Nome} {temporada.Ano} " +
-                $"({string.Join(", ", categorias.Select(c => c.Nome))}).\n\nProtocolo: #{inscricao.Protocolo}\n\n" +
+                $"{(categorias.Count > 0 ? $"({string.Join(", ", categorias.Select(c => c.Nome))})" : "(só associação, sem categoria)")}.\n\n" +
+                (temporada.Campeonato?.Associacao is { } assoc ? $"Associação: {assoc.Nome}\n" : string.Empty) +
+                $"Protocolo: #{inscricao.Protocolo}\n\n" +
                 "A diretoria vai analisar o pedido e você será avisado a cada mudança de situação. Nada é cobrado agora: se for aprovado, a associação envia as instruções de pagamento.",
                 ct);
         }

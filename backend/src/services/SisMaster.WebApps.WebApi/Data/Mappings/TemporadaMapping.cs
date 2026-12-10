@@ -13,6 +13,8 @@ public class TemporadaMapping : IEntityTypeConfiguration<Temporada>
         builder.HasKey(t => t.Id);
 
         builder.Property(t => t.Ano).IsRequired();
+        builder.HasOne(t => t.Periodo).WithMany().HasForeignKey(t => t.PeriodoId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(t => t.PeriodoId);
         builder.Property(t => t.Status).IsRequired();
         builder.Property(t => t.DataInicioInscricoes).IsRequired();
         builder.Property(t => t.DataFimInscricoes).IsRequired();

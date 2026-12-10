@@ -8,10 +8,12 @@ namespace SisMaster.WebApps.WebApi.Application.Commands.Handlers;
 public class CriarTemporadaCommandHandler : IRequestHandler<CriarTemporadaCommand, ValidationResult>
 {
     private readonly ICampeonatoRepository _repository;
+    private readonly Application.Services.PeriodosServico _periodos;
 
-    public CriarTemporadaCommandHandler(ICampeonatoRepository repository)
+    public CriarTemporadaCommandHandler(ICampeonatoRepository repository, Application.Services.PeriodosServico periodos)
     {
         _repository = repository;
+        _periodos = periodos;
     }
 
     public async Task<ValidationResult> Handle(CriarTemporadaCommand request, CancellationToken cancellationToken)
@@ -27,8 +29,11 @@ public class CriarTemporadaCommandHandler : IRequestHandler<CriarTemporadaComman
                 return request.ValidationResult;
             }
 
+            // O período é resolvido antes de a temporada nascer: ele grava sozinho quando precisa criar o do ano, e isso não pode pegar a temporada nova ainda solta no rastreamento.
+            var periodoId = await _periodos.ParaTemporadaAsync(campeonato.AssociacaoId, request.Ano, request.PeriodoId, cancellationToken);
             var temporada = campeonato.AdicionarTemporada(request.Ano, request.DataInicioInscricoes, request.DataFimInscricoes,
                 request.DataInicioCompeticao, request.DataFimCompeticao);
+            temporada.DefinirPeriodo(periodoId);
             _repository.AdicionarTemporada(temporada);
             await _repository.UnitOfWork.Commit();
 

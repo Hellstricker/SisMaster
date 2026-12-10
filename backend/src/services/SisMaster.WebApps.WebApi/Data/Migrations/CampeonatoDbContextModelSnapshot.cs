@@ -281,6 +281,37 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.ToTable("PaginasPublicas", (string)null);
                 });
 
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.PeriodoDaAssociacao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("Anuidade")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<Guid>("AssociacaoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Fim")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("Inicio")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssociacaoId", "Inicio");
+
+                    b.ToTable("PeriodosDaAssociacao", (string)null);
+                });
+
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.Temporada", b =>
                 {
                     b.Property<Guid>("Id")
@@ -352,6 +383,9 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(5);
 
+                    b.Property<Guid?>("PeriodoId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int?>("PlanoDiaVencimento")
                         .HasColumnType("int");
 
@@ -388,6 +422,8 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CampeonatoId");
+
+                    b.HasIndex("PeriodoId");
 
                     b.ToTable("Temporadas", (string)null);
                 });
@@ -1908,6 +1944,17 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.PeriodoDaAssociacao", b =>
+                {
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.Associacao", "Associacao")
+                        .WithMany()
+                        .HasForeignKey("AssociacaoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Associacao");
+                });
+
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.Temporada", b =>
                 {
                     b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.Campeonato", "Campeonato")
@@ -1916,7 +1963,14 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.PeriodoDaAssociacao", "Periodo")
+                        .WithMany()
+                        .HasForeignKey("PeriodoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Campeonato");
+
+                    b.Navigation("Periodo");
                 });
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.TemporadaCategoria", b =>

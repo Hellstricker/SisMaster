@@ -38,6 +38,9 @@ export interface TemporadaDetalhe {
   campeonatoId: string;
   associacaoId: string;
   ano: number;
+  /** Período da associação a que a temporada pertence (o ano dela). */
+  periodoId: string | null;
+  periodoNome: string | null;
   status: string;
   dataInicioInscricoes: string;
   dataFimInscricoes: string;

@@ -14,7 +14,8 @@ public class TemporadaRepository : ITemporadaRepository
 
     public async Task<Temporada?> ObterPorIdAsync(Guid id, CancellationToken ct = default) =>
         await _context.Temporadas
-            .Include(t => t.Campeonato)
+            .Include(t => t.Campeonato).ThenInclude(c => c.Associacao)
+            .Include(t => t.Periodo)
             .Include(t => t.Descontos)
             .Include(t => t.Categorias)
                 .ThenInclude(tc => tc.Categoria)

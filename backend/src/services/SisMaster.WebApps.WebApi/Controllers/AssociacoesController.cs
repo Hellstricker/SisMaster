@@ -162,6 +162,38 @@ public class AssociacoesController : MainController
         }
     }
 
+    public sealed record PeriodoRequest(string? Nome, DateOnly Inicio, DateOnly Fim, decimal? Anuidade);
+
+    /// <summary>Períodos da associação (o ano dela), do mais recente ao mais antigo.</summary>
+    [Authorize(Policy = Politicas.Gestao)]
+    [HttpGet("{id:guid}/periodos")]
+    public async Task<ActionResult> ListarPeriodos(Guid id, [FromServices] Application.Services.PeriodosServico periodos, CancellationToken ct) =>
+        CustomResponse(await periodos.ListarAsync(id, ct));
+
+    [Authorize(Policy = Politicas.Gestao)]
+    [HttpPost("{id:guid}/periodos")]
+    public async Task<ActionResult> CriarPeriodo(Guid id, [FromBody] PeriodoRequest c, [FromServices] Application.Services.PeriodosServico periodos, CancellationToken ct)
+    {
+        try
+        {
+            var p = await periodos.CriarAsync(id, c.Nome, c.Inicio, c.Fim, c.Anuidade, ct);
+            return CustomResponse(new { p.Id });
+        }
+        catch (SisMaster.Core.DomainObjects.DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
+    }
+
+    [Authorize(Policy = Politicas.Gestao)]
+    [HttpPut("{id:guid}/periodos/{periodoId:guid}")]
+    public async Task<ActionResult> AtualizarPeriodo(Guid id, Guid periodoId, [FromBody] PeriodoRequest c, [FromServices] Application.Services.PeriodosServico periodos, CancellationToken ct)
+    {
+        try
+        {
+            await periodos.AtualizarAsync(id, periodoId, c.Nome, c.Inicio, c.Fim, c.Anuidade, ct);
+            return NoContent();
+        }
+        catch (SisMaster.Core.DomainObjects.DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
+    }
+
     public sealed record MembroRequest(string? Cargo, string? Nome);
     public sealed record PaginaPublicaRequest(string? Missao, string? QuemSomos, string? GestaoDaDiretoria, string? Whatsapp, string? Instagram,
         string? Email, string? OndeJogamos, List<MembroRequest>? Diretoria, string? Cnpj = null, string? Endereco = null, string? EncarregadoDeDados = null,

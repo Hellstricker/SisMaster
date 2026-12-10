@@ -41,6 +41,16 @@ public class Temporada : Entity
     /// <summary>A temporada usa jogador coringa (cesta de campo vale +1). Desligado por padrão: a coluna do coringa só aparece na súmula quando está ligado.</summary>
     public bool UsaCoringa { get; private set; }
 
+    /// <summary>O período da associação a que esta temporada pertence (o campeonato X no período Y). Pode haver mais de uma temporada do mesmo campeonato no mesmo período.</summary>
+    public Guid? PeriodoId { get; private set; }
+    public PeriodoDaAssociacao? Periodo { get; private set; }
+
+    public void DefinirPeriodo(Guid periodoId)
+    {
+        if (periodoId == Guid.Empty) throw new DomainException("Período inválido");
+        PeriodoId = periodoId;
+    }
+
     public Campeonato Campeonato { get; private set; } = null!;
 
     private List<TemporadaCategoria> _categorias = [];

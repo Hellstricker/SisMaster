@@ -387,7 +387,7 @@ export default function DetalheTemporada() {
       <div className={styles.card}>
         <div className={styles.cardHeader}>
           <div>
-            <h1 className={styles.titulo}>Temporada {temporada.ano}</h1>
+            <h1 className={styles.titulo}>Temporada {temporada.ano}{temporada.periodoNome ? ` · período ${temporada.periodoNome}` : ''}</h1>
             <p className={styles.datas}>
               Inscrições: {formatarData(temporada.dataInicioInscricoes)} – {formatarData(temporada.dataFimInscricoes)}
               {temporada.dataInicioCompeticao && ` · Competição: ${formatarData(temporada.dataInicioCompeticao)}${temporada.dataFimCompeticao ? ` – ${formatarData(temporada.dataFimCompeticao)}` : ''}`}

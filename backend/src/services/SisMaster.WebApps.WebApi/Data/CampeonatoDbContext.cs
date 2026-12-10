@@ -9,6 +9,7 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
     public DbSet<Associacao> Associacoes { get; set; }
     public DbSet<Campeonato> Campeonatos { get; set; }
     public DbSet<Temporada> Temporadas { get; set; }
+    public DbSet<PeriodoDaAssociacao> PeriodosDaAssociacao { get; set; }
     public DbSet<Categoria> Categorias { get; set; }
     public DbSet<TemporadaCategoria> TemporadaCategorias { get; set; }
     public DbSet<DescontoPorCombinacao> DescontosPorCombinacao { get; set; }

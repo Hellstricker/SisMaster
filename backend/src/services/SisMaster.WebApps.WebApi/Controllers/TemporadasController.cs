@@ -40,6 +40,8 @@ public class TemporadasController : MainController
             t.CampeonatoId,
             AssociacaoId = t.Campeonato.AssociacaoId,
             t.Ano,
+            t.PeriodoId,
+            PeriodoNome = t.Periodo?.Nome,
             t.Status,
             DataInicioInscricoes = t.DataInicioInscricoes.ToString("yyyy-MM-dd"),
             DataFimInscricoes = t.DataFimInscricoes.ToString("yyyy-MM-dd"),
