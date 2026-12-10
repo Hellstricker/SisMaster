@@ -3,7 +3,7 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
-## Em desenvolvimento — Pagamento online por link
+## 1.8.0 — Pagamento online por link
 
 Migration: sim (aditiva: tabelas `CobrancasOnline` e `ItensDeCobrancaOnline`, configuração de pagamento online na associação, data limite da taxa na temporada, item de origem no pagamento).
 
@@ -12,6 +12,7 @@ Migration: sim (aditiva: tabelas `CobrancasOnline` e `ItensDeCobrancaOnline`, co
 - **Baixa automática**: quando a Rede confirma, o sistema lança a taxa ou o saldo, sem duplicar; estorno do provedor estorna o saldo e avisa quando é a taxa. Opcional: sem baixa automática, a diretoria registra.
 - **Taxa**: o link da taxa vai no e-mail de aprovação (se falhar, a aprovação segue sem link) e é refeito no lembrete se expirou. Nova **data limite para pagar a taxa** por temporada: o link vale até ela e, depois dela, não se gera link novo (a diretoria ainda registra à mão).
 - **Site**: "Pagar online" na aba Parcelas e no detalhe da inscrição; a pessoa paga na página da operadora, sem dados de cartão no sistema.
+- **Torneio aberto**: um só link pode cobrir a taxa de vários atletas da equipe (em "Ver atletas e taxas"); quando é pago, cada atleta é efetivado e entra no elenco.
 - Convive com o Pix e o comprovante, que continuam funcionando.
 - Configuração do ambiente: `PAGAMENTOS_PROVEDOR`, `REDE_CLIENT_ID`, `REDE_CLIENT_SECRET`, `REDE_PV` (no `.env`, nunca no Git).
 
