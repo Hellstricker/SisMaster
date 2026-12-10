@@ -73,6 +73,7 @@ public class InscricoesController : MainController
         {
             p.Id, p.Tipo, p.Valor, p.ValorAnuidade, Data = p.Data.ToString("yyyy-MM-dd"), p.ComprovanteId, p.ComprovanteNome,
             Estornado = !p.Ativo, p.EstornadoEm, p.MotivoEstorno,
+            p.ExcedenteRecebido, ExcedenteEmAberto = p.ExcedenteEmAberto, ExcedenteResolvido = p.ExcedenteResolvidoEm != null, p.ExcedenteNota,
         })
     };
 
@@ -262,6 +263,24 @@ public class InscricoesController : MainController
             return NoContent();
         }
         catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
+    }
+
+    public sealed record ExcedenteResolvidoRequest(string? Nota);
+
+    /// <summary>Marca como resolvido o valor que o provedor recebeu a mais (devolvido ou compensado), com a observação da diretoria.</summary>
+    [HttpPost("inscricoes/{inscricaoId:guid}/pagamentos/{pagamentoId:guid}/excedente-resolvido")]
+    public async Task<ActionResult> ResolverExcedente(Guid inscricaoId, Guid pagamentoId, [FromBody] ExcedenteResolvidoRequest corpo)
+    {
+        var ficha = await _repository.ObterPorIdAsync(inscricaoId);
+        if (ficha is null) return NotFound();
+        try
+        {
+            var p = ficha.ResolverExcedente(pagamentoId, corpo.Nota ?? string.Empty);
+            _auditoria.Registrar("ExcedenteResolvido", "Inscricao", ficha.Id, $"Pago a mais de {p.ExcedenteRecebido:N2} resolvido: {p.ExcedenteNota}");
+            await _repository.UnitOfWork.Commit();
+        }
+        catch (DomainException ex) { AdicionarErro(ex.Message); }
+        return CustomResponse();
     }
 
     /// <summary>Estorna um pagamento (fica no histórico, com motivo).</summary>

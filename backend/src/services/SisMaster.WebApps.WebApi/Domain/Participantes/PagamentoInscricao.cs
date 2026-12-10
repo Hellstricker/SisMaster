@@ -21,6 +21,33 @@ public class PagamentoInscricao : Entity
     public decimal ValorAnuidade { get; private set; }
     public DateOnly Data { get; private set; }
 
+    /// <summary>
+    /// Quanto o provedor recebeu além do que a ficha devia no momento da baixa (ex.: o link foi gerado antes de a anuidade ser paga por outra ficha).
+    /// Não conta como pagamento da ficha nem como receita: é dinheiro a devolver ou compensar, até a diretoria marcar como resolvido.
+    /// </summary>
+    public decimal ExcedenteRecebido { get; private set; }
+    public DateTime? ExcedenteResolvidoEm { get; private set; }
+    public string? ExcedenteNota { get; private set; }
+    public bool ExcedenteEmAberto => Ativo && ExcedenteRecebido > 0m && ExcedenteResolvidoEm is null;
+
+    public void RegistrarExcedente(decimal valor)
+    {
+        if (valor <= 0m) return;
+        ExcedenteRecebido = Math.Round(valor, 2, MidpointRounding.AwayFromZero);
+        ExcedenteResolvidoEm = null;
+        ExcedenteNota = null;
+    }
+
+    internal void ResolverExcedente(string nota)
+    {
+        if (ExcedenteRecebido <= 0m) throw new DomainException("Este pagamento não tem valor pago a mais");
+        if (ExcedenteResolvidoEm is not null) throw new DomainException("O valor pago a mais já foi marcado como resolvido");
+        Validacoes.ValidarSeVazio(nota, "Informe como o valor pago a mais foi resolvido (devolvido, compensado...)");
+        Validacoes.ValidarSeVerdadeiro(nota.Trim().Length > 200, "A observação deve ter até 200 caracteres");
+        ExcedenteResolvidoEm = DateTime.UtcNow;
+        ExcedenteNota = nota.Trim();
+    }
+
     /// <summary>Pagamento estornado: continua no histórico, mas deixa de contar no total pago.</summary>
     public DateTime? EstornadoEm { get; private set; }
     public string? MotivoEstorno { get; private set; }

@@ -26,6 +26,7 @@ import {
   desfazerAprovacao,
   editarDadosDaFicha,
   estornarPagamento,
+  resolverExcedente,
   reabrirPedido,
   definirIndicador,
   aplicarDescontoIndividual,
@@ -945,7 +946,8 @@ export default function InscricoesTemporada() {
       )}
       {modal?.tipo === 'pagamentos' && (
         <ModalPagamentos ficha={fichas.find(x => x.id === modal.ficha.id) ?? modal.ficha} somenteLeitura={encerrada} onFechar={() => setModal(null)}
-          onEstornar={(pagamentoId, motivo) => executar(() => estornarPagamento(modal.ficha.id, pagamentoId, motivo), 'Pagamento estornado e registrado no histórico.')} />
+          onEstornar={(pagamentoId, motivo) => executar(() => estornarPagamento(modal.ficha.id, pagamentoId, motivo), 'Pagamento estornado e registrado no histórico.')}
+          onResolverExcedente={(pagamentoId, nota) => executar(() => resolverExcedente(modal.ficha.id, pagamentoId, nota), 'Valor pago a mais marcado como resolvido.')} />
       )}
       {modal?.tipo === 'descontos' && (
         <ModalDescontosDaFicha ficha={fichas.find(x => x.id === modal.ficha.id) ?? modal.ficha} tipos={tipos} somenteLeitura={encerrada} onFechar={() => setModal(null)}

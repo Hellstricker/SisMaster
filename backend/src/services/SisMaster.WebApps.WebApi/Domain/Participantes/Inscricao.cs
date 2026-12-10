@@ -274,6 +274,14 @@ public class Inscricao : Entity, IAggregateRoot
     /// Estorna um pagamento (fica no histórico, com motivo). Se era a taxa, os pedidos efetivados voltam a aguardar pagamento.
     /// Quem chama confere antes que nenhum desses pedidos tenha atleta em equipe.
     /// </summary>
+    public PagamentoInscricao ResolverExcedente(Guid pagamentoId, string nota)
+    {
+        var pagamento = _pagamentos.FirstOrDefault(p => p.Id == pagamentoId)
+            ?? throw new DomainException("Pagamento não encontrado nesta ficha");
+        pagamento.ResolverExcedente(nota);
+        return pagamento;
+    }
+
     public PagamentoInscricao EstornarPagamento(Guid pagamentoId, string motivo, string? usuario)
     {
         var pagamento = _pagamentos.FirstOrDefault(p => p.Id == pagamentoId)

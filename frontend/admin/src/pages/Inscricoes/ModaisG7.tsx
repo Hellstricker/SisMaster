@@ -198,8 +198,9 @@ export function ModalLigacaoDeConta({ ficha, onConfirmar, onFechar }: { ficha: F
 
 // ---- Pagamentos da ficha: histórico e estorno
 
-export function ModalPagamentos({ ficha, somenteLeitura, onEstornar, onFechar }: {
-  ficha: Ficha; somenteLeitura: boolean; onEstornar: (pagamentoId: string, motivo: string) => Promise<void>; onFechar: () => void;
+export function ModalPagamentos({ ficha, somenteLeitura, onEstornar, onResolverExcedente, onFechar }: {
+  ficha: Ficha; somenteLeitura: boolean; onEstornar: (pagamentoId: string, motivo: string) => Promise<void>;
+  onResolverExcedente?: (pagamentoId: string, nota: string) => Promise<void>; onFechar: () => void;
 }) {
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState('');
@@ -211,6 +212,14 @@ export function ModalPagamentos({ ficha, somenteLeitura, onEstornar, onFechar }:
     setSalvando(true);
     setErro('');
     try { await onEstornar(id, motivo.trim()); } catch (e) { setErro(e instanceof Error ? e.message : 'Erro ao estornar.'); } finally { setSalvando(false); }
+  }
+
+  async function resolver(id: string) {
+    const nota = window.prompt('Como o valor pago a mais foi resolvido? (ex.: devolvido por Pix, compensado na taxa do torneio)');
+    if (nota === null || !onResolverExcedente) return;
+    setSalvando(true);
+    setErro('');
+    try { await onResolverExcedente(id, nota.trim()); } catch (e) { setErro(e instanceof Error ? e.message : 'Erro ao marcar como resolvido.'); } finally { setSalvando(false); }
   }
 
   return (
@@ -227,8 +236,13 @@ export function ModalPagamentos({ ficha, somenteLeitura, onEstornar, onFechar }:
                 <span className={p.estornado ? styles.estornado : ''}>
                   <b>{p.tipo}</b> {formatarMoeda(p.valor)} <span className={styles.mutado}>em {formatarData(p.data)}</span>
                   {p.estornado && <span className={styles.mutado}> · estornado em {formatarData(p.estornadoEm!)}: {p.motivoEstorno}</span>}
+                  {p.excedenteEmAberto && <span className={styles.mutado} data-testid="excedente"> · <b>pago a mais: {formatarMoeda(p.excedenteRecebido)}</b> (devolver ou compensar)</span>}
+                  {p.excedenteResolvido && <span className={styles.mutado}> · pago a mais de {formatarMoeda(p.excedenteRecebido)} resolvido: {p.excedenteNota}</span>}
                   {p.comprovanteId && <> <button type="button" className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => void abrirComprovante(ficha.id, p.comprovanteId!)}>📎 {p.comprovanteNome ?? 'comprovante'}</button></>}
                 </span>
+                {p.excedenteEmAberto && !somenteLeitura && onResolverExcedente && (
+                  <button className={`${styles.btnSecondary} ${styles.btnSm}`} disabled={salvando} onClick={() => void resolver(p.id)}>Marcar resolvido</button>
+                )}
                 {!p.estornado && !somenteLeitura && (
                   <button className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} disabled={salvando} onClick={() => estornar(p.id)}>Estornar</button>
                 )}

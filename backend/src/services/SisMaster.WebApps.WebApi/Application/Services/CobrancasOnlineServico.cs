@@ -421,13 +421,18 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
             if (await contexto.PagamentosInscricao.AnyAsync(p => p.ItemDaCobrancaId == item.Id, ct)) continue;
 
             var resultado = item.Tipo == TipoPagamento.Taxa
-                ? await mediator.EnviarComando(new RegistrarPagamentoTaxaCommand { InscricaoId = item.InscricaoId, DataPagamento = dataLocal, AvisarPorEmail = c.AvisarPorEmail, ItemDaCobrancaId = item.Id })
+                ? await mediator.EnviarComando(new RegistrarPagamentoTaxaCommand { InscricaoId = item.InscricaoId, DataPagamento = dataLocal, AvisarPorEmail = c.AvisarPorEmail, ItemDaCobrancaId = item.Id, ValorRecebido = item.Valor })
                 : await mediator.EnviarComando(new RegistrarPagamentoSaldoCommand { InscricaoId = item.InscricaoId, Valor = item.Valor, DataPagamento = dataLocal, ItemDaCobrancaId = item.Id });
             if (!resultado.IsValid)
                 problemas.Add(string.Join("; ", resultado.Errors.Select(e => e.ErrorMessage)));
         }
 
         c.MarcarBaixaFeita();
+        var idsDosItens = c.Itens.Select(i => i.Id).ToList();
+        var aMais = await contexto.PagamentosInscricao.AsNoTracking().Where(p => p.ItemDaCobrancaId != null && idsDosItens.Contains(p.ItemDaCobrancaId.Value) && p.ExcedenteRecebido > 0m)
+            .SumAsync(p => p.ExcedenteRecebido, ct);
+        if (aMais > 0m)
+            c.RegistrarAtencao($"Pago a mais: {Moeda(aMais)} além do devido na baixa (a anuidade já estava paga por outra inscrição). Devolva ou compense e marque como resolvido na ficha");
         if (problemas.Count > 0)
             c.RegistrarAtencao("Pago pelo provedor, mas a baixa não coube na ficha: " + string.Join(" | ", problemas.Distinct()) + ". Confira e, se for pagamento em duplicidade, estorne no provedor");
         foreach (var i in inscricaoIds)

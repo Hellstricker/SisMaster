@@ -4,6 +4,7 @@ import {
   type Ficha,
   abrirComprovante,
   estornarPagamento,
+  resolverExcedente,
   listarFichasDaTemporada,
   comprovanteDe,
   enviarComprovante,
@@ -394,7 +395,8 @@ export default function FinanceiroTemporada() {
       )}
       {modal?.tipo === 'pagamentos' && (
         <ModalPagamentos ficha={fichaAtual(modal.ficha)} somenteLeitura={encerrada} onFechar={() => setModal(null)}
-          onEstornar={(pagamentoId, motivo) => executar(() => estornarPagamento(modal.ficha.id, pagamentoId, motivo), 'Pagamento estornado e registrado no histórico.')} />
+          onEstornar={(pagamentoId, motivo) => executar(() => estornarPagamento(modal.ficha.id, pagamentoId, motivo), 'Pagamento estornado e registrado no histórico.')}
+          onResolverExcedente={(pagamentoId, nota) => executar(() => resolverExcedente(modal.ficha.id, pagamentoId, nota), 'Valor pago a mais marcado como resolvido.')} />
       )}
     </div>
   );

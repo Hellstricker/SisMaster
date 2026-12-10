@@ -51,6 +51,7 @@ public class RegistrarPagamentoTaxaCommandHandler : IRequestHandler<RegistrarPag
             var devido = await _devido.CalcularAsync(ficha, temporada, cancellationToken);
             var pagamento = ficha.RegistrarPagamentoTaxa(devido.Total, devido.Anuidade, request.DataPagamento);
             if (request.ItemDaCobrancaId is { } itemId) pagamento.VincularItemDaCobranca(itemId);
+            if (request.ValorRecebido is { } recebido && recebido > pagamento.Valor) pagamento.RegistrarExcedente(recebido - pagamento.Valor);
             _inscricaoRepository.AdicionarPagamento(pagamento);
             await _comprovantes.AnexarAsync(pagamento, request.ComprovanteId, request.MotivoDeReuso, cancellationToken, request.ComprovanteDaEquipe);
 

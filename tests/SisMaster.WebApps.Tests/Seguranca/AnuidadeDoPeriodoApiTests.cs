@@ -301,6 +301,57 @@ public class AnuidadeDoPeriodoApiTests
     }
 
     [Fact]
+    public async Task Link_pago_depois_de_a_anuidade_ser_paga_por_outra_ficha_registra_o_excedente_a_devolver()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("Excede", 300m);
+        (await c.Admin.PutAsJsonAsync($"/api/associacoes/{c.AssociacaoId}/pagamento-online", ConfigOnline)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var a = await c.NovoAsync("Campeonato A", taxa: null);
+        var t = await c.NovoAsync("Campeonato C", taxa: 50m);
+        // C é aprovada primeiro e ganha o link com anuidade + taxa do torneio (350)
+        var fichaC = await c.InscreverEAprovarAsync(t, 97801, "Ozias Excedente");
+        var fichaA = await c.InscreverEAprovarAsync(a, 97801, "Ozias Excedente");
+        Guid Id(JsonElement f) => f.GetProperty("id").GetGuid();
+        var existentes = Lido(await c.Admin.GetStringAsync($"/api/inscricoes/{Id(fichaC)}/links-de-pagamento")).GetProperty("links");
+        JsonElement link;
+        if (existentes.GetArrayLength() > 0) link = existentes[0].Clone();
+        else
+        {
+            var gerado = await c.Admin.PostAsJsonAsync($"/api/inscricoes/{Id(fichaC)}/links-de-pagamento", new { tipo = "Taxa" });
+            gerado.StatusCode.Should().Be(HttpStatusCode.OK, await gerado.Content.ReadAsStringAsync());
+            link = Lido(await gerado.Content.ReadAsStringAsync());
+        }
+        link.GetProperty("valor").GetDecimal().Should().Be(350m);
+
+        // antes de o link ser pago, a anuidade é paga na ficha A (à mão): a de C passa a dever só os 50 do torneio
+        (await c.PagarAsync(fichaA)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var url = link.GetProperty("url").GetString()!;
+        SisMaster.WebApps.WebApi.Application.Pagamentos.ProvedorFalso.Pagar(url.Split('/').Last());
+        (await c.Admin.PostAsync($"/api/inscricoes/{Id(fichaC)}/links-de-pagamento/{link.GetProperty("id").GetGuid()}/atualizar", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // a ficha registra o devido (50) e o provedor recebeu 350: os 300 a mais ficam a devolver, sem virar receita
+        fichaC = await c.FichaAsync(t, "Ozias Excedente");
+        var pagamento = fichaC.GetProperty("financeiro").GetProperty("pagamentos").EnumerateArray().Single(p => !p.GetProperty("estornado").GetBoolean());
+        pagamento.GetProperty("valor").GetDecimal().Should().Be(50m);
+        pagamento.GetProperty("excedenteRecebido").GetDecimal().Should().Be(300m);
+        pagamento.GetProperty("excedenteEmAberto").GetBoolean().Should().BeTrue();
+        var links = Lido(await c.Admin.GetStringAsync($"/api/inscricoes/{Id(fichaC)}/links-de-pagamento")).GetProperty("links");
+        links[0].GetProperty("atencao").GetString().Should().Contain("Pago a mais");
+
+        var rota = $"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}";
+        var balanco = Lido(await c.Admin.GetStringAsync($"{rota}/balanco"));
+        balanco.GetProperty("totalReceitas").GetDecimal().Should().Be(350m);     // 300 de anuidade + 50 de taxa: o excedente não é receita
+        balanco.GetProperty("aDevolver").GetDecimal().Should().Be(300m);
+
+        // marcar como resolvido exige observação e tira o valor do "a devolver"
+        var resolver = $"/api/inscricoes/{Id(fichaC)}/pagamentos/{pagamento.GetProperty("id").GetGuid()}/excedente-resolvido";
+        (await c.Admin.PostAsJsonAsync(resolver, new { nota = "" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.Admin.PostAsJsonAsync(resolver, new { nota = "devolvido por Pix em 10/12" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await c.Admin.PostAsJsonAsync(resolver, new { nota = "de novo" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        Lido(await c.Admin.GetStringAsync($"{rota}/balanco")).GetProperty("aDevolver").GetDecimal().Should().Be(0m);
+    }
+
+    [Fact]
     public async Task A_data_limite_da_taxa_nao_vale_para_quem_so_quer_se_associar()
     {
         if (SemBanco) return;

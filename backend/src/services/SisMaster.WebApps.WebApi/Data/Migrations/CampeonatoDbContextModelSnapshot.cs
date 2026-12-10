@@ -1501,6 +1501,19 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<string>("EstornadoPor")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ExcedenteNota")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<decimal>("ExcedenteRecebido")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<DateTime?>("ExcedenteResolvidoEm")
+                        .HasColumnType("datetime2");
+
                     b.Property<Guid>("InscricaoId")
                         .HasColumnType("uniqueidentifier");
 

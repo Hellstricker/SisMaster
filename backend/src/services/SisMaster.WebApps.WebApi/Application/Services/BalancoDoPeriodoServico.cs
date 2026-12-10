@@ -31,6 +31,11 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto)
             .SelectMany(i => i.Pagamentos)
             .Where(p => p.EstornadoEm == null && p.Data >= periodo.Inicio && p.Data <= periodo.Fim)
             .Select(p => new { p.Tipo, p.Valor, p.ValorAnuidade }).ToListAsync(ct);
+        // valor que o provedor recebeu a mais e ainda não foi devolvido nem compensado: não é receita, é a devolver
+        var aDevolver = await contexto.Inscricoes.AsNoTracking()
+            .Where(i => i.Temporada!.PeriodoId == periodoId && (temporadaId == null || i.TemporadaId == temporadaId))
+            .SelectMany(i => i.Pagamentos).Where(p => p.EstornadoEm == null && p.ExcedenteRecebido > 0m && p.ExcedenteResolvidoEm == null)
+            .SumAsync(p => (decimal?)p.ExcedenteRecebido, ct) ?? 0m;
         // a anuidade é receita do período, sem campeonato: no filtro por campeonato ela não entra
         var anuidades = temporadaId is null ? pagamentos.Where(p => p.ValorAnuidade > 0m).ToList() : [];
         var taxas = pagamentos.Where(p => p.Tipo == TipoPagamento.Taxa && p.Valor - p.ValorAnuidade > 0m).ToList();
@@ -77,6 +82,7 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto)
             TotalDespesas = totalDespesas,
             Resultado = totalReceitas - totalDespesas,
             AReceber = aReceber,
+            ADevolver = aDevolver,
             Receitas = receitas,
             DespesasPorCategoria = porCategoria,
             Despesas = despesas.Select(d => new

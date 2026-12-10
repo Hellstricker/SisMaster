@@ -183,6 +183,7 @@ export default function BalancoDoPeriodoPagina() {
         <span className={base.chip}>Despesas <b>{formatarMoeda(b.totalDespesas)}</b></span>
         <span className={base.chip}>Resultado <b style={{ color: b.resultado < 0 ? 'var(--pill-inactive-text)' : undefined }}>{formatarMoeda(b.resultado)}</b></span>
         <span className={base.chip}>A receber (saldo em aberto) <b>{formatarMoeda(b.aReceber)}</b></span>
+        {b.aDevolver > 0 && <span className={base.chip} data-testid="a-devolver">A devolver (pago a mais) <b>{formatarMoeda(b.aDevolver)}</b></span>}
       </div>
 
       <h2 className={base.modalTitulo}>Receitas</h2>

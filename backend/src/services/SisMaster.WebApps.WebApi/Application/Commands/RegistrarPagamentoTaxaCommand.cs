@@ -24,6 +24,9 @@ public class RegistrarPagamentoTaxaCommand : Command
     /// <summary>Baixa automática de um link de pagamento: o item da cobrança que originou este lançamento (liga o lançamento ao link).</summary>
     public Guid? ItemDaCobrancaId { get; set; }
 
+    /// <summary>Baixa de link: quanto o provedor recebeu pelo item. O que passar do devido no momento da baixa vira "pago a mais".</summary>
+    public decimal? ValorRecebido { get; set; }
+
     public override bool EhValido()
     {
         ValidationResult = new RegistrarPagamentoTaxaCommandValidation().Validate(this);

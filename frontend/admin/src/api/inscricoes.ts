@@ -16,6 +16,11 @@ export interface PagamentoInscricao {
   comprovanteNome: string | null;
   estornadoEm: string | null;
   motivoEstorno: string | null;
+  /** Valor que o provedor recebeu além do devido na baixa do link: a devolver ou compensar. */
+  excedenteRecebido: number;
+  excedenteEmAberto: boolean;
+  excedenteResolvido: boolean;
+  excedenteNota: string | null;
 }
 
 export interface ParcelaDaFicha {
@@ -349,6 +354,10 @@ export interface DadosDaFicha {
 
 export function editarDadosDaFicha(inscricaoId: string, dados: DadosDaFicha): Promise<void> {
   return enviar('PATCH', `/api/inscricoes/${inscricaoId}/dados`, dados, 'Erro ao salvar os dados da ficha');
+}
+
+export function resolverExcedente(inscricaoId: string, pagamentoId: string, nota: string): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/pagamentos/${pagamentoId}/excedente-resolvido`, { nota }, 'Erro ao marcar como resolvido');
 }
 
 export function estornarPagamento(inscricaoId: string, pagamentoId: string, motivo: string): Promise<void> {

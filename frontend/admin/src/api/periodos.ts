@@ -109,6 +109,8 @@ export interface BalancoDoPeriodo {
   temporadas: { id: string; nome: string }[];
   temporadaId: string | null;
   totalReceitas: number;
+  /** Recebido a mais pelo provedor e ainda não devolvido nem compensado (não é receita). */
+  aDevolver: number;
   totalDespesas: number;
   resultado: number;
   aReceber: number;
