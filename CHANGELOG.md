@@ -3,6 +3,16 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.10.1 — Segurança dos pacotes, estorno da anuidade e comprovantes da despesa
+
+Migration: sim (aditiva: tabela `ComprovantesDeDespesa`). No deploy, construir as imagens sem cache para trazer o runtime do ASP.NET corrigido.
+
+- **Segurança:** pacotes do ASP.NET atualizados para 10.0.16 (CVE-2026-136581, negação de serviço), JWT 8.19.2 e `Microsoft.Bcl.Cryptography` 10.0.16.
+- **Estorno da anuidade:** as outras fichas da pessoa no período que dependiam dela voltam a aguardar pagamento; o estorno é recusado se alguma já tem taxa paga ou se a pessoa está em equipe.
+- **Link de pagamento:** o link ativo da anuidade serve a outra ficha da mesma pessoa no período; a ficha que deve anuidade e taxa do torneio não ganha link novo enquanto esse estiver ativo.
+- **Data limite da taxa:** não vale para quem só quer se associar.
+- **Despesas do balanço:** até 5 comprovantes por despesa (JPG, PNG ou PDF, até 5 MB), anexados ao lançar ou pela lista.
+
 ## 1.10.0 — Quadro de associados, diretoria e balanço do período
 
 Migration: sim (aditiva: tabelas `CargosDoPeriodo` e `DespesasDoPeriodo`).
