@@ -11,6 +11,7 @@ import {
   iniciarTemporada,
   obterCampeonato,
 } from '../../api/campeonatos';
+import { type PeriodoDaAssociacao, listarPeriodos } from '../../api/periodos';
 import DataInput, { dataValida as dataValidaGeral, ddmmParaIso } from '../../components/DataInput/DataInput';
 import { formatarData } from '../../utils/formatacao';
 import styles from './DetalheCampeonato.module.css';
@@ -80,6 +81,9 @@ export default function DetalheCampeonato() {
   const [form, setForm] = useState({ ano: String(anoAtual), dataInicio: '', dataFim: '', compInicio: '', compFim: '' });
   const [formErros, setFormErros] = useState({ ano: '', dataInicio: '', dataFim: '', compInicio: '', compFim: '' });
   const anoRef = useRef<HTMLInputElement>(null);
+  // Período da associação ao qual a temporada fica vinculada. Escolhido só na criação: depois não há como trocar.
+  const [periodos, setPeriodos] = useState<PeriodoDaAssociacao[]>([]);
+  const [periodoManual, setPeriodoManual] = useState<string | null>(null);
 
   async function carregar() {
     if (!id) return;
@@ -100,9 +104,22 @@ export default function DetalheCampeonato() {
     if (modalAberto) {
       setForm({ ano: String(anoAtual), dataInicio: '', dataFim: '', compInicio: '', compFim: '' });
       setFormErros({ ano: '', dataInicio: '', dataFim: '', compInicio: '', compFim: '' });
+      setPeriodoManual(null);
       setTimeout(() => anoRef.current?.focus(), 50);
     }
   }, [modalAberto]);
+
+  useEffect(() => {
+    if (!modalAberto || !camp) return;
+    listarPeriodos(camp.associacaoId).then(setPeriodos).catch(() => setPeriodos([]));
+  }, [modalAberto, camp?.associacaoId]);
+
+  // Sugestão: o período que contém 1º de julho do ano da temporada; sem ele, o sistema cria o período do ano.
+  const anoDaTemporada = Number(form.ano);
+  const sugerido = periodos.find(p => p.inicio <= `${anoDaTemporada}-07-01` && p.fim >= `${anoDaTemporada}-07-01`)?.id ?? '';
+  const periodoSel = periodoManual ?? sugerido;
+  const periodoEscolhido = periodos.find(p => p.id === periodoSel);
+  const nomeDoPeriodo = periodoEscolhido ? periodoEscolhido.nome : `${form.ano} (novo)`;
 
   function validar() {
     const erros = { ano: '', dataInicio: '', dataFim: '', compInicio: '', compFim: '' };
@@ -133,6 +150,7 @@ export default function DetalheCampeonato() {
         dataFimInscricoes: ddmmParaIso(form.dataFim),
         dataInicioCompeticao: dataValida(form.compInicio) ? ddmmParaIso(form.compInicio) : undefined,
         dataFimCompeticao: dataValida(form.compFim) ? ddmmParaIso(form.compFim) : undefined,
+        periodoId: periodoSel || undefined,
       });
       setModalAberto(false);
       await carregar();
@@ -305,6 +323,18 @@ export default function DetalheCampeonato() {
               {formErros.ano && <span className={styles.fieldErro}>{formErros.ano}</span>}
             </div>
 
+            <div className={styles.field}>
+              <label htmlFor="temp-periodo">Período da associação</label>
+              <select id="temp-periodo" className={styles.input} value={periodoSel} onChange={e => setPeriodoManual(e.target.value)}>
+                {periodos.map(p => <option key={p.id} value={p.id}>{p.nome} ({formatarData(p.inicio)} a {formatarData(p.fim)})</option>)}
+                <option value="">Criar o período de {form.ano} (01/01/{form.ano} a 31/12/{form.ano})</option>
+              </select>
+              <div role="note" data-testid="aviso-periodo" style={{ marginTop: 8, padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 6, fontSize: 13 }}>
+                <b>Atenção: o período não pode ser alterado depois que a temporada é criada.</b> É nele que ficam a anuidade, o quadro de associados e o balanço desta temporada.
+                Confira antes de criar{periodoEscolhido ? '' : ': como nenhum período cobre este ano, o sistema criará o do ano, sem anuidade até você definir'}.
+              </div>
+            </div>
+
             <div className={styles.fieldsRow}>
               <div className={styles.field}>
                 <label htmlFor="temp-inicio">Início das inscrições</label>
@@ -346,7 +376,7 @@ export default function DetalheCampeonato() {
             <div className={styles.modalFooter}>
               <button className={styles.btnSecondary} onClick={() => setModalAberto(false)} disabled={salvando}>Cancelar</button>
               <button className={styles.btnPrimary} onClick={salvar} disabled={salvando}>
-                {salvando ? 'Salvando...' : 'Criar temporada'}
+                {salvando ? 'Salvando...' : `Criar temporada no período ${nomeDoPeriodo}`}
               </button>
             </div>
           </div>
