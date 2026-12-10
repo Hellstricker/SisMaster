@@ -25,6 +25,7 @@ import EditarNoticia from './pages/Associacoes/EditarNoticia';
 import TextosLegais from './pages/Associacoes/TextosLegais';
 import PagamentoDaAssociacao from './pages/Associacoes/PagamentoDaAssociacao';
 import PeriodosDaAssociacao from './pages/Associacoes/PeriodosDaAssociacao';
+import AssociadosDoPeriodo from './pages/Associacoes/AssociadosDoPeriodo';
 import ClassificacaoFase from './pages/Fases/ClassificacaoFase';
 import JogosTemporada from './pages/Jogos/JogosTemporada';
 import DetalheJogo from './pages/Jogos/DetalheJogo';
@@ -74,6 +75,7 @@ export default function App() {
                     <Route path="/associacoes/:id/textos-legais" element={<TextosLegais />} />
                     <Route path="/associacoes/:id/pagamento" element={<PagamentoDaAssociacao />} />
                     <Route path="/associacoes/:id/periodos" element={<PeriodosDaAssociacao />} />
+                    <Route path="/associacoes/:id/periodos/:periodoId/associados" element={<AssociadosDoPeriodo />} />
                     <Route path="/campeonatos/:id" element={<DetalheCampeonato />} />
                     <Route path="/temporadas/:id" element={<DetalheTemporada />} />
                     <Route path="/temporadas/:id/inscricoes" element={<InscricoesTemporada />} />
