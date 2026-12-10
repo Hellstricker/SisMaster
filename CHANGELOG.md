@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.11.0 — Fechar contas, valor pago a mais e diretoria só por período
+
+Migrations: sim (3). Duas aditivas (`FechamentoDeContasDoPeriodo`, `ExcedenteRecebidoNoPagamento`) e uma **que apaga dados**: `RemoveDiretoriaDaPaginaPublica` remove a tabela `MembrosDaDiretoria` (a diretoria antiga da página pública). **Faça o backup antes do deploy** e cadastre a diretoria em Períodos › Diretoria: o site fica sem diretoria até lá.
+
+- **Fechar contas do período** (Períodos › Balanço): depois de fechadas, ninguém lança, edita nem exclui despesas e comprovantes, e o período não é editado. Só a gestão reabre, com motivo registrado na auditoria. As receitas (pagamentos de inscrição) continuam entrando.
+- **Valor pago a mais pelo link:** quando o link da Rede é pago depois de a anuidade já ter sido paga por outra inscrição, a ficha registra o devido e guarda o excedente à parte, com aviso, "Marcar resolvido" (com observação) e o total "A devolver" no balanço. O excedente não conta como receita.
+- **Diretoria só por período:** removidos o campo antigo, o editor de cargos da página pública, o botão "Importar da página pública" e o fallback do site. O texto "Gestão" da página continua, mas só aparece no site junto com uma diretoria do período.
+
 ## 1.10.1 — Segurança dos pacotes, estorno da anuidade e comprovantes da despesa
 
 Migration: sim (aditiva: tabela `ComprovantesDeDespesa`). No deploy, construir as imagens sem cache para trazer o runtime do ASP.NET corrigido.
