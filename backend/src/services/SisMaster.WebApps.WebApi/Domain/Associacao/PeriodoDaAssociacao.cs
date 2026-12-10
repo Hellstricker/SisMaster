@@ -16,6 +16,11 @@ public class PeriodoDaAssociacao : Entity
     /// <summary>Taxa de associação do período, paga uma vez por pessoa. Nulo = sem anuidade.</summary>
     public decimal? Anuidade { get; private set; }
 
+    /// <summary>Quando a gestão fechou as contas do período (UTC). Fechadas, as despesas e os comprovantes não mudam e o período não é editado; só se reabre à mão.</summary>
+    public DateTime? ContasFechadasEm { get; private set; }
+    public string? ContasFechadasPor { get; private set; }
+    public bool ContasFechadas => ContasFechadasEm is not null;
+
     public Associacao Associacao { get; private set; } = null!;
 
     protected PeriodoDaAssociacao() { Nome = string.Empty; }
@@ -30,8 +35,28 @@ public class PeriodoDaAssociacao : Entity
     public static PeriodoDaAssociacao DoAno(Guid associacaoId, int ano, decimal? anuidade = null) =>
         new(associacaoId, ano.ToString(), new DateOnly(ano, 1, 1), new DateOnly(ano, 12, 31), anuidade);
 
+    public void FecharContas(DateTime agoraUtc, string? por)
+    {
+        if (ContasFechadas) throw new DomainException("As contas deste período já estão fechadas");
+        ContasFechadasEm = agoraUtc;
+        ContasFechadasPor = por;
+    }
+
+    public void ReabrirContas()
+    {
+        if (!ContasFechadas) throw new DomainException("As contas deste período não estão fechadas");
+        ContasFechadasEm = null;
+        ContasFechadasPor = null;
+    }
+
+    public void ExigirContasAbertas()
+    {
+        if (ContasFechadas) throw new DomainException("As contas deste período estão fechadas. Reabra as contas para alterar");
+    }
+
     public void Definir(string nome, DateOnly inicio, DateOnly fim, decimal? anuidade)
     {
+        ExigirContasAbertas();
         Validacoes.ValidarSeVazio(nome, "O nome do período não pode ser vazio");
         Validacoes.ValidarTamanho(nome.Trim(), 1, 50, "O nome do período deve ter até 50 caracteres");
         if (fim < inicio) throw new DomainException("O fim do período não pode ser anterior ao início");

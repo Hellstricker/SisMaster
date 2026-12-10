@@ -66,7 +66,11 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto)
 
         return new
         {
-            Periodo = new { periodo.Id, periodo.Nome, Inicio = periodo.Inicio.ToString("yyyy-MM-dd"), Fim = periodo.Fim.ToString("yyyy-MM-dd") },
+            Periodo = new
+            {
+                periodo.Id, periodo.Nome, Inicio = periodo.Inicio.ToString("yyyy-MM-dd"), Fim = periodo.Fim.ToString("yyyy-MM-dd"),
+                periodo.ContasFechadas, ContasFechadasEm = RelogioLocal.DeUtc(periodo.ContasFechadasEm), periodo.ContasFechadasPor
+            },
             Temporadas = temporadas.Select(t => new { t.Id, Nome = nomes[t.Id] }).ToList(),
             TemporadaId = temporadaId,
             TotalReceitas = totalReceitas,
@@ -86,6 +90,7 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto)
 
     private async Task<DespesaDoPeriodo> ValidarEMontarAsync(PeriodoDaAssociacao periodo, DespesaItem item, DespesaDoPeriodo? existente, CancellationToken ct)
     {
+        periodo.ExigirContasAbertas();
         if (item.Data < periodo.Inicio || item.Data > periodo.Fim)
             throw new DomainException($"A data da despesa deve cair dentro do período ({periodo.Inicio:dd/MM/yyyy} a {periodo.Fim:dd/MM/yyyy})");
         if (item.TemporadaId is { } t && !await contexto.Temporadas.AnyAsync(x => x.Id == t && x.PeriodoId == periodo.Id, ct))
@@ -110,16 +115,17 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto)
         return await ValidarEMontarAsync(periodo, item, d, ct);
     }
 
-    private async Task<DespesaDoPeriodo> DespesaAsync(Guid associacaoId, Guid periodoId, Guid despesaId, CancellationToken ct)
+    private async Task<DespesaDoPeriodo> DespesaAsync(Guid associacaoId, Guid periodoId, Guid despesaId, CancellationToken ct, bool alterando = false)
     {
-        await PeriodoAsync(associacaoId, periodoId, ct);
+        var periodo = await PeriodoAsync(associacaoId, periodoId, ct);
+        if (alterando) periodo.ExigirContasAbertas();
         return await contexto.DespesasDoPeriodo.AsNoTracking().FirstOrDefaultAsync(x => x.Id == despesaId && x.PeriodoId == periodoId, ct)
             ?? throw new DomainException("Despesa não encontrada");
     }
 
     public async Task<ComprovanteDeDespesa> EnviarComprovanteAsync(Guid associacaoId, Guid periodoId, Guid despesaId, byte[] dados, string nome, string? usuario, CancellationToken ct)
     {
-        var despesa = await DespesaAsync(associacaoId, periodoId, despesaId, ct);
+        var despesa = await DespesaAsync(associacaoId, periodoId, despesaId, ct, alterando: true);
         if (await contexto.ComprovantesDeDespesa.CountAsync(c => c.DespesaId == despesa.Id, ct) >= ComprovanteDeDespesa.MaximoPorDespesa)
             throw new DomainException($"Cada despesa aceita até {ComprovanteDeDespesa.MaximoPorDespesa} comprovantes");
         var c = new ComprovanteDeDespesa(despesa.Id, dados, nome, usuario, DateTime.UtcNow);
@@ -136,16 +142,34 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto)
 
     public async Task<ComprovanteDeDespesa> ExcluirComprovanteAsync(Guid associacaoId, Guid periodoId, Guid despesaId, Guid comprovanteId, CancellationToken ct)
     {
-        var despesa = await DespesaAsync(associacaoId, periodoId, despesaId, ct);
+        var despesa = await DespesaAsync(associacaoId, periodoId, despesaId, ct, alterando: true);
         var c = await contexto.ComprovantesDeDespesa.FirstOrDefaultAsync(x => x.Id == comprovanteId && x.DespesaId == despesa.Id, ct)
             ?? throw new DomainException("Comprovante não encontrado");
         contexto.ComprovantesDeDespesa.Remove(c);
         return c;
     }
 
+    private async Task<PeriodoDaAssociacao> PeriodoParaAlterarAsync(Guid associacaoId, Guid periodoId, CancellationToken ct) =>
+        await contexto.PeriodosDaAssociacao.FirstOrDefaultAsync(p => p.Id == periodoId && p.AssociacaoId == associacaoId, ct)
+        ?? throw new DomainException("Período não encontrado");
+
+    public async Task<PeriodoDaAssociacao> FecharContasAsync(Guid associacaoId, Guid periodoId, string? usuario, CancellationToken ct)
+    {
+        var periodo = await PeriodoParaAlterarAsync(associacaoId, periodoId, ct);
+        periodo.FecharContas(DateTime.UtcNow, usuario);
+        return periodo;
+    }
+
+    public async Task<PeriodoDaAssociacao> ReabrirContasAsync(Guid associacaoId, Guid periodoId, CancellationToken ct)
+    {
+        var periodo = await PeriodoParaAlterarAsync(associacaoId, periodoId, ct);
+        periodo.ReabrirContas();
+        return periodo;
+    }
+
     public async Task<DespesaDoPeriodo> ExcluirDespesaAsync(Guid associacaoId, Guid periodoId, Guid despesaId, CancellationToken ct)
     {
-        await PeriodoAsync(associacaoId, periodoId, ct);
+        (await PeriodoAsync(associacaoId, periodoId, ct)).ExigirContasAbertas();
         var d = await contexto.DespesasDoPeriodo.FirstOrDefaultAsync(x => x.Id == despesaId && x.PeriodoId == periodoId, ct)
             ?? throw new DomainException("Despesa não encontrada");
         contexto.DespesasDoPeriodo.Remove(d);

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   type BalancoDoPeriodo, type CategoriaDeDespesa, type DespesaDoPeriodo, ROTULOS_DESPESA,
-  abrirComprovanteDeDespesa, atualizarDespesa, criarDespesa, enviarComprovanteDeDespesa, excluirComprovanteDeDespesa, excluirDespesa, obterBalancoDoPeriodo,
+  abrirComprovanteDeDespesa, atualizarDespesa, fecharContasDoPeriodo, reabrirContasDoPeriodo, criarDespesa, enviarComprovanteDeDespesa, excluirComprovanteDeDespesa, excluirDespesa, obterBalancoDoPeriodo,
 } from '../../api/periodos';
 import DataInput, { dataValida, ddmmParaIso } from '../../components/DataInput/DataInput';
 import { formatarData, formatarMoeda, paraNumero } from '../../utils/formatacao';
@@ -116,6 +116,20 @@ export default function BalancoDoPeriodoPagina() {
     catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível remover o comprovante.'); }
   }
 
+  async function fechar() {
+    if (!id || !periodoId || !window.confirm('Fechar as contas deste período? Depois disso ninguém lança, edita nem exclui despesas e comprovantes, até a gestão reabrir.')) return;
+    try { await fecharContasDoPeriodo(id, periodoId); setAviso('Contas fechadas.'); await carregar(); }
+    catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível fechar as contas.'); }
+  }
+
+  async function reabrir() {
+    if (!id || !periodoId) return;
+    const motivo = window.prompt('Por que reabrir as contas? (fica registrado)');
+    if (motivo === null) return;
+    try { await reabrirContasDoPeriodo(id, periodoId, motivo); setAviso('Contas reabertas.'); await carregar(); }
+    catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível reabrir as contas.'); }
+  }
+
   async function excluir(d: DespesaDoPeriodo) {
     if (!id || !periodoId || !window.confirm(`Excluir a despesa "${d.descricao}" (${formatarMoeda(d.valor)})?`)) return;
     try {
@@ -130,6 +144,7 @@ export default function BalancoDoPeriodoPagina() {
   if (erro && !balanco) return <div className={base.page}><p className={base.erroGlobal} role="alert">{erro}</p></div>;
   if (!balanco) return <div className={base.page}><p className={base.info}>Carregando...</p></div>;
   const b = balanco;
+  const fechadas = b.periodo.contasFechadas;
 
   return (
     <div className={base.page}>
@@ -150,8 +165,18 @@ export default function BalancoDoPeriodoPagina() {
         </select>
         <span style={{ flex: 1 }} />
         <button className={base.btnSecondary} onClick={() => baixarCsv(b)}>Exportar CSV</button>
-        <button className={base.btnPrimary} onClick={nova}>+ Lançar despesa</button>
+        {fechadas
+          ? <button className={base.btnSecondary} onClick={() => void reabrir()}>Reabrir contas</button>
+          : <>
+              <button className={base.btnSecondary} onClick={() => void fechar()}>Fechar contas</button>
+              <button className={base.btnPrimary} onClick={nova}>+ Lançar despesa</button>
+            </>}
       </div>
+      {fechadas && (
+        <p className={base.info} role="status" data-testid="contas-fechadas">
+          Contas fechadas{b.periodo.contasFechadasEm ? ` em ${new Date(b.periodo.contasFechadasEm).toLocaleDateString('pt-BR')}` : ''}. As despesas e os comprovantes não podem ser alterados; as receitas continuam entrando.
+        </p>
+      )}
 
       <div className={base.chips}>
         <span className={base.chip}>Receitas <b>{formatarMoeda(b.totalReceitas)}</b></span>
@@ -199,10 +224,10 @@ export default function BalancoDoPeriodoPagina() {
                     {d.comprovantes.map(c => (
                       <span key={c.id} style={{ display: 'inline-flex', gap: 4, marginRight: 8 }}>
                         <button type="button" className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => void abrir(d, c.id)} title={c.nome}>{c.tipoDoArquivo === 'application/pdf' ? 'PDF' : 'Imagem'}: {c.nome.length > 18 ? `${c.nome.slice(0, 15)}…` : c.nome}</button>
-                        <button type="button" className={`${base.btnSecondary} ${base.btnSm} ${base.btnPerigo}`} aria-label={`Remover comprovante ${c.nome}`} onClick={() => void removerComprovante(d, c.id, c.nome)}>×</button>
+                        {!fechadas && <button type="button" className={`${base.btnSecondary} ${base.btnSm} ${base.btnPerigo}`} aria-label={`Remover comprovante ${c.nome}`} onClick={() => void removerComprovante(d, c.id, c.nome)}>×</button>}
                       </span>
                     ))}
-                    {d.comprovantes.length < 5 && (
+                    {!fechadas && d.comprovantes.length < 5 && (
                       <label className={`${base.btnSecondary} ${base.btnSm}`} style={{ cursor: 'pointer' }}>
                         + Anexar
                         <input type="file" accept="image/jpeg,image/png,application/pdf" multiple hidden aria-label={`Anexar comprovante a ${d.descricao}`}
@@ -211,8 +236,10 @@ export default function BalancoDoPeriodoPagina() {
                     )}
                   </td>
                   <td style={{ ...cel, whiteSpace: 'nowrap' }}>
-                    <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => editar(d)}>Editar</button>{' '}
-                    <button className={`${base.btnSecondary} ${base.btnSm} ${base.btnPerigo}`} onClick={() => void excluir(d)}>Excluir</button>
+                    {!fechadas && <>
+                      <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => editar(d)}>Editar</button>{' '}
+                      <button className={`${base.btnSecondary} ${base.btnSm} ${base.btnPerigo}`} onClick={() => void excluir(d)}>Excluir</button>
+                    </>}
                   </td>
                 </tr>
               ))}

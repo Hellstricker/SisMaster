@@ -142,4 +142,21 @@ test('períodos: anuidade, quadro de associados, diretoria e balanço', async ({
     await linha.getByRole('button', { name: 'Remover comprovante nota.png' }).click();
     await expect(linha).not.toContainText('nota.png');
   });
+
+  await test.step('fecha as contas: nada de despesa nova; reabrir pede o motivo', async () => {
+    page.once('dialog', d => void d.accept());
+    await page.getByRole('button', { name: 'Fechar contas' }).click();
+    await expect(page.getByTestId('contas-fechadas')).toContainText('Contas fechadas');
+    await expect(page.getByRole('button', { name: '+ Lançar despesa' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Editar' })).toHaveCount(0);
+    await page.goto(`/admin/associacoes/${assoc}/periodos`);
+    const cartao = page.locator(`[data-periodo="${ano}"]`);
+    await expect(cartao).toContainText('Contas fechadas');
+    await expect(cartao.getByRole('button', { name: 'Editar' })).toBeDisabled();
+    await cartao.getByRole('button', { name: 'Balanço' }).click();
+    page.once('dialog', d => void d.accept('conferência da nota fiscal'));
+    await page.getByRole('button', { name: 'Reabrir contas' }).click();
+    await expect(page.getByRole('button', { name: '+ Lançar despesa' })).toBeVisible();
+    await expect(page.getByTestId('contas-fechadas')).toHaveCount(0);
+  });
 });

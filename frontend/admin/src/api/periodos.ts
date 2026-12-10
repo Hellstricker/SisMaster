@@ -14,6 +14,9 @@ export interface PeriodoDaAssociacao {
   temporadas: number;
   associados: number;
   situacao: SituacaoDoPeriodo;
+  /** Contas fechadas pela gestão: despesas, comprovantes e o período não mudam até reabrir. */
+  contasFechadas: boolean;
+  contasFechadasEm: string | null;
 }
 
 export interface DadosDoPeriodo {
@@ -102,7 +105,7 @@ export interface DespesaDoPeriodo {
 export interface ComprovanteDeDespesa { id: string; nome: string; tamanho: number; tipoDoArquivo: string }
 
 export interface BalancoDoPeriodo {
-  periodo: { id: string; nome: string; inicio: string; fim: string };
+  periodo: { id: string; nome: string; inicio: string; fim: string; contasFechadas: boolean; contasFechadasEm: string | null; contasFechadasPor: string | null };
   temporadas: { id: string; nome: string }[];
   temporadaId: string | null;
   totalReceitas: number;
@@ -160,3 +163,9 @@ export async function abrirComprovanteDeDespesa(associacaoId: string, periodoId:
 export function excluirComprovanteDeDespesa(associacaoId: string, periodoId: string, despesaId: string, comprovanteId: string): Promise<void> {
   return enviar('DELETE', `/api/associacoes/${associacaoId}/periodos/${periodoId}/despesas/${despesaId}/comprovantes/${comprovanteId}`, undefined, 'Erro ao excluir o comprovante');
 }
+
+export const fecharContasDoPeriodo = (associacaoId: string, periodoId: string) =>
+  enviar('POST', `/api/associacoes/${associacaoId}/periodos/${periodoId}/fechar-contas`, {}, 'Erro ao fechar as contas');
+
+export const reabrirContasDoPeriodo = (associacaoId: string, periodoId: string, motivo: string) =>
+  enviar('POST', `/api/associacoes/${associacaoId}/periodos/${periodoId}/reabrir-contas`, { motivo }, 'Erro ao reabrir as contas');

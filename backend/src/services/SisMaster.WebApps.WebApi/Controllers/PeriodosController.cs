@@ -112,6 +112,29 @@ public class PeriodosController(DiretoriaDoPeriodoServico diretoria, BalancoDoPe
         return NoContent();
     });
 
+    /// <summary>Fecha as contas do período: depois disso as despesas e os comprovantes não mudam e o período não é editado.</summary>
+    [HttpPost("fechar-contas")]
+    public Task<ActionResult> FecharContas(Guid id, Guid periodoId, CancellationToken ct) => Executar(async () =>
+    {
+        var p = await balanco.FecharContasAsync(id, periodoId, acesso.Id, ct);
+        auditoria.Registrar("ContasFechadas", "PeriodoDaAssociacao", p.Id, $"Contas do período {p.Nome} fechadas");
+        await contexto.Commit();
+        return NoContent();
+    });
+
+    public sealed record ReabrirRequest(string? Motivo);
+
+    [HttpPost("reabrir-contas")]
+    public Task<ActionResult> ReabrirContas(Guid id, Guid periodoId, [FromBody] ReabrirRequest corpo, CancellationToken ct) => Executar(async () =>
+    {
+        var motivo = corpo.Motivo?.Trim() ?? string.Empty;
+        if (motivo.Length < 5) throw new DomainException("Informe o motivo de reabrir as contas (pelo menos 5 letras)");
+        var p = await balanco.ReabrirContasAsync(id, periodoId, ct);
+        auditoria.Registrar("ContasReabertas", "PeriodoDaAssociacao", p.Id, $"Contas do período {p.Nome} reabertas. Motivo: {motivo}");
+        await contexto.Commit();
+        return NoContent();
+    });
+
     [HttpDelete("despesas/{despesaId:guid}")]
     public Task<ActionResult> ExcluirDespesa(Guid id, Guid periodoId, Guid despesaId, CancellationToken ct) => Executar(async () =>
     {

@@ -17,7 +17,7 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.7")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -412,6 +412,13 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
                     b.Property<Guid>("AssociacaoId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ContasFechadasEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ContasFechadasPor")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<DateOnly>("Fim")
                         .HasColumnType("date");

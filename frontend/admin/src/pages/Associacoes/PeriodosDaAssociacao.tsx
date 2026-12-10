@@ -106,11 +106,12 @@ export default function PeriodosDaAssociacao() {
           <div className={base.topo}>
             <span className={base.nome}>{p.nome}</span>
             <span className={`${base.status} ${ESTILO[p.situacao]}`}>{ROTULO[p.situacao]}</span>
+            {p.contasFechadas && <span className={base.chip}>Contas fechadas</span>}
             <span className={base.acoes}>
               <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => navigate(`/associacoes/${id}/periodos/${p.id}/associados`)}>Associados ({p.associados})</button>
               <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => navigate(`/associacoes/${id}/periodos/${p.id}/diretoria`)}>Diretoria</button>
               <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => navigate(`/associacoes/${id}/periodos/${p.id}/balanco`)}>Balanço</button>
-              <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => editar(p)}>Editar</button>
+              <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => editar(p)} disabled={p.contasFechadas} title={p.contasFechadas ? 'Reabra as contas (no Balanço) para editar o período' : undefined}>Editar</button>
             </span>
           </div>
           <p className={base.meta}>

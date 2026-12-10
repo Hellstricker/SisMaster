@@ -326,6 +326,46 @@ public class AnuidadeDoPeriodoApiTests
     }
 
     [Fact]
+    public async Task Fechar_as_contas_trava_despesas_comprovantes_e_o_periodo_e_reabrir_exige_motivo()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("FechaCt", 300m);
+        await c.NovoAsync("Campeonato A", taxa: null);
+        var rota = $"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}";
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.TryGetProperty("data", out var d) ? d : r; }
+        var criada = await c.Admin.PostAsJsonAsync($"{rota}/despesas", new { data = $"{c.Ano}-07-01", descricao = "Material", categoria = "Material", valor = 60m });
+        var despesaId = Dados(await criada.Content.ReadAsStringAsync()).GetProperty("id").GetGuid();
+
+        (await c.Admin.PostAsync($"{rota}/reabrir-contas", JsonContent.Create(new { motivo = "conferência final" }))).StatusCode.Should().Be(HttpStatusCode.BadRequest, "não há o que reabrir");
+        (await c.Admin.PostAsync($"{rota}/fechar-contas", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await c.Admin.PostAsync($"{rota}/fechar-contas", null)).StatusCode.Should().Be(HttpStatusCode.BadRequest, "já fechadas");
+
+        var balanco = Dados(await c.Admin.GetStringAsync($"{rota}/balanco")).GetProperty("periodo");
+        balanco.GetProperty("contasFechadas").GetBoolean().Should().BeTrue();
+        balanco.GetProperty("contasFechadasEm").ValueKind.Should().NotBe(JsonValueKind.Null);
+
+        // fechado: lançar, editar, excluir despesa e anexar comprovante são recusados; o período não é editado
+        (await c.Admin.PostAsJsonAsync($"{rota}/despesas", new { data = $"{c.Ano}-07-02", descricao = "Nova", categoria = "Outros", valor = 10m })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.Admin.PutAsJsonAsync($"{rota}/despesas/{despesaId}", new { data = $"{c.Ano}-07-01", descricao = "Material", categoria = "Material", valor = 70m })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.Admin.DeleteAsync($"{rota}/despesas/{despesaId}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var form = new MultipartFormDataContent { { new ByteArrayContent(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1 }), "arquivo", "n.png" } };
+        (await c.Admin.PostAsync($"{rota}/despesas/{despesaId}/comprovantes", form)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.Admin.PutAsJsonAsync($"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}", new { nome = "X", inicio = $"{c.Ano}-01-01", fim = $"{c.Ano}-12-31", anuidade = 100m })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        Dados(await c.Admin.GetStringAsync($"{rota}/balanco")).GetProperty("totalDespesas").GetDecimal().Should().Be(60m);
+
+        // as receitas não travam: o pagamento de inscrição continua entrando
+        var t = await c.NovoAsync("Campeonato B", taxa: 50m);
+        var ficha = await c.InscreverEAprovarAsync(t, 97701, "Ozias Fechado");
+        (await c.PagarAsync(ficha)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        // reabrir exige motivo
+        (await c.Admin.PostAsJsonAsync($"{rota}/reabrir-contas", new { motivo = "" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.Admin.PostAsJsonAsync($"{rota}/reabrir-contas", new { motivo = "nota fiscal esquecida" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await c.Admin.PutAsJsonAsync($"{rota}/despesas/{despesaId}", new { data = $"{c.Ano}-07-01", descricao = "Material", categoria = "Material", valor = 70m })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        Dados(await c.Admin.GetStringAsync($"{rota}/balanco")).GetProperty("periodo").GetProperty("contasFechadas").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
     public async Task A_despesa_aceita_comprovantes_em_arquivo_e_recusa_o_que_nao_e_imagem_ou_pdf()
     {
         if (SemBanco) return;

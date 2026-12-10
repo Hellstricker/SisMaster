@@ -22,6 +22,7 @@ public class PeriodosServico(CampeonatoDbContext contexto)
             p.Id, p.Nome,
             Inicio = p.Inicio.ToString("yyyy-MM-dd"), Fim = p.Fim.ToString("yyyy-MM-dd"),
             p.Anuidade,
+            p.ContasFechadas, ContasFechadasEm = RelogioLocal.DeUtc(p.ContasFechadasEm),
             Temporadas = contagem.GetValueOrDefault(p.Id),
             Associados = associados.GetValueOrDefault(p.Id),
             Situacao = hoje < p.Inicio ? "Futuro" : hoje > p.Fim ? "Encerrado" : "EmAndamento"
