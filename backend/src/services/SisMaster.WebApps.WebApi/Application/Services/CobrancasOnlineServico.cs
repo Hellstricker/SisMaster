@@ -217,6 +217,15 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         return lista.Select(c => Resumo(c, hoje)).ToList();
     }
 
+    /// <summary>Links que cobrem alguma das fichas dadas (a equipe do torneio aberto: um link pode cobrir a taxa de vários atletas).</summary>
+    public async Task<IReadOnlyList<object>> ListarDasFichasAsync(IReadOnlyCollection<Guid> inscricaoIds, CancellationToken ct)
+    {
+        var hoje = RelogioLocal.Hoje;
+        var lista = await contexto.CobrancasOnline.AsNoTracking().Include(c => c.Itens)
+            .Where(c => c.Itens.Any(i => inscricaoIds.Contains(i.InscricaoId))).OrderByDescending(c => c.CriadaEm).Take(50).ToListAsync(ct);
+        return lista.Select(c => Resumo(c, hoje)).ToList();
+    }
+
     /// <summary>O que a tela precisa para oferecer o link: se está ligado e disponível, os limites e a data limite da taxa.</summary>
     public async Task<object> ConfiguracaoDaFichaAsync(Guid inscricaoId, CancellationToken ct)
     {

@@ -161,9 +161,11 @@ public class EquipesInscritasController : MainController
     private readonly IMediatorHandler _mediator;
     private readonly IAcessoDoUsuario _acesso;
     private readonly ComprovantesServico _comprovantes;
+    private readonly CobrancasOnlineServico _links;
 
-    public EquipesInscritasController(InscricaoDeEquipeServico servico, IMediatorHandler mediator, IAcessoDoUsuario acesso, ComprovantesServico comprovantes)
+    public EquipesInscritasController(InscricaoDeEquipeServico servico, IMediatorHandler mediator, IAcessoDoUsuario acesso, ComprovantesServico comprovantes, CobrancasOnlineServico links)
     {
+        _links = links;
         _servico = servico;
         _mediator = mediator;
         _acesso = acesso;
@@ -230,6 +232,30 @@ public class EquipesInscritasController : MainController
         }
         catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
     }
+
+    public sealed record LinkDaEquipeRequest(List<Guid>? InscricaoIds, int Parcelas = 1, bool Cartao = true, bool Pix = true, int? ValidadeEmDias = null);
+
+    /// <summary>Links de pagamento que cobrem a taxa dos atletas da equipe, mais a configuração da associação (para a tela).</summary>
+    [HttpGet("equipes-inscritas/{inscricaoDeEquipeId:guid}/links-de-pagamento")]
+    public Task<ActionResult> ListarLinks(Guid inscricaoDeEquipeId, CancellationToken ct) => Executar(async () =>
+    {
+        var fichas = await _servico.FichasDaEquipeAsync(inscricaoDeEquipeId, ct);
+        if (fichas.Count == 0) return new { Config = (object)new { Disponivel = false }, Links = (IReadOnlyList<object>)[] };
+        return new { Config = await _links.ConfiguracaoDaFichaAsync(fichas.First(), ct), Links = await _links.ListarDasFichasAsync(fichas, ct) };
+    });
+
+    /// <summary>Um só link para a taxa de vários atletas da equipe (cada atleta é efetivado e entra no elenco quando o pagamento é confirmado).</summary>
+    [HttpPost("equipes-inscritas/{inscricaoDeEquipeId:guid}/links-de-pagamento")]
+    public Task<ActionResult> GerarLink(Guid inscricaoDeEquipeId, [FromBody] LinkDaEquipeRequest c, CancellationToken ct) => Executar(async () =>
+    {
+        var permitidos = await _servico.FichasDaEquipeAsync(inscricaoDeEquipeId, ct);
+        var ids = (c.InscricaoIds ?? []).Distinct().ToList();
+        if (ids.Count == 0) throw new DomainException("Marque os atletas cuja taxa o link vai cobrir");
+        if (ids.Any(i => !permitidos.Contains(i))) throw new DomainException("Atleta não pertence a esta equipe");
+        var cobranca = await _links.CriarAsync(new PedidoDeCobranca(ids.Select(i => new ItemPedido(i, Domain.Participantes.TipoPagamento.Taxa, null)).ToList(), c.Parcelas,
+            LinksDePagamentoAjuda.Formas(c.Cartao, c.Pix), c.ValidadeEmDias, AvisarPorEmail: false, Descricao: null, CriadaPor: _acesso.Id, PorDiretoria: true), ct);
+        return CobrancasOnlineServico.Resumo(cobranca, RelogioLocal.Hoje);
+    });
 
     /// <summary>Registra a taxa de vários atletas de uma vez (cada um entra no elenco ao ser efetivado). Os que falharem voltam com o motivo, sem desfazer os demais.</summary>
     [HttpPost("equipes-inscritas/{inscricaoDeEquipeId:guid}/taxas")]

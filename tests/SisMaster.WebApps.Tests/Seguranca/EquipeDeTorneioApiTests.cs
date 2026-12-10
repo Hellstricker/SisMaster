@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using System.Text.Json;
 using FluentAssertions;
+using SisMaster.WebApps.WebApi.Application.Pagamentos;
 using Xunit;
 
 namespace SisMaster.WebApps.Tests.Seguranca;
@@ -42,7 +43,7 @@ public class EquipeDeTorneioApiTests
         return (resp.StatusCode, json, texto);
     }
 
-    private sealed record Cenario(HttpClient Admin, Guid TemporadaId, Guid CategoriaMaster);
+    private sealed record Cenario(HttpClient Admin, Guid TemporadaId, Guid CategoriaMaster, Guid AssociacaoId);
 
     /// <summary>Associação com a categoria Master 40+, temporada de torneio ABERTO com inscrições abertas hoje e taxa de R$ 150.</summary>
     private async Task<Cenario> NovoAsync(string sigla)
@@ -63,7 +64,7 @@ public class EquipeDeTorneioApiTests
         var tc = (await send(HttpMethod.Get, $"/api/temporadas/{temp}", null)).GetProperty("categorias").EnumerateArray().First().GetProperty("id").GetGuid();
         await send(HttpMethod.Patch, $"/api/temporadas/{temp}/publico", new { publico = "Aberto" });
         await send(HttpMethod.Patch, $"/api/temporadas/{temp}/taxa-inscricao", new { taxa = 150 });
-        return new Cenario(admin, temp, tc);
+        return new Cenario(admin, temp, tc, assoc);
     }
 
     private sealed record Atleta(string Nome, string Cpf, string Email, string Nascimento = "1980-03-15");
@@ -157,6 +158,54 @@ public class EquipeDeTorneioApiTests
         var minha = Dados((await Chamar(responsavel, HttpMethod.Get, $"/api/participante/equipes/{id}")).Json);
         minha.GetProperty("atletas").EnumerateArray().Count(a => a.GetProperty("taxaPaga").GetBoolean()).Should().Be(4);
         minha.GetRawText().Should().NotContain(atletas[0].Atleta.Cpf);
+    }
+
+    [Fact]
+    public async Task Um_link_so_cobre_a_taxa_de_varios_atletas_e_o_pagamento_efetiva_cada_um_uma_unica_vez()
+    {
+        if (SemBanco) return;
+        var c = await NovoAsync("EqLink");
+        var responsavel = ContaDe($"resp.{Guid.NewGuid():N}@exemplo.com");
+        var (id, _) = await EquipeConfirmadaAsync(c, "Links do Norte", 5, responsavel);
+        (await Chamar(c.Admin, HttpMethod.Post, $"/api/equipes-inscritas/{id}/aprovar", new { })).Status.Should().Be(HttpStatusCode.OK);
+        var fichas = (await DetalheDiretoriaAsync(c, id)).GetProperty("atletas").EnumerateArray().Select(a => a.GetProperty("fichaId").GetGuid()).ToList();
+        var elenco = async () => Dados((await Chamar(c.Admin, HttpMethod.Get, $"/api/temporadas/{c.TemporadaId}/equipes")).Json)
+            .GetProperty("categorias")[0].GetProperty("equipes").EnumerateArray().Single(e => e.GetProperty("nome").GetString() == "Links do Norte")
+            .GetProperty("atletas").GetArrayLength();
+
+        // com o recurso desligado, não gera
+        var desligado = await Chamar(c.Admin, HttpMethod.Post, $"/api/equipes-inscritas/{id}/links-de-pagamento", new { inscricaoIds = fichas.Take(3) });
+        desligado.Status.Should().Be(HttpStatusCode.BadRequest);
+        (await Chamar(c.Admin, HttpMethod.Put, $"/api/associacoes/{c.AssociacaoId}/pagamento-online",
+            new { habilitado = true, maximoDeParcelas = 6, validadePadraoEmDias = 7, pessoaPodeGerar = true, baixaAutomatica = true, aceitaCartao = true, aceitaPix = true })).Status.Should().Be(HttpStatusCode.NoContent);
+
+        // sem atleta marcado, ou com ficha de fora da equipe, não gera
+        (await Chamar(c.Admin, HttpMethod.Post, $"/api/equipes-inscritas/{id}/links-de-pagamento", new { inscricaoIds = Array.Empty<Guid>() })).Status.Should().Be(HttpStatusCode.BadRequest);
+        (await Chamar(c.Admin, HttpMethod.Post, $"/api/equipes-inscritas/{id}/links-de-pagamento", new { inscricaoIds = new[] { Guid.NewGuid() } })).Status.Should().Be(HttpStatusCode.BadRequest);
+
+        // um link para 3 atletas: 3 x 150
+        var gerado = await Chamar(c.Admin, HttpMethod.Post, $"/api/equipes-inscritas/{id}/links-de-pagamento", new { inscricaoIds = fichas.Take(3), parcelas = 1, cartao = true, pix = true, validadeEmDias = 5 });
+        gerado.Status.Should().Be(HttpStatusCode.OK, gerado.Corpo);
+        var link = Dados(gerado.Json);
+        link.GetProperty("valor").GetDecimal().Should().Be(450m);
+        link.GetProperty("itens").GetArrayLength().Should().Be(3);
+        var cobranca = link.GetProperty("id").GetGuid();
+        var lista = Dados((await Chamar(c.Admin, HttpMethod.Get, $"/api/equipes-inscritas/{id}/links-de-pagamento")).Json);
+        lista.GetProperty("links").GetArrayLength().Should().Be(1);
+        lista.GetProperty("config").GetProperty("disponivel").GetBoolean().Should().BeTrue();
+
+        // pago: cada um dos 3 é efetivado e entra no elenco, uma vez só
+        ProvedorFalso.Pagar(link.GetProperty("url").GetString()!.Split('/').Last());
+        var atualizado = await Chamar(c.Admin, HttpMethod.Post, $"/api/inscricoes/{fichas[0]}/links-de-pagamento/{cobranca}/atualizar");
+        Dados(atualizado.Json).GetProperty("status").GetString().Should().Be("Paga");
+        (await elenco()).Should().Be(3);
+        await Chamar(c.Admin, HttpMethod.Post, $"/api/inscricoes/{fichas[1]}/links-de-pagamento/{cobranca}/atualizar");
+        (await elenco()).Should().Be(3);
+        var pagos = (await DetalheDiretoriaAsync(c, id)).GetProperty("atletas").EnumerateArray().Count(a => a.GetProperty("taxaPaga").GetBoolean());
+        pagos.Should().Be(3);
+
+        // quem já pagou não entra em outro link
+        (await Chamar(c.Admin, HttpMethod.Post, $"/api/equipes-inscritas/{id}/links-de-pagamento", new { inscricaoIds = fichas.Take(1) })).Status.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]

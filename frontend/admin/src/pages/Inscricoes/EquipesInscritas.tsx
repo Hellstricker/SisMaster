@@ -12,10 +12,12 @@ import {
   recusarEquipeInscrita,
   registrarTaxasDaEquipe,
   enviarComprovanteDaEquipe,
+  gerarLinkDaEquipe,
+  listarLinksDaEquipe,
 } from '../../api/equipesInscritas';
 import DataInput, { dataValida, ddmmParaIso, hojeDdmm } from '../../components/DataInput/DataInput';
 import { formatarData, formatarMoeda } from '../../utils/formatacao';
-import { comprovanteDe } from '../../api/inscricoes';
+import { type ConfigDoLink, type LinkDePagamentoOnline, type StatusDoLink, atualizarLinkDePagamento, cancelarLinkDePagamento, comprovanteDe } from '../../api/inscricoes';
 import Modal from './Modal';
 import { CampoComprovante, useComprovante } from './ModaisDiretoria';
 import styles from './Inscricoes.module.css';
@@ -33,7 +35,8 @@ type ModalAberto =
   | { tipo: 'atletas'; equipe: EquipeInscrita }
   | { tipo: 'aprovar'; equipe: EquipeInscrita }
   | { tipo: 'recusar'; equipe: EquipeInscrita }
-  | { tipo: 'taxa'; equipe: EquipeInscrita; atletas: AtletaInscrito[]; taxa: number | null };
+  | { tipo: 'taxa'; equipe: EquipeInscrita; atletas: AtletaInscrito[]; taxa: number | null }
+  | { tipo: 'link'; equipe: EquipeInscrita; atletas: AtletaInscrito[]; taxa: number | null };
 
 /** Equipes inscritas em um torneio aberto: acompanhar as confirmações, aprovar ou recusar e registrar a taxa de cada atleta (que o coloca no elenco). */
 export default function EquipesInscritas() {
@@ -146,7 +149,8 @@ export default function EquipesInscritas() {
       <p className={styles.dica}>Inscrições individuais (atletas sem equipe) continuam na tela de Inscrições: ao serem efetivadas, você as coloca em uma equipe pela tela de Equipes.</p>
 
       {modal?.tipo === 'atletas' && (
-        <ModalAtletas equipe={modal.equipe} onFechar={() => setModal(null)} onRegistrarTaxa={abrirTaxa} />
+        <ModalAtletas equipe={modal.equipe} onFechar={() => setModal(null)} onRegistrarTaxa={abrirTaxa}
+          onLinkOnline={(equipe, atletas, taxa) => setModal({ tipo: 'link', equipe, atletas, taxa })} />
       )}
       {modal?.tipo === 'aprovar' && (
         <ModalAprovarEquipe equipe={modal.equipe} onFechar={() => setModal(null)}
@@ -164,6 +168,9 @@ export default function EquipesInscritas() {
             avisar('Equipe recusada.');
           }} />
       )}
+      {modal?.tipo === 'link' && (
+        <ModalLinkDaEquipe equipe={modal.equipe} atletas={modal.atletas} taxa={modal.taxa} onMudou={() => void carregar()} onFechar={() => setModal(null)} />
+      )}
       {modal?.tipo === 'taxa' && (
         <ModalTaxaEmLote equipe={modal.equipe} atletas={modal.atletas} taxa={modal.taxa} onFechar={() => setModal(null)}
           onConcluir={async (ok, falhas) => {
@@ -178,8 +185,9 @@ export default function EquipesInscritas() {
 
 // ---------------------------------------------------------------- atletas e taxas
 
-function ModalAtletas({ equipe, onFechar, onRegistrarTaxa }: {
+function ModalAtletas({ equipe, onFechar, onRegistrarTaxa, onLinkOnline }: {
   equipe: EquipeInscrita; onFechar: () => void; onRegistrarTaxa: (e: EquipeInscrita, atletas: AtletaInscrito[], taxa: number | null) => void;
+  onLinkOnline: (e: EquipeInscrita, atletas: AtletaInscrito[], taxa: number | null) => void;
 }) {
   const [d, setD] = useState<DetalheEquipeInscrita | null>(null);
   const [erro, setErro] = useState('');
@@ -240,6 +248,7 @@ function ModalAtletas({ equipe, onFechar, onRegistrarTaxa }: {
               </span>
               <span style={{ display: 'flex', gap: 8 }}>
                 <button className={styles.btnSecondary} onClick={onFechar}>Fechar</button>
+                <button className={styles.btnSecondary} id="link-taxas" disabled={!aprovada} onClick={() => onLinkOnline(equipe, selecionados, d.taxa)}>Link de pagamento (cartão/Pix)…</button>
                 <button className={styles.btnPrimary} id="registrar-taxas" disabled={selecionados.length === 0} onClick={() => onRegistrarTaxa(equipe, selecionados, d.taxa)}>Registrar taxa dos selecionados</button>
               </span>
             </div>
@@ -287,6 +296,139 @@ function ModalTaxaEmLote({ equipe, atletas, taxa, onFechar, onConcluir }: {
       <CampoComprovante c={comp} setErro={setErro} exemplo="Ex.: mesmo Pix de outra equipe, pago junto" />
       <ul className={styles.mutado}>{atletas.map(a => <li key={a.id}>{a.nome}{taxa != null ? ` — ${formatarMoeda(taxa)}` : ''}</li>)}</ul>
       <div className={`${styles.banner} ${styles.bannerOn}`}>Cada atleta fica <b>efetivado</b> e entra no elenco da equipe. Um e-mail avisa quem se inscreveu pelo site.</div>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------- link de pagamento online
+
+const ROTULO_LINK: Record<StatusDoLink, string> = {
+  Criada: 'Aguardando pagamento', Paga: 'Pago', Cancelada: 'Cancelado', Rejeitada: 'Recusado pela operadora', Estornada: 'Estornado', Expirada: 'Expirado',
+};
+
+/**
+ * Um só link de cartão/Pix para a taxa de vários atletas da equipe. Quando o pagamento é confirmado, o sistema dá baixa na taxa de cada atleta
+ * (cada um é efetivado e entra no elenco), se a associação deixar a baixa automática ligada.
+ */
+function ModalLinkDaEquipe({ equipe, atletas, taxa, onMudou, onFechar }: {
+  equipe: EquipeInscrita; atletas: AtletaInscrito[]; taxa: number | null; onMudou: () => void; onFechar: () => void;
+}) {
+  const [config, setConfig] = useState<ConfigDoLink | null>(null);
+  const [links, setLinks] = useState<LinkDePagamentoOnline[]>([]);
+  const [erro, setErro] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [copiado, setCopiado] = useState<string | null>(null);
+  const [parcelas, setParcelas] = useState(1);
+  const [cartao, setCartao] = useState(true);
+  const [pix, setPix] = useState(true);
+  const [dias, setDias] = useState(7);
+
+  const carregar = useCallback(async () => {
+    try {
+      const r = await listarLinksDaEquipe(equipe.id);
+      setConfig(r.config); setLinks(r.links);
+      if (r.config.validadePadraoEmDias) setDias(r.config.validadePadraoEmDias);
+      setCartao(r.config.aceitaCartao ?? true); setPix(r.config.aceitaPix ?? true);
+    } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível carregar os links.'); }
+  }, [equipe.id]);
+
+  useEffect(() => { void carregar(); }, [carregar]);
+
+  async function acao(fn: () => Promise<unknown>) {
+    setOcupado(true); setErro('');
+    try { await fn(); await carregar(); onMudou(); } catch (e) { setErro(e instanceof Error ? e.message : 'Erro.'); } finally { setOcupado(false); }
+  }
+
+  function gerar() {
+    if (!cartao && !pix) { setErro('Escolha cartão, Pix ou os dois.'); return; }
+    void acao(() => gerarLinkDaEquipe(equipe.id, { inscricaoIds: atletas.map(a => a.fichaId!), parcelas: cartao ? parcelas : 1, cartao, pix, validadeEmDias: dias }));
+  }
+
+  async function copiar(l: LinkDePagamentoOnline) {
+    if (!l.url) return;
+    try { await navigator.clipboard.writeText(l.url); setCopiado(l.id); window.setTimeout(() => setCopiado(null), 2500); } catch { setErro('Não foi possível copiar. Selecione o endereço e copie.'); }
+  }
+
+  // consultar e cancelar usam qualquer ficha coberta pelo link (a verificação é "o link cobre esta ficha")
+  const fichaDe = (l: LinkDePagamentoOnline) => l.itens[0].inscricaoId;
+  const maxParcelas = config?.maximoDeParcelas ?? 1;
+  const maxDias = config?.validadeMaximaEmDias ?? 15;
+  const limite = config?.dataLimiteDaTaxa ?? null;
+
+  return (
+    <Modal titulo="Link de pagamento da equipe" largo erro={erro} salvando={ocupado} rotuloConfirmar="Concluir" onConfirmar={onFechar} onFechar={onFechar}>
+      <p className={styles.modalTexto}><b>{equipe.nome}</b></p>
+      {config && !config.disponivel && (
+        <p className={styles.mutado}>O pagamento online está desligado nesta associação (ou o ambiente ainda não tem provedor). Quem liga é a configuração de pagamento da associação.</p>
+      )}
+
+      {config?.disponivel && atletas.length === 0 && (
+        <p className={styles.mutado}>Para gerar um link novo, volte, marque os atletas cuja taxa o link vai cobrir e abra esta tela de novo. Abaixo estão os links já gerados.</p>
+      )}
+
+      {config?.disponivel && atletas.length > 0 && (
+        <div className={styles.fieldset}>
+          <span className={styles.legenda}>Gerar um link para a taxa de {atletas.length} atleta{atletas.length > 1 ? 's' : ''}</span>
+          <p className={styles.modalTexto}>
+            {taxa != null ? <>{atletas.length} × {formatarMoeda(taxa)} = <b>{formatarMoeda(atletas.length * taxa)}</b></> : null}
+          </p>
+          <ul className={styles.mutado}>{atletas.map(a => <li key={a.id}>{a.nome}</li>)}</ul>
+          {limite && <p className={styles.mutado}>A taxa vale até {limite.split('-').reverse().join('/')} (data limite da temporada): o link nunca passa dessa data.</p>}
+          <div className={styles.field}>
+            <span>Formas de pagamento</span>
+            <label><input type="checkbox" checked={cartao} disabled={!config.aceitaCartao} onChange={e => setCartao(e.target.checked)} /> Cartão</label>{' '}
+            <label><input type="checkbox" checked={pix} disabled={!config.aceitaPix} onChange={e => setPix(e.target.checked)} /> Pix</label>
+          </div>
+          {cartao && (
+            <div className={styles.field}>
+              <label htmlFor="le-parc">Parcelas no cartão</label>
+              <select id="le-parc" className={styles.input} value={parcelas} onChange={e => setParcelas(Number(e.target.value))}>
+                {Array.from({ length: maxParcelas }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n === 1 ? 'À vista' : `Até ${n}x`}</option>)}
+              </select>
+            </div>
+          )}
+          <div className={styles.field}>
+            <label htmlFor="le-dias">Validade do link</label>
+            <select id="le-dias" className={styles.input} value={dias} onChange={e => setDias(Number(e.target.value))}>
+              {Array.from({ length: maxDias }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n} {n === 1 ? 'dia' : 'dias'}</option>)}
+            </select>
+          </div>
+          <p><button type="button" className={styles.btnPrimary} id="gerar-link-equipe" onClick={gerar} disabled={ocupado}>{ocupado ? 'Gerando...' : 'Gerar link'}</button></p>
+        </div>
+      )}
+
+      <div className={styles.fieldset}>
+        <span className={styles.legenda}>Links gerados</span>
+        {links.length === 0 ? <p className={styles.mutado}>Nenhum link gerado para esta equipe.</p> : (
+          <ul className={styles.descLista} style={{ display: 'grid', gap: 10 }}>
+            {links.map(l => (
+              <li key={l.id} style={{ display: 'block', borderBottom: '1px dashed var(--border)', paddingBottom: 8 }}>
+                <div><b>{l.descricao}</b> — {formatarMoeda(l.valor)} <span className={styles.selo}>{ROTULO_LINK[l.status]}</span></div>
+                <div className={styles.mutado}>
+                  cobre {l.itens.length} atleta{l.itens.length > 1 ? 's' : ''} · criado em {new Date(l.criadaEm).toLocaleDateString('pt-BR')}
+                  {l.status === 'Criada' ? ` · vale até ${l.expiraEm.split('-').reverse().join('/')}` : ''}
+                  {l.pagaEm ? ` · pago em ${new Date(l.pagaEm).toLocaleDateString('pt-BR')}` : ''}
+                </div>
+                {l.atencao && <div className={styles.fieldErro}>{l.atencao}</div>}
+                <div className={styles.descAcoes} style={{ marginTop: 6 }}>
+                  {l.ativa && l.url && (
+                    <>
+                      <button type="button" className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => void copiar(l)}>{copiado === l.id ? 'Copiado ✓' : 'Copiar link'}</button>
+                      <a className={`${styles.btnSecondary} ${styles.btnSm}`} href={l.url} target="_blank" rel="noreferrer">Abrir</a>
+                    </>
+                  )}
+                  {(l.status === 'Criada' || l.status === 'Paga') && (
+                    <button type="button" className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => void acao(() => atualizarLinkDePagamento(fichaDe(l), l.id))} disabled={ocupado}>Consultar pagamento</button>
+                  )}
+                  {l.status === 'Criada' && (
+                    <button type="button" className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} onClick={() => void acao(() => cancelarLinkDePagamento(fichaDe(l), l.id))} disabled={ocupado}>Cancelar</button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </Modal>
   );
 }

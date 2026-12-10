@@ -1,5 +1,5 @@
 import { BASE, enviar, enviarComResposta, lerErro, obter } from './http';
-import type { ComprovanteDoPagamento, ComprovanteEnviado } from './inscricoes';
+import type { ComprovanteDoPagamento, ComprovanteEnviado, ConfigDoLink, LinkDePagamentoOnline } from './inscricoes';
 
 export type SituacaoEquipeInscrita = 'AguardandoConfirmacoes' | 'EmAnalise' | 'Aprovada' | 'Recusada';
 export type StatusConvite = 'Enviado' | 'Confirmado' | 'Recusou' | 'Vencido';
@@ -86,3 +86,10 @@ export async function enviarComprovanteDaEquipe(id: string, arquivo: File): Prom
 /** Registra a taxa de vários atletas (a data é ISO AAAA-MM-DD), com um comprovante só. Os que falham voltam com o motivo, sem desfazer os demais. */
 export const registrarTaxasDaEquipe = (id: string, dataPagamento: string, inscricaoIds: string[], comprovante?: ComprovanteDoPagamento) =>
   enviarComResposta<{ resultados: ResultadoDaTaxa[] }>('POST', `/api/equipes-inscritas/${id}/taxas`, { dataPagamento, inscricaoIds, ...comprovante }, 'Erro ao registrar as taxas');
+
+/** Links de pagamento que cobrem a taxa dos atletas da equipe (um link pode cobrir vários atletas), mais a configuração da associação. */
+export const listarLinksDaEquipe = (id: string) =>
+  obter<{ config: ConfigDoLink; links: LinkDePagamentoOnline[] }>(`/api/equipes-inscritas/${id}/links-de-pagamento`, 'Erro ao carregar os links de pagamento');
+
+export const gerarLinkDaEquipe = (id: string, d: { inscricaoIds: string[]; parcelas: number; cartao: boolean; pix: boolean; validadeEmDias: number }) =>
+  enviarComResposta<LinkDePagamentoOnline>('POST', `/api/equipes-inscritas/${id}/links-de-pagamento`, d, 'Erro ao gerar o link de pagamento');
