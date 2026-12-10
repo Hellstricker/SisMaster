@@ -119,6 +119,43 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.ToTable("Campeonatos", (string)null);
                 });
 
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.CargoDoPeriodo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Cargo")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateOnly>("Fim")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("Inicio")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Nome")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("PeriodoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("PessoaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PeriodoId", "Ordem");
+
+                    b.ToTable("CargosDoPeriodo", (string)null);
+                });
+
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.Categoria", b =>
                 {
                     b.Property<Guid>("Id")
@@ -186,6 +223,48 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("DescontosPorCombinacao", (string)null);
+                });
+
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.DespesaDoPeriodo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Categoria")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateOnly>("Data")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<Guid>("PeriodoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Referencia")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("TemporadaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TemporadaId");
+
+                    b.HasIndex("PeriodoId", "Data");
+
+                    b.ToTable("DespesasDoPeriodo", (string)null);
                 });
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.MembroDaDiretoria", b =>
@@ -1912,6 +1991,15 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Navigation("Associacao");
                 });
 
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.CargoDoPeriodo", b =>
+                {
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.PeriodoDaAssociacao", null)
+                        .WithMany()
+                        .HasForeignKey("PeriodoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.Categoria", b =>
                 {
                     b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.Associacao", "Associacao")
@@ -1930,6 +2018,20 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasForeignKey("TemporadaId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.DespesaDoPeriodo", b =>
+                {
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.PeriodoDaAssociacao", null)
+                        .WithMany()
+                        .HasForeignKey("PeriodoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.Temporada", null)
+                        .WithMany()
+                        .HasForeignKey("TemporadaId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.MembroDaDiretoria", b =>

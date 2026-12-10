@@ -108,6 +108,8 @@ export default function PeriodosDaAssociacao() {
             <span className={`${base.status} ${ESTILO[p.situacao]}`}>{ROTULO[p.situacao]}</span>
             <span className={base.acoes}>
               <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => navigate(`/associacoes/${id}/periodos/${p.id}/associados`)}>Associados ({p.associados})</button>
+              <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => navigate(`/associacoes/${id}/periodos/${p.id}/diretoria`)}>Diretoria</button>
+              <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => navigate(`/associacoes/${id}/periodos/${p.id}/balanco`)}>Balanço</button>
               <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => editar(p)}>Editar</button>
             </span>
           </div>

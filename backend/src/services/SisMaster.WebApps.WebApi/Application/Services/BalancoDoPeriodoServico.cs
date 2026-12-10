@@ -1,0 +1,116 @@
+using Microsoft.EntityFrameworkCore;
+using SisMaster.Core.DomainObjects;
+using SisMaster.WebApps.WebApi.Data;
+using SisMaster.WebApps.WebApi.Domain.Associacao;
+using SisMaster.WebApps.WebApi.Domain.Participantes;
+
+namespace SisMaster.WebApps.WebApi.Application.Services;
+
+public sealed record DespesaItem(Guid? TemporadaId, DateOnly Data, string? Descricao, CategoriaDeDespesa Categoria, decimal Valor, string? Referencia);
+
+/// <summary>
+/// Balanço do período. Receitas: pagamentos ativos (anuidade, taxa de torneio e cobrança final) das fichas das temporadas do período, pela data do
+/// pagamento dentro das datas dele (estornos não contam). Despesas: lançadas à mão. Só a gestão vê.
+/// </summary>
+public class BalancoDoPeriodoServico(CampeonatoDbContext contexto)
+{
+    private async Task<PeriodoDaAssociacao> PeriodoAsync(Guid associacaoId, Guid periodoId, CancellationToken ct) =>
+        await contexto.PeriodosDaAssociacao.AsNoTracking().FirstOrDefaultAsync(p => p.Id == periodoId && p.AssociacaoId == associacaoId, ct)
+        ?? throw new DomainException("Período não encontrado");
+
+    public async Task<object> ObterAsync(Guid associacaoId, Guid periodoId, Guid? temporadaId, CancellationToken ct)
+    {
+        var periodo = await PeriodoAsync(associacaoId, periodoId, ct);
+        var temporadas = await contexto.Temporadas.AsNoTracking().Where(t => t.PeriodoId == periodoId)
+            .Select(t => new { t.Id, Campeonato = t.Campeonato.Nome, t.Ano }).ToListAsync(ct);
+        if (temporadaId is { } tid && temporadas.All(t => t.Id != tid)) throw new DomainException("Esta temporada não é deste período");
+
+        // ---- receitas
+        var pagamentos = await contexto.Inscricoes.AsNoTracking()
+            .Where(i => i.Temporada!.PeriodoId == periodoId && (temporadaId == null || i.TemporadaId == temporadaId))
+            .SelectMany(i => i.Pagamentos)
+            .Where(p => p.EstornadoEm == null && p.Data >= periodo.Inicio && p.Data <= periodo.Fim)
+            .Select(p => new { p.Tipo, p.Valor, p.ValorAnuidade }).ToListAsync(ct);
+        // a anuidade é receita do período, sem campeonato: no filtro por campeonato ela não entra
+        var anuidades = temporadaId is null ? pagamentos.Where(p => p.ValorAnuidade > 0m).ToList() : [];
+        var taxas = pagamentos.Where(p => p.Tipo == TipoPagamento.Taxa && p.Valor - p.ValorAnuidade > 0m).ToList();
+        var saldos = pagamentos.Where(p => p.Tipo == TipoPagamento.Saldo).ToList();
+        var receitas = new[]
+        {
+            new { Origem = "Anuidades (associados)", Pagamentos = anuidades.Count, Valor = anuidades.Sum(p => p.ValorAnuidade) },
+            new { Origem = "Taxas de torneio", Pagamentos = taxas.Count, Valor = taxas.Sum(p => p.Valor - p.ValorAnuidade) },
+            new { Origem = "Cobrança final / parcelas", Pagamentos = saldos.Count, Valor = saldos.Sum(p => p.Valor) },
+        };
+        var totalReceitas = receitas.Sum(r => r.Valor);
+
+        // ---- a receber: o saldo em aberto das fichas com cobrança final
+        var comCobranca = await contexto.Inscricoes.AsNoTracking().Include(i => i.Pagamentos)
+            .Where(i => i.Temporada!.PeriodoId == periodoId && (temporadaId == null || i.TemporadaId == temporadaId) && i.CobrancaGeradaEm != null)
+            .ToListAsync(ct);
+        var aReceber = comCobranca.Sum(i => Math.Max(i.Saldo ?? 0m, 0m));
+
+        // ---- despesas
+        var despesas = await contexto.DespesasDoPeriodo.AsNoTracking()
+            .Where(d => d.PeriodoId == periodoId && (temporadaId == null || d.TemporadaId == temporadaId))
+            .OrderByDescending(d => d.Data).ThenBy(d => d.Descricao).ToListAsync(ct);
+        var nomes = temporadas.ToDictionary(t => t.Id, t => $"{t.Campeonato} {t.Ano}");
+        var porCategoria = Enum.GetValues<CategoriaDeDespesa>().Select(c => new
+        {
+            Categoria = c.ToString(), Lancamentos = despesas.Count(d => d.Categoria == c), Valor = despesas.Where(d => d.Categoria == c).Sum(d => d.Valor)
+        }).ToList();
+        var totalDespesas = despesas.Sum(d => d.Valor);
+
+        return new
+        {
+            Periodo = new { periodo.Id, periodo.Nome, Inicio = periodo.Inicio.ToString("yyyy-MM-dd"), Fim = periodo.Fim.ToString("yyyy-MM-dd") },
+            Temporadas = temporadas.Select(t => new { t.Id, Nome = nomes[t.Id] }).ToList(),
+            TemporadaId = temporadaId,
+            TotalReceitas = totalReceitas,
+            TotalDespesas = totalDespesas,
+            Resultado = totalReceitas - totalDespesas,
+            AReceber = aReceber,
+            Receitas = receitas,
+            DespesasPorCategoria = porCategoria,
+            Despesas = despesas.Select(d => new
+            {
+                d.Id, d.TemporadaId, Campeonato = d.TemporadaId is { } t && nomes.TryGetValue(t, out var n) ? n : null,
+                Data = d.Data.ToString("yyyy-MM-dd"), d.Descricao, Categoria = d.Categoria.ToString(), d.Valor, d.Referencia
+            }).ToList()
+        };
+    }
+
+    private async Task<DespesaDoPeriodo> ValidarEMontarAsync(PeriodoDaAssociacao periodo, DespesaItem item, DespesaDoPeriodo? existente, CancellationToken ct)
+    {
+        if (item.Data < periodo.Inicio || item.Data > periodo.Fim)
+            throw new DomainException($"A data da despesa deve cair dentro do período ({periodo.Inicio:dd/MM/yyyy} a {periodo.Fim:dd/MM/yyyy})");
+        if (item.TemporadaId is { } t && !await contexto.Temporadas.AnyAsync(x => x.Id == t && x.PeriodoId == periodo.Id, ct))
+            throw new DomainException("A temporada da despesa não é deste período");
+        if (existente is null) return new DespesaDoPeriodo(periodo.Id, item.TemporadaId, item.Data, item.Descricao ?? string.Empty, item.Categoria, item.Valor, item.Referencia);
+        existente.Definir(item.TemporadaId, item.Data, item.Descricao ?? string.Empty, item.Categoria, item.Valor, item.Referencia);
+        return existente;
+    }
+
+    public async Task<DespesaDoPeriodo> CriarDespesaAsync(Guid associacaoId, Guid periodoId, DespesaItem item, CancellationToken ct)
+    {
+        var d = await ValidarEMontarAsync(await PeriodoAsync(associacaoId, periodoId, ct), item, null, ct);
+        contexto.DespesasDoPeriodo.Add(d);
+        return d;
+    }
+
+    public async Task<DespesaDoPeriodo> AtualizarDespesaAsync(Guid associacaoId, Guid periodoId, Guid despesaId, DespesaItem item, CancellationToken ct)
+    {
+        var periodo = await PeriodoAsync(associacaoId, periodoId, ct);
+        var d = await contexto.DespesasDoPeriodo.FirstOrDefaultAsync(x => x.Id == despesaId && x.PeriodoId == periodoId, ct)
+            ?? throw new DomainException("Despesa não encontrada");
+        return await ValidarEMontarAsync(periodo, item, d, ct);
+    }
+
+    public async Task<DespesaDoPeriodo> ExcluirDespesaAsync(Guid associacaoId, Guid periodoId, Guid despesaId, CancellationToken ct)
+    {
+        await PeriodoAsync(associacaoId, periodoId, ct);
+        var d = await contexto.DespesasDoPeriodo.FirstOrDefaultAsync(x => x.Id == despesaId && x.PeriodoId == periodoId, ct)
+            ?? throw new DomainException("Despesa não encontrada");
+        contexto.DespesasDoPeriodo.Remove(d);
+        return d;
+    }
+}

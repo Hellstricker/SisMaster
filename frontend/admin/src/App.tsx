@@ -26,6 +26,8 @@ import TextosLegais from './pages/Associacoes/TextosLegais';
 import PagamentoDaAssociacao from './pages/Associacoes/PagamentoDaAssociacao';
 import PeriodosDaAssociacao from './pages/Associacoes/PeriodosDaAssociacao';
 import AssociadosDoPeriodo from './pages/Associacoes/AssociadosDoPeriodo';
+import DiretoriaDoPeriodo from './pages/Associacoes/DiretoriaDoPeriodo';
+import BalancoDoPeriodo from './pages/Associacoes/BalancoDoPeriodo';
 import ClassificacaoFase from './pages/Fases/ClassificacaoFase';
 import JogosTemporada from './pages/Jogos/JogosTemporada';
 import DetalheJogo from './pages/Jogos/DetalheJogo';
@@ -76,6 +78,8 @@ export default function App() {
                     <Route path="/associacoes/:id/pagamento" element={<PagamentoDaAssociacao />} />
                     <Route path="/associacoes/:id/periodos" element={<PeriodosDaAssociacao />} />
                     <Route path="/associacoes/:id/periodos/:periodoId/associados" element={<AssociadosDoPeriodo />} />
+                    <Route path="/associacoes/:id/periodos/:periodoId/diretoria" element={<DiretoriaDoPeriodo />} />
+                    <Route path="/associacoes/:id/periodos/:periodoId/balanco" element={<BalancoDoPeriodo />} />
                     <Route path="/campeonatos/:id" element={<DetalheCampeonato />} />
                     <Route path="/temporadas/:id" element={<DetalheTemporada />} />
                     <Route path="/temporadas/:id/inscricoes" element={<InscricoesTemporada />} />

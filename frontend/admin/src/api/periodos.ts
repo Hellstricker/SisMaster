@@ -51,3 +51,83 @@ export interface QuadroDoPeriodo {
 
 export const obterQuadroDoPeriodo = (associacaoId: string, periodoId: string) =>
   obter<QuadroDoPeriodo>(`/api/associacoes/${associacaoId}/periodos/${periodoId}/associados`, 'Erro ao carregar os associados do período');
+
+// ---- diretoria do período
+
+export interface CargoDaDiretoria {
+  cargo: string;
+  pessoaId: string | null;
+  nome: string | null;
+  /** AAAA-MM-DD; em branco no envio = a data do período. */
+  inicio?: string;
+  fim?: string;
+  /** Só um aviso: quem está na diretoria não precisa ser associado no período. */
+  associadoNoPeriodo?: boolean;
+}
+
+export interface DiretoriaDoPeriodo {
+  periodo: { id: string; nome: string; inicio: string; fim: string };
+  cargos: CargoDaDiretoria[];
+}
+
+export const obterDiretoriaDoPeriodo = (associacaoId: string, periodoId: string) =>
+  obter<DiretoriaDoPeriodo>(`/api/associacoes/${associacaoId}/periodos/${periodoId}/diretoria`, 'Erro ao carregar a diretoria');
+
+export const modeloDaDiretoria = (associacaoId: string, periodoId: string, origem: 'anterior' | 'pagina') =>
+  obter<CargoDaDiretoria[]>(`/api/associacoes/${associacaoId}/periodos/${periodoId}/diretoria/modelo?origem=${origem}`, 'Erro ao buscar o modelo da diretoria');
+
+export const salvarDiretoriaDoPeriodo = (associacaoId: string, periodoId: string, cargos: CargoDaDiretoria[]) =>
+  enviar('PUT', `/api/associacoes/${associacaoId}/periodos/${periodoId}/diretoria`,
+    { cargos: cargos.map(c => ({ cargo: c.cargo, pessoaId: c.pessoaId, nome: c.nome, inicio: c.inicio, fim: c.fim })) }, 'Erro ao salvar a diretoria');
+
+// ---- balanço do período
+
+export type CategoriaDeDespesa = 'Quadra' | 'Arbitragem' | 'Material' | 'Outros';
+export const ROTULOS_DESPESA: Record<CategoriaDeDespesa, string> = {
+  Quadra: 'Quadra / ginásio', Arbitragem: 'Arbitragem e mesa', Material: 'Material e uniformes', Outros: 'Outros',
+};
+
+export interface DespesaDoPeriodo {
+  id: string;
+  temporadaId: string | null;
+  campeonato: string | null;
+  data: string;
+  descricao: string;
+  categoria: CategoriaDeDespesa;
+  valor: number;
+  referencia: string | null;
+}
+
+export interface BalancoDoPeriodo {
+  periodo: { id: string; nome: string; inicio: string; fim: string };
+  temporadas: { id: string; nome: string }[];
+  temporadaId: string | null;
+  totalReceitas: number;
+  totalDespesas: number;
+  resultado: number;
+  aReceber: number;
+  receitas: { origem: string; pagamentos: number; valor: number }[];
+  despesasPorCategoria: { categoria: CategoriaDeDespesa; lancamentos: number; valor: number }[];
+  despesas: DespesaDoPeriodo[];
+}
+
+export interface DadosDaDespesa {
+  temporadaId: string | null;
+  data: string;
+  descricao: string;
+  categoria: CategoriaDeDespesa;
+  valor: number;
+  referencia: string | null;
+}
+
+export const obterBalancoDoPeriodo = (associacaoId: string, periodoId: string, temporadaId: string | null) =>
+  obter<BalancoDoPeriodo>(`/api/associacoes/${associacaoId}/periodos/${periodoId}/balanco${temporadaId ? `?temporadaId=${temporadaId}` : ''}`, 'Erro ao carregar o balanço');
+
+export const criarDespesa = (associacaoId: string, periodoId: string, d: DadosDaDespesa) =>
+  enviarComResposta<{ id: string }>('POST', `/api/associacoes/${associacaoId}/periodos/${periodoId}/despesas`, d, 'Erro ao lançar a despesa');
+
+export const atualizarDespesa = (associacaoId: string, periodoId: string, despesaId: string, d: DadosDaDespesa) =>
+  enviar('PUT', `/api/associacoes/${associacaoId}/periodos/${periodoId}/despesas/${despesaId}`, d, 'Erro ao salvar a despesa');
+
+export const excluirDespesa = (associacaoId: string, periodoId: string, despesaId: string) =>
+  enviar('DELETE', `/api/associacoes/${associacaoId}/periodos/${periodoId}/despesas/${despesaId}`, undefined, 'Erro ao excluir a despesa');

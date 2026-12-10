@@ -71,7 +71,7 @@ public class AnuidadeDoPeriodoApiTests
                 .First(f => f.GetProperty("pessoa").GetProperty("nome").GetString() == nome);
 
         public async Task<HttpResponseMessage> PagarAsync(JsonElement ficha) =>
-            await Admin.PostAsJsonAsync($"/api/inscricoes/{ficha.GetProperty("id").GetGuid()}/pagamentos/taxa", new { dataPagamento = "2026-10-09" });
+            await Admin.PostAsJsonAsync($"/api/inscricoes/{ficha.GetProperty("id").GetGuid()}/pagamentos/taxa", new { dataPagamento = $"{Ano}-06-15" });
     }
 
     private async Task<Cenario> NovoCenarioAsync(string nome, decimal anuidade)
@@ -128,6 +128,73 @@ public class AnuidadeDoPeriodoApiTests
         var associados = (quadro.TryGetProperty("data", out var d) ? d : quadro).GetProperty("associados");
         associados.GetArrayLength().Should().Be(1);
         associados[0].GetProperty("origem").GetString().Should().Contain("Campeonato A").And.Contain("Campeonato B");
+    }
+
+    [Fact]
+    public async Task O_balanco_soma_receitas_e_despesas_do_periodo_e_filtra_por_campeonato()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("BalPer", 300m);
+        var a = await c.NovoAsync("Campeonato A", taxa: null);
+        var b = await c.NovoAsync("Campeonato B", taxa: 50m);
+        var fichaA = await c.InscreverEAprovarAsync(a, 97301, "Ozias Balanco");
+        (await c.PagarAsync(fichaA)).StatusCode.Should().Be(HttpStatusCode.NoContent);                         // anuidade 300
+        var fichaB = await c.InscreverEAprovarAsync(b, 97301, "Ozias Balanco");
+        (await c.PagarAsync(fichaB)).StatusCode.Should().Be(HttpStatusCode.NoContent);                         // taxa do torneio 50
+
+        var rota = $"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}";
+        var despesa = await c.Admin.PostAsJsonAsync($"{rota}/despesas", new { temporadaId = b.Id, data = $"{c.Ano}-07-01", descricao = "Quadra", categoria = "Quadra", valor = 120m, referencia = "NF 10" });
+        despesa.StatusCode.Should().Be(HttpStatusCode.OK, await despesa.Content.ReadAsStringAsync());
+        // a data tem que cair dentro do período, e a temporada tem que ser dele
+        (await c.Admin.PostAsJsonAsync($"{rota}/despesas", new { data = $"{c.Ano + 1}-01-02", descricao = "Fora", categoria = "Outros", valor = 10m })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.Admin.PostAsJsonAsync($"{rota}/despesas", new { temporadaId = Guid.NewGuid(), data = $"{c.Ano}-07-01", descricao = "Sem temporada", categoria = "Outros", valor = 10m })).StatusCode.Should().BeOneOf(HttpStatusCode.BadRequest, HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
+
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.TryGetProperty("data", out var d) ? d : r; }
+        var inteiro = Dados(await c.Admin.GetStringAsync($"{rota}/balanco"));
+        inteiro.GetProperty("totalReceitas").GetDecimal().Should().Be(350m);        // 300 de anuidade + 50 de taxa do torneio
+        inteiro.GetProperty("totalDespesas").GetDecimal().Should().Be(120m);
+        inteiro.GetProperty("resultado").GetDecimal().Should().Be(230m);
+
+        // por campeonato a anuidade (do período) não entra
+        var porB = Dados(await c.Admin.GetStringAsync($"{rota}/balanco?temporadaId={b.Id}"));
+        porB.GetProperty("totalReceitas").GetDecimal().Should().Be(50m);
+        porB.GetProperty("totalDespesas").GetDecimal().Should().Be(120m);
+        Dados(await c.Admin.GetStringAsync($"{rota}/balanco?temporadaId={a.Id}")).GetProperty("totalDespesas").GetDecimal().Should().Be(0m);
+
+        // editar e excluir a despesa
+        var id = inteiro.GetProperty("despesas")[0].GetProperty("id").GetGuid();
+        (await c.Admin.PutAsJsonAsync($"{rota}/despesas/{id}", new { temporadaId = b.Id, data = $"{c.Ano}-07-01", descricao = "Quadra", categoria = "Quadra", valor = 100m })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        Dados(await c.Admin.GetStringAsync($"{rota}/balanco")).GetProperty("totalDespesas").GetDecimal().Should().Be(100m);
+        (await c.Admin.DeleteAsync($"{rota}/despesas/{id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        Dados(await c.Admin.GetStringAsync($"{rota}/balanco")).GetProperty("totalDespesas").GetDecimal().Should().Be(0m);
+    }
+
+    [Fact]
+    public async Task A_diretoria_e_do_periodo_e_o_site_mostra_a_do_periodo_em_andamento()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("DirPer", 300m);
+        var rota = $"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}";
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.TryGetProperty("data", out var d) ? d : r; }
+
+        (await c.Admin.PutAsJsonAsync($"{rota}/diretoria", new { cargos = new object[] { new { cargo = "Presidente", nome = "Maria Silva" }, new { cargo = "Secretário" } } }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var lista = Dados(await c.Admin.GetStringAsync($"{rota}/diretoria")).GetProperty("cargos");
+        lista.GetArrayLength().Should().Be(2);
+        lista[0].GetProperty("inicio").GetString().Should().Be($"{c.Ano}-01-01");   // mandato em branco = as datas do período
+        lista[0].GetProperty("associadoNoPeriodo").GetBoolean().Should().BeFalse();
+
+        // cargo sem nome não aparece no site; o do período em andamento aparece
+        var site = _fabrica.ClienteCom(null);
+        var pagina = Dados(await site.GetStringAsync("/api/publico/associacoes/DirPer/pagina"));
+        var diretoria = pagina.GetProperty("diretoria");
+        diretoria.GetArrayLength().Should().Be(1);
+        diretoria[0].GetProperty("nome").GetString().Should().Be("Maria Silva");
+        pagina.GetProperty("gestao").GetString().Should().Be(c.Ano.ToString());
+
+        // pessoa que não existe é recusada
+        (await c.Admin.PutAsJsonAsync($"{rota}/diretoria", new { cargos = new object[] { new { cargo = "Tesoureiro", pessoaId = Guid.NewGuid() } } }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]

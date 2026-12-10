@@ -37,6 +37,10 @@ public class PeriodosServico(CampeonatoDbContext contexto)
             && i.Temporada!.Publico != TipoDePublico.Aberto
             && (i.StatusAssociacao == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)));
 
+    /// <summary>As pessoas associadas no período (quem tem ficha efetivada em campeonato de associados dele).</summary>
+    public async Task<HashSet<Guid>> PessoasAssociadasAsync(Guid associacaoId, Guid periodoId, CancellationToken ct) =>
+        (await FichasDeAssociadosDaAssociacao(associacaoId).Where(i => i.Temporada!.PeriodoId == periodoId).Select(i => i.PessoaId).Distinct().ToListAsync(ct)).ToHashSet();
+
     /// <summary>O quadro de associados de um período: cada pessoa uma vez, desde o primeiro pagamento da taxa e com onde se associou.</summary>
     public async Task<object?> AssociadosAsync(Guid associacaoId, Guid periodoId, CancellationToken ct)
     {

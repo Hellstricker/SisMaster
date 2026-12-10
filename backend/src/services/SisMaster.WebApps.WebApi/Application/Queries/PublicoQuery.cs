@@ -30,13 +30,25 @@ public class PublicoQuery
         if (a is null) return null;
         var p = await _context.PaginasPublicas.AsNoTracking().Include(x => x.Diretoria).FirstOrDefaultAsync(x => x.AssociacaoId == a.Id, ct);
 
+        // A diretoria é a do período em andamento (ou, sem ela, a do último período que começou e tem diretoria). Sem diretoria em nenhum período,
+        // vale a lista da página pública, de antes de a diretoria ser por período.
+        var hoje = Services.RelogioLocal.Hoje;
+        var comDiretoria = await _context.PeriodosDaAssociacao.AsNoTracking()
+            .Where(x => x.AssociacaoId == a.Id && x.Inicio <= hoje && _context.CargosDoPeriodo.Any(c => c.PeriodoId == x.Id && c.Nome != null))
+            .OrderByDescending(x => x.Inicio).ToListAsync(ct);
+        var periodoDaDiretoria = comDiretoria.FirstOrDefault(x => x.Fim >= hoje) ?? comDiretoria.FirstOrDefault();
+        var cargos = periodoDaDiretoria is null ? null
+            : await _context.CargosDoPeriodo.AsNoTracking().Where(c => c.PeriodoId == periodoDaDiretoria.Id && c.Nome != null).OrderBy(c => c.Ordem)
+                .Select(c => new { c.Cargo, c.Nome }).ToListAsync(ct);
+
         return new
         {
             Associacao = new { a.Nome, a.Sigla, a.Uf },
             Missao = p?.Missao,
             QuemSomos = p?.QuemSomos,
-            Gestao = p?.GestaoDaDiretoria,
-            Diretoria = (p?.Diretoria ?? []).Where(m => m.Nome != null).OrderBy(m => m.Ordem).Select(m => new { m.Cargo, m.Nome }).ToList(),
+            Gestao = string.IsNullOrWhiteSpace(p?.GestaoDaDiretoria) && periodoDaDiretoria is not null ? periodoDaDiretoria.Nome : p?.GestaoDaDiretoria,
+            Diretoria = cargos is not null ? cargos.Select(c => new { c.Cargo, c.Nome }).ToList()
+                : (p?.Diretoria ?? []).Where(m => m.Nome != null).OrderBy(m => m.Ordem).Select(m => new { m.Cargo, m.Nome }).ToList(),
             Contato = new { p?.Whatsapp, p?.Instagram, p?.Email, p?.OndeJogamos },
             // Dados da controladora para a política de privacidade e os termos (são públicos por natureza).
             Legal = new { p?.Cnpj, p?.Endereco, p?.EncarregadoDeDados, p?.EmailPrivacidade, p?.ForoCidade }

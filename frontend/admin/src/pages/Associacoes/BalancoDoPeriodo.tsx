@@ -1,0 +1,211 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import {
+  type BalancoDoPeriodo, type CategoriaDeDespesa, type DespesaDoPeriodo, ROTULOS_DESPESA,
+  atualizarDespesa, criarDespesa, excluirDespesa, obterBalancoDoPeriodo,
+} from '../../api/periodos';
+import DataInput, { dataValida, ddmmParaIso } from '../../components/DataInput/DataInput';
+import { formatarData, formatarMoeda, paraNumero } from '../../utils/formatacao';
+import base from '../Fases/Fases.module.css';
+
+interface Formulario { id: string | null; data: string; descricao: string; categoria: CategoriaDeDespesa; valor: string; temporadaId: string; referencia: string }
+
+const CATEGORIAS = Object.keys(ROTULOS_DESPESA) as CategoriaDeDespesa[];
+const cel: React.CSSProperties = { padding: '8px 10px', borderTop: '1px solid var(--border)' };
+const num: React.CSSProperties = { ...cel, textAlign: 'right', fontVariantNumeric: 'tabular-nums' };
+
+function baixarCsv(b: BalancoDoPeriodo) {
+  const linhas: string[][] = [
+    ['Balanço', b.periodo.nome, `${formatarData(b.periodo.inicio)} a ${formatarData(b.periodo.fim)}`],
+    [], ['Receitas'], ['Origem', 'Pagamentos', 'Valor'],
+    ...b.receitas.map(r => [r.origem, String(r.pagamentos), r.valor.toFixed(2).replace('.', ',')]),
+    ['Total de receitas', '', b.totalReceitas.toFixed(2).replace('.', ',')],
+    [], ['Despesas'], ['Data', 'Descrição', 'Categoria', 'Campeonato', 'Referência', 'Valor'],
+    ...b.despesas.map(d => [formatarData(d.data), d.descricao, ROTULOS_DESPESA[d.categoria], d.campeonato ?? '', d.referencia ?? '', d.valor.toFixed(2).replace('.', ',')]),
+    ['Total de despesas', '', '', '', '', b.totalDespesas.toFixed(2).replace('.', ',')],
+    [], ['Resultado', '', '', '', '', b.resultado.toFixed(2).replace('.', ',')],
+  ];
+  const texto = linhas.map(l => l.map(c => `"${c.replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['﻿' + texto], { type: 'text/csv;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = `balanco-${b.periodo.nome}.csv`; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/** Balanço do período: receitas (pagamentos do período), despesas lançadas à mão e o resultado, no período inteiro ou por campeonato. */
+export default function BalancoDoPeriodoPagina() {
+  const { id, periodoId } = useParams<{ id: string; periodoId: string }>();
+  const navigate = useNavigate();
+  const [balanco, setBalanco] = useState<BalancoDoPeriodo | null>(null);
+  const [temporadaId, setTemporadaId] = useState('');
+  const [erro, setErro] = useState('');
+  const [aviso, setAviso] = useState('');
+  const [form, setForm] = useState<Formulario | null>(null);
+  const [erroForm, setErroForm] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  const carregar = useCallback(async () => {
+    if (!id || !periodoId) return;
+    try {
+      setBalanco(await obterBalancoDoPeriodo(id, periodoId, temporadaId || null));
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível carregar o balanço.');
+    }
+  }, [id, periodoId, temporadaId]);
+
+  useEffect(() => { void carregar(); }, [carregar]);
+  useEffect(() => {
+    if (!aviso) return;
+    const t = setTimeout(() => setAviso(''), 5000);
+    return () => clearTimeout(t);
+  }, [aviso]);
+
+  const nova = () => { setErroForm(''); setForm({ id: null, data: '', descricao: '', categoria: 'Quadra', valor: '', temporadaId: temporadaId, referencia: '' }); };
+  const editar = (d: DespesaDoPeriodo) => {
+    setErroForm('');
+    setForm({ id: d.id, data: formatarData(d.data), descricao: d.descricao, categoria: d.categoria, valor: String(d.valor).replace('.', ','), temporadaId: d.temporadaId ?? '', referencia: d.referencia ?? '' });
+  };
+
+  async function salvar() {
+    if (!id || !periodoId || !form) return;
+    if (!dataValida(form.data)) { setErroForm('Informe a data da despesa.'); return; }
+    if (!form.descricao.trim()) { setErroForm('Informe a descrição.'); return; }
+    const valor = paraNumero(form.valor);
+    if (!(valor > 0)) { setErroForm('Informe um valor maior que zero.'); return; }
+    const dados = { temporadaId: form.temporadaId || null, data: ddmmParaIso(form.data), descricao: form.descricao.trim(), categoria: form.categoria, valor, referencia: form.referencia.trim() || null };
+    setSalvando(true); setErroForm('');
+    try {
+      if (form.id) await atualizarDespesa(id, periodoId, form.id, dados); else await criarDespesa(id, periodoId, dados);
+      setForm(null);
+      setAviso(form.id ? 'Despesa salva.' : 'Despesa lançada.');
+      await carregar();
+    } catch (e) {
+      setErroForm(e instanceof Error ? e.message : 'Não foi possível salvar.');
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function excluir(d: DespesaDoPeriodo) {
+    if (!id || !periodoId || !window.confirm(`Excluir a despesa "${d.descricao}" (${formatarMoeda(d.valor)})?`)) return;
+    try {
+      await excluirDespesa(id, periodoId, d.id);
+      setAviso('Despesa excluída.');
+      await carregar();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não foi possível excluir.');
+    }
+  }
+
+  if (erro && !balanco) return <div className={base.page}><p className={base.erroGlobal} role="alert">{erro}</p></div>;
+  if (!balanco) return <div className={base.page}><p className={base.info}>Carregando...</p></div>;
+  const b = balanco;
+
+  return (
+    <div className={base.page}>
+      <p className={base.info} style={{ margin: '0 0 6px' }}>
+        <button className={base.btnSecondary} onClick={() => navigate(`/associacoes/${id}/periodos`)}>‹ Períodos</button>
+      </p>
+      <h1 className={base.titulo}>Balanço · {b.periodo.nome}</h1>
+      <p className={base.sub}>
+        {formatarData(b.periodo.inicio)} a {formatarData(b.periodo.fim)}. Receitas: pagamentos registrados nas temporadas do período, pela data do pagamento (estornos não contam).
+        Despesas: lançadas aqui. Só a gestão vê o balanço. {temporadaId && 'Por campeonato, a anuidade (receita do período) não entra.'}
+      </p>
+      {erro && <p className={base.erroGlobal} role="alert">{erro}</p>}
+
+      <div className={base.toolbar}>
+        <select className={base.input} style={{ maxWidth: 320 }} aria-label="Campeonato" value={temporadaId} onChange={e => setTemporadaId(e.target.value)}>
+          <option value="">Período inteiro</option>
+          {b.temporadas.map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}
+        </select>
+        <span style={{ flex: 1 }} />
+        <button className={base.btnSecondary} onClick={() => baixarCsv(b)}>Exportar CSV</button>
+        <button className={base.btnPrimary} onClick={nova}>+ Lançar despesa</button>
+      </div>
+
+      <div className={base.chips}>
+        <span className={base.chip}>Receitas <b>{formatarMoeda(b.totalReceitas)}</b></span>
+        <span className={base.chip}>Despesas <b>{formatarMoeda(b.totalDespesas)}</b></span>
+        <span className={base.chip}>Resultado <b style={{ color: b.resultado < 0 ? 'var(--pill-inactive-text)' : undefined }}>{formatarMoeda(b.resultado)}</b></span>
+        <span className={base.chip}>A receber (saldo em aberto) <b>{formatarMoeda(b.aReceber)}</b></span>
+      </div>
+
+      <h2 className={base.modalTitulo}>Receitas</h2>
+      <section className={base.card} style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <thead><tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}><th style={{ padding: '6px 10px' }}>Origem</th><th style={{ textAlign: 'right' }}>Pagamentos</th><th style={{ textAlign: 'right' }}>Valor</th></tr></thead>
+          <tbody>
+            {b.receitas.map(r => <tr key={r.origem}><td style={cel}>{r.origem}</td><td style={num}>{r.pagamentos}</td><td style={num}>{formatarMoeda(r.valor)}</td></tr>)}
+            <tr><td style={cel}><b>Total</b></td><td style={cel} /><td style={num}><b>{formatarMoeda(b.totalReceitas)}</b></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <h2 className={base.modalTitulo}>Despesas por categoria</h2>
+      <section className={base.card} style={{ overflowX: 'auto' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+          <thead><tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}><th style={{ padding: '6px 10px' }}>Categoria</th><th style={{ textAlign: 'right' }}>Lançamentos</th><th style={{ textAlign: 'right' }}>Valor</th></tr></thead>
+          <tbody>
+            {b.despesasPorCategoria.map(c => <tr key={c.categoria}><td style={cel}>{ROTULOS_DESPESA[c.categoria]}</td><td style={num}>{c.lancamentos}</td><td style={num}>{formatarMoeda(c.valor)}</td></tr>)}
+            <tr><td style={cel}><b>Total</b></td><td style={cel} /><td style={num}><b>{formatarMoeda(b.totalDespesas)}</b></td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <h2 className={base.modalTitulo}>Lançamentos de despesa</h2>
+      {b.despesas.length === 0 ? <div className={base.vazio}>Nenhuma despesa lançada.</div> : (
+        <section className={base.card} style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead><tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}><th style={{ padding: '6px 10px' }}>Data</th><th>Descrição</th><th>Categoria</th><th>Campeonato</th><th style={{ textAlign: 'right' }}>Valor</th><th /></tr></thead>
+            <tbody>
+              {b.despesas.map(d => (
+                <tr key={d.id}>
+                  <td style={cel}>{formatarData(d.data)}</td>
+                  <td style={cel}>{d.descricao}{d.referencia && <small> · {d.referencia}</small>}</td>
+                  <td style={cel}>{ROTULOS_DESPESA[d.categoria]}</td>
+                  <td style={cel}>{d.campeonato ?? '—'}</td>
+                  <td style={num}>{formatarMoeda(d.valor)}</td>
+                  <td style={{ ...cel, whiteSpace: 'nowrap' }}>
+                    <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => editar(d)}>Editar</button>{' '}
+                    <button className={`${base.btnSecondary} ${base.btnSm} ${base.btnPerigo}`} onClick={() => void excluir(d)}>Excluir</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+      {aviso && <div className={base.toast} role="status">{aviso}</div>}
+
+      {form && (
+        <div className={base.overlay} onMouseDown={e => { if (e.target === e.currentTarget) setForm(null); }}>
+          <div className={base.modal}>
+            <h2 className={base.modalTitulo}>{form.id ? 'Editar despesa' : 'Nova despesa'}</h2>
+            <div className={base.field}><label htmlFor="dp-data">Data</label><DataInput id="dp-data" value={form.data} onChange={v => setForm({ ...form, data: v })} anoMin={2000} anoMax={2100} /></div>
+            <div className={base.field}><label htmlFor="dp-desc">Descrição</label><input id="dp-desc" className={base.input} maxLength={150} value={form.descricao} onChange={e => setForm({ ...form, descricao: e.target.value })} /></div>
+            <div className={base.field}>
+              <label htmlFor="dp-cat">Categoria</label>
+              <select id="dp-cat" className={base.input} value={form.categoria} onChange={e => setForm({ ...form, categoria: e.target.value as CategoriaDeDespesa })}>
+                {CATEGORIAS.map(c => <option key={c} value={c}>{ROTULOS_DESPESA[c]}</option>)}
+              </select>
+            </div>
+            <div className={base.field}><label htmlFor="dp-valor">Valor (R$)</label><input id="dp-valor" className={base.input} inputMode="decimal" value={form.valor} onChange={e => setForm({ ...form, valor: e.target.value })} /></div>
+            <div className={base.field}>
+              <label htmlFor="dp-camp">Campeonato <small>(opcional)</small></label>
+              <select id="dp-camp" className={base.input} value={form.temporadaId} onChange={e => setForm({ ...form, temporadaId: e.target.value })}>
+                <option value="">— do período, sem campeonato —</option>
+                {b.temporadas.map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}
+              </select>
+            </div>
+            <div className={base.field}><label htmlFor="dp-ref">Comprovante <small>(opcional: nº da nota ou recibo)</small></label><input id="dp-ref" className={base.input} maxLength={100} value={form.referencia} onChange={e => setForm({ ...form, referencia: e.target.value })} /></div>
+            {erroForm && <p className={base.fieldErro} role="alert">{erroForm}</p>}
+            <div className={base.modalFooter}>
+              <button className={base.btnSecondary} onClick={() => setForm(null)}>Cancelar</button>
+              <button className={base.btnPrimary} onClick={() => void salvar()} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

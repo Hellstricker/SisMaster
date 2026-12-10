@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.10.0 — Quadro de associados, diretoria e balanço do período
+
+Migration: sim (aditiva: tabelas `CargosDoPeriodo` e `DespesasDoPeriodo`).
+
+- **Quadro de associados** (Períodos › Associados): quem é associado no período, desde quando e por quais campeonatos; cada pessoa aparece uma vez.
+- **Diretoria por período** (Períodos › Diretoria): cargos com a pessoa (um associado do período ou só o nome) e o mandato (em branco = as datas do período). "Copiar do período anterior" e "Importar da página pública" carregam a lista no editor, sem gravar. O site mostra a diretoria do período em andamento; sem diretoria em nenhum período, vale a lista antiga da página pública.
+- **Balanço do período** (Períodos › Balanço): receitas (anuidades, taxas de torneio e cobrança final, pela data do pagamento; estornos não contam), despesas lançadas à mão (quadra, arbitragem, material, outros, com campeonato e referência do comprovante opcionais), resultado e saldo a receber; no período inteiro ou por campeonato (a anuidade fica de fora do filtro por campeonato); exporta CSV. Só a gestão vê.
+
 ## 1.9.0 — Períodos da associação e anuidade
 
 Migration: sim (aditiva: tabela `PeriodosDaAssociacao`, período na temporada e valor de anuidade no pagamento). Cria um período por associação e ano (1º de janeiro a 31 de dezembro, anuidade R$ 300,00) e liga cada temporada ao seu período.

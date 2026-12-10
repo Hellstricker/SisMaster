@@ -105,6 +105,7 @@ export default function PaginaPublica() {
 
       <section className={base.card} style={{ marginBottom: 14 }}>
         <h2 className={base.modalTitulo}>Diretoria</h2>
+        <p className={base.dica}>A diretoria agora é por período (Períodos › Diretoria). Se o período em andamento tiver diretoria, é ela que o site mostra; esta lista só vale enquanto nenhum período tiver.</p>
         <div className={base.field} style={{ maxWidth: 220 }}>
           <label htmlFor="pp-gestao">Gestão</label>
           <input id="pp-gestao" className={base.input} maxLength={30} placeholder="2025/2026" value={dados.gestaoDaDiretoria} onChange={e => campo('gestaoDaDiretoria', e.target.value)} />
