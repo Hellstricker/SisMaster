@@ -129,10 +129,17 @@ test('períodos: anuidade, quadro de associados, diretoria e balanço', async ({
     await page.locator('#dp-data').fill(`15/06/${ano}`);
     await page.locator('#dp-desc').fill('Aluguel da quadra');
     await page.locator('#dp-valor').fill('100,00');
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+    await page.locator('#dp-arq').setInputFiles({ name: 'nota.png', mimeType: 'image/png', buffer: png });
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByRole('status')).toContainText('Despesa lançada');
     await expect(page.getByText(/Despesas\s*R\$\s*100,00/)).toBeVisible();
     await expect(page.getByText(/Resultado\s*R\$\s*200,00/)).toBeVisible();
     await expect(page.getByRole('row').filter({ hasText: 'Aluguel da quadra' })).toContainText('Quadra / ginásio');
+    const linha = page.getByRole('row').filter({ hasText: 'Aluguel da quadra' });
+    await expect(linha).toContainText('nota.png');
+    page.once('dialog', d => void d.accept());
+    await linha.getByRole('button', { name: 'Remover comprovante nota.png' }).click();
+    await expect(linha).not.toContainText('nota.png');
   });
 });

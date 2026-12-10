@@ -1,4 +1,4 @@
-import { enviar, enviarComResposta, obter } from './http';
+import { BASE, enviar, enviarComResposta, lerErro, obter } from './http';
 
 export type SituacaoDoPeriodo = 'Futuro' | 'EmAndamento' | 'Encerrado';
 
@@ -96,7 +96,10 @@ export interface DespesaDoPeriodo {
   categoria: CategoriaDeDespesa;
   valor: number;
   referencia: string | null;
+  comprovantes: ComprovanteDeDespesa[];
 }
+
+export interface ComprovanteDeDespesa { id: string; nome: string; tamanho: number; tipoDoArquivo: string }
 
 export interface BalancoDoPeriodo {
   periodo: { id: string; nome: string; inicio: string; fim: string };
@@ -131,3 +134,29 @@ export const atualizarDespesa = (associacaoId: string, periodoId: string, despes
 
 export const excluirDespesa = (associacaoId: string, periodoId: string, despesaId: string) =>
   enviar('DELETE', `/api/associacoes/${associacaoId}/periodos/${periodoId}/despesas/${despesaId}`, undefined, 'Erro ao excluir a despesa');
+
+const rotaDaDespesa = (associacaoId: string, periodoId: string, despesaId: string) => `${BASE}/api/associacoes/${associacaoId}/periodos/${periodoId}/despesas/${despesaId}/comprovantes`;
+
+/** Anexa um comprovante (JPG, PNG ou PDF, até 5 MB; até 5 por despesa). */
+export async function enviarComprovanteDeDespesa(associacaoId: string, periodoId: string, despesaId: string, arquivo: File): Promise<ComprovanteDeDespesa> {
+  const form = new FormData();
+  form.append('arquivo', arquivo);
+  // Sem Content-Type: o navegador monta o multipart com o limite certo.
+  const res = await fetch(rotaDaDespesa(associacaoId, periodoId, despesaId), { method: 'POST', body: form });
+  if (!res.ok) throw await lerErro(res, 'Erro ao enviar o comprovante');
+  const corpo = await res.json();
+  return (corpo?.data ?? corpo) as ComprovanteDeDespesa;
+}
+
+/** Abre o comprovante numa aba nova (a API exige o login, então o arquivo é baixado e aberto daqui). */
+export async function abrirComprovanteDeDespesa(associacaoId: string, periodoId: string, despesaId: string, comprovanteId: string): Promise<void> {
+  const res = await fetch(`${rotaDaDespesa(associacaoId, periodoId, despesaId)}/${comprovanteId}`);
+  if (!res.ok) throw await lerErro(res, 'Erro ao abrir o comprovante');
+  const url = URL.createObjectURL(await res.blob());
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export function excluirComprovanteDeDespesa(associacaoId: string, periodoId: string, despesaId: string, comprovanteId: string): Promise<void> {
+  return enviar('DELETE', `/api/associacoes/${associacaoId}/periodos/${periodoId}/despesas/${despesaId}/comprovantes/${comprovanteId}`, undefined, 'Erro ao excluir o comprovante');
+}

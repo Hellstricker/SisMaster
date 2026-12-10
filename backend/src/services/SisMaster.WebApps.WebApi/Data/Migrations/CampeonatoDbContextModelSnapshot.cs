@@ -194,6 +194,46 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.ToTable("Categorias", (string)null);
                 });
 
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.ComprovanteDeDespesa", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte[]>("Dados")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<Guid>("DespesaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("EnviadoEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("EnviadoPor")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("NomeOriginal")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int>("Tamanho")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DespesaId");
+
+                    b.ToTable("ComprovantesDeDespesa", (string)null);
+                });
+
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.DescontoPorCombinacao", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2009,6 +2049,15 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Associacao");
+                });
+
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.ComprovanteDeDespesa", b =>
+                {
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.DespesaDoPeriodo", null)
+                        .WithMany()
+                        .HasForeignKey("DespesaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.DescontoPorCombinacao", b =>

@@ -92,6 +92,20 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
         }
     }
 
+    /// <summary>
+    /// Outras fichas da pessoa, efetivadas em campeonato de associados do mesmo período: são as que a anuidade desta ficha sustenta
+    /// (a pessoa participa porque é associada). Carregadas para alteração.
+    /// </summary>
+    public async Task<List<Inscricao>> OutrasFichasEfetivadasNoPeriodoAsync(Inscricao ficha, CancellationToken ct)
+    {
+        var temporada = await contexto.Temporadas.FirstAsync(t => t.Id == ficha.TemporadaId, ct);
+        if (temporada.Publico == TipoDePublico.Aberto || temporada.PeriodoId is not { } periodoId) return [];
+        return await contexto.Inscricoes.Include(i => i.Categorias).Include(i => i.Pagamentos).Include(i => i.Temporada).ThenInclude(t => t!.Campeonato)
+            .Where(i => i.PessoaId == ficha.PessoaId && i.Id != ficha.Id && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
+                && (i.StatusAssociacao == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)))
+            .AsSplitQuery().ToListAsync(ct);
+    }
+
     /// <summary>A pessoa já é associada no período: outra ficha dela, em campeonato de associados dele, já foi efetivada.</summary>
     public Task<bool> JaAssociadoAsync(Guid pessoaId, Guid periodoId, Guid? exetoFichaId, CancellationToken ct) =>
         contexto.Inscricoes.AsNoTracking().AnyAsync(i => i.PessoaId == pessoaId && i.Id != exetoFichaId

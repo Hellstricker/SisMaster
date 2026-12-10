@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   type BalancoDoPeriodo, type CategoriaDeDespesa, type DespesaDoPeriodo, ROTULOS_DESPESA,
-  atualizarDespesa, criarDespesa, excluirDespesa, obterBalancoDoPeriodo,
+  abrirComprovanteDeDespesa, atualizarDespesa, criarDespesa, enviarComprovanteDeDespesa, excluirComprovanteDeDespesa, excluirDespesa, obterBalancoDoPeriodo,
 } from '../../api/periodos';
 import DataInput, { dataValida, ddmmParaIso } from '../../components/DataInput/DataInput';
 import { formatarData, formatarMoeda, paraNumero } from '../../utils/formatacao';
@@ -43,6 +43,7 @@ export default function BalancoDoPeriodoPagina() {
   const [form, setForm] = useState<Formulario | null>(null);
   const [erroForm, setErroForm] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const [arquivos, setArquivos] = useState<File[]>([]);
 
   const carregar = useCallback(async () => {
     if (!id || !periodoId) return;
@@ -60,9 +61,9 @@ export default function BalancoDoPeriodoPagina() {
     return () => clearTimeout(t);
   }, [aviso]);
 
-  const nova = () => { setErroForm(''); setForm({ id: null, data: '', descricao: '', categoria: 'Quadra', valor: '', temporadaId: temporadaId, referencia: '' }); };
+  const nova = () => { setErroForm(''); setArquivos([]); setForm({ id: null, data: '', descricao: '', categoria: 'Quadra', valor: '', temporadaId: temporadaId, referencia: '' }); };
   const editar = (d: DespesaDoPeriodo) => {
-    setErroForm('');
+    setErroForm(''); setArquivos([]);
     setForm({ id: d.id, data: formatarData(d.data), descricao: d.descricao, categoria: d.categoria, valor: String(d.valor).replace('.', ','), temporadaId: d.temporadaId ?? '', referencia: d.referencia ?? '' });
   };
 
@@ -75,15 +76,44 @@ export default function BalancoDoPeriodoPagina() {
     const dados = { temporadaId: form.temporadaId || null, data: ddmmParaIso(form.data), descricao: form.descricao.trim(), categoria: form.categoria, valor, referencia: form.referencia.trim() || null };
     setSalvando(true); setErroForm('');
     try {
-      if (form.id) await atualizarDespesa(id, periodoId, form.id, dados); else await criarDespesa(id, periodoId, dados);
+      let despesaId = form.id;
+      if (despesaId) await atualizarDespesa(id, periodoId, despesaId, dados); else despesaId = (await criarDespesa(id, periodoId, dados)).id;
+      // A despesa já está gravada: se um arquivo falhar, ela fica e o erro diz qual (dá para anexar de novo pela lista).
+      const falhas: string[] = [];
+      for (const arq of arquivos) {
+        try { await enviarComprovanteDeDespesa(id, periodoId, despesaId, arq); }
+        catch (e) { falhas.push(`${arq.name}: ${e instanceof Error ? e.message : 'erro ao enviar'}`); }
+      }
       setForm(null);
-      setAviso(form.id ? 'Despesa salva.' : 'Despesa lançada.');
+      setAviso(falhas.length ? `Despesa salva, mas ${falhas.join('; ')}` : form.id ? 'Despesa salva.' : 'Despesa lançada.');
       await carregar();
     } catch (e) {
       setErroForm(e instanceof Error ? e.message : 'Não foi possível salvar.');
     } finally {
       setSalvando(false);
     }
+  }
+
+  async function anexar(d: DespesaDoPeriodo, lista: FileList | null) {
+    if (!id || !periodoId || !lista) return;
+    setErro('');
+    for (const arq of Array.from(lista)) {
+      try { await enviarComprovanteDeDespesa(id, periodoId, d.id, arq); }
+      catch (e) { setErro(`${arq.name}: ${e instanceof Error ? e.message : 'não foi possível enviar'}`); break; }
+    }
+    await carregar();
+  }
+
+  async function abrir(d: DespesaDoPeriodo, comprovanteId: string) {
+    if (!id || !periodoId) return;
+    try { await abrirComprovanteDeDespesa(id, periodoId, d.id, comprovanteId); }
+    catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível abrir o comprovante.'); }
+  }
+
+  async function removerComprovante(d: DespesaDoPeriodo, comprovanteId: string, nome: string) {
+    if (!id || !periodoId || !window.confirm(`Remover o comprovante "${nome}"?`)) return;
+    try { await excluirComprovanteDeDespesa(id, periodoId, d.id, comprovanteId); await carregar(); }
+    catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível remover o comprovante.'); }
   }
 
   async function excluir(d: DespesaDoPeriodo) {
@@ -156,7 +186,7 @@ export default function BalancoDoPeriodoPagina() {
       {b.despesas.length === 0 ? <div className={base.vazio}>Nenhuma despesa lançada.</div> : (
         <section className={base.card} style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-            <thead><tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}><th style={{ padding: '6px 10px' }}>Data</th><th>Descrição</th><th>Categoria</th><th>Campeonato</th><th style={{ textAlign: 'right' }}>Valor</th><th /></tr></thead>
+            <thead><tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}><th style={{ padding: '6px 10px' }}>Data</th><th>Descrição</th><th>Categoria</th><th>Campeonato</th><th style={{ textAlign: 'right' }}>Valor</th><th>Comprovantes</th><th /></tr></thead>
             <tbody>
               {b.despesas.map(d => (
                 <tr key={d.id}>
@@ -165,6 +195,21 @@ export default function BalancoDoPeriodoPagina() {
                   <td style={cel}>{ROTULOS_DESPESA[d.categoria]}</td>
                   <td style={cel}>{d.campeonato ?? '—'}</td>
                   <td style={num}>{formatarMoeda(d.valor)}</td>
+                  <td style={cel}>
+                    {d.comprovantes.map(c => (
+                      <span key={c.id} style={{ display: 'inline-flex', gap: 4, marginRight: 8 }}>
+                        <button type="button" className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => void abrir(d, c.id)} title={c.nome}>{c.tipoDoArquivo === 'application/pdf' ? 'PDF' : 'Imagem'}: {c.nome.length > 18 ? `${c.nome.slice(0, 15)}…` : c.nome}</button>
+                        <button type="button" className={`${base.btnSecondary} ${base.btnSm} ${base.btnPerigo}`} aria-label={`Remover comprovante ${c.nome}`} onClick={() => void removerComprovante(d, c.id, c.nome)}>×</button>
+                      </span>
+                    ))}
+                    {d.comprovantes.length < 5 && (
+                      <label className={`${base.btnSecondary} ${base.btnSm}`} style={{ cursor: 'pointer' }}>
+                        + Anexar
+                        <input type="file" accept="image/jpeg,image/png,application/pdf" multiple hidden aria-label={`Anexar comprovante a ${d.descricao}`}
+                          onChange={e => { void anexar(d, e.target.files); e.target.value = ''; }} />
+                      </label>
+                    )}
+                  </td>
                   <td style={{ ...cel, whiteSpace: 'nowrap' }}>
                     <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => editar(d)}>Editar</button>{' '}
                     <button className={`${base.btnSecondary} ${base.btnSm} ${base.btnPerigo}`} onClick={() => void excluir(d)}>Excluir</button>
@@ -198,6 +243,11 @@ export default function BalancoDoPeriodoPagina() {
               </select>
             </div>
             <div className={base.field}><label htmlFor="dp-ref">Comprovante <small>(opcional: nº da nota ou recibo)</small></label><input id="dp-ref" className={base.input} maxLength={100} value={form.referencia} onChange={e => setForm({ ...form, referencia: e.target.value })} /></div>
+            <div className={base.field}>
+              <label htmlFor="dp-arq">Comprovantes <small>(opcional: JPG, PNG ou PDF, até 5 MB cada)</small></label>
+              <input id="dp-arq" type="file" multiple accept="image/jpeg,image/png,application/pdf" onChange={e => setArquivos(Array.from(e.target.files ?? []))} />
+              {arquivos.length > 0 && <small>{arquivos.length} arquivo(s) para enviar ao salvar</small>}
+            </div>
             {erroForm && <p className={base.fieldErro} role="alert">{erroForm}</p>}
             <div className={base.modalFooter}>
               <button className={base.btnSecondary} onClick={() => setForm(null)}>Cancelar</button>

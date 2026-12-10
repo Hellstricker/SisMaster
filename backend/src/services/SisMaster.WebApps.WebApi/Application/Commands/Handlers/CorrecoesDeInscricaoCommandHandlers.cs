@@ -104,7 +104,7 @@ public class CorrigirIdentificacaoCommandHandler(IPessoaRepository pessoas, IAud
 
 public class EstornarPagamentoCommandHandler(
     IInscricaoRepository fichas, ITemporadaRepository temporadas, IEquipeRepository equipes, IAuditoria auditoria,
-    SisMaster.WebApi.Core.Usuarios.IAcessoDoUsuario acesso)
+    SisMaster.WebApi.Core.Usuarios.IAcessoDoUsuario acesso, SisMaster.WebApps.WebApi.Application.Services.DevidoDaFichaServico devido)
     : IRequestHandler<EstornarPagamentoCommand, ValidationResult>
 {
     public async Task<ValidationResult> Handle(EstornarPagamentoCommand request, CancellationToken ct)
@@ -126,7 +126,29 @@ public class EstornarPagamentoCommandHandler(
                             $"{ficha.Pessoa.Nome} está em uma equipe. Retire-o da equipe antes de estornar a taxa");
             }
 
+            // Estornar a anuidade tira a associação no período: as outras fichas dela em campeonato de associados deixam de ter direito a participar.
+            // As que só estavam efetivadas por já ser associada (sem taxa própria paga) voltam a aguardar pagamento; as que têm taxa paga o estorno recusa.
+            var dependentes = new List<Inscricao>();
+            if (pagamento is { Ativo: true, Tipo: TipoPagamento.Taxa, ValorAnuidade: > 0m })
+            {
+                dependentes = await devido.OutrasFichasEfetivadasNoPeriodoAsync(ficha, ct);
+                if (dependentes.FirstOrDefault(o => o.TaxaPaga) is { } comTaxa)
+                    return Falha.Com(request.ValidationResult,
+                        $"A anuidade sustenta a participação de {ficha.Pessoa.Nome} em {comTaxa.Temporada!.Campeonato.Nome}, que já tem taxa paga. Estorne antes a taxa dessa inscrição");
+                foreach (var o in dependentes)
+                    foreach (var pedido in o.Categorias.Where(c => c.Status == StatusInscricaoCategoria.Efetivada))
+                        if (await equipes.AtletaExisteParaAsync(pedido.Id, ct))
+                            return Falha.Com(request.ValidationResult,
+                                $"{ficha.Pessoa.Nome} está em uma equipe de {o.Temporada!.Campeonato.Nome}, que depende desta anuidade. Retire-o da equipe antes de estornar");
+            }
+
             var estornado = ficha.EstornarPagamento(request.PagamentoId, request.Motivo, acesso.Id);
+            foreach (var o in dependentes)
+            {
+                o.VoltarParaAguardandoPorFaltaDeAnuidade();
+                auditoria.Registrar("AnuidadeEstornada", "Inscricao", o.Id,
+                    $"Inscrição de {ficha.Pessoa.Nome} em {o.Temporada!.Campeonato.Nome} voltou a aguardar pagamento: a anuidade do período foi estornada");
+            }
             auditoria.Registrar("EstornoDePagamento", "Inscricao", ficha.Id,
                 $"{estornado.Tipo} de {estornado.Valor:N2} (de {estornado.Data:dd/MM/yyyy}) estornada. Motivo: {request.Motivo.Trim()}");
 

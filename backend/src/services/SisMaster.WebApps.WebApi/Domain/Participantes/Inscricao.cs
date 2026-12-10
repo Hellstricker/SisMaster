@@ -336,6 +336,13 @@ public class Inscricao : Entity, IAggregateRoot
         return mudou;
     }
 
+    /// <summary>A anuidade que sustentava a associação foi estornada: o que estava efetivado por ela volta a aguardar pagamento.</summary>
+    public void VoltarParaAguardandoPorFaltaDeAnuidade()
+    {
+        foreach (var ic in _categorias) ic.VoltarParaAguardandoPagamento();
+        if (StatusAssociacao == StatusInscricaoCategoria.Efetivada) StatusAssociacao = StatusInscricaoCategoria.AguardandoPagamento;
+    }
+
     /// <summary>Registra pagamento (parcial ou total) do valor final cobrado.</summary>
     public PagamentoInscricao RegistrarPagamentoSaldo(decimal valor, DateOnly data)
     {

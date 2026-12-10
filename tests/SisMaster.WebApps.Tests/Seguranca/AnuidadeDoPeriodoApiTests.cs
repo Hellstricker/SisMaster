@@ -230,4 +230,147 @@ public class AnuidadeDoPeriodoApiTests
         var fichaD = await c.InscreverEAprovarAsync(tardio, 97202, "Ozias Dois");
         fichaD.GetProperty("categorias")[0].GetProperty("status").GetString().Should().Be("Efetivada");
     }
+
+    private static Guid PagamentoAtivo(JsonElement ficha) =>
+        ficha.GetProperty("financeiro").GetProperty("pagamentos").EnumerateArray().First(p => !p.GetProperty("estornado").GetBoolean()).GetProperty("id").GetGuid();
+
+    private static Task<HttpResponseMessage> Estornar(Cenario c, JsonElement ficha) =>
+        c.Admin.PostAsJsonAsync($"/api/inscricoes/{ficha.GetProperty("id").GetGuid()}/pagamentos/{PagamentoAtivo(ficha)}/estornar", new { motivo = "lançada por engano" });
+
+    [Fact]
+    public async Task Estornar_a_anuidade_devolve_a_aguardando_as_fichas_que_dependiam_dela()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("EstAnu", 300m);
+        var a = await c.NovoAsync("Campeonato A", taxa: null);
+        var b = await c.NovoAsync("Campeonato B", taxa: null);
+        var t = await c.NovoAsync("Campeonato C", taxa: 50m);
+
+        var fichaA = await c.InscreverEAprovarAsync(a, 97401, "Ozias Estorno");
+        (await c.PagarAsync(fichaA)).StatusCode.Should().Be(HttpStatusCode.NoContent);                  // anuidade
+        var fichaB = await c.InscreverEAprovarAsync(b, 97401, "Ozias Estorno");                          // já associado e sem taxa: efetivada na aprovação
+        fichaB.GetProperty("categorias")[0].GetProperty("status").GetString().Should().Be("Efetivada");
+        var fichaC = await c.InscreverEAprovarAsync(t, 97401, "Ozias Estorno");
+        (await c.PagarAsync(fichaC)).StatusCode.Should().Be(HttpStatusCode.NoContent);                  // taxa do torneio
+
+        // com a taxa do torneio C paga, estornar a anuidade é recusado: a pessoa participa de C por ser associada
+        fichaA = await c.FichaAsync(a, "Ozias Estorno");
+        var recusado = await Estornar(c, fichaA);
+        recusado.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await recusado.Content.ReadAsStringAsync()).Should().Contain("Campeonato C");
+
+        // estornada a taxa de C, estornar a anuidade passa e B volta a aguardar pagamento
+        (await Estornar(c, await c.FichaAsync(t, "Ozias Estorno"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Estornar(c, fichaA)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await c.FichaAsync(a, "Ozias Estorno")).GetProperty("categorias")[0].GetProperty("status").GetString().Should().Be("AguardandoPagamento");
+        (await c.FichaAsync(b, "Ozias Estorno")).GetProperty("categorias")[0].GetProperty("status").GetString().Should().Be("AguardandoPagamento");
+    }
+
+    private static readonly object ConfigOnline = new { habilitado = true, maximoDeParcelas = 6, validadePadraoEmDias = 7, pessoaPodeGerar = true, baixaAutomatica = true, aceitaCartao = true, aceitaPix = true };
+
+    private static JsonElement Lido(string corpo) { var r = JsonDocument.Parse(corpo).RootElement.Clone(); return r.TryGetProperty("data", out var d) ? d : r; }
+
+    [Fact]
+    public async Task O_link_ativo_da_anuidade_serve_a_outra_ficha_da_pessoa_no_mesmo_periodo()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("LinkAnu", 300m);
+        (await c.Admin.PutAsJsonAsync($"/api/associacoes/{c.AssociacaoId}/pagamento-online", ConfigOnline)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var a = await c.NovoAsync("Campeonato A", taxa: null);
+        var b = await c.NovoAsync("Campeonato B", taxa: null);
+        var t = await c.NovoAsync("Campeonato C", taxa: 50m);
+        var fichaA = await c.InscreverEAprovarAsync(a, 97501, "Ozias Link");
+        var fichaB = await c.InscreverEAprovarAsync(b, 97501, "Ozias Link");
+        var fichaC = await c.InscreverEAprovarAsync(t, 97501, "Ozias Link");
+        Guid Id(JsonElement f) => f.GetProperty("id").GetGuid();
+
+        var primeiro = await c.Admin.PostAsJsonAsync($"/api/inscricoes/{Id(fichaA)}/links-de-pagamento", new { tipo = "Taxa" });
+        primeiro.StatusCode.Should().Be(HttpStatusCode.OK, await primeiro.Content.ReadAsStringAsync());
+        var linkA = Lido(await primeiro.Content.ReadAsStringAsync());
+        linkA.GetProperty("valor").GetDecimal().Should().Be(300m);
+
+        // B só deve a anuidade (o torneio não tem taxa): o link que já está ativo para ela é o mesmo
+        var segundo = await c.Admin.PostAsJsonAsync($"/api/inscricoes/{Id(fichaB)}/links-de-pagamento", new { tipo = "Taxa" });
+        segundo.StatusCode.Should().Be(HttpStatusCode.OK, await segundo.Content.ReadAsStringAsync());
+        Lido(await segundo.Content.ReadAsStringAsync()).GetProperty("id").GetGuid().Should().Be(linkA.GetProperty("id").GetGuid());
+
+        // C deve a anuidade e a taxa do torneio: um link novo, cobrando a anuidade duas vezes, não é gerado
+        var terceiro = await c.Admin.PostAsJsonAsync($"/api/inscricoes/{Id(fichaC)}/links-de-pagamento", new { tipo = "Taxa" });
+        terceiro.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await terceiro.Content.ReadAsStringAsync()).Should().Contain("anuidade");
+    }
+
+    [Fact]
+    public async Task A_data_limite_da_taxa_nao_vale_para_quem_so_quer_se_associar()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("LimiteAnu", 300m);
+        (await c.Admin.PutAsJsonAsync($"/api/associacoes/{c.AssociacaoId}/pagamento-online", ConfigOnline)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var a = await c.NovoAsync("Campeonato A", taxa: null);
+        var limite = DateTime.UtcNow.AddDays(5).ToString("yyyy-MM-dd");
+        (await c.Admin.PatchAsJsonAsync($"/api/temporadas/{a.Id}/data-limite-da-taxa", new { data = limite })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var jogador = await c.InscreverEAprovarAsync(a, 97601, "Ozias Jogador");
+        (await c.Admin.PostAsJsonAsync("/api/inscricoes", new
+        {
+            temporadaId = a.Id, nome = "Ozias Socio", cpf = CpfValido(97602), nascimento = "1970-05-10", sexo = "Masculino", email = "p97602@exemplo.test",
+            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
+        })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var socio = await c.FichaAsync(a, "Ozias Socio");
+        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{socio.GetProperty("id").GetGuid()}/associacao/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        async Task<JsonElement> Config(JsonElement ficha) =>
+            Lido(await c.Admin.GetStringAsync($"/api/inscricoes/{ficha.GetProperty("id").GetGuid()}/links-de-pagamento")).GetProperty("config");
+        (await Config(jogador)).GetProperty("dataLimiteDaTaxa").GetString().Should().Be(limite);          // quem joga o torneio tem prazo
+        (await Config(socio)).GetProperty("dataLimiteDaTaxa").ValueKind.Should().Be(JsonValueKind.Null);   // quem só se associa, não
+    }
+
+    [Fact]
+    public async Task A_despesa_aceita_comprovantes_em_arquivo_e_recusa_o_que_nao_e_imagem_ou_pdf()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("DespComp", 300m);
+        await c.NovoAsync("Campeonato A", taxa: null);
+        var rota = $"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}";
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.TryGetProperty("data", out var d) ? d : r; }
+
+        var criada = await c.Admin.PostAsJsonAsync($"{rota}/despesas", new { data = $"{c.Ano}-07-01", descricao = "Arbitragem", categoria = "Arbitragem", valor = 80m });
+        var despesaId = Dados(await criada.Content.ReadAsStringAsync()).GetProperty("id").GetGuid();
+
+        static MultipartFormDataContent Arquivo(byte[] bytes, string nome)
+        {
+            var form = new MultipartFormDataContent();
+            var parte = new ByteArrayContent(bytes);
+            parte.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+            form.Add(parte, "arquivo", nome);
+            return form;
+        }
+        var png = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4 };
+
+        (await c.Admin.PostAsync($"{rota}/despesas/{despesaId}/comprovantes", Arquivo("texto qualquer"u8.ToArray(), "nota.txt"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var enviado = await c.Admin.PostAsync($"{rota}/despesas/{despesaId}/comprovantes", Arquivo(png, "../nota fiscal.png"));
+        enviado.StatusCode.Should().Be(HttpStatusCode.OK, await enviado.Content.ReadAsStringAsync());
+        var comprovanteId = Dados(await enviado.Content.ReadAsStringAsync()).GetProperty("id").GetGuid();
+
+        // o balanço lista o comprovante (sem o arquivo) e o arquivo abre com o tipo certo
+        var balanco = Dados(await c.Admin.GetStringAsync($"{rota}/balanco"));
+        var lista = balanco.GetProperty("despesas")[0].GetProperty("comprovantes");
+        lista.GetArrayLength().Should().Be(1);
+        lista[0].GetProperty("nome").GetString().Should().Be("nota fiscal.png");
+        var arquivo = await c.Admin.GetAsync($"{rota}/despesas/{despesaId}/comprovantes/{comprovanteId}");
+        arquivo.StatusCode.Should().Be(HttpStatusCode.OK);
+        arquivo.Content.Headers.ContentType!.MediaType.Should().Be("image/png");
+        (await arquivo.Content.ReadAsByteArrayAsync()).Should().Equal(png);
+
+        // limite de 5 por despesa
+        for (var i = 0; i < 4; i++) (await c.Admin.PostAsync($"{rota}/despesas/{despesaId}/comprovantes", Arquivo(png, $"n{i}.png"))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await c.Admin.PostAsync($"{rota}/despesas/{despesaId}/comprovantes", Arquivo(png, "sexto.png"))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        (await c.Admin.DeleteAsync($"{rota}/despesas/{despesaId}/comprovantes/{comprovanteId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await c.Admin.GetAsync($"{rota}/despesas/{despesaId}/comprovantes/{comprovanteId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // quem não é da gestão não vê o comprovante
+        var anonimo = _fabrica.ClienteCom(null);
+        (await anonimo.GetAsync($"{rota}/despesas/{despesaId}/comprovantes/{comprovanteId}")).StatusCode.Should().BeOneOf(HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden);
+    }
 }

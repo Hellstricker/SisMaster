@@ -34,3 +34,19 @@ public class DespesaDoPeriodoMapping : IEntityTypeConfiguration<DespesaDoPeriodo
         builder.Ignore(d => d.Notificacoes);
     }
 }
+
+public class ComprovanteDeDespesaMapping : IEntityTypeConfiguration<ComprovanteDeDespesa>
+{
+    public void Configure(EntityTypeBuilder<ComprovanteDeDespesa> builder)
+    {
+        builder.ToTable("ComprovantesDeDespesa");
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Dados).IsRequired();
+        builder.Property(c => c.Tipo).HasMaxLength(30).IsRequired();
+        builder.Property(c => c.NomeOriginal).HasMaxLength(150).IsRequired();
+        builder.Property(c => c.EnviadoPor).HasMaxLength(100);
+        builder.HasOne<DespesaDoPeriodo>().WithMany().HasForeignKey(c => c.DespesaId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(c => c.DespesaId);
+        builder.Ignore(c => c.Notificacoes);
+    }
+}

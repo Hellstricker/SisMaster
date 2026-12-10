@@ -59,6 +59,10 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto)
             Categoria = c.ToString(), Lancamentos = despesas.Count(d => d.Categoria == c), Valor = despesas.Where(d => d.Categoria == c).Sum(d => d.Valor)
         }).ToList();
         var totalDespesas = despesas.Sum(d => d.Valor);
+        var idsDasDespesas = despesas.Select(d => d.Id).ToList();
+        var comprovantes = (await contexto.ComprovantesDeDespesa.AsNoTracking().Where(c => idsDasDespesas.Contains(c.DespesaId))
+                .OrderBy(c => c.EnviadoEm).Select(c => new { c.DespesaId, c.Id, Nome = c.NomeOriginal, c.Tamanho, TipoDoArquivo = c.Tipo }).ToListAsync(ct))
+            .GroupBy(c => c.DespesaId).ToDictionary(g => g.Key, g => g.Select(c => (object)new { c.Id, c.Nome, c.Tamanho, c.TipoDoArquivo }).ToList());
 
         return new
         {
@@ -74,7 +78,8 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto)
             Despesas = despesas.Select(d => new
             {
                 d.Id, d.TemporadaId, Campeonato = d.TemporadaId is { } t && nomes.TryGetValue(t, out var n) ? n : null,
-                Data = d.Data.ToString("yyyy-MM-dd"), d.Descricao, Categoria = d.Categoria.ToString(), d.Valor, d.Referencia
+                Data = d.Data.ToString("yyyy-MM-dd"), d.Descricao, Categoria = d.Categoria.ToString(), d.Valor, d.Referencia,
+                Comprovantes = comprovantes.TryGetValue(d.Id, out var cs) ? cs : []
             }).ToList()
         };
     }
@@ -103,6 +108,39 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto)
         var d = await contexto.DespesasDoPeriodo.FirstOrDefaultAsync(x => x.Id == despesaId && x.PeriodoId == periodoId, ct)
             ?? throw new DomainException("Despesa não encontrada");
         return await ValidarEMontarAsync(periodo, item, d, ct);
+    }
+
+    private async Task<DespesaDoPeriodo> DespesaAsync(Guid associacaoId, Guid periodoId, Guid despesaId, CancellationToken ct)
+    {
+        await PeriodoAsync(associacaoId, periodoId, ct);
+        return await contexto.DespesasDoPeriodo.AsNoTracking().FirstOrDefaultAsync(x => x.Id == despesaId && x.PeriodoId == periodoId, ct)
+            ?? throw new DomainException("Despesa não encontrada");
+    }
+
+    public async Task<ComprovanteDeDespesa> EnviarComprovanteAsync(Guid associacaoId, Guid periodoId, Guid despesaId, byte[] dados, string nome, string? usuario, CancellationToken ct)
+    {
+        var despesa = await DespesaAsync(associacaoId, periodoId, despesaId, ct);
+        if (await contexto.ComprovantesDeDespesa.CountAsync(c => c.DespesaId == despesa.Id, ct) >= ComprovanteDeDespesa.MaximoPorDespesa)
+            throw new DomainException($"Cada despesa aceita até {ComprovanteDeDespesa.MaximoPorDespesa} comprovantes");
+        var c = new ComprovanteDeDespesa(despesa.Id, dados, nome, usuario, DateTime.UtcNow);
+        await contexto.ComprovantesDeDespesa.AddAsync(c, ct);
+        return c;
+    }
+
+    public async Task<ComprovanteDeDespesa> ObterComprovanteAsync(Guid associacaoId, Guid periodoId, Guid despesaId, Guid comprovanteId, CancellationToken ct)
+    {
+        var despesa = await DespesaAsync(associacaoId, periodoId, despesaId, ct);
+        return await contexto.ComprovantesDeDespesa.AsNoTracking().FirstOrDefaultAsync(c => c.Id == comprovanteId && c.DespesaId == despesa.Id, ct)
+            ?? throw new DomainException("Comprovante não encontrado");
+    }
+
+    public async Task<ComprovanteDeDespesa> ExcluirComprovanteAsync(Guid associacaoId, Guid periodoId, Guid despesaId, Guid comprovanteId, CancellationToken ct)
+    {
+        var despesa = await DespesaAsync(associacaoId, periodoId, despesaId, ct);
+        var c = await contexto.ComprovantesDeDespesa.FirstOrDefaultAsync(x => x.Id == comprovanteId && x.DespesaId == despesa.Id, ct)
+            ?? throw new DomainException("Comprovante não encontrado");
+        contexto.ComprovantesDeDespesa.Remove(c);
+        return c;
     }
 
     public async Task<DespesaDoPeriodo> ExcluirDespesaAsync(Guid associacaoId, Guid periodoId, Guid despesaId, CancellationToken ct)

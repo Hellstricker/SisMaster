@@ -15,7 +15,8 @@ namespace SisMaster.WebApps.WebApi.Controllers;
 [Route("api/associacoes/{id:guid}/periodos/{periodoId:guid}")]
 [IdEh(Recurso.Associacao)]
 [Authorize(Policy = Politicas.Gestao)]
-public class PeriodosController(DiretoriaDoPeriodoServico diretoria, BalancoDoPeriodoServico balanco, CampeonatoDbContext contexto, IAuditoria auditoria) : MainController
+public class PeriodosController(DiretoriaDoPeriodoServico diretoria, BalancoDoPeriodoServico balanco, CampeonatoDbContext contexto, IAuditoria auditoria,
+    SisMaster.WebApi.Core.Usuarios.IAcessoDoUsuario acesso) : MainController
 {
     public sealed record CargoRequest(string? Cargo, Guid? PessoaId, string? Nome, DateOnly? Inicio, DateOnly? Fim);
     public sealed record DiretoriaRequest(List<CargoRequest>? Cargos);
@@ -70,6 +71,43 @@ public class PeriodosController(DiretoriaDoPeriodoServico diretoria, BalancoDoPe
     {
         var d = await balanco.AtualizarDespesaAsync(id, periodoId, despesaId, Item(corpo), ct);
         auditoria.Registrar("DespesaAlterada", "DespesaDoPeriodo", d.Id, $"{d.Descricao}: R$ {d.Valor:N2} em {d.Data:dd/MM/yyyy}");
+        await contexto.Commit();
+        return NoContent();
+    });
+
+    /// <summary>Anexa um comprovante (JPG, PNG ou PDF, até 5 MB) à despesa; até 5 por despesa.</summary>
+    [HttpPost("despesas/{despesaId:guid}/comprovantes")]
+    [RequestSizeLimit(Domain.Participantes.ComprovanteDePagamento.TamanhoMaximo + 100 * 1024)]
+    public Task<ActionResult> EnviarComprovante(Guid id, Guid periodoId, Guid despesaId, IFormFile? arquivo, CancellationToken ct) => Executar(async () =>
+    {
+        if (arquivo is null || arquivo.Length == 0) { AdicionarErro("Escolha um arquivo"); return CustomResponse(); }
+        if (arquivo.Length > Domain.Participantes.ComprovanteDePagamento.TamanhoMaximo) { AdicionarErro("O comprovante deve ter até 5 MB"); return CustomResponse(); }
+        using var memoria = new MemoryStream();
+        await arquivo.CopyToAsync(memoria, ct);
+        var c = await balanco.EnviarComprovanteAsync(id, periodoId, despesaId, memoria.ToArray(), arquivo.FileName, acesso.Id, ct);
+        auditoria.Registrar("ComprovanteDeDespesaEnviado", "DespesaDoPeriodo", despesaId, $"{c.NomeOriginal} ({c.Tamanho / 1024} KB)");
+        await contexto.Commit();
+        return CustomResponse(new { c.Id, Nome = c.NomeOriginal, c.Tamanho, TipoDoArquivo = c.Tipo });
+    });
+
+    [HttpGet("despesas/{despesaId:guid}/comprovantes/{comprovanteId:guid}")]
+    public async Task<ActionResult> ObterComprovante(Guid id, Guid periodoId, Guid despesaId, Guid comprovanteId, CancellationToken ct)
+    {
+        try
+        {
+            var c = await balanco.ObterComprovanteAsync(id, periodoId, despesaId, comprovanteId, ct);
+            Response.Headers.CacheControl = "private, no-store";
+            Response.Headers.XContentTypeOptions = "nosniff";
+            return File(c.Dados, c.Tipo);
+        }
+        catch (DomainException) { return NotFound(); }
+    }
+
+    [HttpDelete("despesas/{despesaId:guid}/comprovantes/{comprovanteId:guid}")]
+    public Task<ActionResult> ExcluirComprovante(Guid id, Guid periodoId, Guid despesaId, Guid comprovanteId, CancellationToken ct) => Executar(async () =>
+    {
+        var c = await balanco.ExcluirComprovanteAsync(id, periodoId, despesaId, comprovanteId, ct);
+        auditoria.Registrar("ComprovanteDeDespesaExcluido", "DespesaDoPeriodo", despesaId, c.NomeOriginal);
         await contexto.Commit();
         return NoContent();
     });

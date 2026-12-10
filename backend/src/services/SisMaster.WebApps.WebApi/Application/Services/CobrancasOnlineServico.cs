@@ -77,7 +77,14 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
                 if (ativa is not null) throw new DomainException("Esta ficha já tem um link de taxa ativo. Cancele-o antes de gerar outro");
                 var devido = await devidoDaFicha.CalcularAsync(ficha, temporada, ct);
                 ValidarTaxaPendente(ficha, devido);
-                if (temporada.DataLimiteDaTaxa is { } limite && limite < hoje)
+                if (devido.Anuidade > 0m && await LinkAtivoDaAnuidadeEmOutraFichaAsync(ficha, temporada, hoje, ct) is { } doutraFicha)
+                {
+                    // A anuidade é uma só por período: o link que já está ativo para ela, em outra inscrição da mesma pessoa, serve a esta também.
+                    if (devido.Torneio <= 0m && pedido.Itens.Count == 1) return doutraFicha;
+                    throw new DomainException("Esta pessoa já tem um link ativo com a anuidade do período, em outra inscrição. Pague-o primeiro: depois dele, a taxa desta inscrição passa a ser só a do torneio");
+                }
+                // Quem só quer se associar não tem data limite: o link vale até o máximo do provedor.
+                if (LimiteDaTaxa(ficha) is { } limite && limite < hoje)
                     throw new DomainException("A data limite para pagar a taxa já passou. A diretoria pode registrar o pagamento à mão");
                 itens.Add((ficha.Id, TipoPagamento.Taxa, devido.Total));
             }
@@ -100,7 +107,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         var dias = pedido.ValidadeEmDias ?? associacao.PagamentoOnlineValidadePadraoEmDias;
         if (dias < 1 || dias > provedor.ValidadeMaximaEmDias) throw new DomainException($"A validade do link deve ficar entre 1 e {provedor.ValidadeMaximaEmDias} dias");
         var expiraEm = ValidadeDoLink(hoje, dias, provedor.ValidadeMaximaEmDias,
-            pedido.Itens.Any(i => i.Tipo == TipoPagamento.Taxa) ? fichas.Select(f => f.Temporada!.DataLimiteDaTaxa).Min() : null);
+            pedido.Itens.Any(i => i.Tipo == TipoPagamento.Taxa) ? fichas.Select(LimiteDaTaxa).Min() : null);
 
         var cobranca = new CobrancaOnline(provedor.Nome, itens, pedido.Parcelas, formas, pedido.Descricao ?? DescricaoPadrao(pedido, fichas),
             expiraEm, pedido.CriadaPor, pedido.AvisarPorEmail, DateTime.UtcNow);
@@ -156,6 +163,9 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         return dataLimiteDaTaxa is { } limite && limite < validade ? limite : validade;
     }
 
+    /// <summary>A data limite da taxa da temporada vale para quem participa do campeonato; quem só quer se associar não tem data limite.</summary>
+    private static DateOnly? LimiteDaTaxa(Inscricao ficha) => ficha.SoAssociacao ? null : ficha.Temporada!.DataLimiteDaTaxa;
+
     private static void ValidarTaxaPendente(Inscricao ficha, DevidoDaFicha devido)
     {
         if (devido.Total <= 0m) throw new DomainException(devido.JaAssociado ? "Não há nada a cobrar: a pessoa já é associada neste período e o torneio não tem taxa" : "A taxa de inscrição da temporada ainda não foi definida");
@@ -173,6 +183,17 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         if (pedido.Itens.All(i => i.Tipo == TipoPagamento.Taxa))
             return pedido.Itens.Count == 1 ? $"Taxa de inscrição {nome}" : $"Taxas de inscrição ({pedido.Itens.Count}) {nome}";
         return $"Saldo {nome}";
+    }
+
+    private async Task<CobrancaOnline?> LinkAtivoDaAnuidadeEmOutraFichaAsync(Inscricao ficha, Temporada temporada, DateOnly hoje, CancellationToken ct)
+    {
+        if (temporada.PeriodoId is not { } periodoId) return null;
+        return await contexto.CobrancasOnline.Include(c => c.Itens)
+            .Where(c => c.Status == StatusDaCobranca.Criada && c.ExpiraEm >= hoje
+                && c.Itens.Any(i => i.Tipo == TipoPagamento.Taxa && i.InscricaoId != ficha.Id
+                    && contexto.Inscricoes.Any(f => f.Id == i.InscricaoId && f.PessoaId == ficha.PessoaId
+                        && f.Temporada!.PeriodoId == periodoId && f.Temporada!.Publico != TipoDePublico.Aberto)))
+            .OrderByDescending(c => c.CriadaEm).FirstOrDefaultAsync(ct);
     }
 
     private async Task<CobrancaOnline?> CobrancaAtivaDaTaxaAsync(Guid inscricaoId, DateOnly hoje, CancellationToken ct) =>
@@ -233,7 +254,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         var provedor = provedores.Ativo();
         var d = await contexto.Inscricoes.AsNoTracking().Where(i => i.Id == inscricaoId).Select(i => new
         {
-            a = i.Temporada!.Campeonato.Associacao, limite = i.Temporada!.DataLimiteDaTaxa
+            a = i.Temporada!.Campeonato.Associacao, limite = i.SoAssociacao ? null : i.Temporada!.DataLimiteDaTaxa
         }).FirstOrDefaultAsync(ct);
         if (d is null) return new { Disponivel = false };
         var a = d.a;
