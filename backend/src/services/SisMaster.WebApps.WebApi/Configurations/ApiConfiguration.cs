@@ -63,6 +63,10 @@ public static class ApiConfiguration
             o.AddPolicy("comprovante-pessoa", contexto => RateLimitPartition.GetFixedWindowLimiter(
                 "comprovante:" + (contexto.User.FindFirst("sub")?.Value ?? contexto.Connection.RemoteIpAddress?.ToString() ?? "desconhecido"),
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = contexto.RequestServices.GetRequiredService<IConfiguration>().GetValue("Seguranca:LimiteDeComprovantesPorHora", 10), Window = TimeSpan.FromHours(1), QueueLimit = 0 }));
+            // Busca de CEP (serviço externo gratuito): por conta, para ninguém usar o servidor como ponte.
+            o.AddPolicy("cep", contexto => RateLimitPartition.GetFixedWindowLimiter(
+                "cep:" + (contexto.User.FindFirst("sub")?.Value ?? contexto.Connection.RemoteIpAddress?.ToString() ?? "desconhecido"),
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
             // Consulta do link de convite (sem login): o código tem 256 bits, o limite só barra abuso.
             o.AddPolicy("convite", contexto => RateLimitPartition.GetFixedWindowLimiter(
                 contexto.Connection.RemoteIpAddress?.ToString() ?? "desconhecido",

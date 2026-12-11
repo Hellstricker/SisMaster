@@ -65,6 +65,22 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
   const [indicadoPor, setIndicadoPor] = useState('');
   // passo 6 (opcional): dados complementares
   const [comp, setComp] = useState<Complementares>(COMPLEMENTARES_VAZIOS);
+  const [cepMsg, setCepMsg] = useState('');
+
+  /** Com o CEP completo, busca o endereço e preenche só o que ainda está vazio. */
+  async function mudarCep(texto: string) {
+    const mascarado = mascaraCep(texto);
+    setComp(c => ({ ...c, cep: mascarado }));
+    setCepMsg('');
+    const digitos = mascarado.replace(/\D/g, '');
+    if (digitos.length !== 8) return;
+    setCepMsg('Buscando o endereço…');
+    const r = await chamarApi<{ logradouro?: string; bairro?: string; cidade?: string; uf?: string }>('GET', `/api/cep/${digitos}`);
+    if (!r.ok || !r.dados) { setCepMsg('CEP não encontrado: preencha o endereço à mão.'); return; }
+    const e = r.dados;
+    setComp(c => ({ ...c, logradouro: c.logradouro || e.logradouro || '', bairro: c.bairro || e.bairro || '', cidade: c.cidade || e.cidade || '', uf: c.uf || e.uf || '' }));
+    setCepMsg('Endereço preenchido pelo CEP: confira e complete o número.');
+  }
   // O que a pessoa quer: jogar (escolhe categorias) ou só se associar (sem categoria nem ficha esportiva).
   const [modo, setModo] = useState<'jogar' | 'associar'>('jogar');
 
@@ -385,7 +401,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
               <div className="f"><label htmlFor="a-insta">Instagram <small className="muted">(opcional)</small></label><input id="a-insta" type="text" maxLength={31} placeholder="@usuario" value={comp.instagram} onChange={e => setComp({ ...comp, instagram: e.target.value })} /></div>
             </div>
             <div className="g2">
-              <div className="f"><label htmlFor="a-cep">CEP <small className="muted">(opcional)</small></label><input id="a-cep" type="text" inputMode="numeric" placeholder="00000-000" value={comp.cep} onChange={e => setComp({ ...comp, cep: mascaraCep(e.target.value) })} /></div>
+              <div className="f"><label htmlFor="a-cep">CEP <small className="muted">(opcional)</small></label><input id="a-cep" type="text" inputMode="numeric" placeholder="00000-000" value={comp.cep} onChange={e => void mudarCep(e.target.value)} />{cepMsg && <small className="muted" role="status" data-testid="a-cep-msg">{cepMsg}</small>}</div>
               <div className="f"><label htmlFor="a-cidade">Cidade</label><input id="a-cidade" type="text" maxLength={80} value={comp.cidade} onChange={e => setComp({ ...comp, cidade: e.target.value })} /></div>
             </div>
             <div className="f"><label htmlFor="a-logr">Logradouro</label><input id="a-logr" type="text" maxLength={150} placeholder="Rua, avenida..." value={comp.logradouro} onChange={e => setComp({ ...comp, logradouro: e.target.value })} /></div>

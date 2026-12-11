@@ -89,6 +89,8 @@ public static class DependenciesConfiguration
         services.AddScoped<ImportacaoFibaPreviaQuery>();
         services.AddHttpClient<IFibaLiveStatsClient, FibaLiveStatsClient>(c =>
             c.BaseAddress = new Uri("https://fibalivestats.dcd.shared.geniussports.com/"));
+        services.AddMemoryCache();
+        services.AddHttpClient<Application.Services.ConsultaDeCep>(c => { c.BaseAddress = new Uri("https://viacep.com.br/"); c.Timeout = TimeSpan.FromSeconds(5); });
         services.AddScoped<ISumulaRepository, SumulaRepository>();
 
         // Command Handlers

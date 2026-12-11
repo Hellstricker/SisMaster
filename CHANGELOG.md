@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.12.2 — Busca de endereço pelo CEP
+
+Sem migrations.
+
+- **Busca por CEP** na Nova inscrição, em "Corrigir dados da ficha" e no passo "Dados complementares" do site: com os 8 dígitos, o sistema consulta o ViaCEP (gratuito) e preenche logradouro, bairro, cidade e UF só nos campos vazios. Se o CEP não existir ou o serviço estiver fora, o endereço continua podendo ser digitado.
+- A consulta sai do servidor (rota `/api/cep/{cep}`, com login e limite de 60 por 10 minutos por conta): só o CEP vai para fora, nunca dado da pessoa. Nova política de acesso `GestaoOuParticipante`.
+
 ## 1.12.1 — E-mail de aprovação com o valor, origem dos associados e "A receber" no balanço
 
 Sem migrations.

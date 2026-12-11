@@ -28,6 +28,9 @@ public static class Politicas
 
     /// <summary>Conta do público (Participante): suas próprias inscrições. Rotas da equipe nunca usam esta política.</summary>
     public const string Participante = "Participante";
+
+    /// <summary>Rotas de apoio a formulários usadas pela gestão e pela conta do público (por exemplo, a busca de CEP). Não dão acesso a dado nenhum.</summary>
+    public const string GestaoOuParticipante = "GestaoOuParticipante";
 }
 
 /// <summary>Tipos de claim que o token carrega além dos padrões.</summary>

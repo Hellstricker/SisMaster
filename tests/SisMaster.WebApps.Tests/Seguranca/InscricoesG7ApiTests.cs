@@ -343,6 +343,15 @@ public class InscricoesG7ApiTests
     // ------------------------------------------------------------------ dados complementares
 
     [Fact]
+    public async Task A_busca_de_cep_recusa_cep_invalido_sem_chamar_o_servico_externo()
+    {
+        if (SemBanco) return;
+        var c = await NovoAsync("CepG7");
+        (await Chamar(c.Admin, HttpMethod.Get, "/api/cep/123")).Status.Should().Be(HttpStatusCode.BadRequest);
+        (await Chamar(c.Admin, HttpMethod.Get, "/api/cep/abcdefgh")).Status.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
     public async Task Dados_complementares_da_ficha_so_saem_na_consulta_propria_e_a_gestao_corrige()
     {
         if (SemBanco) return;

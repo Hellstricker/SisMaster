@@ -1,3 +1,5 @@
+import { useRef, useState } from 'react';
+import { obter } from '../../api/http';
 import type { ComplementaresDaFicha, DadosComplementares } from '../../api/inscricoes';
 import { aplicarMascaraCep, aplicarMascaraTelefone } from '../../utils/formatacao';
 import styles from './Inscricoes.module.css';
@@ -68,6 +70,27 @@ export default function CamposComplementares({ valor, onChange, comBasquete = tr
   valor: ComplementaresForm; onChange: (v: ComplementaresForm) => void; comBasquete?: boolean; prefixo?: string;
 }) {
   const campo = <K extends keyof ComplementaresForm>(k: K, v: string) => onChange({ ...valor, [k]: v });
+  const atual = useRef(valor);
+  atual.current = valor;
+  const [cepMsg, setCepMsg] = useState('');
+
+  /** Com o CEP completo, busca o endereço e preenche só o que ainda está vazio (o que a pessoa digitou fica). */
+  async function mudarCep(texto: string) {
+    const mascarado = aplicarMascaraCep(texto);
+    campo('cep', mascarado);
+    setCepMsg('');
+    const digitos = mascarado.replace(/\D/g, '');
+    if (digitos.length !== 8) return;
+    setCepMsg('Buscando o endereço…');
+    try {
+      const e = await obter<{ logradouro?: string; bairro?: string; cidade?: string; uf?: string }>(`/api/cep/${digitos}`, 'CEP não encontrado.');
+      const v = atual.current;
+      onChange({ ...v, logradouro: v.logradouro || e.logradouro || '', bairro: v.bairro || e.bairro || '', cidade: v.cidade || e.cidade || '', uf: v.uf || e.uf || '' });
+      setCepMsg('Endereço preenchido pelo CEP: confira e complete o número.');
+    } catch {
+      setCepMsg('CEP não encontrado: preencha o endereço à mão.');
+    }
+  }
   const id = (n: string) => `${prefixo}-${n}`;
   return (
     <div data-testid="dados-complementares">
@@ -85,7 +108,8 @@ export default function CamposComplementares({ valor, onChange, comBasquete = tr
         <legend className={styles.legenda}>Endereço <span className={styles.dica}>(opcional)</span></legend>
         <div className={styles.grid}>
           <div className={styles.field}><label htmlFor={id('cep')}>CEP</label>
-            <input id={id('cep')} className={styles.input} inputMode="numeric" placeholder="00000-000" value={valor.cep} onChange={e => campo('cep', aplicarMascaraCep(e.target.value))} /></div>
+            <input id={id('cep')} className={styles.input} inputMode="numeric" placeholder="00000-000" value={valor.cep} onChange={e => void mudarCep(e.target.value)} />
+            {cepMsg && <small className={styles.dica} role="status" data-testid={`${prefixo}-cep-msg`}>{cepMsg}</small>}</div>
           <div className={styles.field}><label htmlFor={id('cidade')}>Cidade</label>
             <input id={id('cidade')} className={styles.input} maxLength={80} value={valor.cidade} onChange={e => campo('cidade', e.target.value)} /></div>
           <div className={`${styles.field} ${styles.cheio}`}><label htmlFor={id('logr')}>Logradouro</label>

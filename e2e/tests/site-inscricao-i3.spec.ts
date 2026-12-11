@@ -158,7 +158,13 @@ test('I2/I3/I5: assistente de inscrição pela conta, com vínculo pelo CPF e pr
     await page.locator('#a-cep').fill('40000');
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByText('CEP incompleto')).toBeVisible();
+    // a busca de CEP passa pelo servidor (que consulta o ViaCEP): no teste a resposta é fixa, sem depender da internet
+    await page.route('**/api/cep/40010000', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cep: '40010000', logradouro: 'Praça Teste', bairro: 'Comércio', cidade: 'Salvador', uf: 'BA' }) }));
     await page.locator('#a-cep').fill('40010000');
+    await expect(page.locator('#a-logr')).toHaveValue('Praça Teste');
+    await expect(page.locator('#a-bairro')).toHaveValue('Comércio');
+    await expect(page.locator('#a-uf')).toHaveValue('BA');
+    await expect(page.getByTestId('a-cep-msg')).toContainText('Endereço preenchido');
     await page.locator('#a-insta').fill('jose santana!');
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByText('Instagram: informe só o usuário')).toBeVisible();
