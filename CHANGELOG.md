@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.14.0 — A pessoa altera os próprios dados e carimbo de segurança
+
+Migration: `PedidosDeCorrecaoDeDados` (uma tabela nova). Só acrescenta; nada existente muda. Faça o backup antes.
+
+- **Minha conta › Dados pessoais (site):** a pessoa altera na hora telefone (e se é WhatsApp), apelido, RG, Instagram, endereço (com busca por CEP), tipo sanguíneo e contato de emergência. Cada alteração fica na auditoria como feita pela própria pessoa. Tipo sanguíneo e emergência só a gestão vê.
+- **Pedido de correção:** nome, data de nascimento e sexo definem a categoria; a pessoa pede (com motivo) e acompanha em "Meus pedidos". Na gestão, a associação tem a tela **Pedidos de correção**: a diretoria aprova ou recusa (a recusa exige motivo). Ao aprovar, o sistema avisa se a pessoa deixaria de caber numa categoria em que está inscrita (e pede confirmação) ou que o nome muda também no histórico. A inscrição não é desfeita sozinha. A pessoa recebe e-mail com a decisão. O CPF continua só com o Administrador. Ainda não há anexo de documento no pedido.
+- **Troca de e-mail da conta:** a pessoa informa o novo e-mail e a senha atual; o link de confirmação vai para o e-mail novo (vale 1 hora) e o antigo recebe um aviso. A troca só vale ao abrir o link; o login e o cadastro passam a usar o e-mail novo. Endereço que já tem conta recebe a mesma resposta, sem revelar nada.
+- **Carimbo de segurança:** o token de login passa a levar o carimbo da conta. Trocar a senha (pela pessoa, por recuperação ou pelo Administrador) ou o e-mail muda o carimbo, e as sessões abertas antes deixam de renovar (caem em até 30 minutos). O aparelho que trocou a senha continua conectado.
+
 ## 1.13.0 — Cobrança do sistema e telefone é WhatsApp
 
 Migrations: `CobrancaDoSistema` (4 tabelas novas) e `TelefoneEWhatsapp` (uma coluna em Pessoas, padrão "não"). Só acrescentam; nada existente muda. Faça o backup antes.

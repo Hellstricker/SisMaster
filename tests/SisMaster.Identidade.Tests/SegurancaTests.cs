@@ -25,7 +25,7 @@ public class SegurancaTests
             .Select(a => a.AttributeRouteInfo?.Template).ToList();
 
         publicas.Should().BeEquivalentTo(["api/identidade/autenticar", "api/identidade/esqueci-senha", "api/identidade/redefinir-senha",
-            "api/identidade/cadastrar", "api/identidade/confirmar-email", "api/identidade/reenviar-confirmacao", "api/identidade/teste/emails"]);
+            "api/identidade/cadastrar", "api/identidade/confirmar-email", "api/identidade/reenviar-confirmacao", "api/identidade/trocar-email/confirmar", "api/identidade/teste/emails"]);
         acoes.Should().NotBeEmpty();
     }
 

@@ -34,6 +34,7 @@ public class EmissorDeToken
             new(JwtRegisteredClaimNames.Email, user.Email!),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new(TiposDeClaim.Nome, claimsDoUsuario.FirstOrDefault(c => c.Type == TiposDeClaim.Nome)?.Value ?? user.Email!),
+            new(TiposDeClaim.Carimbo, await _userManager.GetSecurityStampAsync(user)),
             new(TiposDeClaim.SessaoIniciadaEm, (sessaoIniciadaEm ?? DateTimeOffset.UtcNow).ToUnixTimeSeconds().ToString()),
         };
         claims.AddRange(perfis.Select(p => new Claim(TiposDeClaim.Papel, p)));

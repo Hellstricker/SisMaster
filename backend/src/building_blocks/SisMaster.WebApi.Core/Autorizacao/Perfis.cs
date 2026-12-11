@@ -62,4 +62,6 @@ public static class TiposDeClaim
 
     /// <summary>Só no token: quando (segundos Unix) a sessão começou, na senha digitada. Renovar o token não muda esse valor, e a renovação para no teto de horas da sessão.</summary>
     public const string SessaoIniciadaEm = "sessao-ini";
+    /// <summary>Carimbo de segurança da conta no momento do login. Trocar senha ou e-mail muda o carimbo da conta e a renovação deste token deixa de valer.</summary>
+    public const string Carimbo = "carimbo";
 }

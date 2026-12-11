@@ -327,7 +327,9 @@ public class InscricaoDoParticipanteServico
                 Sexo = pessoa.Sexo.ToString(),
                 pessoa.Telefone,
                 pessoa.TelefoneWhatsapp,
-                pessoa.Email
+                pessoa.Email,
+                pessoa.Apelido,
+                Complementares = pessoa.Complementares()
             },
             Autorizacoes = autorizacoes,
             Temporadas = SituacaoPorTemporada(fichas)

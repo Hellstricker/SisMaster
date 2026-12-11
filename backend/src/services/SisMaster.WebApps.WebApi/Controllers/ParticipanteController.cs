@@ -25,16 +25,20 @@ public class ParticipanteController : MainController
     private readonly IAcessoDoUsuario _acesso;
 
     private readonly ParcelasDaMinhaContaServico _parcelas;
+    private readonly CorrecaoDeDadosDaPessoaServico _correcoes;
 
-    public ParticipanteController(InscricaoDoParticipanteServico servico, IAcessoDoUsuario acesso, ParcelasDaMinhaContaServico parcelas)
+    public ParticipanteController(InscricaoDoParticipanteServico servico, IAcessoDoUsuario acesso, ParcelasDaMinhaContaServico parcelas, CorrecaoDeDadosDaPessoaServico correcoes)
     {
         _servico = servico;
+        _correcoes = correcoes;
         _parcelas = parcelas;
         _acesso = acesso;
     }
 
     private string? ContaId => _acesso.Id;
     private string? ContaEmail => User.FindFirst("email")?.Value ?? User.FindFirst(ClaimTypes.Email)?.Value;
+
+    public sealed record PedidoDeCorrecaoRequest(CampoCorrigivel Campo, string? ValorNovo, string? Motivo);
 
     public sealed record VinculoRequest(string? Nome, string? Cpf, DateOnly Nascimento, Sexo Sexo, string? Telefone, string? Apelido = null, bool? TelefoneWhatsapp = null);
 
@@ -47,6 +51,7 @@ public class ParticipanteController : MainController
     public async Task<ActionResult> Preparo(Guid temporadaId, CancellationToken ct)
     {
         if (ContaId is null) return Unauthorized();
+        if (ContaEmail is not null) await _correcoes.SincronizarEmailAsync(ContaId, ContaEmail, ct);
         var r = await _servico.PrepararAsync(ContaId, temporadaId, RelogioLocal.Agora, ct);
         return r is null ? NotFound() : CustomResponse(r);
     }
@@ -96,7 +101,35 @@ public class ParticipanteController : MainController
     public async Task<ActionResult> MinhaConta(CancellationToken ct)
     {
         if (ContaId is null) return Unauthorized();
+        if (ContaEmail is not null) await _correcoes.SincronizarEmailAsync(ContaId, ContaEmail, ct);
         return CustomResponse(await _servico.MinhaContaAsync(ContaId, ct));
+    }
+
+    /// <summary>A pessoa altera os próprios dados de baixo risco (contato, apelido, endereço, emergência, saúde): vale na hora, com auditoria.</summary>
+    [EnableRateLimiting("vinculo")]
+    [HttpPut("meus-dados")]
+    public async Task<ActionResult> AtualizarMeusDados([FromBody] MeusDadosRequest corpo, CancellationToken ct)
+    {
+        if (ContaId is null) return Unauthorized();
+        try { await _correcoes.AtualizarMeusDadosAsync(ContaId, corpo, ct); return CustomResponse(); }
+        catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
+    }
+
+    /// <summary>Pedidos de correção de nome, nascimento e sexo da própria conta (e a resposta da diretoria).</summary>
+    [HttpGet("pedidos-de-correcao")]
+    public async Task<ActionResult> MeusPedidos(CancellationToken ct)
+    {
+        if (ContaId is null) return Unauthorized();
+        return CustomResponse(await _correcoes.ListarMeusPedidosAsync(ContaId, ct));
+    }
+
+    [EnableRateLimiting("vinculo")]
+    [HttpPost("pedidos-de-correcao")]
+    public async Task<ActionResult> PedirCorrecao([FromBody] PedidoDeCorrecaoRequest corpo, CancellationToken ct)
+    {
+        if (ContaId is null) return Unauthorized();
+        try { var p = await _correcoes.CriarPedidoAsync(ContaId, corpo.Campo, corpo.ValorNovo, corpo.Motivo, ct); return CustomResponse(new { p.Id }); }
+        catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
     }
 
     /// <summary>Cobrança, parcelas e comprovantes enviados das fichas da própria conta.</summary>

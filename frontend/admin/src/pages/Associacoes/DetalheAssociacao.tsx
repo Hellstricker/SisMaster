@@ -161,6 +161,9 @@ export default function DetalheAssociacao() {
           <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/periodos`)}>
             Períodos
           </button>
+          <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/pedidos-de-correcao`)}>
+            Pedidos de correção
+          </button>
           <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/pagamento`)}>
             Pagamento
           </button>

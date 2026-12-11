@@ -124,10 +124,26 @@ test('I8: minha conta com dados, troca de senha e autorizações', async ({ page
     await expect(page.getByText('Informe o telefone com DDD.')).toBeVisible();
     await page.getByLabel('Telefone', { exact: true }).fill('71977776666');
     await page.getByRole('button', { name: 'Salvar' }).click();
-    await expect(page.getByText('Telefone atualizado.')).toBeVisible();
+    await expect(page.getByText('Dados atualizados.')).toBeVisible();
     await page.reload();
     await expect(page.getByLabel('Telefone', { exact: true })).toHaveValue('(71) 97777-6666');
     await expect(page.locator('body')).not.toContainText(cpf);
+  });
+
+  await test.step('pedido de correção: a pessoa pede, vê Em análise e não pede o mesmo dado duas vezes', async () => {
+    await page.goto('/minha-conta');
+    await page.getByRole('button', { name: 'Pedir correção' }).click();
+    await page.getByLabel('Valor correto').fill('01/02/1980');
+    await page.getByRole('button', { name: 'Enviar pedido' }).click();
+    await expect(page.getByText('Informe o motivo da correção.')).toBeVisible();
+    await page.getByLabel('Motivo').fill('Digitei o ano errado');
+    await page.getByRole('button', { name: 'Enviar pedido' }).click();
+    await expect(page.getByText('Pedido enviado.')).toBeVisible();
+    await expect(page.getByRole('row', { name: /Nascimento.*Em análise/ })).toBeVisible();
+    await page.getByLabel('Valor correto').fill('02/02/1980');
+    await page.getByLabel('Motivo').fill('Outra tentativa');
+    await page.getByRole('button', { name: 'Enviar pedido' }).click();
+    await expect(page.getByText('já tem um pedido em análise')).toBeVisible();
   });
 
   await test.step('associação é por temporada: em andamento até a taxa, associado depois', async () => {

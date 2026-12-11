@@ -1685,6 +1685,61 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.ToTable("PagamentosInscricao", (string)null);
                 });
 
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.PedidoDeCorrecaoDeDados", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Campo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DecididoEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DecididoPor")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("MotivoDaDecisao")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<Guid>("PessoaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ValorAtual")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("ValorNovo")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PessoaId", "Situacao");
+
+                    b.ToTable("PedidosDeCorrecaoDeDados", (string)null);
+                });
+
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.Pessoa", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2721,6 +2776,15 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.HasOne("SisMaster.WebApps.WebApi.Domain.Participantes.Inscricao", null)
                         .WithMany("Pagamentos")
                         .HasForeignKey("InscricaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.PedidoDeCorrecaoDeDados", b =>
+                {
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Participantes.Pessoa", null)
+                        .WithMany()
+                        .HasForeignKey("PessoaId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

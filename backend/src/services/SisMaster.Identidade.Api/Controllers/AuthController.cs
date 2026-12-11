@@ -197,7 +197,7 @@ public class AuthController : MainController
     {
         var id = User.FindFirstValue("sub");
         var user = id is null ? null : await _userManager.FindByIdAsync(id);
-        if (user is null || await Desativado(user) || await _userManager.IsLockedOutAsync(user))
+        if (user is null || await Desativado(user) || await _userManager.IsLockedOutAsync(user) || await CarimboMudou(user))
             return Unauthorized();
 
         // Teto da sessão: a renovação mantém o início da sessão original e para depois de HorasMaximasDeSessao.
@@ -222,7 +222,7 @@ public class AuthController : MainController
 
         var id = User.FindFirstValue("sub");
         var user = id is null ? null : await _userManager.FindByIdAsync(id);
-        if (user is null || await Desativado(user)) return Unauthorized();
+        if (user is null || await Desativado(user) || await CarimboMudou(user)) return Unauthorized();
 
         if (model.NovaSenha == model.SenhaAtual)
         {
@@ -241,6 +241,16 @@ public class AuthController : MainController
             await _userManager.RemoveClaimAsync(user, marca);
 
         return CustomResponse(await GerarResposta(user));
+    }
+
+    /// <summary>
+    /// A senha ou o e-mail da conta mudou depois deste token ter sido emitido: a sessão não pode mais ser renovada (o token vale até vencer, no máximo alguns minutos).
+    /// Token de antes desta regra (sem o carimbo) é aceito uma vez e a renovação já traz o carimbo.
+    /// </summary>
+    private async Task<bool> CarimboMudou(IdentityUser user)
+    {
+        var doToken = User.FindFirstValue(TiposDeClaim.Carimbo);
+        return doToken is not null && doToken != await _userManager.GetSecurityStampAsync(user);
     }
 
     private async Task<bool> Desativado(IdentityUser user) =>

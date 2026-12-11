@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { isoParaBr, mascaraTelefone } from '@/lib/inscricao';
+import { isoParaBr } from '@/lib/inscricao';
 import { dataEHora } from '@/lib/detalhe';
 import { chamarApi, iniciarSessao, lerSessao, sair, type SessaoDoSite } from '@/lib/sessao';
 import CampoSenha, { senhaValida } from './CampoSenha';
+import DadosPessoais, { type PessoaDaConta } from './DadosPessoais';
 import ParcelasDaConta from './ParcelasDaConta';
 
 interface DadosDaConta {
-  pessoa: { nome: string; cpfMascarado: string; nascimento: string; sexo: string; telefone: string | null; telefoneWhatsapp?: boolean; email: string } | null;
+  pessoa: PessoaDaConta | null;
   temporadas: { temporadaId: string; campeonato: string | null; ano: number | null; situacao: 'Associado' | 'Participante' | 'EmAndamento' | 'SemVinculo'; aberto?: boolean; desde: string | null; categorias: string[] }[];
   autorizacoes: { protocolo: string | null; campeonato: string | null; ano: number | null; dados: string; imagem: string | null; versao: string | null }[];
 }
@@ -19,16 +20,13 @@ const ABAS: { id: Aba; nome: string }[] = [{ id: 'dados', nome: 'Dados pessoais'
 const ROTULO_SITUACAO = { Associado: 'Associado', Participante: 'Participante (torneio aberto)', EmAndamento: 'Em andamento', SemVinculo: 'Sem vínculo' } as const;
 const CLASSE_SITUACAO = { Associado: 'st-Efetivada', Participante: 'st-Efetivada', EmAndamento: 'st-Pendente', SemVinculo: 'st-Recusada' } as const;
 
-/** Minha conta (I8): dados do cadastro (só o telefone muda), troca de senha e as autorizações dadas em cada inscrição. */
+/** Minha conta (I8): dados do cadastro (contato e endereço mudam na hora; nome, nascimento e sexo por pedido), troca de senha e as autorizações dadas em cada inscrição. */
 export default function MinhaConta() {
   const [sessao, setSessao] = useState<SessaoDoSite | null | undefined>(undefined);
   const [dados, setDados] = useState<DadosDaConta | null>(null);
   const [erroCarga, setErroCarga] = useState('');
   const [aba, setAba] = useState<Aba>('dados');
 
-  const [telefone, setTelefone] = useState('');
-  const [telefoneWhatsapp, setTelefoneWhatsapp] = useState(false);
-  const [msgDados, setMsgDados] = useState<{ ok: boolean; texto: string } | null>(null);
   const [atual, setAtual] = useState('');
   const [nova, setNova] = useState('');
   const [repete, setRepete] = useState('');
@@ -39,8 +37,6 @@ export default function MinhaConta() {
     const r = await chamarApi<DadosDaConta>('GET', '/api/participante/conta');
     if (!r.ok) { setErroCarga(r.erro); if (r.expirou) setSessao(null); return; }
     setDados(r.dados);
-    setTelefone(r.dados.pessoa?.telefone ? mascaraTelefone(r.dados.pessoa.telefone) : '');
-    setTelefoneWhatsapp(r.dados.pessoa?.telefoneWhatsapp ?? false);
   }, []);
 
   useEffect(() => {
@@ -66,19 +62,6 @@ export default function MinhaConta() {
 
   const p = dados.pessoa;
 
-  async function salvarTelefone() {
-    setMsgDados(null);
-    if (!p) return;
-    const digitos = telefone.replace(/\D/g, '');
-    if (digitos.length < 10) return setMsgDados({ ok: false, texto: 'Informe o telefone com DDD.' });
-    setOcupado(true);
-    const r = await chamarApi('POST', '/api/participante/vinculo', { nome: p.nome, cpf: '', nascimento: p.nascimento, sexo: p.sexo, telefone: digitos, telefoneWhatsapp });
-    setOcupado(false);
-    if (!r.ok) return setMsgDados({ ok: false, texto: r.erro });
-    setMsgDados({ ok: true, texto: 'Telefone atualizado.' });
-    void carregar();
-  }
-
   async function trocarSenha() {
     setMsgSenha(null);
     if (!atual) return setMsgSenha({ ok: false, texto: 'Informe a senha atual.' });
@@ -100,7 +83,7 @@ export default function MinhaConta() {
 
       <div className="abas" role="tablist">
         {ABAS.map(a => (
-          <button key={a.id} role="tab" aria-selected={aba === a.id} className={aba === a.id ? 'on' : ''} onClick={() => { setAba(a.id); setMsgDados(null); setMsgSenha(null); }}>{a.nome}</button>
+          <button key={a.id} role="tab" aria-selected={aba === a.id} className={aba === a.id ? 'on' : ''} onClick={() => { setAba(a.id); setMsgSenha(null); }}>{a.nome}</button>
         ))}
       </div>
 
@@ -110,21 +93,7 @@ export default function MinhaConta() {
           {!p ? (
             <p className="muted">Você ainda não tem cadastro. Ele é criado quando você faz a primeira inscrição. <Link href="/#ins">Ver inscrições abertas</Link></p>
           ) : (
-            <>
-              <p className="aviso info">CPF e data de nascimento são verificados pela associação e só mudam por ela. Para corrigir, <Link href="/contato">fale com a diretoria</Link>.</p>
-              <div className="f"><label htmlFor="mc-nome">Nome</label><input id="mc-nome" type="text" value={p.nome} readOnly /></div>
-              <div className="cols">
-                <div className="f"><label htmlFor="mc-cpf">CPF</label><input id="mc-cpf" type="text" value={p.cpfMascarado} readOnly /></div>
-                <div className="f"><label htmlFor="mc-nasc">Nascimento</label><input id="mc-nasc" type="text" value={isoParaBr(p.nascimento)} readOnly /></div>
-              </div>
-              <div className="cols">
-                <div className="f"><label htmlFor="mc-tel">Telefone</label><input id="mc-tel" type="tel" inputMode="tel" value={telefone} onChange={e => setTelefone(mascaraTelefone(e.target.value))} />
-                  <label className="cat" htmlFor="mc-tel-wa"><input id="mc-tel-wa" type="checkbox" checked={telefoneWhatsapp && telefone.replace(/\D/g, '').length > 0} disabled={telefone.replace(/\D/g, '').length === 0} onChange={e => setTelefoneWhatsapp(e.target.checked)} /> Este telefone é WhatsApp (só quem marca recebe avisos por WhatsApp)</label></div>
-                <div className="f"><label htmlFor="mc-email">E-mail da conta</label><input id="mc-email" type="email" value={sessao.usuario.email} readOnly /></div>
-              </div>
-              {msgDados && <p className={`aviso ${msgDados.ok ? 'ok' : 'bad'}`} role="status">{msgDados.texto}</p>}
-              <button className="btn primary" type="button" disabled={ocupado} onClick={salvarTelefone}>Salvar</button>
-            </>
+            <DadosPessoais pessoa={{ ...p, email: sessao.usuario.email }} aoSalvar={() => void carregar()} />
           )}
         </section>
       )}
