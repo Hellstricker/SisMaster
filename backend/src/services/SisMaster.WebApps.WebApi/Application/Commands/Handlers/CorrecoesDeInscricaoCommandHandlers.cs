@@ -37,9 +37,10 @@ public class EditarDadosFichaCommandHandler(
             var antes = (ficha.AlturaCm, ficha.PesoKg, ficha.Posicao, ficha.PossuiPlanoSaude, ficha.NomePlanoSaude);
             var emailAntes = ficha.Pessoa.Email;
             var telefoneAntes = ficha.Pessoa.Telefone;
+            var whatsappAntes = ficha.Pessoa.TelefoneWhatsapp;
 
             ficha.AtualizarDados(request.AlturaCm, request.PesoKg, request.Posicao, request.PossuiPlanoSaude, request.NomePlanoSaude);
-            ficha.Pessoa.AtualizarContato(request.Email, request.Telefone);
+            ficha.Pessoa.AtualizarContato(request.Email, request.Telefone, request.TelefoneWhatsapp);
             var apelidoAntes = ficha.Pessoa.Apelido;
             if (request.Apelido is not null) ficha.Pessoa.DefinirApelido(request.Apelido);
 
@@ -51,6 +52,7 @@ public class EditarDadosFichaCommandHandler(
             if (antes.PossuiPlanoSaude != ficha.PossuiPlanoSaude || antes.NomePlanoSaude != ficha.NomePlanoSaude) mudou.Add("plano de saúde");
             if (emailAntes != ficha.Pessoa.Email) mudou.Add("e-mail");
             if (telefoneAntes != ficha.Pessoa.Telefone) mudou.Add("telefone");
+            if (whatsappAntes != ficha.Pessoa.TelefoneWhatsapp) mudou.Add("telefone é WhatsApp");
             if (mudou.Count > 0)
                 auditoria.Registrar("CorrecaoDeFicha", "Inscricao", ficha.Id, $"Campos corrigidos: {string.Join(", ", mudou)}");
 

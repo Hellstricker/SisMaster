@@ -75,6 +75,9 @@ export default function AppLayout() {
                   {!AREA_ARBITROS && (
                     <Link className={acesso.menuItem} to="/usuarios" onClick={() => setAberto(false)}>Usuários e perfis</Link>
                   )}
+                  {!AREA_ARBITROS && usuario.perfil === 'Administrador' && (
+                    <Link className={acesso.menuItem} to="/cobranca-sistema" onClick={() => setAberto(false)}>Cobrança do sistema</Link>
+                  )}
                   <Link className={acesso.menuItem} to="/minha-conta" onClick={() => setAberto(false)}>Minha conta e senha</Link>
                   <button className={acesso.menuItem} onClick={deslogar}>Sair</button>
                   {versao && <div className={styles.versao} data-testid="versao">SisMaster {versao}</div>}

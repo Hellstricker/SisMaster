@@ -88,6 +88,7 @@ public class InscricoesController : MainController
         p.Perfil,
         p.Email,
         p.Telefone,
+        p.TelefoneWhatsapp,
         p.Apelido
     };
 

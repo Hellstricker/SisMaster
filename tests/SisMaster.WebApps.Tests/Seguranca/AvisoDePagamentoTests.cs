@@ -148,7 +148,7 @@ public class AvisoDePagamentoApiTests
         (await Chamar(admin, HttpMethod.Post, "/api/inscricoes", new
         {
             temporadaId = e.TemporadaId, nome = "Paula Mendes Lima", cpf, nascimento = "1990-05-10", sexo = "Feminino", email = $"{cpf}@exemplo.test",
-            telefone = "(71) 99999-0000", consentimentoLgpd = true, temporadaCategoriaIds = new[] { tc }, soAssociacao = false,
+            telefone = "(71) 99999-0000", telefoneWhatsapp = true, consentimentoLgpd = true, temporadaCategoriaIds = new[] { tc }, soAssociacao = false,
         })).Status.Should().Be(HttpStatusCode.NoContent);
         var fichas = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/temporadas/{e.TemporadaId}/inscricoes")).Corpo).RootElement;
         var ficha = fichas.EnumerateArray().Single(f => f.GetProperty("pessoa").GetProperty("nome").GetString() == "Paula Mendes Lima");
@@ -180,6 +180,13 @@ public class AvisoDePagamentoApiTests
 
         // Registro do WhatsApp aberto
         (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{id}/aviso/whatsapp", new { tipo = "LembreteDeTaxa" })).Status.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.NoContent);
+
+        // Telefone que não é WhatsApp: sem endereço do wa.me e sem registro de WhatsApp aberto; só o e-mail segue valendo
+        (await Chamar(admin, HttpMethod.Patch, $"/api/inscricoes/{id}/dados", new { email = $"{cpf}@exemplo.test", telefone = "(71) 99999-0000", telefoneWhatsapp = false })).Status.Should().Be(HttpStatusCode.NoContent);
+        var semWhats = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/inscricoes/{id}/aviso?tipo=LembreteDeTaxa")).Corpo).RootElement;
+        semWhats.GetProperty("telefoneWhatsapp").GetBoolean().Should().BeFalse();
+        semWhats.GetProperty("urlWhatsapp").ValueKind.Should().Be(JsonValueKind.Null);
+        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{id}/aviso/whatsapp", new { tipo = "LembreteDeTaxa" })).Status.Should().Be(HttpStatusCode.BadRequest);
 
         // Confirmação de taxa só depois de paga
         (await Chamar(admin, HttpMethod.Get, $"/api/inscricoes/{id}/aviso?tipo=TaxaConfirmada")).Status.Should().Be(HttpStatusCode.BadRequest);

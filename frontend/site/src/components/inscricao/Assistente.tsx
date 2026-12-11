@@ -55,6 +55,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
   const [nasc, setNasc] = useState('');
   const [sexo, setSexo] = useState<'Masculino' | 'Feminino'>('Masculino');
   const [telefone, setTelefone] = useState('');
+  const [telefoneWhatsapp, setTelefoneWhatsapp] = useState(false);
   const [apelido, setApelido] = useState('');
   // passo 2
   const [ficha, setFicha] = useState<Ficha>({ altura: '', peso: '', posicao: '', plano: 'nao', nomePlano: '' });
@@ -96,6 +97,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
     if (p.pessoa) {
       setPessoa(p.pessoa);
       setTelefone(p.pessoa.telefone ?? '');
+      setTelefoneWhatsapp(p.pessoa.telefoneWhatsapp ?? false);
       setApelido(p.pessoa.apelido ?? '');
       if (p.pessoa.menor) setBloqueio('Menor');
     }
@@ -166,7 +168,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
     if (pessoa) {
       // cadastro já ligado: só o telefone pode mudar
       setOcupado(true);
-      const r = await chamarApi<ResultadoDoVinculo>('POST', '/api/participante/vinculo', { nome: pessoa.nome, cpf: '', nascimento: pessoa.nascimento, sexo: pessoa.sexo, telefone, apelido: apelido.trim() });
+      const r = await chamarApi<ResultadoDoVinculo>('POST', '/api/participante/vinculo', { nome: pessoa.nome, cpf: '', nascimento: pessoa.nascimento, sexo: pessoa.sexo, telefone, telefoneWhatsapp: telefone.replace(/\D/g, '').length > 0 && telefoneWhatsapp, apelido: apelido.trim() });
       setOcupado(false);
       if (!r.ok) return setErro(r.erro);
       if (r.dados.situacao === 'Menor') return setBloqueio('Menor');
@@ -179,7 +181,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
     if (!iso) return setErro('Informe uma data de nascimento válida (DD/MM/AAAA).');
     if (!maiorDeIdade(iso)) return setBloqueio('Menor');
     setOcupado(true);
-    const r = await chamarApi<ResultadoDoVinculo>('POST', '/api/participante/vinculo', { nome: nome.trim(), cpf, nascimento: iso, sexo, telefone: telefone.trim() || null, apelido: apelido.trim() || null });
+    const r = await chamarApi<ResultadoDoVinculo>('POST', '/api/participante/vinculo', { nome: nome.trim(), cpf, nascimento: iso, sexo, telefone: telefone.trim() || null, telefoneWhatsapp: telefone.replace(/\D/g, '').length > 0 && telefoneWhatsapp, apelido: apelido.trim() || null });
     setOcupado(false);
     if (!r.ok) return setErro(r.erro);
     if (r.dados.situacao !== 'Vinculada' || !r.dados.pessoa) return setBloqueio(r.dados.situacao === 'Menor' ? 'Menor' : 'Bloqueada');
@@ -317,7 +319,8 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
                 </div>
                 <div className="g2">
                   <div className="f"><label htmlFor="r-sexo">Sexo</label><input id="r-sexo" type="text" value={pessoa.sexo} readOnly /></div>
-                  <div className="f"><label htmlFor="a-tel">Telefone / WhatsApp</label><input id="a-tel" type="text" inputMode="tel" value={telefone} onChange={e => setTelefone(mascaraTelefone(e.target.value))} /></div>
+                  <div className="f"><label htmlFor="a-tel">Telefone</label><input id="a-tel" type="text" inputMode="tel" value={telefone} onChange={e => setTelefone(mascaraTelefone(e.target.value))} />
+                    <label className="cat" htmlFor="a-tel-wa"><input id="a-tel-wa" type="checkbox" checked={telefoneWhatsapp && telefone.replace(/\D/g, '').length > 0} disabled={telefone.replace(/\D/g, '').length === 0} onChange={e => setTelefoneWhatsapp(e.target.checked)} /> Este telefone é WhatsApp (só quem marca recebe avisos por WhatsApp)</label></div>
                 </div>
                 <div className="f"><label htmlFor="a-apelido">Apelido <small>(opcional)</small></label><input id="a-apelido" type="text" maxLength={30} value={apelido} onChange={e => setApelido(e.target.value)} /><span className="hint">Como você é chamado na quadra. Por enquanto só a diretoria vê.</span></div>
               </>
@@ -331,7 +334,8 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
                 </div>
                 <div className="g2">
                   <div className="f"><label htmlFor="a-sexo">Sexo</label><select id="a-sexo" value={sexo} onChange={e => setSexo(e.target.value as 'Masculino' | 'Feminino')}><option>Masculino</option><option>Feminino</option></select><span className="hint">Usado para a elegibilidade nas categorias.</span></div>
-                  <div className="f"><label htmlFor="a-tel">Telefone / WhatsApp</label><input id="a-tel" type="text" inputMode="tel" value={telefone} onChange={e => setTelefone(mascaraTelefone(e.target.value))} /></div>
+                  <div className="f"><label htmlFor="a-tel">Telefone</label><input id="a-tel" type="text" inputMode="tel" value={telefone} onChange={e => setTelefone(mascaraTelefone(e.target.value))} />
+                    <label className="cat" htmlFor="a-tel-wa"><input id="a-tel-wa" type="checkbox" checked={telefoneWhatsapp && telefone.replace(/\D/g, '').length > 0} disabled={telefone.replace(/\D/g, '').length === 0} onChange={e => setTelefoneWhatsapp(e.target.checked)} /> Este telefone é WhatsApp (só quem marca recebe avisos por WhatsApp)</label></div>
                 </div>
                 <div className="f"><label htmlFor="a-apelido">Apelido <small>(opcional)</small></label><input id="a-apelido" type="text" maxLength={30} value={apelido} onChange={e => setApelido(e.target.value)} /><span className="hint">Como você é chamado na quadra. Por enquanto só a diretoria vê.</span></div>
               </>

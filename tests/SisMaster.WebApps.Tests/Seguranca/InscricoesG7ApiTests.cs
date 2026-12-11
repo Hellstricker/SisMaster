@@ -285,8 +285,8 @@ public class InscricoesG7ApiTests
             .GetProperty("categorias")[0].GetProperty("nome").GetString();
 
         var csv = string.Join("\n",
-            "nome;cpf;nascimento;sexo;e-mail;telefone;categoria;altura;peso;posição",
-            $"Novo Atleta Um;{CpfValido(21)};10/05/1975;M;um@exemplo.test;71999990001;{cat};178;82;Ala",
+            "nome;cpf;nascimento;sexo;e-mail;telefone;categoria;altura;peso;posição;whatsapp",
+            $"Novo Atleta Um;{CpfValido(21)};10/05/1975;M;um@exemplo.test;71999990001;{cat};178;82;Ala;Sim",
             $"Ja Inscrito Lima;{CpfValido(20)};10/05/1975;M;ja@exemplo.test;;{cat};;;",
             "Cpf Ruim;123.456.789-00;10/05/1975;M;ruim@exemplo.test;;" + cat + ";;;",
             $"Categoria Errada;{CpfValido(22)};10/05/1975;M;cat@exemplo.test;;Inexistente;;;",
@@ -322,6 +322,9 @@ public class InscricoesG7ApiTests
         r.GetProperty("comErro").GetInt32().Should().Be(3);
         JsonDocument.Parse((await Chamar(c.Admin, HttpMethod.Get, $"/api/temporadas/{c.E.TemporadaId}/inscricoes")).Corpo).RootElement.GetArrayLength().Should().Be(3);
         (await Auditoria("ImportacaoDeInscricoes")).Should().Contain(a => a.Detalhe.Contains("2 fichas criadas"));
+        var importadas = JsonDocument.Parse((await Chamar(c.Admin, HttpMethod.Get, $"/api/temporadas/{c.E.TemporadaId}/inscricoes")).Corpo).RootElement.EnumerateArray().ToList();
+        importadas.Single(x => x.GetProperty("pessoa").GetProperty("nome").GetString() == "Novo Atleta Um").GetProperty("pessoa").GetProperty("telefoneWhatsapp").GetBoolean().Should().BeTrue("a coluna whatsapp marcou Sim");
+        importadas.Single(x => x.GetProperty("pessoa").GetProperty("nome").GetString() == "Novo Mais Novo").GetProperty("pessoa").GetProperty("telefoneWhatsapp").GetBoolean().Should().BeFalse();
 
         // rodar de novo não duplica
         var outra = JsonDocument.Parse((await Chamar(c.Admin, HttpMethod.Post, $"/api/temporadas/{c.E.TemporadaId}/inscricoes/importacao", new { csv, consentimentoConfirmado = true })).Corpo).RootElement;

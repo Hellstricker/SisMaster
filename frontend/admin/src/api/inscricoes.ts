@@ -122,6 +122,8 @@ export interface Ficha {
     perfil: PerfilPessoa;
     email: string;
     telefone: string | null;
+    /** O telefone é WhatsApp: só assim a pessoa recebe avisos por WhatsApp. */
+    telefoneWhatsapp: boolean;
     apelido: string | null;
   };
   dados: {
@@ -166,6 +168,7 @@ export interface NovaInscricao {
   sexo: Sexo;
   email: string;
   telefone?: string;
+  telefoneWhatsapp?: boolean;
   apelido?: string;
   alturaCm?: number;
   pesoKg?: number;
@@ -385,6 +388,7 @@ export interface DadosDaFicha {
   nomePlanoSaude: string | null;
   email: string;
   telefone: string | null;
+  telefoneWhatsapp?: boolean;
   /** Apelido da pessoa; vazio apaga. */
   apelido?: string | null;
 }
@@ -511,7 +515,8 @@ export interface AvisoMontado {
   texto: string;
   email: string;
   telefone: string | null;
-  /** Endereço do wa.me já com o texto; nulo quando a ficha não tem telefone válido. */
+  telefoneWhatsapp: boolean;
+  /** Endereço do wa.me já com o texto; nulo quando o telefone não é WhatsApp ou não é válido. */
   urlWhatsapp: string | null;
 }
 

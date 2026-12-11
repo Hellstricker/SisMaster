@@ -1,5 +1,5 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { AuthProvider, RequerGestao, RequerLogin } from './auth/AuthContext';
+import { AuthProvider, RequerAdministrador, RequerGestao, RequerLogin } from './auth/AuthContext';
 import Login from './pages/Acesso/Login';
 import MinhaConta from './pages/Acesso/MinhaConta';
 import Usuarios from './pages/Acesso/Usuarios';
@@ -25,6 +25,9 @@ import EditarNoticia from './pages/Associacoes/EditarNoticia';
 import TextosLegais from './pages/Associacoes/TextosLegais';
 import PagamentoDaAssociacao from './pages/Associacoes/PagamentoDaAssociacao';
 import PeriodosDaAssociacao from './pages/Associacoes/PeriodosDaAssociacao';
+import VisaoGeralDaCobranca from './pages/Cobranca/VisaoGeralDaCobranca';
+import CustosDoSistema from './pages/Cobranca/CustosDoSistema';
+import CobrancaDoPeriodo from './pages/Cobranca/CobrancaDoPeriodo';
 import AssociadosDoPeriodo from './pages/Associacoes/AssociadosDoPeriodo';
 import DiretoriaDoPeriodo from './pages/Associacoes/DiretoriaDoPeriodo';
 import BalancoDoPeriodo from './pages/Associacoes/BalancoDoPeriodo';
@@ -68,6 +71,11 @@ export default function App() {
                     <Route path="/" element={<ListaAssociacoes />} />
                     <Route path="/associacoes" element={<ListaAssociacoes />} />
                     <Route path="/usuarios" element={<Usuarios />} />
+                    <Route element={<RequerAdministrador />}>
+                      <Route path="/cobranca-sistema" element={<VisaoGeralDaCobranca />} />
+                      <Route path="/cobranca-sistema/custos" element={<CustosDoSistema />} />
+                      <Route path="/cobranca-sistema/periodos/:periodoId" element={<CobrancaDoPeriodo />} />
+                    </Route>
                     <Route path="/associacoes/:id" element={<DetalheAssociacao />} />
                     <Route path="/associacoes/:id/categorias" element={<CategoriasAssociacao />} />
                     <Route path="/associacoes/:id/locais" element={<LocaisAssociacao />} />

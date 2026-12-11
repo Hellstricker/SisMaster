@@ -66,7 +66,7 @@ test('aviso de pagamento: Pix da associação, link da ficha e mensagem do Whats
     const temporadaCategoriaId = dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadaId}`)).categorias[0].id;
     await chamar(request, token, 'POST', '/api/inscricoes', {
       temporadaId, nome, cpf: cpfValido(Date.now() % 1_000_000 + 11), nascimento: '1975-05-10', sexo: 'Masculino', email: `aviso.${sufixo}@teste.com`,
-      telefone: '(71) 99999-0000', consentimentoLgpd: true, temporadaCategoriaIds: [temporadaCategoriaId], soAssociacao: false,
+      telefone: '(71) 99999-0000', telefoneWhatsapp: true, consentimentoLgpd: true, temporadaCategoriaIds: [temporadaCategoriaId], soAssociacao: false,
     });
   });
 
@@ -106,6 +106,20 @@ test('aviso de pagamento: Pix da associação, link da ficha e mensagem do Whats
     await expect(texto).toContainText(link);
     await expect(texto).toContainText('envie o comprovante para a diretoria');
     await page.getByRole('button', { name: 'Cancelar' }).click();
+  });
+
+  await test.step('desmarcar "Este telefone é WhatsApp" bloqueia o aviso por WhatsApp', async () => {
+    await linha.getByRole('button', { name: /Ações/ }).click();
+    await page.getByRole('menuitem', { name: 'Corrigir dados da ficha' }).click();
+    await expect(page.getByLabel('Este telefone é WhatsApp')).toBeChecked();
+    await page.getByLabel('Este telefone é WhatsApp').uncheck();
+    await page.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByText('Dados da ficha salvos.')).toBeVisible();
+    await linha.getByRole('button', { name: /Ações/ }).click();
+    const item = page.getByRole('menuitem', { name: /Avisar por WhatsApp/ });
+    await expect(item).toBeDisabled();
+    await expect(item).toContainText('não está marcado como WhatsApp');
+    await linha.getByRole('button', { name: /Ações/ }).click();   // fecha o menu
   });
 
   await test.step('troca o link pela ficha', async () => {

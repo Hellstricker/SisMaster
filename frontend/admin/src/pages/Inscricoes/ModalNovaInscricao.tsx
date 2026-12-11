@@ -25,7 +25,7 @@ const POSICOES = ['Armador', 'Ala Armador', 'Ala', 'Ala Pivô', 'Pivô'];
 
 export default function ModalNovaInscricao({ temporadaId, anoTemporada, categorias, categoriasIniciais, comIndicacao, torneioAberto, onFechar, onEnviado }: Props) {
   const [form, setForm] = useState({
-    nome: '', cpf: '', nascimento: '', sexo: 'Masculino' as Sexo, email: '', telefone: '', apelido: '',
+    nome: '', cpf: '', nascimento: '', sexo: 'Masculino' as Sexo, email: '', telefone: '', telefoneWhatsapp: false, apelido: '',
     alturaCm: '', pesoKg: '', posicao: '', possuiPlano: false, nomePlano: '', lgpd: false, indicadoPor: '',
   });
   const [complementares, setComplementares] = useState<ComplementaresForm>(COMPLEMENTARES_VAZIOS);
@@ -82,6 +82,7 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
         sexo: form.sexo,
         email: form.email.trim(),
         telefone: form.telefone.replace(/\D/g, '') || undefined,
+        telefoneWhatsapp: !!form.telefone.replace(/\D/g, '') && form.telefoneWhatsapp,
         apelido: form.apelido.trim() || undefined,
         alturaCm: !soAssociacao && form.alturaCm ? Number(form.alturaCm) : undefined,
         pesoKg: !soAssociacao && form.pesoKg ? Number(form.pesoKg) : undefined,
@@ -152,6 +153,11 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
           <label htmlFor="n-tel">Telefone</label>
           <input id="n-tel" className={styles.input} inputMode="tel" placeholder="(71) 99999-9999" value={form.telefone}
             onChange={e => campo('telefone', aplicarMascaraTelefone(e.target.value))} />
+          <label className={styles.check} htmlFor="n-tel-wa" style={{ marginTop: 6 }}>
+            <input id="n-tel-wa" type="checkbox" checked={form.telefoneWhatsapp && !!form.telefone} disabled={!form.telefone}
+              onChange={e => campo('telefoneWhatsapp', e.target.checked)} />
+            <span>Este telefone é WhatsApp <small>(só quem marca recebe avisos por WhatsApp)</small></span>
+          </label>
         </div>
         {!soAssociacao && <>
         <div className={styles.field}>

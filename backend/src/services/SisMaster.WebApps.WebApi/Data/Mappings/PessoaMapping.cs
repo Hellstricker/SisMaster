@@ -17,6 +17,7 @@ public class PessoaMapping : IEntityTypeConfiguration<Pessoa>
         builder.Property(p => p.Sexo).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(p => p.Email).HasMaxLength(150).IsRequired();
         builder.Property(p => p.Telefone).HasMaxLength(30);
+        builder.Property(p => p.TelefoneWhatsapp).HasDefaultValue(false);
         builder.Property(p => p.Apelido).HasMaxLength(Pessoa.TamanhoMaximoDoApelido);
         builder.Property(p => p.Rg).HasMaxLength(20);
         builder.Property(p => p.Instagram).HasMaxLength(30);

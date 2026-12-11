@@ -64,7 +64,7 @@ export function ModalAviso({ ficha, canal, tipoInicial = 'Aprovacao', onFechar, 
     setErro('');
     try {
       if (canal === 'whatsapp') {
-        if (!aviso.urlWhatsapp) { setErro('A ficha não tem um telefone válido (DDD + número).'); return; }
+        if (!aviso.urlWhatsapp) { setErro(aviso.telefoneWhatsapp ? 'A ficha não tem um telefone válido (DDD + número).' : 'O telefone desta pessoa não está marcado como WhatsApp.'); return; }
         window.open(aviso.urlWhatsapp, '_blank', 'noopener');
         await registrarAvisoPorWhatsapp(ficha.id, tipo);
         onConcluido(`WhatsApp aberto para ${ficha.pessoa.nome}: confira e envie a mensagem.`);
@@ -103,7 +103,7 @@ export function ModalAviso({ ficha, canal, tipoInicial = 'Aprovacao', onFechar, 
               ? 'O texto é o mesmo do e-mail. Você confere e envia pelo WhatsApp; o sistema registra na auditoria que o aviso foi aberto.'
               : 'Vai mesmo que a ficha tenha sido feita pela diretoria. O envio fica registrado na auditoria.'}
           </p>
-          {whatsapp && !aviso.urlWhatsapp && <div className={styles.aviso}>Esta ficha não tem um telefone válido (DDD + número).</div>}
+          {whatsapp && !aviso.urlWhatsapp && <div className={styles.aviso}>{aviso.telefoneWhatsapp ? 'Esta ficha não tem um telefone válido (DDD + número).' : 'O telefone desta pessoa não está marcado como WhatsApp: corrija os dados da ficha para avisar por aqui.'}</div>}
         </>
       )}
     </Modal>

@@ -22,6 +22,9 @@ public class EnviarInscricaoCommand : Command
     public string Email { get; set; } = string.Empty;
     public string? Telefone { get; set; }
 
+    /// <summary>O telefone é WhatsApp (pessoa nova; em pessoa já cadastrada os dados existentes são mantidos).</summary>
+    public bool TelefoneWhatsapp { get; set; }
+
     /// <summary>Apelido (opcional); só a gestão preenche e vê por enquanto.</summary>
     public string? Apelido { get; set; }
 

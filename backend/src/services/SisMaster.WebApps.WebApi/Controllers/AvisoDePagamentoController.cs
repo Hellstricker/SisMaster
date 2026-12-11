@@ -60,7 +60,7 @@ public class AvisoDePagamentoController(IInscricaoRepository fichas, ITemporadaR
             var (ficha, erro) = await Carregar(inscricaoId, ct, alterando: false);
             if (ficha is null) return erro!;
             var aviso = await mensagens.MontarAsync(ficha, tipo, ct);
-            var fone = MensagensDePagamento.TelefoneParaWhatsapp(ficha.Pessoa.Telefone);
+            var fone = ficha.Pessoa.TelefoneWhatsapp ? MensagensDePagamento.TelefoneParaWhatsapp(ficha.Pessoa.Telefone) : null;
             var texto = MensagensDePagamento.TextoDoWhatsapp(ficha, aviso);
             return CustomResponse(new
             {
@@ -69,6 +69,7 @@ public class AvisoDePagamentoController(IInscricaoRepository fichas, ITemporadaR
                 aviso.Texto,
                 Email = ficha.Pessoa.Email,
                 Telefone = ficha.Pessoa.Telefone,
+                TelefoneWhatsapp = ficha.Pessoa.TelefoneWhatsapp,
                 UrlWhatsapp = fone is null ? null : $"https://wa.me/{fone}?text={Uri.EscapeDataString(texto)}"
             });
         }
@@ -83,6 +84,7 @@ public class AvisoDePagamentoController(IInscricaoRepository fichas, ITemporadaR
         {
             var (ficha, erro) = await Carregar(inscricaoId, ct, alterando: false);
             if (ficha is null) return erro!;
+            if (!ficha.Pessoa.TelefoneWhatsapp) { AdicionarErro("O telefone desta pessoa não está marcado como WhatsApp."); return CustomResponse(); }
             auditoria.Registrar("AvisoPorWhatsapp", "Inscricao", ficha.Id, $"Aviso ({corpo.Tipo}) aberto no WhatsApp para {ficha.Pessoa.Nome}");
             await fichas.UnitOfWork.Commit();
             return CustomResponse();

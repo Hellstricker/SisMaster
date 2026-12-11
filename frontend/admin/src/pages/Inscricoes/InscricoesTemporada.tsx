@@ -447,8 +447,8 @@ export default function InscricoesTemporada() {
             </button>
             <div className={styles.menuSep} />
             <div className={styles.menuGrupo}>Avisar</div>
-            <button className={styles.menuItem} role="menuitem" disabled={!f.pessoa.telefone} onClick={() => { setMenuAberto(null); setModal({ tipo: 'whatsapp', ficha: f }); }}>
-              Avisar por WhatsApp…<small>{f.pessoa.telefone ? 'aprovação, lembrete de taxa, cobrança, recusa' : 'indisponível: ficha sem telefone'}</small>
+            <button className={styles.menuItem} role="menuitem" disabled={!f.pessoa.telefone || !f.pessoa.telefoneWhatsapp} onClick={() => { setMenuAberto(null); setModal({ tipo: 'whatsapp', ficha: f }); }}>
+              Avisar por WhatsApp…<small>{!f.pessoa.telefone ? 'indisponível: ficha sem telefone' : !f.pessoa.telefoneWhatsapp ? 'indisponível: o telefone não está marcado como WhatsApp' : 'aprovação, lembrete de taxa, cobrança, recusa'}</small>
             </button>
             <button className={styles.menuItem} role="menuitem" onClick={() => { setMenuAberto(null); setModal({ tipo: 'aviso-email', ficha: f }); }}>
               Enviar aviso por e-mail…<small>reenvia a mensagem de pagamento</small>

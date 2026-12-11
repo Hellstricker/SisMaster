@@ -46,6 +46,10 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
     public DbSet<Domain.Torneio.ConviteDeAtleta> ConvitesDeAtleta { get; set; }
     public DbSet<Domain.Pagamentos.CobrancaOnline> CobrancasOnline { get; set; }
     public DbSet<Domain.Pagamentos.ItemDaCobranca> ItensDeCobrancaOnline { get; set; }
+    public DbSet<Domain.Faturamento.CustoDoSistema> CustosDoSistema { get; set; }
+    public DbSet<Domain.Faturamento.ParametrosDeCobranca> ParametrosDeCobranca { get; set; }
+    public DbSet<Domain.Faturamento.CobrancaDoPeriodo> CobrancasDoPeriodo { get; set; }
+    public DbSet<Domain.Faturamento.PagamentoDaCobranca> PagamentosDaCobranca { get; set; }
 
     public CampeonatoDbContext(DbContextOptions<CampeonatoDbContext> options) : base(options) { }
 

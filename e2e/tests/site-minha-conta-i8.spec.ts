@@ -118,15 +118,15 @@ test('I8: minha conta com dados, troca de senha e autorizações', async ({ page
     await expect(page.getByLabel('CPF')).toHaveValue(`***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**`);
     await expect(page.getByLabel('CPF')).toHaveAttribute('readonly', '');
     await expect(page.getByLabel('E-mail da conta')).toHaveValue(email);
-    await expect(page.getByLabel('Telefone / WhatsApp')).toHaveValue('(71) 98888-7777');
-    await page.getByLabel('Telefone / WhatsApp').fill('123');
+    await expect(page.getByLabel('Telefone', { exact: true })).toHaveValue('(71) 98888-7777');
+    await page.getByLabel('Telefone', { exact: true }).fill('123');
     await page.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByText('Informe o telefone com DDD.')).toBeVisible();
-    await page.getByLabel('Telefone / WhatsApp').fill('71977776666');
+    await page.getByLabel('Telefone', { exact: true }).fill('71977776666');
     await page.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByText('Telefone atualizado.')).toBeVisible();
     await page.reload();
-    await expect(page.getByLabel('Telefone / WhatsApp')).toHaveValue('(71) 97777-6666');
+    await expect(page.getByLabel('Telefone', { exact: true })).toHaveValue('(71) 97777-6666');
     await expect(page.locator('body')).not.toContainText(cpf);
   });
 

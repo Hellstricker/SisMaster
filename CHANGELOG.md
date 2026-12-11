@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.13.0 — Cobrança do sistema e telefone é WhatsApp
+
+Migrations: `CobrancaDoSistema` (4 tabelas novas) e `TelefoneEWhatsapp` (uma coluna em Pessoas, padrão "não"). Só acrescentam; nada existente muda. Faça o backup antes.
+
+- **Cobrança do sistema (só o Administrador):** menu "Cobrança do sistema" no menu do usuário. Cadastro dos custos do sistema (hospedagem, domínio, e-mail, desenvolvimento, suporte; mensal, anual ou único), valor base por associado no período (custos ÷ associados, mais a margem de lucro do período, com associados previstos opcionais), cobrança gerada com o cálculo guardado e valor cobrado ajustável, cobrança complementar para associados que entram depois, pagamentos (parcial, estorno com motivo) e visão geral por período. Tudo auditado; a associação não vê nada disso.
+- **Telefone é WhatsApp:** nova marca na Nova inscrição, em "Corrigir dados da ficha", no assistente de inscrição e em "Minha conta" do site, e a coluna `whatsapp` na importação. Os telefones já cadastrados ficam como "não é WhatsApp" até alguém confirmar; trocar o número remove a marca. O botão "Avisar por WhatsApp" só funciona para telefone marcado (o servidor também recusa o registro). A exportação CSV ganhou a coluna "Telefone é WhatsApp".
+
 ## 1.12.3 — "A receber" por campeonato com a anuidade pendente
 
 Sem migrations.

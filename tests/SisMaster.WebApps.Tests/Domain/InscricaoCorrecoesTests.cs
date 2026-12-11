@@ -146,6 +146,24 @@ public class InscricaoCorrecoesTests
     }
 
     [Fact]
+    public void Telefone_so_e_whatsapp_se_marcado_e_perde_a_marca_quando_o_numero_muda()
+    {
+        var p = new Pessoa("Carlos Souza", "39053344705", new DateOnly(1980, 5, 10), Sexo.Masculino, "carlos@exemplo.test", "71999990000");
+        p.TelefoneWhatsapp.Should().BeFalse("sem marcar, ninguém é WhatsApp");
+
+        p.AtualizarContato("carlos@exemplo.test", "71999990000", true);
+        p.TelefoneWhatsapp.Should().BeTrue();
+        p.AtualizarContato("carlos@exemplo.test", "71999990000");
+        p.TelefoneWhatsapp.Should().BeTrue("mesmo número e sem informar: mantém");
+        p.AtualizarContato("carlos@exemplo.test", "71988887777");
+        p.TelefoneWhatsapp.Should().BeFalse("número novo precisa ser confirmado como WhatsApp");
+        p.AtualizarContato("carlos@exemplo.test", null, true);
+        p.Telefone.Should().BeNull();
+        p.TelefoneWhatsapp.Should().BeFalse("sem telefone nunca é WhatsApp");
+        new Pessoa("Ana Souza", "52998224725", new DateOnly(1990, 1, 1), Sexo.Feminino, "a@b.com", null, true).TelefoneWhatsapp.Should().BeFalse();
+    }
+
+    [Fact]
     public void Pessoa_corrige_contato_e_identificacao_com_validacao()
     {
         var p = new Pessoa("Carlos Souza", "39053344705", new DateOnly(1980, 5, 10), Sexo.Masculino, "carlos@exemplo.test");

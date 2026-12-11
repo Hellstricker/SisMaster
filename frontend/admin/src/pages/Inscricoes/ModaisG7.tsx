@@ -42,6 +42,7 @@ export interface DadosEditados {
   nomePlanoSaude: string | null;
   email: string;
   telefone: string | null;
+  telefoneWhatsapp: boolean;
   apelido: string;
   /** Dados complementares corrigidos (ausente se não foram carregados: então nada é alterado). */
   complementares?: ComplementaresDaFicha;
@@ -56,6 +57,7 @@ export function ModalEditarFicha({ ficha, onConfirmar, onFechar }: { ficha: Fich
     nomePlano: ficha.dados.nomePlanoSaude ?? '',
     email: ficha.pessoa.email,
     telefone: aplicarMascaraTelefone(ficha.pessoa.telefone ?? ''),
+    telefoneWhatsapp: ficha.pessoa.telefoneWhatsapp,
     apelido: ficha.pessoa.apelido ?? '',
   });
   const { erro, setErro, salvando, salvar } = useSalvar(onConfirmar);
@@ -82,6 +84,7 @@ export function ModalEditarFicha({ ficha, onConfirmar, onFechar }: { ficha: Fich
       nomePlanoSaude: f.plano ? f.nomePlano.trim() : null,
       email: f.email.trim(),
       telefone: tel || null,
+      telefoneWhatsapp: !!tel && f.telefoneWhatsapp,
       apelido: f.apelido.trim(),
       complementares: comp ? complementaresParaApi(comp) : undefined,
     });
@@ -101,7 +104,12 @@ export function ModalEditarFicha({ ficha, onConfirmar, onFechar }: { ficha: Fich
             {POSICOES.map(p => <option key={p} value={p}>{p}</option>)}
           </select></div>
         <div className={styles.field}><label htmlFor="e-tel">Telefone</label>
-          <input id="e-tel" className={styles.input} inputMode="tel" value={f.telefone} onChange={e => campo('telefone', aplicarMascaraTelefone(e.target.value))} /></div>
+          <input id="e-tel" className={styles.input} inputMode="tel" value={f.telefone} onChange={e => campo('telefone', aplicarMascaraTelefone(e.target.value))} />
+          <label className={styles.check} htmlFor="e-tel-wa" style={{ marginTop: 6 }}>
+            <input id="e-tel-wa" type="checkbox" checked={f.telefoneWhatsapp && !!f.telefone} disabled={!f.telefone}
+              onChange={e => campo('telefoneWhatsapp', e.target.checked)} />
+            <span>Este telefone é WhatsApp</span>
+          </label></div>
         <div className={styles.field}><label htmlFor="e-apelido">Apelido</label>
           <input id="e-apelido" className={styles.input} maxLength={30} value={f.apelido} onChange={e => campo('apelido', e.target.value)} /></div>
         <div className={`${styles.field} ${styles.cheio}`}><label htmlFor="e-email">E-mail</label>
@@ -404,7 +412,7 @@ export function ModalImportar({ temporadaId, onConcluido, onFechar }: { temporad
       rotuloConfirmar={previa ? `Importar ${previa.aContar} ${previa.aContar === 1 ? 'ficha' : 'fichas'}` : 'Importar'} onConfirmar={importar} onFechar={onFechar}>
       <div className={styles.aviso} style={{ background: 'var(--badge-bg)', color: 'var(--text-primary)' }}>
         Cria fichas a partir de um CSV. <b>Nada é gravado antes da conferência</b>: primeiro você vê o que seria criado, ignorado ou com erro.
-        Colunas: nome, cpf, nascimento, sexo, e-mail, telefone, categoria (várias separadas por |), altura, peso, posição.
+        Colunas: nome, cpf, nascimento, sexo, e-mail, telefone, whatsapp (Sim se o telefone é WhatsApp), categoria (várias separadas por |), altura, peso, posição.
       </div>
       <div className={styles.field}>
         <label htmlFor="imp-arq">Arquivo CSV</label>

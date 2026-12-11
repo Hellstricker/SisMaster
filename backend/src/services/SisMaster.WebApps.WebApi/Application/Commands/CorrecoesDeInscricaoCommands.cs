@@ -17,6 +17,9 @@ public class EditarDadosFichaCommand : Command
     public string Email { get; set; } = string.Empty;
     public string? Telefone { get; set; }
 
+    /// <summary>O telefone é WhatsApp. Nulo = não informado (clientes antigos): mantém se o número não mudou.</summary>
+    public bool? TelefoneWhatsapp { get; set; }
+
     /// <summary>Apelido da pessoa. Nulo = não mexer (clientes antigos); vazio apaga.</summary>
     public string? Apelido { get; set; }
 

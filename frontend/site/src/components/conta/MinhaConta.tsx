@@ -9,7 +9,7 @@ import CampoSenha, { senhaValida } from './CampoSenha';
 import ParcelasDaConta from './ParcelasDaConta';
 
 interface DadosDaConta {
-  pessoa: { nome: string; cpfMascarado: string; nascimento: string; sexo: string; telefone: string | null; email: string } | null;
+  pessoa: { nome: string; cpfMascarado: string; nascimento: string; sexo: string; telefone: string | null; telefoneWhatsapp?: boolean; email: string } | null;
   temporadas: { temporadaId: string; campeonato: string | null; ano: number | null; situacao: 'Associado' | 'Participante' | 'EmAndamento' | 'SemVinculo'; aberto?: boolean; desde: string | null; categorias: string[] }[];
   autorizacoes: { protocolo: string | null; campeonato: string | null; ano: number | null; dados: string; imagem: string | null; versao: string | null }[];
 }
@@ -27,6 +27,7 @@ export default function MinhaConta() {
   const [aba, setAba] = useState<Aba>('dados');
 
   const [telefone, setTelefone] = useState('');
+  const [telefoneWhatsapp, setTelefoneWhatsapp] = useState(false);
   const [msgDados, setMsgDados] = useState<{ ok: boolean; texto: string } | null>(null);
   const [atual, setAtual] = useState('');
   const [nova, setNova] = useState('');
@@ -39,6 +40,7 @@ export default function MinhaConta() {
     if (!r.ok) { setErroCarga(r.erro); if (r.expirou) setSessao(null); return; }
     setDados(r.dados);
     setTelefone(r.dados.pessoa?.telefone ? mascaraTelefone(r.dados.pessoa.telefone) : '');
+    setTelefoneWhatsapp(r.dados.pessoa?.telefoneWhatsapp ?? false);
   }, []);
 
   useEffect(() => {
@@ -70,7 +72,7 @@ export default function MinhaConta() {
     const digitos = telefone.replace(/\D/g, '');
     if (digitos.length < 10) return setMsgDados({ ok: false, texto: 'Informe o telefone com DDD.' });
     setOcupado(true);
-    const r = await chamarApi('POST', '/api/participante/vinculo', { nome: p.nome, cpf: '', nascimento: p.nascimento, sexo: p.sexo, telefone: digitos });
+    const r = await chamarApi('POST', '/api/participante/vinculo', { nome: p.nome, cpf: '', nascimento: p.nascimento, sexo: p.sexo, telefone: digitos, telefoneWhatsapp });
     setOcupado(false);
     if (!r.ok) return setMsgDados({ ok: false, texto: r.erro });
     setMsgDados({ ok: true, texto: 'Telefone atualizado.' });
@@ -116,7 +118,8 @@ export default function MinhaConta() {
                 <div className="f"><label htmlFor="mc-nasc">Nascimento</label><input id="mc-nasc" type="text" value={isoParaBr(p.nascimento)} readOnly /></div>
               </div>
               <div className="cols">
-                <div className="f"><label htmlFor="mc-tel">Telefone / WhatsApp</label><input id="mc-tel" type="tel" inputMode="tel" value={telefone} onChange={e => setTelefone(mascaraTelefone(e.target.value))} /></div>
+                <div className="f"><label htmlFor="mc-tel">Telefone</label><input id="mc-tel" type="tel" inputMode="tel" value={telefone} onChange={e => setTelefone(mascaraTelefone(e.target.value))} />
+                  <label className="cat" htmlFor="mc-tel-wa"><input id="mc-tel-wa" type="checkbox" checked={telefoneWhatsapp && telefone.replace(/\D/g, '').length > 0} disabled={telefone.replace(/\D/g, '').length === 0} onChange={e => setTelefoneWhatsapp(e.target.checked)} /> Este telefone é WhatsApp (só quem marca recebe avisos por WhatsApp)</label></div>
                 <div className="f"><label htmlFor="mc-email">E-mail da conta</label><input id="mc-email" type="email" value={sessao.usuario.email} readOnly /></div>
               </div>
               {msgDados && <p className={`aviso ${msgDados.ok ? 'ok' : 'bad'}`} role="status">{msgDados.texto}</p>}

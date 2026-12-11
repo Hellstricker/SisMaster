@@ -80,6 +80,13 @@ export function RequerGestao() {
   return <Outlet />;
 }
 
+/** Só o Administrador (global): os demais perfis voltam ao início. */
+export function RequerAdministrador() {
+  const { usuario } = useAuth();
+  if (usuario?.perfil !== 'Administrador') return <Navigate to="/" replace />;
+  return <Outlet />;
+}
+
 /** Quem já está logado e abre /entrar vai direto para a sua área. */
 export function destinoAposEntrar(usuario: Usuario, voltar: string | null): { externo: boolean; caminho: string } {
   if (usuario.trocarSenha) return { externo: false, caminho: '/minha-conta' };

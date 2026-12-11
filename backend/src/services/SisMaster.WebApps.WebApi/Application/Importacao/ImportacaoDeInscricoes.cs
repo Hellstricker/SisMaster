@@ -199,7 +199,8 @@ public class ImportacaoDeInscricoes(
             var comando = new EnviarInscricaoCommand
             {
                 TemporadaId = temporada.Id, PelaDiretoria = true, Nome = nome, Cpf = cpf, Nascimento = nascimento, Sexo = sexo,
-                Email = email, Telefone = Valor("telefone") is { Length: > 0 } t ? t : null, AlturaCm = altura, PesoKg = peso,
+                Email = email, Telefone = Valor("telefone") is { Length: > 0 } t ? t : null,
+                TelefoneWhatsapp = Valor("telefone") is { Length: > 0 } && Normalizar(Valor("whatsapp")) is "sim" or "s" or "x" or "yes", AlturaCm = altura, PesoKg = peso,
                 Posicao = Valor("posicao") is { Length: > 0 } po ? po : null, ConsentimentoLgpd = true,
                 Apelido = apelido, PossuiPlanoSaude = possuiPlano, NomePlanoSaude = nomePlano, IndicadoPorTexto = indicadoPor,
                 Complementares = complementares, UltimoAnoBasquete = ultimoAno,
@@ -258,6 +259,7 @@ public class ImportacaoDeInscricoes(
             ["altura"] = "altura", ["alturacm"] = "altura", ["peso"] = "peso", ["pesokg"] = "peso", ["posicao"] = "posicao",
             ["enderecodeemail"] = "email", ["emaildoparticipante"] = "email",
             ["apelido"] = "apelido",
+            ["whatsapp"] = "whatsapp", ["telefonewhatsapp"] = "whatsapp", ["ewhatsapp"] = "whatsapp", ["telefoneewhatsapp"] = "whatsapp",
             ["rg"] = "rg", ["identidade"] = "rg",
             ["instagram"] = "instagram", ["qualseuendereconoinstagram"] = "instagram",
             ["logradouro"] = "logradouro", ["enderecologradouro"] = "logradouro", ["rua"] = "logradouro",

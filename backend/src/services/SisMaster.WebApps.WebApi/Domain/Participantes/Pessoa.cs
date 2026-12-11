@@ -16,6 +16,9 @@ public class Pessoa : Entity, IAggregateRoot
     public string Email { get; private set; } = string.Empty;
     public string? Telefone { get; private set; }
 
+    /// <summary>O telefone informado é WhatsApp. Só quem marca recebe avisos por WhatsApp; sem telefone, é sempre falso.</summary>
+    public bool TelefoneWhatsapp { get; private set; }
+
     /// <summary>Como a pessoa é chamada (opcional). Por enquanto só aparece na gestão.</summary>
     public string? Apelido { get; private set; }
 
@@ -48,7 +51,7 @@ public class Pessoa : Entity, IAggregateRoot
 
     protected Pessoa() { }
 
-    public Pessoa(string nome, string cpf, DateOnly nascimento, Sexo sexo, string email, string? telefone = null)
+    public Pessoa(string nome, string cpf, DateOnly nascimento, Sexo sexo, string email, string? telefone = null, bool telefoneWhatsapp = false)
     {
         Validar(nome, nascimento, email);
 
@@ -58,6 +61,7 @@ public class Pessoa : Entity, IAggregateRoot
         Sexo = sexo;
         Email = email.Trim();
         Telefone = string.IsNullOrWhiteSpace(telefone) ? null : telefone.Trim();
+        TelefoneWhatsapp = Telefone is not null && telefoneWhatsapp;
         Perfil = PerfilPessoa.Convidado;
     }
 
@@ -155,14 +159,20 @@ public class Pessoa : Entity, IAggregateRoot
 
     public void TornarAssociado() => Perfil = PerfilPessoa.Associado;
 
-    /// <summary>Corrige e-mail e telefone (não afetam a elegibilidade).</summary>
-    public void AtualizarContato(string email, string? telefone)
+    /// <summary>
+    /// Corrige e-mail e telefone (não afetam a elegibilidade). <paramref name="telefoneWhatsapp"/> nulo = não informado: o número igual mantém a marca;
+    /// número diferente volta a "não é WhatsApp" até alguém confirmar. Sem telefone, nunca é WhatsApp.
+    /// </summary>
+    public void AtualizarContato(string email, string? telefone, bool? telefoneWhatsapp = null)
     {
         Validacoes.ValidarSeVazio(email, "E-mail não pode ser vazio");
         Validacoes.ValidarTamanho(email, 5, 150, "E-mail deve ter entre 5 e 150 caracteres");
         Validacoes.ValidarSeVerdadeiro(!email.Contains('@'), "E-mail inválido");
         Email = email.Trim();
-        Telefone = string.IsNullOrWhiteSpace(telefone) ? null : telefone.Trim();
+        var novo = string.IsNullOrWhiteSpace(telefone) ? null : telefone.Trim();
+        var whatsapp = telefoneWhatsapp ?? (novo == Telefone && TelefoneWhatsapp);
+        Telefone = novo;
+        TelefoneWhatsapp = novo is not null && whatsapp;
     }
 
     /// <summary>Corrige os dados que definem a elegibilidade nas categorias. Só o Administrador, com registro de auditoria.</summary>

@@ -31,7 +31,7 @@ public class ExportacaoDeInscricoesQuery(IInscricaoRepository fichas, ITemporada
 
         var cabecalho = new List<string> { "Nome", "Idade", "Perfil" };
         if (colunas.Cpf) cabecalho.Add("CPF");
-        if (colunas.Contato) cabecalho.AddRange(["E-mail", "Telefone"]);
+        if (colunas.Contato) cabecalho.AddRange(["E-mail", "Telefone", "Telefone é WhatsApp"]);
         if (colunas.Ficha) cabecalho.AddRange(["Altura (cm)", "Peso (kg)", "Posição"]);
         cabecalho.AddRange(["Categoria", "Situação", "Valor final", "Desconto", "Pago", "Saldo", "Taxa paga"]);
 
@@ -57,7 +57,7 @@ public class ExportacaoDeInscricoesQuery(IInscricaoRepository fichas, ITemporada
 
                 var campos = new List<string> { Texto(p.Nome), (temporada.Ano - p.Nascimento.Year).ToString(Pt), p.Perfil.ToString() };
                 if (colunas.Cpf) campos.Add(p.Cpf.ToString());
-                if (colunas.Contato) campos.AddRange([Texto(p.Email), Texto(p.Telefone)]);
+                if (colunas.Contato) campos.AddRange([Texto(p.Email), Texto(p.Telefone), p.Telefone is null ? "" : p.TelefoneWhatsapp ? "Sim" : "Não"]);
                 if (colunas.Ficha) campos.AddRange([f.AlturaCm?.ToString(Pt) ?? "", f.PesoKg?.ToString(Pt) ?? "", Texto(f.Posicao)]);
                 campos.Add(Texto(pedido.Nome));
                 campos.Add(Rotulo(pedido.Status));
