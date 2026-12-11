@@ -462,4 +462,45 @@ public class SumulaG13ApiTests
         fim.GetProperty("jogo").GetProperty("placarCasa").GetInt32().Should().Be(5);
         fim.GetProperty("jogo").GetProperty("aoVivo").ValueKind.Should().Be(JsonValueKind.Null);
     }
+
+    [Fact]
+    public async Task Desligar_o_ao_vivo_da_associacao_esconde_o_jogo_em_andamento_no_site()
+    {
+        if (SemBanco) return;
+        var c = await NovoAsync("AoVivo1");
+        // a vitrine só lista jogo com data: marca para hoje antes de iniciar a súmula
+        var hoje = DateOnly.FromDateTime(SisMaster.WebApps.WebApi.Application.Services.RelogioLocal.Agora).ToString("yyyy-MM-dd");
+        (await Chamar(c.Admin, HttpMethod.Patch, $"/api/jogos/{c.JogoId}", new { data = hoje })).Status.Should().Be(HttpStatusCode.NoContent);
+        await Salvar(c, Relacao(c.Casa, 6));
+        await Salvar(c, Relacao(c.Visitante, 5));
+        (await Chamar(c.Arbitro, HttpMethod.Post, $"/api/jogos/{c.JogoId}/sumula/iniciar")).Status.Should().Be(HttpStatusCode.NoContent);
+        var publico = _fabrica.ClienteCom(null);
+        var obter = async (string url) => JsonDocument.Parse(await publico.GetStringAsync(url)).RootElement.Clone();
+        var inicio = () => obter("/api/publico/associacoes/AOVIVO1/inicio");
+        var jogo = () => obter($"/api/publico/jogos/{c.JogoId}");
+
+        var ligado = await inicio();
+        ligado.GetProperty("aoVivo").GetArrayLength().Should().Be(1, "ligado é o padrão");
+        ligado.GetProperty("jogosDeHoje").GetArrayLength().Should().Be(0);
+        (await jogo()).GetProperty("sumula").ValueKind.Should().NotBe(JsonValueKind.Null);
+
+        var config = await DadosDeTeste.Enviar(c.Admin, HttpMethod.Get, $"/api/associacoes/{c.AssociacaoId}/ao-vivo-no-site");
+        config.GetProperty("habilitado").GetBoolean().Should().BeTrue();
+        (await Chamar(c.Admin, HttpMethod.Put, $"/api/associacoes/{c.AssociacaoId}/ao-vivo-no-site", new { habilitado = false })).Status.Should().Be(HttpStatusCode.NoContent);
+        (await DadosDeTeste.Enviar(c.Admin, HttpMethod.Get, $"/api/associacoes/{c.AssociacaoId}/ao-vivo-no-site")).GetProperty("habilitado").GetBoolean().Should().BeFalse();
+
+        var desligado = await inicio();
+        desligado.GetProperty("aoVivo").GetArrayLength().Should().Be(0);
+        var cartao = desligado.GetProperty("jogosDeHoje").EnumerateArray().Single();
+        cartao.GetProperty("status").GetString().Should().Be("Agendado");
+        cartao.GetProperty("aoVivo").ValueKind.Should().Be(JsonValueKind.Null);
+        var pagina = (await jogo());
+        pagina.GetProperty("jogo").GetProperty("status").GetString().Should().Be("Agendado");
+        pagina.GetProperty("jogo").GetProperty("aoVivo").ValueKind.Should().Be(JsonValueKind.Null);
+        pagina.GetProperty("sumula").ValueKind.Should().Be(JsonValueKind.Null, "a súmula parcial não é exposta com o ao vivo desligado");
+
+        (await Chamar(c.Arbitro, HttpMethod.Put, $"/api/associacoes/{c.AssociacaoId}/ao-vivo-no-site", new { habilitado = true })).Status.Should().Be(HttpStatusCode.Forbidden, "só a gestão muda");
+        (await Chamar(c.Admin, HttpMethod.Put, $"/api/associacoes/{c.AssociacaoId}/ao-vivo-no-site", new { habilitado = true })).Status.Should().Be(HttpStatusCode.NoContent);
+        (await inicio()).GetProperty("aoVivo").GetArrayLength().Should().Be(1);
+    }
 }

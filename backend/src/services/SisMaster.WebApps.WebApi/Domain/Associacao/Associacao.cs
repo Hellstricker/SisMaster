@@ -25,6 +25,9 @@ public class Associacao : Entity, SisMaster.Core.DomainObjects.IAggregateRoot
     public bool PagamentoOnlineAceitaCartao { get; private set; } = true;
     public bool PagamentoOnlineAceitaPix { get; private set; } = true;
 
+    /// <summary>Mostrar no site o jogo em andamento (bloco "Ao vivo agora", placar e relógio). Falso: o jogo em andamento aparece só como agendado, sem placar.</summary>
+    public bool AoVivoNoSite { get; private set; } = true;
+
     private readonly List<Campeonato> _campeonatos = [];
     public IReadOnlyCollection<Campeonato> Campeonatos => _campeonatos.AsReadOnly();
 
@@ -104,6 +107,8 @@ public class Associacao : Entity, SisMaster.Core.DomainObjects.IAggregateRoot
         PagamentoOnlineAceitaCartao = aceitaCartao;
         PagamentoOnlineAceitaPix = aceitaPix;
     }
+
+    public void DefinirAoVivoNoSite(bool habilitado) => AoVivoNoSite = habilitado;
 
     public Campeonato AdicionarCampeonato(string nome)
     {

@@ -224,6 +224,47 @@ public class InscricoesController : MainController
         return CustomResponse(await _mediator.EnviarComando(command));
     }
 
+    public sealed record DadosComplementaresDaFicha(DadosComplementaresDaPessoa Complementares, int? UltimoAnoBasquete);
+
+    /// <summary>
+    /// RG, Instagram, endereço, tipo sanguíneo, contato de emergência e último ano jogando. Tipo sanguíneo e contato de emergência são
+    /// dados de saúde: a leitura fica na auditoria e eles só saem por aqui (nunca na lista, no site público nem em e-mails).
+    /// </summary>
+    [HttpGet("inscricoes/{inscricaoId:guid}/dados-complementares")]
+    public async Task<ActionResult> ObterComplementares(Guid inscricaoId, CancellationToken ct)
+    {
+        var ficha = await _repository.ObterPorIdAsync(inscricaoId, ct);
+        if (ficha is null) return NotFound();
+        var c = ficha.Pessoa.Complementares();
+        if (c.TipoSanguineo is not null || c.ContatoEmergenciaNome is not null || c.ContatoEmergenciaTelefone is not null)
+            await _auditoria.RegistrarEGravarAsync("LeituraDeDadosDeSaude", "Inscricao", ficha.Id, "Consulta a tipo sanguíneo e contato de emergência", ct);
+        return CustomResponse(new { Complementares = c, ficha.UltimoAnoBasquete });
+    }
+
+    /// <summary>Corrige os dados complementares da pessoa (o que vem vazio apaga) e o último ano jogando da ficha.</summary>
+    [HttpPut("inscricoes/{inscricaoId:guid}/dados-complementares")]
+    public async Task<ActionResult> SalvarComplementares(Guid inscricaoId, [FromBody] DadosComplementaresDaFicha corpo, CancellationToken ct)
+    {
+        var ficha = await _repository.ObterPorIdAsync(inscricaoId, ct);
+        if (ficha is null) return NotFound();
+        try
+        {
+            var mudou = ficha.Pessoa.DefinirComplementares(corpo.Complementares ?? new DadosComplementaresDaPessoa(), ModoDosComplementares.Substituir);
+            var anoAntes = ficha.UltimoAnoBasquete;
+            ficha.InformarUltimoAnoBasquete(corpo.UltimoAnoBasquete);
+            if (anoAntes != ficha.UltimoAnoBasquete) mudou.Add("último ano jogando");
+            if (mudou.Count > 0)
+                _auditoria.Registrar("CorrecaoDeDadosComplementares", "Inscricao", ficha.Id, $"Campos corrigidos: {string.Join(", ", mudou)}");
+            await _repository.UnitOfWork.Commit();
+            return NoContent();
+        }
+        catch (DomainException ex)
+        {
+            AdicionarErro(ex.Message);
+            return CustomResponse();
+        }
+    }
+
     public sealed record CorpoDoIndicador(Guid? IndicadorInscricaoId);
 
     /// <summary>

@@ -132,9 +132,22 @@ test('G7: correções, exportação e importação pela interface', async ({ pag
     await page.getByRole('menuitem', { name: 'Corrigir dados da ficha' }).click();
     await page.getByLabel('Altura (cm)').fill('191');
     await page.getByLabel('E-mail').fill('corrigido@teste.com');
+    // dados complementares: carregam à parte (a consulta fica na auditoria) e são corrigidos junto com a ficha
+    await expect(page.locator('#e-rg')).toBeVisible();
+    await page.locator('#e-rg').fill('7654321');
+    await page.locator('#e-cep').fill('40010000');
+    await expect(page.locator('#e-cep')).toHaveValue('40010-000');
+    await page.locator('#e-sangue').selectOption('NaoSei');
+    await page.locator('#e-emerg-nome').fill('Contato E2E');
+    await page.locator('#e-emerg-tel').fill('71911112222');
+    await page.locator('#e-ano').fill('2016');
     await page.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByText('Dados da ficha salvos.')).toBeVisible();
     await expect(linha(nomes.pendente).getByText(/191 cm/)).toBeVisible();
+    const fichaId = (dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadaId}/inscricoes`)) as any[]).find(x => x.pessoa.nome === nomes.pendente).id;
+    const comp = dados(await chamar(request, token, 'GET', `/api/inscricoes/${fichaId}/dados-complementares`));
+    expect(comp.complementares).toMatchObject({ rg: '7654321', cep: '40010000', tipoSanguineo: 'NaoSei', contatoEmergenciaNome: 'Contato E2E', contatoEmergenciaTelefone: '71911112222' });
+    expect(comp.ultimoAnoBasquete).toBe(2016);
   });
 
   await test.step('o Administrador corrige a identificação', async () => {

@@ -178,6 +178,43 @@ export interface NovaInscricao {
   soAssociacao?: boolean;
   /** Nome de quem indicou (só vale em temporada com desconto por indicação). */
   indicadoPorTexto?: string;
+  /** RG, Instagram, endereço, tipo sanguíneo e contato de emergência (todos opcionais; em pessoa já cadastrada só entra o que faltava). */
+  complementares?: Partial<DadosComplementares>;
+  ultimoAnoBasquete?: number;
+}
+
+/** Dados da pessoa que não mudam por temporada. Tipo sanguíneo e contato de emergência são dados de saúde: só a gestão lê. */
+export interface DadosComplementares {
+  rg: string | null;
+  /** Só o usuário, sem @. */
+  instagram: string | null;
+  /** Só os 8 dígitos. */
+  cep: string | null;
+  logradouro: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  uf: string | null;
+  /** A+, A-, B+, B-, AB+, AB-, O+, O- ou NaoSei. */
+  tipoSanguineo: string | null;
+  contatoEmergenciaNome: string | null;
+  contatoEmergenciaTelefone: string | null;
+}
+
+export interface ComplementaresDaFicha {
+  complementares: DadosComplementares;
+  ultimoAnoBasquete: number | null;
+}
+
+/** Lê (e registra na auditoria) os dados complementares da ficha. */
+export function obterDadosComplementares(inscricaoId: string): Promise<ComplementaresDaFicha> {
+  return obter<ComplementaresDaFicha>(`/api/inscricoes/${inscricaoId}/dados-complementares`, 'Erro ao carregar os dados complementares');
+}
+
+/** Corrige os dados complementares: o que vai vazio apaga. */
+export function salvarDadosComplementares(inscricaoId: string, d: ComplementaresDaFicha): Promise<void> {
+  return enviar('PUT', `/api/inscricoes/${inscricaoId}/dados-complementares`, d, 'Erro ao salvar os dados complementares');
 }
 
 interface FichaDoServidor extends Omit<Ficha, 'categorias'> {

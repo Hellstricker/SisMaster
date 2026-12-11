@@ -162,6 +162,29 @@ public class AssociacoesController : MainController
         }
     }
 
+    public sealed record AoVivoNoSiteRequest(bool Habilitado);
+
+    /// <summary>Se o site mostra o jogo ao vivo (bloco "Ao vivo agora", placar e relógio) desta associação.</summary>
+    [Authorize(Policy = Politicas.Gestao)]
+    [HttpGet("{id:guid}/ao-vivo-no-site")]
+    public async Task<ActionResult> ObterAoVivoNoSite(Guid id, CancellationToken ct)
+    {
+        var a = await _repository.ObterPorIdAsync(id, ct);
+        if (a is null) return NotFound();
+        return CustomResponse(new { Habilitado = a.AoVivoNoSite });
+    }
+
+    [Authorize(Policy = Politicas.Gestao)]
+    [HttpPut("{id:guid}/ao-vivo-no-site")]
+    public async Task<ActionResult> SalvarAoVivoNoSite(Guid id, [FromBody] AoVivoNoSiteRequest corpo, CancellationToken ct)
+    {
+        var a = await _repository.ObterPorIdAsync(id, ct);
+        if (a is null) return NotFound();
+        a.DefinirAoVivoNoSite(corpo.Habilitado);
+        await _repository.UnitOfWork.Commit();
+        return NoContent();
+    }
+
     public sealed record PeriodoRequest(string? Nome, DateOnly Inicio, DateOnly Fim, decimal? Anuidade);
 
     /// <summary>Períodos da associação (o ano dela), do mais recente ao mais antigo.</summary>

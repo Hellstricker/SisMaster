@@ -25,6 +25,7 @@ import {
   autorizarLigacaoDeConta,
   desfazerAprovacao,
   editarDadosDaFicha,
+  salvarDadosComplementares,
   estornarPagamento,
   resolverExcedente,
   reabrirPedido,
@@ -926,7 +927,10 @@ export default function InscricoesTemporada() {
       )}
       {modal?.tipo === 'editar' && (
         <ModalEditarFicha ficha={modal.ficha} onFechar={() => setModal(null)}
-          onConfirmar={dados => executar(() => editarDadosDaFicha(modal.ficha.id, dados), 'Dados da ficha salvos.')} />
+          onConfirmar={({ complementares, ...dados }) => executar(async () => {
+            await editarDadosDaFicha(modal.ficha.id, dados);
+            if (complementares) await salvarDadosComplementares(modal.ficha.id, complementares);
+          }, 'Dados da ficha salvos.')} />
       )}
       {modal?.tipo === 'identificacao' && (
         <ModalIdentificacao ficha={modal.ficha} anoTemporada={temporada.ano} onFechar={() => setModal(null)}

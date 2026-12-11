@@ -59,8 +59,10 @@ public class PublicoVitrineQuery
             .Where(j => temporadas.Contains(j.TemporadaId) && j.Data != null && j.Status != StatusJogo.Dispensado)
             .ToListAsync(ct);
 
-        var aoVivo = jogos.Where(j => j.Status == StatusJogo.EmAndamento).OrderBy(j => j.Hora).ToList();
-        var deHoje = jogos.Where(j => j.Status == StatusJogo.Agendado && j.Data == hoje).OrderBy(j => j.Hora).ThenBy(j => j.Numero).ToList();
+        // Com o ao vivo desligado na associação, o jogo em andamento é tratado como agendado (sem placar nem bloco "Ao vivo agora").
+        var aoVivoLigado = associacao.AoVivoNoSite;
+        var aoVivo = aoVivoLigado ? jogos.Where(j => j.Status == StatusJogo.EmAndamento).OrderBy(j => j.Hora).ToList() : [];
+        var deHoje = jogos.Where(j => (j.Status == StatusJogo.Agendado || (!aoVivoLigado && j.Status == StatusJogo.EmAndamento)) && j.Data == hoje).OrderBy(j => j.Hora).ThenBy(j => j.Numero).ToList();
         var proximos = jogos.Where(j => j.Status == StatusJogo.Agendado && j.Data > hoje)
             .OrderBy(j => j.Data).ThenBy(j => j.Hora).ThenBy(j => j.Numero).Take(10).ToList();
         var resultados = jogos.Where(j => j.Status is StatusJogo.Encerrado or StatusJogo.WO)
@@ -199,7 +201,9 @@ public class PublicoVitrineQuery
 
         var cartao = (await CartoesAsync([jogo], ct)).Single();
         object? sumulaDto = null;
-        if (jogo.SumulaId is not null)
+        // Ao vivo desligado: o cartão do jogo em andamento vira "Agendado"; a súmula parcial também não é exposta.
+        var escondidoPeloAoVivo = jogo.Status == StatusJogo.EmAndamento && cartao.Status != StatusJogo.EmAndamento.ToString();
+        if (jogo.SumulaId is not null && !escondidoPeloAoVivo)
         {
             var s = await _sumulaRepository.ObterPorJogoAsync(jogo.Id, ct);
             if (s is not null && s.Status != StatusSumula.EmPreparacao) sumulaDto = MontarSumula(s);
@@ -281,6 +285,7 @@ public class PublicoVitrineQuery
             var texto = new TextoDeReferencia(equipes, fases, confrontos);
             var faseDe = fases.ToDictionary(f => f.Id);
             var categorias = temporada.Categorias.ToDictionary(c => c.Id);
+            var aoVivoLigado = await _context.Associacoes.AsNoTracking().Where(a => a.Id == temporada.Campeonato.AssociacaoId).Select(a => a.AoVivoNoSite).FirstAsync(ct);
             var confrontoDe = confrontos.ToDictionary(c => c.Id);
 
             LadoDoJogo Lado(FaseEquipe v)
@@ -294,7 +299,7 @@ public class PublicoVitrineQuery
                 var fase = faseDe[j.FaseId];
                 var confronto = j.ConfrontoId is null ? null : confrontoDe.GetValueOrDefault(j.ConfrontoId.Value);
                 AoVivo? vivo = null;
-                if (j.Status == StatusJogo.EmAndamento && vivas.TryGetValue(j.Id, out var s) && s.Status != StatusSumula.EmPreparacao)
+                if (aoVivoLigado && j.Status == StatusJogo.EmAndamento && vivas.TryGetValue(j.Id, out var s) && s.Status != StatusSumula.EmPreparacao)
                     vivo = new AoVivo(s.Id, (int)s.PeriodoAtual, s.PlacarCasa, s.PlacarVisitante, s.CronometroSegundosRestantesAgora, s.CronometroAtivo);
 
                 resultado.Add(new CartaoDeJogo(
@@ -302,7 +307,10 @@ public class PublicoVitrineQuery
                     j.Local is null ? null : new LocalDoJogo(j.Local.Nome, j.Local.Cidade, j.Local.Estado),
                     categorias[fase.TemporadaCategoriaId].Nome, fase.Nome,
                     confronto is not null ? $"{confronto.Nome} · J{j.JogoDaSerie}" : $"R{j.Rodada}",
-                    Lado(j.Casa), Lado(j.Visitante), j.Status.ToString(), j.PlacarCasa, j.PlacarVisitante,
+                    Lado(j.Casa), Lado(j.Visitante),
+                    // Ao vivo desligado: o jogo em andamento aparece como agendado, sem placar.
+                    !aoVivoLigado && j.Status == StatusJogo.EmAndamento ? StatusJogo.Agendado.ToString() : j.Status.ToString(),
+                    !aoVivoLigado && j.Status == StatusJogo.EmAndamento ? null : j.PlacarCasa, !aoVivoLigado && j.Status == StatusJogo.EmAndamento ? null : j.PlacarVisitante,
                     new TemporadaDoJogo(temporada.Id, temporada.Campeonato.Nome, temporada.Ano), vivo));
             }
         }

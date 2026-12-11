@@ -339,4 +339,134 @@ public class InscricoesG7ApiTests
         semColuna.Corpo.Should().Contain("Falta a coluna");
         (await Chamar(c.Admin, HttpMethod.Post, $"/api/temporadas/{c.E.TemporadaId}/inscricoes/importacao/previa", new { csv = "" })).Status.Should().Be(HttpStatusCode.BadRequest);
     }
+
+    // ------------------------------------------------------------------ dados complementares
+
+    [Fact]
+    public async Task Dados_complementares_da_ficha_so_saem_na_consulta_propria_e_a_gestao_corrige()
+    {
+        if (SemBanco) return;
+        var c = await NovoAsync("CompG7");
+        var (ficha, _) = await Inscrever(c, "Comp Teste", 30);
+        var url = $"/api/inscricoes/{ficha}/dados-complementares";
+        JsonElement Ler(string corpo) => JsonDocument.Parse(corpo).RootElement.Clone();
+
+        var vazio = Ler((await Chamar(c.Admin, HttpMethod.Get, url)).Corpo);
+        vazio.GetProperty("complementares").GetProperty("rg").ValueKind.Should().Be(JsonValueKind.Null);
+        vazio.GetProperty("ultimoAnoBasquete").ValueKind.Should().Be(JsonValueKind.Null);
+
+        (await Chamar(c.Admin, HttpMethod.Put, url, new { complementares = new { cep = "123" }, ultimoAnoBasquete = 2019 })).Status.Should().Be(HttpStatusCode.BadRequest);
+        (await Chamar(c.Admin, HttpMethod.Put, url, new { complementares = new { rg = "1234567", instagram = "@comp.teste", cep = "40010-000", logradouro = "Rua A", numero = "10", bairro = "Centro", cidade = "Salvador", uf = "ba", tipoSanguineo = "AB−", contatoEmergenciaNome = "Maria", contatoEmergenciaTelefone = "(71) 91111-2222" }, ultimoAnoBasquete = 2018 }))
+            .Status.Should().Be(HttpStatusCode.NoContent);
+
+        var salvo = Ler((await Chamar(c.Admin, HttpMethod.Get, url)).Corpo);
+        var comp = salvo.GetProperty("complementares");
+        comp.GetProperty("instagram").GetString().Should().Be("comp.teste");
+        comp.GetProperty("cep").GetString().Should().Be("40010000");
+        comp.GetProperty("uf").GetString().Should().Be("BA");
+        comp.GetProperty("tipoSanguineo").GetString().Should().Be("AB-");
+        comp.GetProperty("contatoEmergenciaTelefone").GetString().Should().Be("71911112222");
+        salvo.GetProperty("ultimoAnoBasquete").GetInt32().Should().Be(2018);
+
+        // saúde e emergência não vazam na lista de fichas; a consulta e a correção ficam na auditoria
+        var lista = (await Chamar(c.Admin, HttpMethod.Get, $"/api/temporadas/{c.E.TemporadaId}/inscricoes")).Corpo;
+        lista.Should().NotContain("tipoSanguineo").And.NotContain("contatoEmergencia").And.NotContain("Maria");
+        (await Auditoria("LeituraDeDadosDeSaude")).Should().NotBeEmpty();
+        (await Auditoria("CorrecaoDeDadosComplementares")).Should().Contain(a => a.Detalhe.Contains("tipo sanguíneo") && !a.Detalhe.Contains("AB"));
+
+        // a correção da gestão apaga o que vai vazio
+        (await Chamar(c.Admin, HttpMethod.Put, url, new { complementares = new { rg = "1234567" }, ultimoAnoBasquete = (int?)null })).Status.Should().Be(HttpStatusCode.NoContent);
+        var apagado = Ler((await Chamar(c.Admin, HttpMethod.Get, url)).Corpo);
+        apagado.GetProperty("complementares").GetProperty("tipoSanguineo").ValueKind.Should().Be(JsonValueKind.Null);
+        apagado.GetProperty("complementares").GetProperty("rg").GetString().Should().Be("1234567");
+
+        var outro = _fabrica.ClienteCom(ApiFactory.Token("AdministradorDeAssociacao", Guid.NewGuid()));
+        (await Chamar(outro, HttpMethod.Get, url)).Status.Should().NotBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Nova_inscricao_guarda_os_complementares_e_em_pessoa_existente_so_completa_o_que_faltava()
+    {
+        if (SemBanco) return;
+        var c = await NovoAsync("CompNovaG7");
+        var corpo = (string rg, string? cidade) => new
+        {
+            temporadaId = c.E.TemporadaId, nome = "Comp Nova", cpf = CpfValido(31), nascimento = "1975-05-10", sexo = "Masculino", email = "n@exemplo.test",
+            alturaCm = 180, consentimentoLgpd = true, temporadaCategoriaIds = new[] { c.Tc }, ultimoAnoBasquete = 2015,
+            complementares = new { rg, cidade, tipoSanguineo = "NaoSei" }
+        };
+        (await Chamar(c.Admin, HttpMethod.Post, "/api/inscricoes", corpo("111", null))).Status.Should().Be(HttpStatusCode.NoContent);
+        var ficha = (await FichaDe(c.Admin, c.E.TemporadaId, "Comp Nova")).GetProperty("id").GetGuid();
+        var lido = JsonDocument.Parse((await Chamar(c.Admin, HttpMethod.Get, $"/api/inscricoes/{ficha}/dados-complementares")).Corpo).RootElement;
+        lido.GetProperty("complementares").GetProperty("rg").GetString().Should().Be("111");
+        lido.GetProperty("complementares").GetProperty("tipoSanguineo").GetString().Should().Be("NaoSei");
+        lido.GetProperty("ultimoAnoBasquete").GetInt32().Should().Be(2015);
+
+        // outra inscrição da mesma pessoa (outra categoria não há: usa o reaproveitamento por CPF em outra temporada)
+        var c2 = await NovoAsync("CompNovaG7b");
+        (await Chamar(c2.Admin, HttpMethod.Post, "/api/inscricoes", new
+        {
+            temporadaId = c2.E.TemporadaId, nome = "Comp Nova", cpf = CpfValido(31), nascimento = "1975-05-10", sexo = "Masculino", email = "n@exemplo.test",
+            consentimentoLgpd = true, temporadaCategoriaIds = new[] { c2.Tc }, complementares = new { rg = "999", cidade = "Salvador" }
+        })).Status.Should().Be(HttpStatusCode.NoContent);
+        var depois = JsonDocument.Parse((await Chamar(c2.Admin, HttpMethod.Get, $"/api/inscricoes/{ficha}/dados-complementares")).Corpo).RootElement.GetProperty("complementares");
+        depois.GetProperty("rg").GetString().Should().Be("111", "o que já estava cadastrado não é trocado");
+        depois.GetProperty("cidade").GetString().Should().Be("Salvador", "o que faltava foi preenchido");
+    }
+
+    [Fact]
+    public async Task Importar_le_as_colunas_da_planilha_da_ababas_e_complementa_quem_ja_esta_inscrito()
+    {
+        if (SemBanco) return;
+        var c = await NovoAsync("ImportCompG7");
+        var (jaFicha, _) = await Inscrever(c, "Ja Inscrito Comp", 40);
+        var cat = JsonDocument.Parse((await Chamar(c.Admin, HttpMethod.Get, $"/api/temporadas/{c.E.TemporadaId}")).Corpo).RootElement
+            .GetProperty("categorias")[0].GetProperty("nome").GetString();
+
+        var csv = string.Join("\n",
+            "Endereço de e-mail;Nome completo;Apelido;Telefone ;Sexo;Data de Nascimento;IDADE;CPF;RG ;Endereço - Logradouro;Número;Complemento;Bairro;Cidade;CEP;Qual seu endereço no Instagram? ;Posição;Último ano em que jogou basquete;Foi Indicado por quem? ;Tipo Sanguíneo;Contato em caso de emergência ;Telefone em caso de emergência;Possui Plano de Saúde?;Se sim, qual?;Categoria",
+            $"novo@exemplo.test;Atleta Da Planilha;Planilhinha;71999990001;Masculino;10/05/1975;51;{CpfValido(41)};1234567;Rua B;20;Apto 2;Centro;Salvador;40010-000;@planilha.atleta;Ala;2017;Fulano;O+;Maria (esposa);71 91111-2222;Sim;Plano X;{cat}",
+            $"ruim@exemplo.test;Atleta Dados Ruins;;71999990002;Masculino;10/05/1975;51;{CpfValido(42)};;;;;;;12;nome com espaço!;;1800;;Z+;;123;Não;;{cat}",
+            $"ja@exemplo.test;Ja Inscrito Comp;Jazinho;71999990003;Masculino;10/05/1975;51;{CpfValido(40)};7654321;;;;;Lauro de Freitas;;;;;;A-;;;;;{cat}");
+
+        var previa = JsonDocument.Parse((await Chamar(c.Admin, HttpMethod.Post, $"/api/temporadas/{c.E.TemporadaId}/inscricoes/importacao/previa", new { csv })).Corpo).RootElement;
+        var linhas = previa.GetProperty("linhas").EnumerateArray().ToDictionary(l => l.GetProperty("nome").GetString()!, l => l.Clone());
+        linhas["Atleta Da Planilha"].GetProperty("resultado").GetString().Should().Be("Criar");
+        linhas["Atleta Da Planilha"].GetProperty("avisos").GetArrayLength().Should().Be(0);
+        var ruins = linhas["Atleta Dados Ruins"];
+        ruins.GetProperty("resultado").GetString().Should().Be("Criar", "dado complementar inválido não impede a inscrição");
+        string.Join(" ", ruins.GetProperty("avisos").EnumerateArray().Select(a => a.GetString())).Should().Contain("CEP").And.Contain("Instagram").And.Contain("Tipo sanguíneo").And.Contain("ignorado");
+        var existente = linhas["Ja Inscrito Comp"];
+        existente.GetProperty("resultado").GetString().Should().Be("Ignorar");
+        string.Join(" ", existente.GetProperty("mensagens").EnumerateArray().Select(m => m.GetString())).Should().Contain("será complementado").And.Contain("RG");
+
+        var r = JsonDocument.Parse((await Chamar(c.Admin, HttpMethod.Post, $"/api/temporadas/{c.E.TemporadaId}/inscricoes/importacao", new { csv, consentimentoConfirmado = true })).Corpo).RootElement;
+        r.GetProperty("criadas").GetInt32().Should().Be(2);
+
+        var nova = await FichaDe(c.Admin, c.E.TemporadaId, "Atleta Da Planilha");
+        nova.GetProperty("pessoa").GetProperty("apelido").GetString().Should().Be("Planilhinha");
+        nova.GetProperty("dados").GetProperty("nomePlanoSaude").GetString().Should().Be("Plano X");
+        var comp = JsonDocument.Parse((await Chamar(c.Admin, HttpMethod.Get, $"/api/inscricoes/{nova.GetProperty("id").GetGuid()}/dados-complementares")).Corpo).RootElement;
+        var cn = comp.GetProperty("complementares");
+        cn.GetProperty("rg").GetString().Should().Be("1234567");
+        cn.GetProperty("instagram").GetString().Should().Be("planilha.atleta");
+        cn.GetProperty("logradouro").GetString().Should().Be("Rua B");
+        cn.GetProperty("numero").GetString().Should().Be("20");
+        cn.GetProperty("cep").GetString().Should().Be("40010000");
+        cn.GetProperty("tipoSanguineo").GetString().Should().Be("O+");
+        cn.GetProperty("contatoEmergenciaTelefone").GetString().Should().Be("71911112222");
+        comp.GetProperty("ultimoAnoBasquete").GetInt32().Should().Be(2017);
+
+        var ruim = await FichaDe(c.Admin, c.E.TemporadaId, "Atleta Dados Ruins");
+        var cr = JsonDocument.Parse((await Chamar(c.Admin, HttpMethod.Get, $"/api/inscricoes/{ruim.GetProperty("id").GetGuid()}/dados-complementares")).Corpo).RootElement;
+        cr.GetProperty("complementares").GetProperty("cep").ValueKind.Should().Be(JsonValueKind.Null);
+        cr.GetProperty("ultimoAnoBasquete").ValueKind.Should().Be(JsonValueKind.Null);
+
+        // quem já estava inscrito ganhou os dados que faltavam (e continua com uma só ficha)
+        var ja = JsonDocument.Parse((await Chamar(c.Admin, HttpMethod.Get, $"/api/inscricoes/{jaFicha}/dados-complementares")).Corpo).RootElement.GetProperty("complementares");
+        ja.GetProperty("rg").GetString().Should().Be("7654321");
+        ja.GetProperty("cidade").GetString().Should().Be("Lauro de Freitas");
+        ja.GetProperty("tipoSanguineo").GetString().Should().Be("A-");
+        (await FichaDe(c.Admin, c.E.TemporadaId, "Ja Inscrito Comp")).GetProperty("pessoa").GetProperty("apelido").GetString().Should().Be("Jazinho");
+    }
 }

@@ -19,6 +19,8 @@ public class Inscricao : Entity, IAggregateRoot
     public int? PesoKg { get; private set; }
     public string? Posicao { get; private set; }
     public bool PossuiPlanoSaude { get; private set; }
+    /// <summary>Último ano em que a pessoa jogou basquete (opcional).</summary>
+    public int? UltimoAnoBasquete { get; private set; }
     public string? NomePlanoSaude { get; private set; }
     public DateTime DataEnvio { get; private set; }
 
@@ -252,6 +254,13 @@ public class Inscricao : Entity, IAggregateRoot
     public void DesfazerAprovacao(Guid inscricaoCategoriaId) => ObterCategoria(inscricaoCategoriaId).DesfazerAprovacao();
 
     public void ReabrirPedido(Guid inscricaoCategoriaId) => ObterCategoria(inscricaoCategoriaId).Reabrir();
+
+    public void InformarUltimoAnoBasquete(int? ano)
+    {
+        if (ano is not null)
+            Validacoes.ValidarMinimoMaximo(ano.Value, 1930, DateTime.Today.Year, $"O último ano em que jogou basquete deve ficar entre 1930 e {DateTime.Today.Year}");
+        UltimoAnoBasquete = ano;
+    }
 
     /// <summary>Corrige os dados da ficha (altura, peso, posição e plano de saúde) com as mesmas regras do envio.</summary>
     public void AtualizarDados(int? alturaCm, int? pesoKg, string? posicao, bool possuiPlanoSaude, string? nomePlanoSaude)

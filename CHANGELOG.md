@@ -3,6 +3,17 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.12.0 — Dados complementares da inscrição e jogo ao vivo opcional no site
+
+Migrations: sim (2), **só adicionam colunas** (`AoVivoNoSiteDaAssociacao` e `DadosComplementaresDaInscricao`); nada é apagado.
+
+- **Dados complementares** (todos opcionais), vindos da planilha da ABABAS 2026: RG, Instagram, endereço (CEP, logradouro, número, complemento, bairro, cidade, UF), tipo sanguíneo (com a opção "Não sei"), contato e telefone de emergência — na **pessoa**, valendo para todas as temporadas — e o último ano em que jogou basquete, na ficha da temporada.
+  - **Nova inscrição (gestão):** bloco "Dados complementares". Em pessoa já cadastrada só entra o que faltava; para corrigir, "Corrigir dados da ficha" (a correção grava na auditoria os campos mudados, sem os valores).
+  - **Inscrição pelo site:** passo novo "Dados complementares" (pode ser pulado); os dados voltam preenchidos na próxima inscrição.
+  - **Importação por planilha (CSV):** passa a ler também apelido, plano de saúde (e qual), indicado por e todas as colunas acima, com os cabeçalhos da planilha da ABABAS (por exemplo "Endereço de e-mail", "Endereço - Logradouro", "Qual seu endereço no Instagram?"). Valor inválido não impede a inscrição: o campo é ignorado, com aviso na prévia. Quem já estava inscrito não é duplicado, mas tem o cadastro **complementado só nos campos vazios**.
+  - **LGPD:** tipo sanguíneo e contato de emergência só a gestão lê, nunca na lista, no site público nem em e-mail; cada consulta fica na auditoria. O texto de privacidade ganhou as duas finalidades.
+- **Jogo ao vivo no site:** nova opção em Associação › Página pública, "Mostrar o jogo ao vivo no site" (ligada por padrão). Desligada, o jogo em andamento aparece como agendado, sem placar, relógio, súmula parcial nem o bloco "Ao vivo agora"; ao encerrar, o resultado volta ao normal.
+
 ## 1.11.1 — Período escolhido ao criar a temporada
 
 Sem migration.

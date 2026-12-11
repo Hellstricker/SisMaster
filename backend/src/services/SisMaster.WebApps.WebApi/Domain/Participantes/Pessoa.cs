@@ -21,6 +21,20 @@ public class Pessoa : Entity, IAggregateRoot
 
     public const int TamanhoMaximoDoApelido = 30;
 
+    // Dados complementares (todos opcionais; ver DadosComplementaresDaPessoa). Tipo sanguíneo e contato de emergência: só a gestão lê.
+    public string? Rg { get; private set; }
+    public string? Instagram { get; private set; }
+    public string? Cep { get; private set; }
+    public string? Logradouro { get; private set; }
+    public string? NumeroEndereco { get; private set; }
+    public string? Complemento { get; private set; }
+    public string? Bairro { get; private set; }
+    public string? Cidade { get; private set; }
+    public string? Uf { get; private set; }
+    public string? TipoSanguineo { get; private set; }
+    public string? ContatoEmergenciaNome { get; private set; }
+    public string? ContatoEmergenciaTelefone { get; private set; }
+
     public PerfilPessoa Perfil { get; private set; }
 
     /// <summary>Id da conta do site (Identidade) ligada a este cadastro. Uma conta tem um cadastro e um cadastro tem uma conta.</summary>
@@ -54,6 +68,53 @@ public class Pessoa : Entity, IAggregateRoot
         Validacoes.ValidarSeVerdadeiro(limpo is not null && limpo.Length > TamanhoMaximoDoApelido,
             $"O apelido deve ter até {TamanhoMaximoDoApelido} caracteres");
         Apelido = limpo;
+    }
+
+    /// <summary>Os dados complementares atuais da pessoa.</summary>
+    public DadosComplementaresDaPessoa Complementares() => new()
+    {
+        Rg = Rg, Instagram = Instagram, Cep = Cep, Logradouro = Logradouro, Numero = NumeroEndereco, Complemento = Complemento, Bairro = Bairro,
+        Cidade = Cidade, Uf = Uf, TipoSanguineo = TipoSanguineo, ContatoEmergenciaNome = ContatoEmergenciaNome, ContatoEmergenciaTelefone = ContatoEmergenciaTelefone
+    };
+
+    /// <summary>
+    /// Combina os dados complementares recebidos com os da pessoa, conforme o modo. Com <paramref name="ignorarInvalidos"/>, o campo inválido é
+    /// descartado (e devolvido em avisos) em vez de recusar tudo: usado na importação. Devolve os nomes dos campos que mudaram.
+    /// </summary>
+    public List<string> DefinirComplementares(DadosComplementaresDaPessoa recebidos, ModoDosComplementares modo, List<string>? avisos = null)
+    {
+        var (d, erros) = recebidos.Avaliar();
+        if (erros.Count > 0)
+        {
+            if (avisos is null) throw new DomainException(string.Join("; ", erros));
+            avisos.AddRange(erros);
+        }
+
+        var mudou = new List<string>();
+        string? Combinar(string campo, string? atual, string? novo)
+        {
+            var resultado = modo switch
+            {
+                ModoDosComplementares.PreencherVazios => atual is null ? novo : atual,
+                ModoDosComplementares.SubstituirSeInformado => novo ?? atual,
+                _ => novo
+            };
+            if (resultado != atual) mudou.Add(campo);
+            return resultado;
+        }
+        Rg = Combinar("RG", Rg, d.Rg);
+        Instagram = Combinar("Instagram", Instagram, d.Instagram);
+        Cep = Combinar("CEP", Cep, d.Cep);
+        Logradouro = Combinar("logradouro", Logradouro, d.Logradouro);
+        NumeroEndereco = Combinar("número do endereço", NumeroEndereco, d.Numero);
+        Complemento = Combinar("complemento", Complemento, d.Complemento);
+        Bairro = Combinar("bairro", Bairro, d.Bairro);
+        Cidade = Combinar("cidade", Cidade, d.Cidade);
+        Uf = Combinar("UF", Uf, d.Uf);
+        TipoSanguineo = Combinar("tipo sanguíneo", TipoSanguineo, d.TipoSanguineo);
+        ContatoEmergenciaNome = Combinar("contato de emergência", ContatoEmergenciaNome, d.ContatoEmergenciaNome);
+        ContatoEmergenciaTelefone = Combinar("telefone de emergência", ContatoEmergenciaTelefone, d.ContatoEmergenciaTelefone);
+        return mudou;
     }
 
     /// <summary>Liga o cadastro à conta do site. Nunca troca uma ligação existente (isso é com a diretoria).</summary>

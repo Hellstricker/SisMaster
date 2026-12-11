@@ -2,6 +2,7 @@ using FluentValidation;
 using FluentValidation.Results;
 using SisMaster.Core.Messages;
 using SisMaster.WebApps.WebApi.Domain.Associacao;
+using SisMaster.WebApps.WebApi.Domain.Participantes;
 
 namespace SisMaster.WebApps.WebApi.Application.Commands;
 
@@ -24,7 +25,11 @@ public class EnviarInscricaoCommand : Command
     /// <summary>Apelido (opcional); só a gestão preenche e vê por enquanto.</summary>
     public string? Apelido { get; set; }
 
+    /// <summary>RG, Instagram, endereço, tipo sanguíneo e contato de emergência (opcionais). Em pessoa já cadastrada, só entra o que ela ainda não tem.</summary>
+    public DadosComplementaresDaPessoa? Complementares { get; set; }
+
     // Ficha
+    public int? UltimoAnoBasquete { get; set; }
     public int? AlturaCm { get; set; }
     public int? PesoKg { get; set; }
     public string? Posicao { get; set; }

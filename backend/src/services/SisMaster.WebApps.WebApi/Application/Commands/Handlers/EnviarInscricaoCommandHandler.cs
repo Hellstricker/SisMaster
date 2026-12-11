@@ -64,6 +64,9 @@ public class EnviarInscricaoCommandHandler : IRequestHandler<EnviarInscricaoComm
             // O apelido só entra na pessoa nova ou quando a pessoa ainda não tem um (nunca troca o que já está cadastrado).
             if (!string.IsNullOrWhiteSpace(request.Apelido) && string.IsNullOrWhiteSpace(pessoa.Apelido)) pessoa.DefinirApelido(request.Apelido);
 
+            if (request.Complementares is { Vazio: false } complementares)
+                pessoa.DefinirComplementares(complementares, ModoDosComplementares.PreencherVazios);
+
             if (!pessoaNova)
             {
                 if (request.SoAssociacao && await _inscricaoRepository.ExisteInscricaoAtivaNaTemporadaAsync(pessoa.Id, temporada.Id, cancellationToken))
@@ -94,6 +97,7 @@ public class EnviarInscricaoCommandHandler : IRequestHandler<EnviarInscricaoComm
                 request.PossuiPlanoSaude, request.NomePlanoSaude, request.ConsentimentoLgpd);
             foreach (var tc in categorias)
                 inscricao.AdicionarCategoria(tc.Id);
+            inscricao.InformarUltimoAnoBasquete(request.UltimoAnoBasquete);
             if (request.SoAssociacao) inscricao.MarcarSoAssociacao();
             if (temporada.IndicacaoHabilitada)
                 inscricao.InformarIndicacaoPorTexto(request.IndicadoPorTexto);

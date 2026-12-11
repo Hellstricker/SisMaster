@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { type PaginaPublicaDados, obterAssociacao, obterPaginaPublica, salvarPaginaPublica } from '../../api/associacoes';
+import AoVivoNoSite from './AoVivoNoSite';
 import base from '../Fases/Fases.module.css';
 
 const VAZIA: PaginaPublicaDados = {
@@ -126,6 +127,8 @@ export default function PaginaPublica() {
           <div className={base.field}><label htmlFor="pp-foro">Cidade do foro</label><input id="pp-foro" className={base.input} maxLength={100} placeholder="Salvador/BA" value={dados.foroCidade} onChange={e => campo('foroCidade', e.target.value)} /></div>
         </div>
       </section>
+
+      {id && <AoVivoNoSite associacaoId={id} />}
 
       <div style={{ display: 'flex', gap: 8 }}>
         <button className={base.btnPrimary} onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar e publicar'}</button>

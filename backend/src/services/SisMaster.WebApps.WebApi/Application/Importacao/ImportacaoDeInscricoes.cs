@@ -48,7 +48,22 @@ public class ImportacaoDeInscricoes(
         var criadas = 0;
         foreach (var item in linhas)
         {
-            if (item.Linha.Resultado != ResultadoDaLinha.Criar || item.Comando is null) { finais.Add(item.Linha); continue; }
+            if (item.Linha.Resultado != ResultadoDaLinha.Criar || item.Comando is null)
+            {
+                if (item.PessoaExistenteId is { } pessoaId && item.Linha.Resultado == ResultadoDaLinha.Ignorar && await pessoas.ObterPorIdAsync(pessoaId, ct) is { } existente)
+                {
+                    var preenchidos = existente.DefinirComplementares(item.Complementares ?? new DadosComplementaresDaPessoa(), ModoDosComplementares.PreencherVazios);
+                    if (!string.IsNullOrWhiteSpace(item.Apelido) && string.IsNullOrWhiteSpace(existente.Apelido)) { existente.DefinirApelido(item.Apelido); preenchidos.Add("apelido"); }
+                    if (preenchidos.Count > 0)
+                    {
+                        await pessoas.UnitOfWork.Commit();
+                        finais.Add(item.Linha with { Mensagens = [.. item.Linha.Mensagens, $"Cadastro complementado: {string.Join(", ", preenchidos)}."] });
+                        continue;
+                    }
+                }
+                finais.Add(item.Linha);
+                continue;
+            }
 
             var resultado = await mediator.EnviarComando(item.Comando);
             if (resultado.IsValid) { criadas++; finais.Add(item.Linha); }
@@ -62,7 +77,8 @@ public class ImportacaoDeInscricoes(
         return new ResultadoDaImportacao(criadas, ignoradas, erros, finais);
     }
 
-    private sealed record Analisada(LinhaDaImportacao Linha, EnviarInscricaoCommand? Comando);
+    /// <summary>Linha ignorada por já estar inscrita ainda pode complementar o cadastro (só campos vazios): guarda a pessoa e o que a planilha traz.</summary>
+    private sealed record Analisada(LinhaDaImportacao Linha, EnviarInscricaoCommand? Comando, Guid? PessoaExistenteId = null, DadosComplementaresDaPessoa? Complementares = null, string? Apelido = null);
 
     private async Task<(List<Analisada>, string[])> Analisar(Temporada temporada, string csv, CancellationToken ct)
     {
@@ -113,6 +129,24 @@ public class ImportacaoDeInscricoes(
             if (Valor("altura") != "" && !TentarInteiro(Valor("altura"), 100, 260, out altura)) erros.Add("Altura deve estar entre 100 e 260 cm.");
             if (Valor("peso") != "" && !TentarInteiro(Valor("peso"), 30, 250, out peso)) erros.Add("Peso deve estar entre 30 e 250 kg.");
 
+            // Dados complementares: opcionais. Valor inválido não impede a inscrição: o campo é descartado e a linha ganha um aviso.
+            var apelido = Valor("apelido") is { Length: > 0 } ap ? ap : null;
+            if (apelido is { Length: > Pessoa.TamanhoMaximoDoApelido }) { avisos.Add($"Apelido com mais de {Pessoa.TamanhoMaximoDoApelido} caracteres foi ignorado."); apelido = null; }
+            var (complementares, errosDeComplementares) = new DadosComplementaresDaPessoa
+            {
+                Rg = Valor("rg"), Instagram = Valor("instagram"), Cep = Valor("cep"), Logradouro = Valor("logradouro"), Numero = Valor("numero"),
+                Complemento = Valor("complemento"), Bairro = Valor("bairro"), Cidade = Valor("cidade"), Uf = Valor("uf"), TipoSanguineo = Valor("tiposanguineo"),
+                ContatoEmergenciaNome = Valor("emergencianome"), ContatoEmergenciaTelefone = Valor("emergenciatelefone")
+            }.Avaliar();
+            avisos.AddRange(errosDeComplementares.Select(e => $"{e} (campo ignorado)."));
+            int? ultimoAno = null;
+            if (Valor("ultimoano") != "" && !TentarInteiro(Valor("ultimoano"), 1930, DateTime.Today.Year, out ultimoAno)) avisos.Add($"Último ano jogando basquete deve ficar entre 1930 e {DateTime.Today.Year} (campo ignorado).");
+            var nomePlano = Valor("qualplano") is { Length: > 0 } qp && Normalizar(qp) is not ("nao" or "n" or "-" or "nenhum" or "no") ? qp : null;
+            var planoTxt = Normalizar(Valor("plano"));
+            var possuiPlano = nomePlano is not null && planoTxt is not ("nao" or "n");
+            if (!possuiPlano) nomePlano = null;
+            var indicadoPor = Valor("indicadopor") is { Length: > 0 } ip ? ip : null;
+
             var pedidas = new List<TemporadaCategoria>();
             var nomesPedidos = Valor("categoria").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (nomesPedidos.Length == 0) erros.Add("Informe ao menos uma categoria.");
@@ -128,9 +162,10 @@ public class ImportacaoDeInscricoes(
 
             // Já inscrita?
             var ja = new List<TemporadaCategoria>();
+            Pessoa? existente = null;
             if (erros.Count == 0)
             {
-                var existente = await pessoas.ObterPorCpfAsync(cpf, ct);
+                existente = await pessoas.ObterPorCpfAsync(cpf, ct);
                 if (existente is not null)
                     foreach (var tc in pedidas)
                         if (await fichas.ExisteAtivaAsync(existente.Id, tc.Id, ct)) ja.Add(tc);
@@ -145,8 +180,14 @@ public class ImportacaoDeInscricoes(
             var novas = pedidas.Except(ja).ToList();
             if (novas.Count == 0)
             {
-                resultado.Add(new Analisada(new LinhaDaImportacao(numero, nome, ResultadoDaLinha.Ignorar,
-                    [$"Já inscrita em {string.Join(", ", ja.Select(c => c.Nome))}."], avisos), null));
+                var mensagens = new List<string> { $"Já inscrita em {string.Join(", ", ja.Select(c => c.Nome))}." };
+                if (existente is not null)
+                {
+                    var aPreencher = DadosComplementaresDaPessoa.Preenchiveis(existente.Complementares(), complementares);
+                    if (string.IsNullOrWhiteSpace(existente.Apelido) && !string.IsNullOrWhiteSpace(apelido)) aPreencher.Add("apelido");
+                    if (aPreencher.Count > 0) mensagens.Add($"O cadastro será complementado (só campos vazios): {string.Join(", ", aPreencher)}.");
+                }
+                resultado.Add(new Analisada(new LinhaDaImportacao(numero, nome, ResultadoDaLinha.Ignorar, mensagens, avisos), null, existente?.Id, complementares, apelido));
                 continue;
             }
 
@@ -160,6 +201,8 @@ public class ImportacaoDeInscricoes(
                 TemporadaId = temporada.Id, PelaDiretoria = true, Nome = nome, Cpf = cpf, Nascimento = nascimento, Sexo = sexo,
                 Email = email, Telefone = Valor("telefone") is { Length: > 0 } t ? t : null, AlturaCm = altura, PesoKg = peso,
                 Posicao = Valor("posicao") is { Length: > 0 } po ? po : null, ConsentimentoLgpd = true,
+                Apelido = apelido, PossuiPlanoSaude = possuiPlano, NomePlanoSaude = nomePlano, IndicadoPorTexto = indicadoPor,
+                Complementares = complementares, UltimoAnoBasquete = ultimoAno,
                 TemporadaCategoriaIds = novas.Select(c => c.Id).ToList(),
             };
             resultado.Add(new Analisada(new LinhaDaImportacao(numero, nome, ResultadoDaLinha.Criar, [], avisos), comando));
@@ -213,6 +256,19 @@ public class ImportacaoDeInscricoes(
             ["sexo"] = "sexo", ["email"] = "email", ["telefone"] = "telefone", ["celular"] = "telefone", ["fone"] = "telefone",
             ["categoria"] = "categoria", ["categorias"] = "categoria",
             ["altura"] = "altura", ["alturacm"] = "altura", ["peso"] = "peso", ["pesokg"] = "peso", ["posicao"] = "posicao",
+            ["enderecodeemail"] = "email", ["emaildoparticipante"] = "email",
+            ["apelido"] = "apelido",
+            ["rg"] = "rg", ["identidade"] = "rg",
+            ["instagram"] = "instagram", ["qualseuendereconoinstagram"] = "instagram",
+            ["logradouro"] = "logradouro", ["enderecologradouro"] = "logradouro", ["rua"] = "logradouro",
+            ["numero"] = "numero", ["complemento"] = "complemento", ["bairro"] = "bairro", ["cidade"] = "cidade", ["cep"] = "cep", ["uf"] = "uf", ["estado"] = "uf",
+            ["tiposanguineo"] = "tiposanguineo", ["sangue"] = "tiposanguineo",
+            ["contatoemcasodeemergencia"] = "emergencianome", ["contatodeemergencia"] = "emergencianome", ["contatoemergencia"] = "emergencianome",
+            ["telefoneemcasodeemergencia"] = "emergenciatelefone", ["telefonedeemergencia"] = "emergenciatelefone", ["telefoneemergencia"] = "emergenciatelefone",
+            ["ultimoanoemquejogoubasquete"] = "ultimoano", ["ultimoanojogoubasquete"] = "ultimoano", ["ultimoanobasquete"] = "ultimoano", ["ultimoano"] = "ultimoano",
+            ["possuiplanodesaude"] = "plano", ["planodesaude"] = "plano", ["possuiplano"] = "plano",
+            ["sesimqual"] = "qualplano", ["qualplano"] = "qualplano", ["nomedoplano"] = "qualplano",
+            ["foiindicadoporquem"] = "indicadopor", ["indicadopor"] = "indicadopor", ["indicacao"] = "indicadopor",
         };
         var mapa = new Dictionary<string, int>();
         for (var i = 0; i < cabecalho.Count; i++)

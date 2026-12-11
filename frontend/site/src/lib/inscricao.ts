@@ -12,7 +12,19 @@ export interface PessoaDoSite {
   menor?: boolean;
 }
 
+/** Dados da própria pessoa (RG, Instagram, endereço, tipo sanguíneo e contato de emergência). Todos opcionais. */
+export interface ComplementaresDoSite {
+  rg: string | null; instagram: string | null; cep: string | null; logradouro: string | null; numero: string | null; complemento: string | null;
+  bairro: string | null; cidade: string | null; uf: string | null; tipoSanguineo: string | null; contatoEmergenciaNome: string | null; contatoEmergenciaTelefone: string | null;
+}
+
+export const mascaraCep = (v: string) => {
+  const d = v.replace(/\D/g, '').slice(0, 8);
+  return d.length <= 5 ? d : `${d.slice(0, 5)}-${d.slice(5)}`;
+};
+
 export interface FichaAnterior {
+  ultimoAnoBasquete?: number | null;
   alturaCm: number | null;
   pesoKg: number | null;
   posicao: string | null;
@@ -44,6 +56,8 @@ export interface Preparo {
   inscricaoAtiva?: boolean;
   pessoa: PessoaDoSite | null;
   ultimaFicha: FichaAnterior | null;
+  /** O que a pessoa já informou antes (volta preenchido para ela rever). */
+  complementares?: ComplementaresDoSite | null;
   categorias: CategoriaDoFormulario[];
 }
 

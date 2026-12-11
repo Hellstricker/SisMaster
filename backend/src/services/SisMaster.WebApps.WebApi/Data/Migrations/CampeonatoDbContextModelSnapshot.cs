@@ -28,6 +28,11 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("AoVivoNoSite")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
                     b.Property<bool>("Ativa")
                         .HasColumnType("bit");
 
@@ -1375,6 +1380,9 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<Guid>("TemporadaId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("UltimoAnoBasquete")
+                        .HasColumnType("int");
+
                     b.Property<decimal?>("ValorDesconto")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
@@ -1527,9 +1535,33 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("Bairro")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Cep")
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<string>("Cidade")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Complemento")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
                     b.Property<string>("ContaId")
                         .HasMaxLength(450)
                         .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("ContatoEmergenciaNome")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ContatoEmergenciaTelefone")
+                        .HasMaxLength(11)
+                        .HasColumnType("nvarchar(11)");
 
                     b.Property<string>("Email")
                         .IsRequired()
@@ -1537,6 +1569,14 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasColumnType("nvarchar(150)");
 
                     b.Property<string>("EmailAutorizadoParaLigacao")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("Instagram")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Logradouro")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
@@ -1548,8 +1588,16 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
 
+                    b.Property<string>("NumeroEndereco")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("Perfil")
                         .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Rg")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
@@ -1561,6 +1609,14 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<string>("Telefone")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("TipoSanguineo")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("Uf")
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)");
 
                     b.HasKey("Id");
 

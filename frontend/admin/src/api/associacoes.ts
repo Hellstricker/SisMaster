@@ -200,3 +200,12 @@ export function obterPagamentoOnline(associacaoId: string): Promise<PagamentoOnl
 export function salvarPagamentoOnline(associacaoId: string, d: PagamentoOnline): Promise<void> {
   return enviar('PUT', `/api/associacoes/${associacaoId}/pagamento-online`, d, 'Erro ao salvar o pagamento online');
 }
+
+/** O site mostra o jogo em andamento (bloco "Ao vivo agora", placar e relógio)? Ligado por padrão. */
+export function obterAoVivoNoSite(associacaoId: string): Promise<{ habilitado: boolean }> {
+  return obter<{ habilitado: boolean }>(`/api/associacoes/${associacaoId}/ao-vivo-no-site`, 'Erro ao carregar a opção do ao vivo');
+}
+
+export function salvarAoVivoNoSite(associacaoId: string, habilitado: boolean): Promise<void> {
+  return enviar('PUT', `/api/associacoes/${associacaoId}/ao-vivo-no-site`, { habilitado }, 'Erro ao salvar a opção do ao vivo');
+}

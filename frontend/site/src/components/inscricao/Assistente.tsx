@@ -4,12 +4,25 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import {
   type CategoriaDoFormulario, type InscricaoEnviada, type PessoaDoSite, type Preparo, type ResultadoDoVinculo,
-  POSICOES, cpfValido, dataParaIso, foraDoEsperado, isoParaBr, maiorDeIdade, mascaraCpf, mascaraTelefone,
+  POSICOES, mascaraCep, cpfValido, dataParaIso, foraDoEsperado, isoParaBr, maiorDeIdade, mascaraCpf, mascaraTelefone,
 } from '@/lib/inscricao';
 import CampoData from '@/components/CampoData';
 import { chamarApi, lerSessao, type SessaoDoSite } from '@/lib/sessao';
 
-const NOMES = ['Seus dados', 'Ficha', 'Categorias', 'Autorizações', 'Revisão'];
+const NOMES = ['Seus dados', 'Ficha', 'Categorias', 'Autorizações', 'Revisão', 'Dados complementares'];
+
+const TIPOS_SANGUINEOS: [string, string][] = [
+  ['', 'Prefiro não informar'], ['A+', 'A+'], ['A-', 'A−'], ['B+', 'B+'], ['B-', 'B−'], ['AB+', 'AB+'], ['AB-', 'AB−'], ['O+', 'O+'], ['O-', 'O−'], ['NaoSei', 'Não sei'],
+];
+const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO'];
+
+type Complementares = {
+  rg: string; instagram: string; cep: string; logradouro: string; numero: string; complemento: string; bairro: string; cidade: string; uf: string;
+  tipoSanguineo: string; contatoNome: string; contatoTelefone: string; ultimoAno: string;
+};
+const COMPLEMENTARES_VAZIOS: Complementares = {
+  rg: '', instagram: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', tipoSanguineo: '', contatoNome: '', contatoTelefone: '', ultimoAno: '',
+};
 
 type Ficha = { altura: string; peso: string; posicao: string; plano: 'nao' | 'sim'; nomePlano: string };
 
@@ -50,6 +63,8 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
   const [aceiteDados, setAceiteDados] = useState(false);
   const [aceiteImagem, setAceiteImagem] = useState(false);
   const [indicadoPor, setIndicadoPor] = useState('');
+  // passo 6 (opcional): dados complementares
+  const [comp, setComp] = useState<Complementares>(COMPLEMENTARES_VAZIOS);
   // O que a pessoa quer: jogar (escolhe categorias) ou só se associar (sem categoria nem ficha esportiva).
   const [modo, setModo] = useState<'jogar' | 'associar'>('jogar');
 
@@ -68,6 +83,12 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
       setApelido(p.pessoa.apelido ?? '');
       if (p.pessoa.menor) setBloqueio('Menor');
     }
+    const c = p.complementares;
+    setComp({
+      rg: c?.rg ?? '', instagram: c?.instagram ? `@${c.instagram}` : '', cep: mascaraCep(c?.cep ?? ''), logradouro: c?.logradouro ?? '', numero: c?.numero ?? '',
+      complemento: c?.complemento ?? '', bairro: c?.bairro ?? '', cidade: c?.cidade ?? '', uf: c?.uf ?? '', tipoSanguineo: c?.tipoSanguineo ?? '',
+      contatoNome: c?.contatoEmergenciaNome ?? '', contatoTelefone: mascaraTelefone(c?.contatoEmergenciaTelefone ?? ''), ultimoAno: p.ultimaFicha?.ultimoAnoBasquete?.toString() ?? '',
+    });
     if (p.ultimaFicha) {
       const u = p.ultimaFicha;
       setFicha({ altura: u.alturaCm?.toString() ?? '', peso: u.pesoKg?.toString() ?? '', posicao: u.posicao ?? '', plano: u.possuiPlanoSaude ? 'sim' : 'nao', nomePlano: u.nomePlanoSaude ?? '' });
@@ -134,7 +155,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
       if (!r.ok) return setErro(r.erro);
       if (r.dados.situacao === 'Menor') return setBloqueio('Menor');
       if (r.dados.pessoa) setPessoa(r.dados.pessoa);
-      return setPasso(soAssociacao ? 4 : 2);
+      return setPasso(soAssociacao ? 6 : 2);
     }
     if (nome.trim().length < 3) return setErro('Informe o nome completo.');
     if (!cpfValido(cpf)) return setErro('CPF inválido. Confira os 11 números.');
@@ -147,7 +168,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
     if (!r.ok) return setErro(r.erro);
     if (r.dados.situacao !== 'Vinculada' || !r.dados.pessoa) return setBloqueio(r.dados.situacao === 'Menor' ? 'Menor' : 'Bloqueada');
     setPessoa(r.dados.pessoa);
-    setPasso(soAssociacao ? 4 : 2);
+    setPasso(soAssociacao ? 6 : 2);
   }
 
   // ---------- passo 2: ficha ----------
@@ -169,6 +190,18 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
   function continuarCategorias() {
     setErro('');
     if (escolhidas.size === 0) return setErro('Escolha ao menos uma categoria.');
+    setPasso(6);
+  }
+
+  // ---------- passo 6: dados complementares (opcionais) ----------
+
+  function continuarComplementares() {
+    setErro('');
+    if (comp.cep && comp.cep.replace(/\D/g, '').length !== 8) return setErro('CEP incompleto: são 8 números.');
+    if (comp.contatoTelefone && ![10, 11].includes(comp.contatoTelefone.replace(/\D/g, '').length)) return setErro('Telefone de emergência incompleto: informe o DDD e o número.');
+    if (comp.instagram && !/^@?[A-Za-z0-9._]{1,30}$/.test(comp.instagram.trim())) return setErro('Instagram: informe só o usuário, como @usuario.');
+    const ano = Number(comp.ultimoAno);
+    if (!soAssociacao && comp.ultimoAno && (comp.ultimoAno.length !== 4 || ano < 1930 || ano > new Date().getFullYear())) return setErro(`Último ano jogando basquete: informe um ano entre 1930 e ${new Date().getFullYear()}.`);
     setPasso(4);
   }
 
@@ -189,6 +222,14 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
       categoriaIds: soAssociacao ? [] : [...escolhidas],
       soAssociacao,
       indicadoPor: !soAssociacao && t.indicacaoHabilitada && indicadoPor.trim() ? indicadoPor.trim() : null,
+      // O que ficar vazio não apaga o que já está cadastrado.
+      complementares: {
+        rg: comp.rg.trim() || null, instagram: comp.instagram.trim().replace(/^@/, '') || null, cep: comp.cep.replace(/\D/g, '') || null,
+        logradouro: comp.logradouro.trim() || null, numero: comp.numero.trim() || null, complemento: comp.complemento.trim() || null,
+        bairro: comp.bairro.trim() || null, cidade: comp.cidade.trim() || null, uf: comp.uf || null, tipoSanguineo: comp.tipoSanguineo || null,
+        contatoEmergenciaNome: comp.contatoNome.trim() || null, contatoEmergenciaTelefone: comp.contatoTelefone.replace(/\D/g, '') || null,
+      },
+      ultimoAnoBasquete: !soAssociacao && comp.ultimoAno ? Number(comp.ultimoAno) : null,
     });
     setOcupado(false);
     if (!r.ok) return setErro(r.erro);
@@ -227,7 +268,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
   }
 
   // Só associação pula a ficha esportiva e as categorias.
-  const ordem = soAssociacao ? [1, 4, 5] : [1, 2, 3, 4, 5];
+  const ordem = soAssociacao ? [1, 6, 4, 5] : [1, 2, 3, 6, 4, 5];
 
   return (
     <>
@@ -335,6 +376,39 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
           </>
         )}
 
+        {passo === 6 && (
+          <>
+            <h1>Dados complementares</h1>
+            <p className="muted">Opcional. Ajudam a associação no cadastro e em caso de emergência. <b>Só a diretoria vê</b> esses dados (nunca aparecem no site) e eles já vêm preenchidos na sua próxima inscrição, onde você pode corrigi-los.</p>
+            <div className="g2">
+              <div className="f"><label htmlFor="a-rg">RG <small className="muted">(opcional)</small></label><input id="a-rg" type="text" maxLength={20} value={comp.rg} onChange={e => setComp({ ...comp, rg: e.target.value })} /></div>
+              <div className="f"><label htmlFor="a-insta">Instagram <small className="muted">(opcional)</small></label><input id="a-insta" type="text" maxLength={31} placeholder="@usuario" value={comp.instagram} onChange={e => setComp({ ...comp, instagram: e.target.value })} /></div>
+            </div>
+            <div className="g2">
+              <div className="f"><label htmlFor="a-cep">CEP <small className="muted">(opcional)</small></label><input id="a-cep" type="text" inputMode="numeric" placeholder="00000-000" value={comp.cep} onChange={e => setComp({ ...comp, cep: mascaraCep(e.target.value) })} /></div>
+              <div className="f"><label htmlFor="a-cidade">Cidade</label><input id="a-cidade" type="text" maxLength={80} value={comp.cidade} onChange={e => setComp({ ...comp, cidade: e.target.value })} /></div>
+            </div>
+            <div className="f"><label htmlFor="a-logr">Logradouro</label><input id="a-logr" type="text" maxLength={150} placeholder="Rua, avenida..." value={comp.logradouro} onChange={e => setComp({ ...comp, logradouro: e.target.value })} /></div>
+            <div className="g2">
+              <div className="f"><label htmlFor="a-num">Número</label><input id="a-num" type="text" maxLength={20} value={comp.numero} onChange={e => setComp({ ...comp, numero: e.target.value })} /></div>
+              <div className="f"><label htmlFor="a-compl">Complemento</label><input id="a-compl" type="text" maxLength={80} value={comp.complemento} onChange={e => setComp({ ...comp, complemento: e.target.value })} /></div>
+            </div>
+            <div className="g2">
+              <div className="f"><label htmlFor="a-bairro">Bairro</label><input id="a-bairro" type="text" maxLength={80} value={comp.bairro} onChange={e => setComp({ ...comp, bairro: e.target.value })} /></div>
+              <div className="f"><label htmlFor="a-uf">UF</label>
+                <select id="a-uf" value={comp.uf} onChange={e => setComp({ ...comp, uf: e.target.value })}><option value="">—</option>{UFS.map(u => <option key={u}>{u}</option>)}</select></div>
+            </div>
+            <div className="f"><label htmlFor="a-sangue">Tipo sanguíneo <small className="muted">(opcional)</small></label>
+              <select id="a-sangue" value={comp.tipoSanguineo} onChange={e => setComp({ ...comp, tipoSanguineo: e.target.value })}>{TIPOS_SANGUINEOS.map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select></div>
+            <div className="g2">
+              <div className="f"><label htmlFor="a-emerg">Contato em caso de emergência <small className="muted">(opcional)</small></label><input id="a-emerg" type="text" maxLength={100} placeholder="Nome (parentesco)" value={comp.contatoNome} onChange={e => setComp({ ...comp, contatoNome: e.target.value })} /></div>
+              <div className="f"><label htmlFor="a-emerg-tel">Telefone de emergência</label><input id="a-emerg-tel" type="text" inputMode="tel" placeholder="(00) 00000-0000" value={comp.contatoTelefone} onChange={e => setComp({ ...comp, contatoTelefone: mascaraTelefone(e.target.value) })} /></div>
+            </div>
+            {!soAssociacao && <div className="f"><label htmlFor="a-ano">Último ano em que jogou basquete <small className="muted">(opcional)</small></label><input id="a-ano" type="text" inputMode="numeric" maxLength={4} placeholder="AAAA" value={comp.ultimoAno} onChange={e => setComp({ ...comp, ultimoAno: e.target.value.replace(/\D/g, '').slice(0, 4) })} /></div>}
+            <div className="acoes"><button className="btn" onClick={() => setPasso(soAssociacao ? 1 : 3)}>Voltar</button><button className="btn primary" onClick={continuarComplementares}>Continuar</button></div>
+          </>
+        )}
+
         {passo === 4 && (
           <>
             <h1>Autorizações</h1>
@@ -343,7 +417,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
               <span><b>Tratamento dos meus dados pessoais (LGPD)</b><small>Autorizo a associação a tratar os dados informados para analisar a inscrição, organizar campeonatos, súmulas e estatísticas, e entrar em contato comigo. <Link href="/privacidade" target="_blank">Política de privacidade</Link></small></span></label>
             <label className="cat"><input type="checkbox" checked={aceiteImagem} onChange={e => setAceiteImagem(e.target.checked)} />
               <span><b>Uso da minha imagem e dados para divulgação</b><small>Autorizo a divulgar meu nome, fotos, vídeos, resultados e estatísticas esportivas no site e nas redes da associação, no contexto esportivo e institucional. <Link href="/termos" target="_blank">Termos de uso</Link></small></span></label>
-            <div className="acoes"><button className="btn" onClick={() => setPasso(soAssociacao ? 1 : 3)}>Voltar</button>
+            <div className="acoes"><button className="btn" onClick={() => setPasso(6)}>Voltar</button>
               <button className="btn primary" onClick={() => { setErro(''); if (!aceiteDados || !aceiteImagem) return setErro('Marque as duas autorizações para continuar.'); setPasso(5); }}>Continuar</button></div>
           </>
         )}
@@ -362,6 +436,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
               <dt>Categorias</dt><dd>{preparo.categorias.filter(c => escolhidas.has(c.id)).map(c => c.nome).join(', ')}</dd>
               </>}
               {!soAssociacao && t.indicacaoHabilitada && indicadoPor.trim() && <><dt>Indicado por</dt><dd>{indicadoPor.trim()}</dd></>}
+              <dt>Dados complementares</dt><dd>{Object.entries(comp).some(([k, v]) => v && (k !== 'ultimoAno' || !soAssociacao)) ? 'Informados (só a diretoria vê)' : 'Não informados'}</dd>
               <dt>Autorizações</dt><dd>Dados (LGPD) ✓ · Imagem e divulgação ✓</dd>
             </dl>
             {!soAssociacao && preparo.categorias.filter(c => escolhidas.has(c.id)).flatMap(c => alertas(c).map(m => <p className="aviso warn" key={c.id}>{c.nome}: {m}. A diretoria decide se aceita.</p>))}

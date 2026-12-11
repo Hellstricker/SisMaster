@@ -24,6 +24,7 @@ public class AssociacaoMapping : IEntityTypeConfiguration<Associacao>
         builder.Property(a => a.PagamentoOnlineBaixaAutomatica).HasDefaultValue(true);
         builder.Property(a => a.PagamentoOnlineAceitaCartao).HasDefaultValue(true);
         builder.Property(a => a.PagamentoOnlineAceitaPix).HasDefaultValue(true);
+        builder.Property(a => a.AoVivoNoSite).HasDefaultValue(true);
 
         builder.HasMany(a => a.Campeonatos)
                .WithOne(c => c.Associacao)

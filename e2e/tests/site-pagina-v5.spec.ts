@@ -105,4 +105,15 @@ test('V5: a gestão preenche a página pública e o site mostra só o que está 
     await expect(page.getByRole('link', { name: /WhatsApp/ })).toHaveCount(0);
     await expect(page.getByRole('link', { name: /E-mail/ })).toBeVisible();
   });
+  await test.step('a opção "Mostrar o jogo ao vivo no site" liga e desliga e grava na hora', async () => {
+    await page.goto(`/admin/associacoes/${assocId}/pagina-publica`);
+    const opcao = page.getByLabel('Mostrar o jogo ao vivo no site');
+    await expect(opcao).toBeChecked();
+    await opcao.uncheck();
+    await expect(page.getByText('Jogo ao vivo desligado no site.')).toBeVisible();
+    expect(dados(await chamar(request, token, 'GET', `/api/associacoes/${assocId}/ao-vivo-no-site`)).habilitado).toBe(false);
+    await opcao.check();
+    await expect(page.getByText('Jogo ao vivo ligado no site.')).toBeVisible();
+    expect(dados(await chamar(request, token, 'GET', `/api/associacoes/${assocId}/ao-vivo-no-site`)).habilitado).toBe(true);
+  });
 });

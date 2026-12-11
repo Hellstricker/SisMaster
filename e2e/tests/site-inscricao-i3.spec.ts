@@ -152,7 +152,32 @@ test('I2/I3/I5: assistente de inscrição pela conta, com vínculo pelo CPF e pr
     await page.getByRole('button', { name: 'Continuar' }).click();
   });
 
-  await test.step('passo 4: as duas autorizações são obrigatórias', async () => {
+  await test.step('passo 4 (opcional): dados complementares validam o que foi digitado e guardam o resto', async () => {
+    await expect(page.getByRole('heading', { name: 'Dados complementares' })).toBeVisible();
+    await expect(page.getByText('Só a diretoria vê')).toBeVisible();
+    await page.locator('#a-cep').fill('40000');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByText('CEP incompleto')).toBeVisible();
+    await page.locator('#a-cep').fill('40010000');
+    await page.locator('#a-insta').fill('jose santana!');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.getByText('Instagram: informe só o usuário')).toBeVisible();
+    await page.locator('#a-insta').fill('@jose.santana');
+    await page.locator('#a-rg').fill('1234567-89');
+    await page.locator('#a-logr').fill('Rua Exemplo');
+    await page.locator('#a-num').fill('100');
+    await page.locator('#a-bairro').fill('Centro');
+    await page.locator('#a-cidade').fill('Salvador');
+    await page.locator('#a-uf').selectOption('BA');
+    await page.locator('#a-sangue').selectOption('O+');
+    await page.locator('#a-emerg').fill('Maria (esposa)');
+    await page.locator('#a-emerg-tel').fill('71 91111-2222');
+    await page.locator('#a-ano').fill('2019');
+    await page.screenshot({ path: 'test-results/i3-complementares.png', fullPage: true });
+    await page.getByRole('button', { name: 'Continuar' }).click();
+  });
+
+  await test.step('passo 5: as duas autorizações são obrigatórias', async () => {
     await expect(page.getByRole('heading', { name: 'Autorizações' })).toBeVisible();
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByText('Marque as duas autorizações')).toBeVisible();
@@ -175,10 +200,16 @@ test('I2/I3/I5: assistente de inscrição pela conta, com vínculo pelo CPF e pr
     await page.screenshot({ path: 'test-results/i3-enviada.png' });
   });
 
-  await test.step('na gestão a ficha aparece com as duas categorias pendentes', async () => {
+  await test.step('na gestão a ficha aparece com as duas categorias pendentes e os dados complementares', async () => {
     const fichas = dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadas[0]}/inscricoes`)) as any[];
     const minha = fichas.find(f => f.pessoa.nome === 'José Santana');
     expect(minha.categorias).toHaveLength(2);
+    // tipo sanguíneo e contato de emergência não vão na lista: só na consulta própria (que fica na auditoria)
+    expect(JSON.stringify(minha)).not.toContain('tipoSanguineo');
+    expect(JSON.stringify(minha)).not.toContain('Maria (esposa)');
+    const c = dados(await chamar(request, token, 'GET', `/api/inscricoes/${minha.id}/dados-complementares`));
+    expect(c.complementares).toMatchObject({ rg: '1234567-89', instagram: 'jose.santana', cep: '40010000', logradouro: 'Rua Exemplo', numero: '100', bairro: 'Centro', cidade: 'Salvador', uf: 'BA', tipoSanguineo: 'O+', contatoEmergenciaNome: 'Maria (esposa)', contatoEmergenciaTelefone: '71911112222' });
+    expect(c.ultimoAnoBasquete).toBe(2019);
   });
 
   await test.step('abrir de novo: as categorias já pedidas ficam bloqueadas com o protocolo', async () => {
@@ -205,6 +236,11 @@ test('I2/I3/I5: assistente de inscrição pela conta, com vínculo pelo CPF e pr
     await expect(page.getByLabel('Peso (kg)')).toHaveValue('84');
     await page.getByRole('button', { name: 'Continuar' }).click();
     await page.locator('.cat', { hasText: categorias.master }).getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await expect(page.locator('#a-rg')).toHaveValue('1234567-89');       // os dados complementares voltam preenchidos
+    await expect(page.locator('#a-insta')).toHaveValue('@jose.santana');
+    await expect(page.locator('#a-sangue')).toHaveValue('O+');
+    await expect(page.locator('#a-ano')).toHaveValue('2019');
     await page.getByRole('button', { name: 'Continuar' }).click();
     await page.getByRole('checkbox').first().check();
     await page.getByRole('checkbox').nth(1).check();

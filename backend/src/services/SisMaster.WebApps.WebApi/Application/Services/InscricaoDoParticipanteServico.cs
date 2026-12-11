@@ -13,7 +13,8 @@ public enum SituacaoDoVinculo { Vinculada, Bloqueada, Menor }
 
 public sealed record ResultadoDoVinculo(SituacaoDoVinculo Situacao, Pessoa? Pessoa);
 
-public sealed record FichaDoSite(int? AlturaCm, int? PesoKg, string? Posicao, bool PossuiPlanoSaude, string? NomePlanoSaude, string? IndicadoPor = null);
+public sealed record FichaDoSite(int? AlturaCm, int? PesoKg, string? Posicao, bool PossuiPlanoSaude, string? NomePlanoSaude, string? IndicadoPor = null,
+    DadosComplementaresDaPessoa? Complementares = null, int? UltimoAnoBasquete = null);
 
 /// <summary>
 /// A inscrição pela conta do site (I2 e I3): liga a conta ao cadastro da Pessoa pelo CPF (sem nunca sobrescrever dados do cadastro e sem
@@ -155,7 +156,9 @@ public class InscricaoDoParticipanteServico
                 Email = pessoa.Email,
                 Menor = Pessoa.EhMenorDeIdade(pessoa.Nascimento, hoje)
             },
-            UltimaFicha = ultima is null ? null : new { ultima.AlturaCm, ultima.PesoKg, ultima.Posicao, ultima.PossuiPlanoSaude, ultima.NomePlanoSaude },
+            UltimaFicha = ultima is null ? null : new { ultima.AlturaCm, ultima.PesoKg, ultima.Posicao, ultima.PossuiPlanoSaude, ultima.NomePlanoSaude, ultima.UltimoAnoBasquete },
+            // Os dados complementares são da própria pessoa (conta ligada ao cadastro): voltam para ela rever e corrigir.
+            Complementares = pessoa?.Complementares(),
             Categorias = temporada.Categorias.OrderBy(c => c.Nome).Select(c => new
             {
                 c.Id,
@@ -401,6 +404,9 @@ public class InscricaoDoParticipanteServico
         }
 
         var inscricao = new Inscricao(pessoa.Id, temporada.Id, ficha.AlturaCm, ficha.PesoKg, ficha.Posicao, ficha.PossuiPlanoSaude, ficha.NomePlanoSaude, aceiteDados);
+        inscricao.InformarUltimoAnoBasquete(ficha.UltimoAnoBasquete);
+        if (ficha.Complementares is { Vazio: false } complementares)
+            pessoa.DefinirComplementares(complementares, ModoDosComplementares.SubstituirSeInformado);
         foreach (var tc in categorias) inscricao.AdicionarCategoria(tc.Id);
         if (soAssociacao) inscricao.MarcarSoAssociacao();
         if (temporada.IndicacaoHabilitada) inscricao.InformarIndicacaoPorTexto(ficha.IndicadoPor);

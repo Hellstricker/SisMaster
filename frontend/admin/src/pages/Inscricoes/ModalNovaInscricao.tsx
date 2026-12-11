@@ -4,6 +4,7 @@ import { enviarInscricao } from '../../api/inscricoes';
 import type { TemporadaCategoria } from '../../api/temporadas';
 import DataInput, { dataValida, ddmmParaIso } from '../../components/DataInput/DataInput';
 import { aplicarMascaraCpf, aplicarMascaraTelefone, formatarMoeda } from '../../utils/formatacao';
+import CamposComplementares, { COMPLEMENTARES_VAZIOS, type ComplementaresForm, complementaresDaNovaInscricao, validarComplementares } from './CamposComplementares';
 import Modal from './Modal';
 import styles from './Inscricoes.module.css';
 
@@ -27,6 +28,7 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
     nome: '', cpf: '', nascimento: '', sexo: 'Masculino' as Sexo, email: '', telefone: '', apelido: '',
     alturaCm: '', pesoKg: '', posicao: '', possuiPlano: false, nomePlano: '', lgpd: false, indicadoPor: '',
   });
+  const [complementares, setComplementares] = useState<ComplementaresForm>(COMPLEMENTARES_VAZIOS);
   const [selecionadas, setSelecionadas] = useState<string[]>(categoriasIniciais);
   // Só associação: a pessoa se associa na temporada sem jogar (sem categoria nem dados de atleta).
   const [soAssociacao, setSoAssociacao] = useState(false);
@@ -66,6 +68,8 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
     if (digitosTel && digitosTel.length < 10) { setErro('Telefone incompleto: informe o DDD e o número.'); return; }
     if (!soAssociacao && selecionadas.length === 0) { setErro('Escolha ao menos uma categoria.'); return; }
     if (!soAssociacao && form.possuiPlano && !form.nomePlano.trim()) { setErro('Informe o nome do plano de saúde.'); return; }
+    const problemaComplementar = validarComplementares(complementares, !soAssociacao);
+    if (problemaComplementar) { setErro(problemaComplementar); return; }
     if (!form.lgpd) { setErro('O consentimento LGPD é obrigatório.'); return; }
 
     setSalvando(true);
@@ -88,6 +92,7 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
         temporadaCategoriaIds: soAssociacao ? [] : selecionadas,
         soAssociacao: soAssociacao || undefined,
         indicadoPorTexto: comIndicacao && !soAssociacao && form.indicadoPor.trim() ? form.indicadoPor.trim() : undefined,
+        ...complementaresDaNovaInscricao(soAssociacao ? { ...complementares, ultimoAno: '' } : complementares),
       });
       onEnviado();
     } catch (e) {
@@ -210,6 +215,12 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
           <span className={styles.dica}>Depois, na lista de inscrições, vincule este nome à ficha de quem indicou (Ações → Indicação).</span>
         </div>
       )}
+
+      <details style={{ margin: '12px 0' }}>
+        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Dados complementares <span className={styles.dica}>(opcional: RG, Instagram, endereço, saúde e emergência)</span></summary>
+        <CamposComplementares valor={complementares} onChange={setComplementares} comBasquete={!soAssociacao} prefixo="n" />
+        <p className={styles.dica}>Se a pessoa já tem cadastro (mesmo CPF), só entra o que ainda não estava preenchido; para corrigir o que já existe, use “Corrigir dados” na ficha.</p>
+      </details>
 
       <label className={styles.check}>
         <input type="checkbox" checked={form.lgpd} onChange={e => campo('lgpd', e.target.checked)} />

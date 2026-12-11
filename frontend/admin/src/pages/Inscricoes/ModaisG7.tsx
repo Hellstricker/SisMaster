@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Sexo } from '../../api/categorias';
 import {
-  type FiltroDeExportacao, type Ficha, type Identificacao, type PreviaDaImportacao, type ResultadoDaImportacao,
-  abrirComprovante, exportarCsv, importarPlanilha, previaDaImportacao,
+  type ComplementaresDaFicha, type FiltroDeExportacao, type Ficha, type Identificacao, type PreviaDaImportacao, type ResultadoDaImportacao,
+  abrirComprovante, exportarCsv, importarPlanilha, obterDadosComplementares, previaDaImportacao,
 } from '../../api/inscricoes';
 import DataInput, { dataValida, ddmmParaIso } from '../../components/DataInput/DataInput';
 import { aplicarMascaraCpf, aplicarMascaraTelefone, formatarData, formatarMoeda } from '../../utils/formatacao';
+import CamposComplementares, { type ComplementaresForm, complementaresDeApi, complementaresParaApi, validarComplementares } from './CamposComplementares';
 import Modal from './Modal';
 import styles from './Inscricoes.module.css';
 
@@ -42,6 +43,8 @@ export interface DadosEditados {
   email: string;
   telefone: string | null;
   apelido: string;
+  /** Dados complementares corrigidos (ausente se não foram carregados: então nada é alterado). */
+  complementares?: ComplementaresDaFicha;
 }
 
 export function ModalEditarFicha({ ficha, onConfirmar, onFechar }: { ficha: Ficha; onConfirmar: Confirmar<DadosEditados>; onFechar: () => void }) {
@@ -57,9 +60,17 @@ export function ModalEditarFicha({ ficha, onConfirmar, onFechar }: { ficha: Fich
   });
   const { erro, setErro, salvando, salvar } = useSalvar(onConfirmar);
   const campo = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => { setF(p => ({ ...p, [k]: v })); setErro(''); };
+  // Os dados complementares vêm de uma consulta à parte (a leitura de saúde/emergência fica na auditoria).
+  const [comp, setComp] = useState<ComplementaresForm | null>(null);
+  const [erroComp, setErroComp] = useState('');
+  useEffect(() => {
+    obterDadosComplementares(ficha.id).then(d => setComp(complementaresDeApi(d))).catch(e => setErroComp(e instanceof Error ? e.message : 'Não foi possível carregar os dados complementares.'));
+  }, [ficha.id]);
 
   function confirmar() {
     if (!f.email.includes('@')) return setErro('Informe um e-mail válido.');
+    const problema = comp ? validarComplementares(comp, !ficha.soAssociacao) : '';
+    if (problema) return setErro(problema);
     const tel = f.telefone.replace(/\D/g, '');
     if (tel && tel.length < 10) return setErro('Telefone incompleto: informe o DDD e o número.');
     if (f.plano && !f.nomePlano.trim()) return setErro('Informe o nome do plano de saúde.');
@@ -72,6 +83,7 @@ export function ModalEditarFicha({ ficha, onConfirmar, onFechar }: { ficha: Fich
       email: f.email.trim(),
       telefone: tel || null,
       apelido: f.apelido.trim(),
+      complementares: comp ? complementaresParaApi(comp) : undefined,
     });
   }
 
@@ -102,6 +114,12 @@ export function ModalEditarFicha({ ficha, onConfirmar, onFechar }: { ficha: Fich
             <input id="e-plano" className={styles.input} value={f.nomePlano} onChange={e => campo('nomePlano', e.target.value)} /></div>
         )}
       </div>
+      <details style={{ margin: '12px 0' }} open>
+        <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Dados complementares</summary>
+        {erroComp && <p className={styles.aviso}>{erroComp}</p>}
+        {!comp && !erroComp && <p className={styles.dica}>Carregando…</p>}
+        {comp && <CamposComplementares valor={comp} onChange={setComp} comBasquete={!ficha.soAssociacao} prefixo="e" />}
+      </details>
       <p className={styles.modalTexto} style={{ marginTop: 12 }}>
         Nome, CPF, nascimento e sexo não se editam aqui: definem a elegibilidade nas categorias. Só o Administrador corrige esses quatro (opção “Corrigir identificação”).
       </p>
