@@ -49,14 +49,14 @@ public class LoginTests
     }
 
     [Fact]
-    public async Task Os_quatro_perfis_existem()
+    public async Task Os_cinco_perfis_existem()
     {
         if (SemBanco) return;
         using var escopo = _fabrica.Services.CreateScope();
         var roles = escopo.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
-        foreach (var perfil in new[] { "Administrador", "AdministradorDeAssociacao", "Arbitro", "Participante" })
+        foreach (var perfil in new[] { "Administrador", "AdministradorDeAssociacao", "Arbitro", "Participante", "Transmissao" })
             (await roles.RoleExistsAsync(perfil)).Should().BeTrue(perfil);
-        roles.Roles.Count().Should().Be(4);
+        roles.Roles.Count().Should().Be(5);
     }
 
     [Fact]

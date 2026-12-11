@@ -81,6 +81,28 @@
 
     a.back { position: fixed; bottom: 1vw; right: 1vw; font-size: .9vw; color: #1e2430; text-decoration: none; z-index: 10; }
     a.back:hover { color: #5a6478; }
+
+    /* ── Modo transmissão (?transmissao=1): faixa compacta, centralizada embaixo, fundo transparente, para o OBS ── */
+    body.transmissao, html:has(body.transmissao) { background: transparent; }
+    body.transmissao { display: block; }
+    body.transmissao .topbar, body.transmissao a.back, body.transmissao .faixa-offline, body.transmissao .fim-banner, body.transmissao .posse-strip, body.transmissao .shot-label, body.transmissao .foul-dots { display: none !important; }
+    body.transmissao .main { position: fixed; left: 50%; bottom: 3vw; transform: translateX(-50%); display: flex; align-items: stretch; padding: 0; gap: 0;
+      background: rgba(8,12,24,.84); border-radius: .9vw; overflow: hidden; box-shadow: 0 .2vw 1vw rgba(0,0,0,.45); opacity: 1 !important; width: max-content; max-width: 96vw; }
+    body.transmissao .team { flex-direction: row; gap: .8vw; padding: .5vw 1.2vw; }
+    body.transmissao .team-name { font-size: 2.1vw; letter-spacing: .08vw; min-width: 3.4vw; }
+    body.transmissao .team-name.longo { font-size: 1.5vw; }
+    body.transmissao .team-score { font-size: 3.6vw; letter-spacing: 0; min-width: 4vw; line-height: 1; }
+    body.transmissao .team-fouls { margin: 0; }
+    body.transmissao .foul-count { font-size: 1.7vw; min-width: 0; }
+    body.transmissao .foul-count::after { content: " faltas"; font-size: .55em; font-weight: 600; color: #cbd5e1; }
+    body.transmissao .casa .team-name { order: 1; } body.transmissao .casa .team-fouls { order: 2; } body.transmissao .casa .team-score { order: 3; }
+    body.transmissao .visit .team-score { order: 1; } body.transmissao .visit .team-fouls { order: 2; } body.transmissao .visit .team-name { order: 3; }
+    body.transmissao .center-panel { display: grid; grid-template-columns: auto auto; grid-template-areas: "per sh" "clk sh"; gap: 0 1vw; align-items: center; justify-items: center; height: auto; padding: .4vw 1.2vw; border: 0; background: rgba(249,115,22,.14); }
+    body.transmissao .period-badge { grid-area: per; font-size: 1.1vw; padding: 0 1vw; border: 0; background: none; }
+    body.transmissao .game-clock { grid-area: clk; font-size: 2.9vw; letter-spacing: 0; }
+    body.transmissao .shot-wrapper { grid-area: sh; }
+    body.transmissao .shot-clock { width: auto; height: auto; min-width: 4.4vw; padding: .3vw .9vw; border-radius: .6vw; font-size: 2.8vw; line-height: 1; }
+    body.transmissao.fim .team.perdeu { opacity: 1; }
   </style>
 </head>
 <body>
@@ -140,6 +162,7 @@
   const API = ''; // mesma origem: o nginx encaminha /api e /hubs (o placar é público, sem login)
   const params = new URLSearchParams(location.search);
   const PARTIDA_ID = params.get('partidaId') || '';
+  if (params.get('transmissao') === '1') { document.body.classList.add('transmissao'); document.title = 'Placar — transmissão'; }
 
   if (!PARTIDA_ID) {
     document.body.innerHTML = '<div style="padding:40px;color:#ef4444;font-size:1.5rem;text-align:center">Partida ID não informado.<br><a style="color:#f97316" href="/arbitros/">Voltar</a></div>';

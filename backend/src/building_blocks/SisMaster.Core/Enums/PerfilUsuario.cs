@@ -11,6 +11,8 @@ namespace SisMaster.Core.Enums
         Administrador = 1,
         AdministradorDeAssociacao = 2,
         Arbitro = 3,
-        Participante = 4
+        Participante = 4,
+        /// <summary>Quem opera a transmissão: só vê os jogos em andamento e do dia e copia o link da faixa do placar.</summary>
+        Transmissao = 5
     }
 }

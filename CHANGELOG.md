@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.16.0 — Transmissão: faixa de placar para o OBS e perfil Transmissão
+
+Sem migration. Só código.
+
+- **Faixa do OBS:** a tela do placar aceita `?transmissao=1`: fundo transparente e uma faixa compacta, centralizada embaixo, com placar, período e tempo, shot clock e total de faltas de cada equipe (vermelho a partir de 5). Sem topo, sem aviso de conexão e sem rodapé de fim de jogo por cima da imagem.
+- **Perfil Transmissão:** novo perfil, criado só pelo Administrador, com uma ou mais associações. Entra em `/arbitros` e vê só os jogos em andamento e os agendados para hoje, com **Copiar link da faixa** e **Abrir faixa**. Não acessa mais nada (testado em todas as rotas). Sessão longa, como a do árbitro.
+
 ## 1.15.0 — E-mails que não chegam: cadastro mais seguro, Contas do site e último acesso
 
 Sem migration: o último acesso fica na conta da Identidade (claim), sem tabela nova.

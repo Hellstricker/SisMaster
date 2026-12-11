@@ -189,4 +189,22 @@ test('A5: placar da TV com faltas, queda de rede e fim de jogo', async ({ page, 
     await expect(page.locator('body')).toHaveClass(/fim/);
     await expect(timeAguias).toHaveClass(/venceu/);
   });
+
+  await test.step('faixa da transmissão (?transmissao=1): fundo transparente, centralizada embaixo, sem aviso nem rodapé', async () => {
+    await page.goto(`/arbitros/placar.html?partidaId=${partidaId}&transmissao=1`);
+    await expect(page.locator('body')).toHaveClass(/transmissao/);
+    await expect(page.locator('#statusText')).toHaveText('Ao Vivo');
+    expect(await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
+    await expect(page.locator('.topbar')).toBeHidden();
+    await expect(page.locator('.foul-dots').first()).toBeHidden();
+    await expect(page.locator('.fim-banner')).toBeHidden();
+    for (const id of ['#placarCasa', '#placarVisit', '#gameClock', '#faltasCasaCount', '#faltasVisitCount', '#periodoLabel'])
+      await expect(page.locator(id)).toBeVisible();
+    const caixa = (await page.locator('.main').boundingBox())!;
+    const vp = page.viewportSize()!;
+    expect(Math.abs(caixa.x + caixa.width / 2 - vp.width / 2), 'centralizada').toBeLessThan(4);
+    expect(caixa.y, 'embaixo').toBeGreaterThan(vp.height * 0.7);
+    expect(caixa.width, 'compacta').toBeLessThan(vp.width * 0.8);
+    await page.screenshot({ path: 'test-results/a5-faixa-transmissao.png' });
+  });
 });

@@ -1,5 +1,6 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { AuthProvider, RequerAdministrador, RequerGestao, RequerLogin } from './auth/AuthContext';
+import type { ReactNode } from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider, useAuth, RequerAdministrador, RequerGestao, RequerLogin } from './auth/AuthContext';
 import Login from './pages/Acesso/Login';
 import MinhaConta from './pages/Acesso/MinhaConta';
 import Usuarios from './pages/Acesso/Usuarios';
@@ -39,7 +40,19 @@ import DetalheJogo from './pages/Jogos/DetalheJogo';
 import PrepararSumula from './pages/Sumula/PrepararSumula';
 import ImportarFiba from './pages/Sumula/ImportarFiba';
 import JogosDoDia from './pages/Arbitros/JogosDoDia';
+import Transmissao from './pages/Arbitros/Transmissao';
 import { AREA_ARBITROS } from './utils/area';
+
+/** Perfil Transmissão vê só a lista de jogos com o link da faixa; os demais, os jogos do dia da mesa. */
+function InicioDaArbitragem() {
+  const { usuario } = useAuth();
+  return usuario?.perfil === 'Transmissao' ? <Transmissao /> : <JogosDoDia />;
+}
+
+function SomenteArbitragem({ children }: { children: ReactNode }) {
+  const { usuario } = useAuth();
+  return usuario?.perfil === 'Transmissao' ? <Navigate to="/" replace /> : <>{children}</>;
+}
 
 export default function App() {
   const { theme, toggle } = useTheme();
@@ -56,9 +69,9 @@ export default function App() {
               <Route element={<RequerLogin />}>
                 <Route element={<AppLayout />}>
                   <Route path="/minha-conta" element={<MinhaConta />} />
-                  <Route path="/" element={<JogosDoDia />} />
-                  <Route path="/jogos/:id/sumula" element={<PrepararSumula />} />
-                  <Route path="*" element={<JogosDoDia />} />
+                  <Route path="/" element={<InicioDaArbitragem />} />
+                  <Route path="/jogos/:id/sumula" element={<SomenteArbitragem><PrepararSumula /></SomenteArbitragem>} />
+                  <Route path="*" element={<InicioDaArbitragem />} />
                 </Route>
               </Route>
             </Routes>

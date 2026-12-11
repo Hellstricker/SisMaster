@@ -21,6 +21,7 @@ public static class AutorizacaoConfiguration
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireRole(Perfis.Equipe).Build())
             .AddPolicy(Politicas.Gestao, p => p.RequireRole(Perfis.Administrador, Perfis.AdministradorDeAssociacao))
             .AddPolicy(Politicas.Arbitragem, p => p.RequireRole(Perfis.Administrador, Perfis.AdministradorDeAssociacao, Perfis.Arbitro))
+            .AddPolicy(Politicas.Transmissao, p => p.RequireRole(Perfis.Administrador, Perfis.AdministradorDeAssociacao, Perfis.Arbitro, Perfis.Transmissao))
             .AddPolicy(Politicas.SomenteAdministrador, p => p.RequireRole(Perfis.Administrador))
             .AddPolicy(Politicas.Participante, p => p.RequireRole(Perfis.Participante))
             .AddPolicy(Politicas.GestaoOuParticipante, p => p.RequireRole(Perfis.Administrador, Perfis.AdministradorDeAssociacao, Perfis.Participante));

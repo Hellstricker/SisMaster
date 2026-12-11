@@ -55,8 +55,8 @@ public class EmissorDeToken
         var trocarSenha = claimsDoUsuario.Any(c => c.Type == TiposDeClaim.TrocarSenha && c.Value == "1");
         if (trocarSenha) claims.Add(new Claim(TiposDeClaim.TrocarSenha, "1"));
 
-        // Árbitro: sessão longa (cobre um jogo inteiro). Administradores e participantes: curta, renovada enquanto usam o sistema.
-        var duracao = perfis.Contains(Perfis.Arbitro)
+        // Árbitro e Transmissão: sessão longa (cobre um jogo inteiro). Administradores e participantes: curta, renovada enquanto usam o sistema.
+        var duracao = perfis.Contains(Perfis.Arbitro) || perfis.Contains(Perfis.Transmissao)
             ? TimeSpan.FromHours(_jwtSettings.HorasParaExpirarArbitro)
             : TimeSpan.FromMinutes(_jwtSettings.MinutosParaExpirar);
 

@@ -73,8 +73,8 @@ export function RequerLogin() {
 /** Gestão (/admin): o Árbitro não entra; é levado para a área dele. */
 export function RequerGestao() {
   const { usuario } = useAuth();
-  if (usuario?.perfil === 'Arbitro') {
-    window.location.replace(homeDoPerfil('Arbitro'));
+  if (usuario?.perfil === 'Arbitro' || usuario?.perfil === 'Transmissao') {
+    window.location.replace(homeDoPerfil(usuario.perfil));
     return null;
   }
   return <Outlet />;
@@ -91,7 +91,7 @@ export function RequerAdministrador() {
 export function destinoAposEntrar(usuario: Usuario, voltar: string | null): { externo: boolean; caminho: string } {
   if (usuario.trocarSenha) return { externo: false, caminho: '/minha-conta' };
   const area = homeDoPerfil(usuario.perfil);
-  const estouNaAreaCerta = AREA_ARBITROS ? area === '/arbitros/' || usuario.perfil !== 'Arbitro' : area === '/admin/';
+  const estouNaAreaCerta = AREA_ARBITROS ? area === '/arbitros/' || usuario.perfil !== 'Arbitro' && usuario.perfil !== 'Transmissao' : area === '/admin/';
   // só volta para a página anterior se ela for do mesmo app e a área servir ao perfil
   const seguro = voltar && voltar.startsWith('/') && !voltar.startsWith('//') ? voltar : null;
   if (!estouNaAreaCerta) return { externo: true, caminho: area };

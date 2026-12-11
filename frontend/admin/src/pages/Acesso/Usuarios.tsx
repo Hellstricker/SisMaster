@@ -11,7 +11,7 @@ import { formatarDataHora } from '../../utils/formatacao';
 import styles from '../Associacoes/ListaAssociacoes.module.css';
 import local from './Usuarios.module.css';
 
-const PERFIS: Perfil[] = ['Administrador', 'AdministradorDeAssociacao', 'Arbitro'];
+const PERFIS: Perfil[] = ['Administrador', 'AdministradorDeAssociacao', 'Arbitro', 'Transmissao'];
 
 interface Form {
   id?: string;

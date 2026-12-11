@@ -29,6 +29,7 @@ public class SegurancaApiTests
     private HttpClient Admin() => _fabrica.ClienteCom(ApiFactory.Token("Administrador"));
     private HttpClient AdminDeAssociacao(params Guid[] assoc) => _fabrica.ClienteCom(ApiFactory.Token("AdministradorDeAssociacao", assoc));
     private HttpClient Arbitro(params Guid[] assoc) => _fabrica.ClienteCom(ApiFactory.Token("Arbitro", assoc));
+    private HttpClient Transmissao(params Guid[] assoc) => _fabrica.ClienteCom(ApiFactory.Token("Transmissao", assoc));
 
     private static async Task<HttpStatusCode> Status(HttpClient c, HttpMethod m, string url, object? corpo = null)
     {
@@ -52,6 +53,7 @@ public class SegurancaApiTests
         ["GET", $"/api/jogos/{Qualquer}"],
         ["GET", $"/api/jogos/{Qualquer}/sumula"],
         ["GET", "/api/arbitros/jogos"],
+        ["GET", "/api/transmissao/jogos"],
         ["GET", $"/api/sumulas/{Qualquer}/sumula"],
         ["POST", $"/api/sumulas/{Qualquer}/eventos"],
         ["POST", $"/api/sumulas/{Qualquer}/encerrar"],
@@ -74,6 +76,25 @@ public class SegurancaApiTests
         if (SemBanco) return;
         var participante = _fabrica.ClienteCom(ApiFactory.Token("Participante"));
         (await Status(participante, new HttpMethod(metodo), url, metodo == "POST" ? new { } : null)).Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    /// <summary>O perfil Transmissão só alcança a própria lista de jogos: nenhuma outra rota da equipe o aceita.</summary>
+    [Theory]
+    [MemberData(nameof(RotasDeGestaoEDaMesa))]
+    public async Task Transmissao_so_alcanca_a_lista_de_jogos_da_transmissao(string metodo, string url)
+    {
+        if (SemBanco) return;
+        var transmissao = Transmissao(Qualquer);
+        var esperado = url == "/api/transmissao/jogos" ? HttpStatusCode.OK : HttpStatusCode.Forbidden;
+        (await Status(transmissao, new HttpMethod(metodo), url, metodo == "POST" ? new { } : null)).Should().Be(esperado);
+    }
+
+    [Fact]
+    public async Task Equipe_tambem_acessa_a_lista_da_transmissao()
+    {
+        if (SemBanco) return;
+        (await Status(Arbitro(Qualquer), HttpMethod.Get, "/api/transmissao/jogos")).Should().Be(HttpStatusCode.OK);
+        (await Status(Admin(), HttpMethod.Get, "/api/transmissao/jogos")).Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

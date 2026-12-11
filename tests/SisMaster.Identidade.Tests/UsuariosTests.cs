@@ -198,4 +198,31 @@ public class UsuariosTests
         u.GetProperty("perfil").GetString().Should().Be("AdministradorDeAssociacao");
         u.GetProperty("associacoes").EnumerateArray().Select(a => a.GetGuid()).Should().Equal(nova);
     }
+
+    [Fact]
+    public async Task Perfil_Transmissao_so_o_Administrador_cria_e_a_sessao_e_longa_como_a_do_arbitro()
+    {
+        if (SemBanco) return;
+        var admin = await ComoAdministrador();
+        var assoc = Guid.NewGuid();
+        var email = NovoEmail();
+
+        var criar = await admin.PostAsJsonAsync("/api/identidade/usuarios", new { nome = "Operador Transmissao", email, perfil = "Transmissao", associacoes = new[] { assoc } });
+        criar.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Corpo(criar)).GetProperty("perfil").GetString().Should().Be("Transmissao");
+
+        // sem associação não vale; o Administrador de associação só cria árbitros
+        (await admin.PostAsJsonAsync("/api/identidade/usuarios", new { nome = "Sem Associacao", email = NovoEmail(), perfil = "Transmissao", associacoes = Array.Empty<Guid>() })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var (adminAssoc, a) = await ComoAdminDeAssociacao();
+        (await adminAssoc.PostAsJsonAsync("/api/identidade/usuarios", new { nome = "Outro Operador", email = NovoEmail(), perfil = "Transmissao", associacoes = new[] { a } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // a senha temporária chega por e-mail; no login o token leva o perfil e dura como o do árbitro
+        var senha = _fabrica.Emails.SenhaEnviadaPara(email);
+        var login = await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/autenticar", new { email, password = senha });
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        var corpo = await Corpo(login);
+        var token = IdentidadeFactory.Ler(corpo.GetProperty("accessToken").GetString()!);
+        token.Claims.Where(c => c.Type == "role").Select(c => c.Value).Should().Equal("Transmissao");
+        corpo.GetProperty("expiresIn").GetDouble().Should().BeGreaterThan(TimeSpan.FromHours(2).TotalSeconds);
+    }
 }

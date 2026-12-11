@@ -7,12 +7,13 @@ import { BASE, lerErro } from '../api/http';
 const CHAVE = 'sismaster.sessao';
 const EVENTO = 'sismaster:sessao';
 
-export type Perfil = 'Administrador' | 'AdministradorDeAssociacao' | 'Arbitro';
+export type Perfil = 'Administrador' | 'AdministradorDeAssociacao' | 'Arbitro' | 'Transmissao';
 
 export const ROTULO_PERFIL: Record<Perfil, string> = {
   Administrador: 'Administrador',
   AdministradorDeAssociacao: 'Administrador de associação',
   Arbitro: 'Árbitro',
+  Transmissao: 'Transmissão',
 };
 
 export interface Usuario {
@@ -127,5 +128,5 @@ export function sair() {
 
 /** Para onde cada perfil vai depois de entrar. */
 export function homeDoPerfil(perfil: Perfil): string {
-  return perfil === 'Arbitro' ? '/arbitros/' : '/admin/';
+  return perfil === 'Arbitro' || perfil === 'Transmissao' ? '/arbitros/' : '/admin/';
 }

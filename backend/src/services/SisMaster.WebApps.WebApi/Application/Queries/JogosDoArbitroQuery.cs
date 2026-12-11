@@ -34,11 +34,18 @@ public class JogosDoArbitroQuery
         _sumulaRepository = sumulaRepository;
     }
 
-    public async Task<object> ExecutarAsync(CancellationToken ct)
+    /// <param name="paraTransmissao">Versão do perfil Transmissão: só jogos em andamento e os agendados para hoje, sem encerrados e com a súmula só para achar o placar.</param>
+    public async Task<object> ExecutarAsync(CancellationToken ct, bool paraTransmissao = false)
     {
         var jogos = (await _jogoRepository.ListarAgendadosPendentesAsync(ct)).ToList();
+        if (paraTransmissao)
+        {
+            var hoje = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3));   // horário de Brasília
+            jogos = jogos.Where(j => j.Status == StatusJogo.EmAndamento || (j.Status == StatusJogo.Agendado && j.Data == hoje)).ToList();
+        }
+        else
         // Encerrados de ontem e de hoje (data do servidor, que pode estar adiantada em relação ao fuso do árbitro): permitem reabrir a súmula.
-        jogos.AddRange(await _jogoRepository.ListarEncerradosEntreAsync(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)), DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)), ct));
+            jogos.AddRange(await _jogoRepository.ListarEncerradosEntreAsync(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)), DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)), ct));
         var sumulas = jogos.Count == 0
             ? new Dictionary<Guid, Sumula>()
             : (await _sumulaRepository.ListarPorJogosAsync(jogos.Select(j => j.Id).ToList(), ct)).ToDictionary(s => s.JogoId);

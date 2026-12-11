@@ -9,6 +9,7 @@ public static class Perfis
     public const string AdministradorDeAssociacao = nameof(PerfilUsuario.AdministradorDeAssociacao);
     public const string Arbitro = nameof(PerfilUsuario.Arbitro);
     public const string Participante = nameof(PerfilUsuario.Participante);
+    public const string Transmissao = nameof(PerfilUsuario.Transmissao);
 
     /// <summary>Os perfis da equipe (quem opera o sistema). O Participante, conta do público, não está aqui.</summary>
     public static readonly string[] Equipe = [Administrador, AdministradorDeAssociacao, Arbitro];
@@ -22,6 +23,9 @@ public static class Politicas
 
     /// <summary>Área do árbitro (súmula e mesa): os três perfis.</summary>
     public const string Arbitragem = "Arbitragem";
+
+    /// <summary>Lista de jogos para a transmissão: os três perfis da equipe e o perfil Transmissão (que não acessa mais nada).</summary>
+    public const string Transmissao = "Transmissao";
 
     /// <summary>Só o Administrador (global).</summary>
     public const string SomenteAdministrador = "SomenteAdministrador";
