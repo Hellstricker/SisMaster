@@ -11,12 +11,15 @@
   Nome do banco. Padrao: SisMaster.
 .PARAMETER Senha
   Senha do SA do alvo. Padrao: SA_PASSWORD do .env.
+.PARAMETER SoJogoTeste
+  Aplica SOMENTE o jogo de teste (03-jogo-teste.sql): dados FICTICIOS, criados na associacao que ja existe no banco
+  (nao cadastra associacao nem categorias do seed base). Para remover depois: remover-jogo-teste.sql.
 .PARAMETER ComPessoas
   Inclui as pessoas (dados pessoais, vindos de scripts/seed/dados-locais).
 .EXAMPLE
   .\scripts\seed\aplicar-seed.ps1 -ComPessoas
 #>
-param([string]$Container = 'sismaster-sqlserver', [string]$Banco = 'SisMaster', [string]$Senha, [switch]$ComPessoas)
+param([string]$Container = 'sismaster-sqlserver', [string]$Banco = 'SisMaster', [string]$Senha, [switch]$ComPessoas, [switch]$SoJogoTeste)
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\..\lib.ps1"
@@ -31,6 +34,7 @@ if ($ComPessoas) {
     if (-not (Test-Path $p)) { throw "Nao achei $p. Gere com scripts/seed/exportar-seed.ps1 (a partir de um banco que tenha as pessoas)." }
     $arquivos += $p
 }
+if ($SoJogoTeste) { $arquivos = @(Join-Path $PSScriptRoot '03-jogo-teste.sql') }
 foreach ($a in $arquivos) { if (-not (Test-Path $a)) { throw "Arquivo de seed nao encontrado: $a" } }
 
 Write-Host "Aplicando seed em $Container / $Banco ..." -ForegroundColor Cyan

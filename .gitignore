@@ -70,3 +70,8 @@ documents/
 # Backups e dados locais (podem conter dados pessoais): nunca versionar
 backups/
 scripts/seed/dados-locais/
+
+# Ferramentas de uso só local (testes e manutenção manual)
+scripts/manutencao/
+scripts/seed/03-jogo-teste.sql
+scripts/seed/remover-jogo-teste.sql
