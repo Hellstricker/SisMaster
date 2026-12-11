@@ -75,3 +75,4 @@ scripts/seed/dados-locais/
 scripts/manutencao/
 scripts/seed/03-jogo-teste.sql
 scripts/seed/remover-jogo-teste.sql
+frontend/site/tsconfig.tsbuildinfo
