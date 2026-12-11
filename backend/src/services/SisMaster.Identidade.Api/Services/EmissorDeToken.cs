@@ -22,10 +22,21 @@ public class EmissorDeToken
         _jwtSettings = jwtSettings.Value;
     }
 
+    /// <summary>Grava o último acesso (login, confirmação de e-mail e renovação do token passam por aqui), no máximo uma vez a cada 5 minutos.</summary>
+    private async Task RegistrarAcessoAsync(IdentityUser user, IList<Claim> claims)
+    {
+        var agora = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var atual = claims.FirstOrDefault(c => c.Type == TiposDeClaim.UltimoAcesso);
+        if (atual is not null && long.TryParse(atual.Value, out var antes) && agora - antes < 300) return;
+        var novo = new Claim(TiposDeClaim.UltimoAcesso, agora.ToString());
+        if (atual is null) await _userManager.AddClaimAsync(user, novo); else await _userManager.ReplaceClaimAsync(user, atual, novo);
+    }
+
     /// <param name="sessaoIniciadaEm">Quando a sessão começou. Login e troca de senha deixam em branco (agora); a renovação repassa o valor do token atual.</param>
     public async Task<UsuarioRespostaLogin> GerarAsync(IdentityUser user, DateTimeOffset? sessaoIniciadaEm = null)
     {
         var claimsDoUsuario = await _userManager.GetClaimsAsync(user);
+        await RegistrarAcessoAsync(user, claimsDoUsuario);
         var perfis = await _userManager.GetRolesAsync(user);
 
         var claims = new List<Claim>

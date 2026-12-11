@@ -55,7 +55,7 @@ Ligue as atualizações automáticas de segurança: `sudo apt-get install -y una
 
 | Assunto | Situação | O que fazer se quiser fechar |
 |---|---|---|
-| **Revogar sessão na hora** (conta desativada continua valendo até o token vencer: 30 min no admin, 8 h no árbitro) | Aceito: o árbitro precisa de sessão longa na quadra; o teto de 12 h limita o dano | Reduzir `JwtSettings:HorasParaExpirarArbitro`, ou checar a conta a cada requisição (custo de uma chamada à Identidade) |
+| **Revogar sessão na hora** (conta desativada continua valendo até o token vencer: 30 min no admin, 8 h no árbitro). Trocar senha ou e-mail já impede a renovação (carimbo de segurança, 1.14.0); falta derrubar o token que já está em uso | Aceito: o árbitro precisa de sessão longa na quadra; o teto de 12 h limita o dano | Reduzir `JwtSettings:HorasParaExpirarArbitro`, ou checar a conta a cada requisição (custo de uma chamada à Identidade) |
 | **Token do placar na URL do WebSocket** (`access_token` na query, vai para o log do proxy) | Limitação do SignalR no navegador | Token de curta duração só para o hub, ou não registrar a query no log do Caddy |
 | **Token no `localStorage`** | A CSP agora limita para onde um script pode enviar dados; o risco cai, não some | Mudar para cookie `HttpOnly` (mudança grande, exige CSRF) |
 | **CPF: o cadastro revela que um CPF já existe e dá para "reservar" o CPF de outra pessoa** | Limitado a 8 tentativas por hora por conta | Exigir a data de nascimento batendo com o cadastro existente, ou ligação sempre autorizada pela diretoria |

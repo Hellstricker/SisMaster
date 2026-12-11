@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
+import { sugerirCorrecaoDeEmail } from '@/lib/dominiosDeEmail';
 import { caminhoSeguro, entrar, enviarParaIdentidade } from '@/lib/sessao';
 import CampoSenha, { senhaValida } from './CampoSenha';
 
@@ -22,6 +23,8 @@ export default function EntrarOuCriar({ abaInicial, voltar, contexto, versaoTerm
   // criar
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
+  const [email2, setEmail2] = useState('');
+  const [mantido, setMantido] = useState<string | null>(null);   // e-mail que a pessoa confirmou manter, mesmo com a sugestão de correção
   const [senha, setSenha] = useState('');
   const [aceite, setAceite] = useState(false);
   const [isca, setIsca] = useState('');
@@ -34,11 +37,15 @@ export default function EntrarOuCriar({ abaInicial, voltar, contexto, versaoTerm
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
+  const sugestao = mantido === email.trim() ? null : sugerirCorrecaoDeEmail(email.trim());
+
   async function criar(e: FormEvent) {
     e.preventDefault();
     setErro('');
     if (nome.trim().length < 3) return setErro('Informe o nome completo.');
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErro('E-mail inválido.');
+    if (email.trim().toLowerCase() !== email2.trim().toLowerCase()) return setErro('Os dois e-mails não são iguais.');
+    if (sugestao) return setErro('Confira o e-mail: escolha "Usar este" ou "Está certo, manter".');
     if (!senhaValida(senha)) return setErro('A senha precisa de 8 caracteres, com letra e número.');
     if (!aceite) return setErro('É preciso aceitar os Termos de uso e a Política de privacidade.');
     setOcupado(true);
@@ -98,6 +105,14 @@ export default function EntrarOuCriar({ abaInicial, voltar, contexto, versaoTerm
           <form onSubmit={criar} noValidate>
             <div className="f"><label htmlFor="c-nome">Nome completo</label><input id="c-nome" type="text" autoComplete="name" value={nome} onChange={e => setNome(e.target.value)} /></div>
             <div className="f"><label htmlFor="c-email">E-mail</label><input id="c-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /><span className="hint">Enviamos um link de confirmação para este e-mail.</span></div>
+            {sugestao && (
+              <p className="aviso warn" role="status">
+                Você quis dizer <b>{sugestao}</b>?{' '}
+                <button type="button" className="link" onClick={() => { setEmail(sugestao); setEmail2(''); }}>Usar este</button>{' · '}
+                <button type="button" className="link" onClick={() => setMantido(email.trim())}>Está certo, manter</button>
+              </p>
+            )}
+            <div className="f"><label htmlFor="c-email2">Confirme o e-mail <span className="hint">digite de novo, sem copiar e colar</span></label><input id="c-email2" type="email" autoComplete="off" value={email2} onChange={e => setEmail2(e.target.value)} onPaste={e => e.preventDefault()} /></div>
             <CampoSenha id="c-senha" valor={senha} aoMudar={setSenha} nova />
             {/* Campo-isca: invisível para pessoas; robôs costumam preenchê-lo e o cadastro é ignorado */}
             <input className="isca" type="text" name="site" tabIndex={-1} autoComplete="off" aria-hidden="true" value={isca} onChange={e => setIsca(e.target.value)} />

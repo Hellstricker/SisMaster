@@ -155,6 +155,11 @@ public class AvisoDePagamentoApiTests
         var id = ficha.GetProperty("id").GetGuid();
         var pedido = ficha.GetProperty("categorias").EnumerateArray().Single().GetProperty("id").GetGuid();
 
+        // O e-mail de inscrição recebida pode ser reenviado a qualquer momento, com o protocolo
+        var recebida = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/inscricoes/{id}/aviso?tipo=InscricaoRecebida")).Corpo).RootElement;
+        recebida.GetProperty("assunto").GetString()!.Should().StartWith("Inscrição recebida — ");
+        recebida.GetProperty("texto").GetString()!.Should().Contain("Recebemos o seu pedido de inscrição");
+
         // Antes de aprovar não há aviso de aprovação
         (await Chamar(admin, HttpMethod.Get, $"/api/inscricoes/{id}/aviso?tipo=Aprovacao")).Status.Should().Be(HttpStatusCode.BadRequest);
 

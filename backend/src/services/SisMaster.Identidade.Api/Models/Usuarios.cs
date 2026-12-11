@@ -37,4 +37,6 @@ public class UsuarioResumo
     /// <summary>"Ativo", "Desativado" ou "Bloqueado" (5 erros de senha seguidos).</summary>
     public string Situacao { get; set; } = "Ativo";
     public bool SenhaTemporaria { get; set; }
+    /// <summary>Último login ou renovação de sessão (UTC); nulo se a conta nunca acessou depois desta função existir.</summary>
+    public DateTimeOffset? UltimoAcesso { get; set; }
 }

@@ -26,6 +26,7 @@ import TextosLegais from './pages/Associacoes/TextosLegais';
 import PagamentoDaAssociacao from './pages/Associacoes/PagamentoDaAssociacao';
 import PeriodosDaAssociacao from './pages/Associacoes/PeriodosDaAssociacao';
 import PedidosDeCorrecao from './pages/Associacoes/PedidosDeCorrecao';
+import ContasDoSite from './pages/Acesso/ContasDoSite';
 import VisaoGeralDaCobranca from './pages/Cobranca/VisaoGeralDaCobranca';
 import CustosDoSistema from './pages/Cobranca/CustosDoSistema';
 import CobrancaDoPeriodo from './pages/Cobranca/CobrancaDoPeriodo';
@@ -73,6 +74,7 @@ export default function App() {
                     <Route path="/associacoes" element={<ListaAssociacoes />} />
                     <Route path="/usuarios" element={<Usuarios />} />
                     <Route element={<RequerAdministrador />}>
+                      <Route path="/usuarios/contas-do-site" element={<ContasDoSite />} />
                       <Route path="/cobranca-sistema" element={<VisaoGeralDaCobranca />} />
                       <Route path="/cobranca-sistema/custos" element={<CustosDoSistema />} />
                       <Route path="/cobranca-sistema/periodos/:periodoId" element={<CobrancaDoPeriodo />} />

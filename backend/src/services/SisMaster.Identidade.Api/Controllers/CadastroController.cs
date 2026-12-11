@@ -64,6 +64,7 @@ public class ReenvioDeConfirmacaoPedido
 [Route("api/identidade")]
 public class CadastroController : MainController
 {
+    public const string MensagemDeFalhaNoEnvio = "Algo deu errado. Tente novamente ou informe o problema à direção.";
     public const string MensagemDoCadastro = "Se o e-mail ainda não tiver conta, enviamos um link para confirmá-lo. Abra o e-mail e clique no link (vale por 24 horas).";
     public const string MensagemDoReenvio = "Se o e-mail tiver uma conta ainda não confirmada, enviamos um novo link.";
     public const string LinkInvalido = "Este link é inválido ou já venceu. Peça um novo na tela de entrada.";
@@ -73,9 +74,11 @@ public class CadastroController : MainController
     private readonly EmissorDeToken _emissor;
     private readonly ILogger<CadastroController> _log;
     private readonly IConfiguration _configuracao;
+    private readonly EnvioDaConfirmacao _envio;
 
-    public CadastroController(UserManager<IdentityUser> userManager, IEnviadorDeEmail email, EmissorDeToken emissor, ILogger<CadastroController> log, IConfiguration configuracao)
+    public CadastroController(UserManager<IdentityUser> userManager, IEnviadorDeEmail email, EmissorDeToken emissor, ILogger<CadastroController> log, IConfiguration configuracao, EnvioDaConfirmacao envio)
     {
+        _envio = envio;
         _userManager = userManager;
         _email = email;
         _emissor = emissor;
@@ -140,7 +143,13 @@ public class CadastroController : MainController
             new(TiposDeClaim.TermosVersao, string.IsNullOrWhiteSpace(model.VersaoTermos) ? "?" : model.VersaoTermos!.Trim()),
             new(TiposDeClaim.TermosEm, agora),
         ]);
-        await EnviarConfirmacaoAsync(usuario, model.Nome!.Trim(), voltar);
+        if (!await EnviarConfirmacaoAsync(usuario, model.Nome!.Trim(), voltar))
+        {
+            // O e-mail não saiu: a conta nova ainda não tem nada, então é desfeita para a pessoa poder tentar de novo sem cair em "já tem conta".
+            await _userManager.DeleteAsync(usuario);
+            AdicionarErro(MensagemDeFalhaNoEnvio);
+            return CustomResponse();
+        }
         return CustomResponse(new { mensagem = MensagemDoCadastro });
     }
 
@@ -222,29 +231,7 @@ public class CadastroController : MainController
         return CustomResponse(new { mensagem = MensagemDoReenvio });
     }
 
-    private async Task EnviarConfirmacaoAsync(IdentityUser user, string? nome, string? voltar)
-    {
-        var agora = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
-        var claims = await _userManager.GetClaimsAsync(user);
-        foreach (var antiga in claims.Where(c => c.Type == TiposDeClaim.ConfirmacaoEm).ToList())
-            await _userManager.RemoveClaimAsync(user, antiga);
-        await _userManager.AddClaimAsync(user, new Claim(TiposDeClaim.ConfirmacaoEm, agora));
-
-        var ficha = await _userManager.GenerateEmailConfirmationTokenAsync(user);
-        var link = $"{RaizDoSite}/confirmar-email?email={Uri.EscapeDataString(user.Email!)}&token={Uri.EscapeDataString(ficha)}" +
-                   (voltar is null ? "" : $"&voltar={Uri.EscapeDataString(voltar)}");
-        var saudacao = string.IsNullOrWhiteSpace(nome) ? "Olá!" : $"Olá, {nome.Split(' ')[0]}!";
-        try
-        {
-            await _email.EnviarAsync(user.Email!, "Confirme seu e-mail",
-                $"{saudacao}\n\nPara ativar sua conta, confirme seu e-mail abrindo o link abaixo (vale por 24 horas e só pode ser usado uma vez):\n\n{link}\n\n" +
-                "Se não foi você quem criou a conta, ignore este e-mail: nada será feito sem a confirmação.");
-        }
-        catch (Exception ex)
-        {
-            _log.LogError(ex, "Falha ao enviar o e-mail de confirmação para {Email}", Mascarar.Email(user.Email));
-        }
-    }
+    private Task<bool> EnviarConfirmacaoAsync(IdentityUser user, string? nome, string? voltar) => _envio.EnviarAsync(user, nome, voltar);
 
     /// <summary>Quem tenta criar conta com um e-mail que já tem uma recebe, no lugar do link, o caminho para entrar ou recuperar a senha.</summary>
     private async Task AvisarQueJaTemContaAsync(IdentityUser existente)

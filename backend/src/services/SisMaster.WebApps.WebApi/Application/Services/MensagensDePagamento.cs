@@ -10,7 +10,9 @@ public enum TipoDeAviso
     LembreteDeTaxa,
     Cobranca,
     TaxaConfirmada,
-    Recusa
+    Recusa,
+    /// <summary>O e-mail "inscrição recebida" (protocolo, campeonato e categorias), para reenviar quando o primeiro não chegou.</summary>
+    InscricaoRecebida
 }
 
 /// <summary>Uma mensagem pronta: o assunto serve ao e-mail; o texto é o mesmo no e-mail e no WhatsApp (sem saudação nem rodapé).</summary>
@@ -136,6 +138,15 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
                         ? "Recebemos o pagamento da taxa de inscrição. A sua associação nesta temporada está efetivada."
                         : "Recebemos o pagamento da taxa de inscrição.";
                 return new(tipo, $"Pagamento confirmado — {referencia}", texto);
+            }
+            case TipoDeAviso.InscricaoRecebida:
+            {
+                var categorias = ficha.Categorias.Select(c => c.TemporadaCategoria.Nome).ToList();
+                var onde = $"{temporada.Campeonato?.Nome} {temporada.Ano} {(categorias.Count > 0 ? $"({string.Join(", ", categorias)})" : "(só associação, sem categoria)")}";
+                var texto = $"Recebemos o seu pedido de inscrição no {onde}.\n\n" + (a is not null ? $"Associação: {a.Nome}\n" : string.Empty) +
+                    (ficha.Protocolo is not null ? $"Protocolo: #{ficha.Protocolo}\n\n" : "\n") +
+                    "A diretoria vai analisar o pedido e você será avisado a cada mudança de situação. Nada é cobrado agora: se for aprovado, a associação envia as instruções de pagamento.";
+                return new(tipo, $"Inscrição recebida — {referencia}", texto);
             }
             default:
             {

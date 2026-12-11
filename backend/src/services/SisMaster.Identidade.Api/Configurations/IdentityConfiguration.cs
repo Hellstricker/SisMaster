@@ -46,6 +46,7 @@ namespace SisMaster.Identidade.Api.Configurations
             .AddDefaultTokenProviders()
             .AddTokenProvider<ProvedorDoTokenDeConfirmacao>("ConfirmacaoDeEmail");
             services.AddScoped<EmissorDeToken>();
+            services.AddScoped<EnvioDaConfirmacao>();
             services.AddHostedService<LimpezaDeContasNaoConfirmadas>();
 
             // Link de recuperação de senha: vale por 1 hora.

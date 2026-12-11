@@ -64,4 +64,7 @@ public static class TiposDeClaim
     public const string SessaoIniciadaEm = "sessao-ini";
     /// <summary>Carimbo de segurança da conta no momento do login. Trocar senha ou e-mail muda o carimbo da conta e a renovação deste token deixa de valer.</summary>
     public const string Carimbo = "carimbo";
+
+    /// <summary>Último acesso da conta (segundos Unix): gravado no login e nas renovações do token (no máximo a cada poucos minutos).</summary>
+    public const string UltimoAcesso = "ultimo-acesso";
 }

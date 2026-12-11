@@ -11,6 +11,8 @@ export interface UsuarioResumo {
   associacoes: string[];
   situacao: SituacaoUsuario;
   senhaTemporaria: boolean;
+  /** Último login ou renovação de sessão; nulo se ainda não houve acesso depois desta função existir. */
+  ultimoAcesso: string | null;
 }
 
 export interface DadosUsuario {

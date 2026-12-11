@@ -51,7 +51,8 @@ const linkDoEmail = (corpo: string, trecho: string) => corpo.split('\n').map(l =
 
 async function preencherCadastro(page: Page, email: string) {
   await page.getByLabel('Nome completo').fill('José Santana');
-  await page.getByLabel('E-mail').fill(email);
+  await page.getByLabel('E-mail', { exact: true }).fill(email);
+  await page.getByLabel('Confirme o e-mail').fill(email);
   await page.getByLabel('Senha', { exact: true }).fill(SENHA_PARTICIPANTE);
 }
 
@@ -92,14 +93,30 @@ test('I0/I4: conta do público dentro do fluxo da inscrição', async ({ page, r
     await page.getByLabel(/Li e aceito/).check();
     await expect(criar).toBeEnabled();
     await page.getByLabel('Nome completo').fill('José Santana');
-    await page.getByLabel('E-mail').fill('sem-arroba');
+    await page.getByLabel('E-mail', { exact: true }).fill('sem-arroba');
     await page.getByLabel('Senha', { exact: true }).fill(SENHA_PARTICIPANTE);
     await criar.click();
     await expect(page.getByText('E-mail inválido.')).toBeVisible();
-    await page.getByLabel('E-mail').fill(EMAIL_PARTICIPANTE);
+    await page.getByLabel('E-mail', { exact: true }).fill(EMAIL_PARTICIPANTE);
+    await page.getByLabel('Confirme o e-mail').fill('outro@exemplo.com');
+    await criar.click();
+    await expect(page.getByText('Os dois e-mails não são iguais.')).toBeVisible();
+    await page.getByLabel('Confirme o e-mail').fill(EMAIL_PARTICIPANTE);
     await page.getByLabel('Senha', { exact: true }).fill('curta1');
     await criar.click();
     await expect(page.getByText('A senha precisa de 8 caracteres, com letra e número.')).toBeVisible();
+  });
+
+  await test.step('domínio com erro de digitação gera a sugestão, que pode ser aceita ou mantida', async () => {
+    await page.getByLabel('E-mail', { exact: true }).fill('maria@gmial.com');
+    await expect(page.getByText('Você quis dizer')).toBeVisible();
+    await page.getByRole('button', { name: 'Usar este' }).click();
+    await expect(page.getByLabel('E-mail', { exact: true })).toHaveValue('maria@gmail.com');
+    await page.getByLabel('E-mail', { exact: true }).fill('maria@gmial.com');
+    await page.getByRole('button', { name: 'Está certo, manter' }).click();
+    await expect(page.getByText('Você quis dizer')).toHaveCount(0);
+    await page.getByLabel('E-mail', { exact: true }).fill(EMAIL_PARTICIPANTE);
+    await page.getByLabel('Confirme o e-mail').fill(EMAIL_PARTICIPANTE);
   });
 
   await test.step('cria a conta: aparece "Confirme seu e-mail" e o e-mail sai com o link', async () => {
@@ -117,7 +134,8 @@ test('I0/I4: conta do público dentro do fluxo da inscrição', async ({ page, r
     const outra = await page.context().newPage();
     await outra.goto(`/entrar?voltar=${encodeURIComponent(`/inscricao/${temporadaId}`)}`);
     await outra.getByLabel('Nome completo').fill('Outra Pessoa');
-    await outra.getByLabel('E-mail').fill(EMAIL_PARTICIPANTE);
+    await outra.getByLabel('E-mail', { exact: true }).fill(EMAIL_PARTICIPANTE);
+    await outra.getByLabel('Confirme o e-mail').fill(EMAIL_PARTICIPANTE);
     await outra.getByLabel('Senha', { exact: true }).fill('OutraSenha99');
     await outra.getByLabel(/Li e aceito/).check();
     await outra.getByRole('button', { name: 'Criar conta e continuar' }).click();

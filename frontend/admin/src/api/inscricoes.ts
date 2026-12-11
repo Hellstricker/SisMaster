@@ -499,7 +499,7 @@ export function importarPlanilha(temporadaId: string, csv: string): Promise<Resu
 
 // ---- Aviso de pagamento (link individual, mensagem pronta, e-mail e WhatsApp)
 
-export type TipoDeAviso = 'Aprovacao' | 'LembreteDeTaxa' | 'Cobranca' | 'TaxaConfirmada' | 'Recusa';
+export type TipoDeAviso = 'Aprovacao' | 'LembreteDeTaxa' | 'Cobranca' | 'TaxaConfirmada' | 'Recusa' | 'InscricaoRecebida';
 
 export const ROTULOS_AVISO: Record<TipoDeAviso, string> = {
   Aprovacao: 'Aprovação e dados de pagamento',
@@ -507,6 +507,7 @@ export const ROTULOS_AVISO: Record<TipoDeAviso, string> = {
   Cobranca: 'Cobrança do saldo',
   TaxaConfirmada: 'Taxa confirmada',
   Recusa: 'Inscrição recusada',
+  InscricaoRecebida: 'Inscrição recebida (protocolo)',
 };
 
 export interface AvisoMontado {

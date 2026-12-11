@@ -6,6 +6,8 @@ import {
   type AcaoUsuario, type UsuarioResumo,
   acaoNoUsuario, criarUsuario, editarUsuario, listarUsuarios,
 } from '../../api/usuarios';
+import AbasDeUsuarios from '../../components/AbasDeUsuarios';
+import { formatarDataHora } from '../../utils/formatacao';
 import styles from '../Associacoes/ListaAssociacoes.module.css';
 import local from './Usuarios.module.css';
 
@@ -138,6 +140,7 @@ export default function Usuarios() {
         <button className={styles.btnPrimary} onClick={novo}>+ Novo usuário</button>
       </div>
 
+      {global && <AbasDeUsuarios ativa="equipe" />}
       <div className={styles.searchRow}>
         <input className={styles.input} placeholder="Buscar por nome ou e-mail..." value={busca} onChange={e => setBusca(e.target.value)} />
         <select className={styles.select} value={filtroPerfil} onChange={e => setFiltroPerfil(e.target.value)} aria-label="Perfil">
@@ -170,6 +173,7 @@ export default function Usuarios() {
                   <span>{u.perfil ? ROTULO_PERFIL[u.perfil] : '—'}</span>
                   <span>{vinculos(u)}</span>
                   {u.senhaTemporaria && <span>aguardando 1º acesso</span>}
+                  <span>último acesso: {u.ultimoAcesso ? formatarDataHora(u.ultimoAcesso) : "—"}</span>
                 </div>
               </div>
               <span className={`${styles.pill} ${u.situacao === 'Ativo' ? styles.pillAtiva : styles.pillInativa}`}>{u.situacao}</span>

@@ -3,6 +3,16 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.15.0 — E-mails que não chegam: cadastro mais seguro, Contas do site e último acesso
+
+Sem migration: o último acesso fica na conta da Identidade (claim), sem tabela nova.
+
+- **Cadastro no site:** novo campo **Confirme o e-mail** (os dois precisam ser iguais; colar não é aceito) e a sugestão *Você quis dizer …?* quando o domínio parece erro de digitação de um comum (gmial.com, hotmal.com…), com **Usar este** ou **Está certo, manter**. A tela "Confirme seu e-mail" ganhou **Digitei o e-mail errado**.
+- **Falha no envio do e-mail de confirmação:** a pessoa vê "Algo deu errado. Tente novamente ou informe o problema à direção." e a conta recém-criada não fica para trás.
+- **Contas do site (Administrador):** nova aba em Usuários com as contas do público, e-mail com o meio escondido, situação, último link, último acesso, ficha ligada, data de exclusão automática, contadores e filtro *Só sem confirmar*. Em contas sem confirmar: **Reenviar link** e **Corrigir e-mail**.
+- **Último acesso:** gravado a cada login/renovação (no máximo a cada 5 minutos) e exibido na lista da equipe e em Contas do site.
+- **Aviso "Inscrição recebida (protocolo)":** a diretoria pode reenviar à pessoa o e-mail com o protocolo da inscrição, no menu de avisos da inscrição.
+
 ## 1.14.0 — A pessoa altera os próprios dados e carimbo de segurança
 
 Migration: `PedidosDeCorrecaoDeDados` (uma tabela nova). Só acrescenta; nada existente muda. Faça o backup antes.

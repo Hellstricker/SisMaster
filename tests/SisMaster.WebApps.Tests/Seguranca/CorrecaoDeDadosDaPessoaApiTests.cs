@@ -125,4 +125,19 @@ public class CorrecaoDeDadosDaPessoaApiTests
         var comEmailNovo = _fabrica.ClienteCom(ApiFactory.TokenDoParticipante(conta, novoEmail));
         Dados(await send(comEmailNovo, HttpMethod.Get, "/api/participante/conta", null)).GetProperty("pessoa").GetProperty("email").GetString().Should().Be(novoEmail);
     }
+
+    [Fact]
+    public async Task Lista_de_contas_com_ficha_e_so_do_Administrador()
+    {
+        if (SemBanco) return;
+        var admin = _fabrica.ClienteCom(ApiFactory.Token("Administrador"));
+        var r = await admin.PostAsJsonAsync("/api/contas-do-site/com-ficha", new { ids = new[] { Guid.NewGuid().ToString() } });
+        r.StatusCode.Should().Be(HttpStatusCode.OK);
+        Dados(JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement).GetArrayLength().Should().Be(0);
+
+        var assoc = _fabrica.ClienteCom(ApiFactory.Token("AdministradorDeAssociacao", Guid.NewGuid()));
+        (await assoc.PostAsJsonAsync("/api/contas-do-site/com-ficha", new { ids = new[] { "x" } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var pessoa = _fabrica.ClienteCom(ApiFactory.TokenDoParticipante(Guid.NewGuid(), "a@exemplo.test"));
+        (await pessoa.PostAsJsonAsync("/api/contas-do-site/com-ficha", new { ids = new[] { "x" } })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
 }

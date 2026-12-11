@@ -221,7 +221,8 @@ public class UsuariosController(
             Associacoes = claims.Where(c => c.Type == TiposDeClaim.Associacao)
                 .Select(c => Guid.TryParse(c.Value, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToList(),
             Situacao = desativado ? "Desativado" : bloqueado ? "Bloqueado" : "Ativo",
-            SenhaTemporaria = claims.Any(c => c.Type == TiposDeClaim.TrocarSenha && c.Value == "1")
+            SenhaTemporaria = claims.Any(c => c.Type == TiposDeClaim.TrocarSenha && c.Value == "1"),
+            UltimoAcesso = long.TryParse(claims.FirstOrDefault(c => c.Type == TiposDeClaim.UltimoAcesso)?.Value, out var seg) ? DateTimeOffset.FromUnixTimeSeconds(seg) : null
         };
     }
 

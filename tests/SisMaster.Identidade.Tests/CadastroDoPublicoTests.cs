@@ -75,6 +75,28 @@ public class CadastroDoPublicoTests
     }
 
     [Fact]
+    public async Task Se_o_e_mail_de_confirmacao_nao_sai_a_pessoa_e_avisada_e_a_conta_nao_fica_para_tras()
+    {
+        if (SemBanco) return;
+        var email = NovoEmail();
+        _fabrica.Emails.Falhar = true;
+        try
+        {
+            var r = await Cadastrar(email);
+            r.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await Mensagem(r)).Should().Be(CadastroController.MensagemDeFalhaNoEnvio);
+        }
+        finally { _fabrica.Emails.Falhar = false; }
+
+        using (var escopo = _fabrica.Services.CreateScope())
+            (await escopo.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>().FindByEmailAsync(email)).Should().BeNull("a conta é desfeita para a pessoa tentar de novo");
+
+        // tentar de novo funciona e envia o link normalmente
+        (await Cadastrar(email)).StatusCode.Should().Be(HttpStatusCode.OK);
+        _fabrica.Emails.Quantos(email, "Confirme").Should().Be(1);
+    }
+
+    [Fact]
     public async Task Sem_confirmar_o_e_mail_o_login_e_recusado_com_a_mensagem_propria()
     {
         if (SemBanco) return;

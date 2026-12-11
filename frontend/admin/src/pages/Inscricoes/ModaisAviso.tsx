@@ -38,7 +38,7 @@ export function ModalLinkDePagamento({ ficha, onConfirmar, onFechar }: {
 
 // ---- Avisar por WhatsApp (pré-visualização antes de abrir o wa.me) e reenvio por e-mail
 
-const TIPOS: TipoDeAviso[] = ['Aprovacao', 'LembreteDeTaxa', 'Cobranca', 'TaxaConfirmada', 'Recusa'];
+const TIPOS: TipoDeAviso[] = ['InscricaoRecebida', 'Aprovacao', 'LembreteDeTaxa', 'Cobranca', 'TaxaConfirmada', 'Recusa'];
 
 export function ModalAviso({ ficha, canal, tipoInicial = 'Aprovacao', onFechar, onConcluido }: {
   ficha: Ficha; canal: 'whatsapp' | 'email'; tipoInicial?: TipoDeAviso; onFechar: () => void; onConcluido: (texto: string) => void;
