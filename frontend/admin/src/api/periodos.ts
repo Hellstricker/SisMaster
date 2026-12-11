@@ -114,6 +114,7 @@ export interface BalancoDoPeriodo {
   totalDespesas: number;
   resultado: number;
   aReceber: number;
+  aReceberDetalhe: { taxas: number; anuidades: number; cobrancaFinal: number; fichas: number };
   receitas: { origem: string; pagamentos: number; valor: number }[];
   despesasPorCategoria: { categoria: CategoriaDeDespesa; lancamentos: number; valor: number }[];
   despesas: DespesaDoPeriodo[];

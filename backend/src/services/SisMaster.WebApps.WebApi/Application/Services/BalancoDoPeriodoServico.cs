@@ -9,10 +9,9 @@ namespace SisMaster.WebApps.WebApi.Application.Services;
 public sealed record DespesaItem(Guid? TemporadaId, DateOnly Data, string? Descricao, CategoriaDeDespesa Categoria, decimal Valor, string? Referencia);
 
 /// <summary>
-/// Balanço do período. Receitas: pagamentos ativos (anuidade, taxa de torneio e cobrança final) das fichas das temporadas do período, pela data do
-/// pagamento dentro das datas dele (estornos não contam). Despesas: lançadas à mão. Só a gestão vê.
+/// Balanço do período. Receitas: pagamentos ativos (anuidade, taxa de torneio e cobrança final) das fichas das temporadas do período, (estornos não contam; o pagamento adiantado, antes de o período começar, também é do período). Despesas: lançadas à mão. Só a gestão vê.
 /// </summary>
-public class BalancoDoPeriodoServico(CampeonatoDbContext contexto)
+public class BalancoDoPeriodoServico(CampeonatoDbContext contexto, DevidoDaFichaServico devidoDaFicha)
 {
     private async Task<PeriodoDaAssociacao> PeriodoAsync(Guid associacaoId, Guid periodoId, CancellationToken ct) =>
         await contexto.PeriodosDaAssociacao.AsNoTracking().FirstOrDefaultAsync(p => p.Id == periodoId && p.AssociacaoId == associacaoId, ct)
@@ -29,7 +28,7 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto)
         var pagamentos = await contexto.Inscricoes.AsNoTracking()
             .Where(i => i.Temporada!.PeriodoId == periodoId && (temporadaId == null || i.TemporadaId == temporadaId))
             .SelectMany(i => i.Pagamentos)
-            .Where(p => p.EstornadoEm == null && p.Data >= periodo.Inicio && p.Data <= periodo.Fim)
+            .Where(p => p.EstornadoEm == null)
             .Select(p => new { p.Tipo, p.Valor, p.ValorAnuidade }).ToListAsync(ct);
         // valor que o provedor recebeu a mais e ainda não foi devolvido nem compensado: não é receita, é a devolver
         var aDevolver = await contexto.Inscricoes.AsNoTracking()
@@ -52,7 +51,24 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto)
         var comCobranca = await contexto.Inscricoes.AsNoTracking().Include(i => i.Pagamentos)
             .Where(i => i.Temporada!.PeriodoId == periodoId && (temporadaId == null || i.TemporadaId == temporadaId) && i.CobrancaGeradaEm != null)
             .ToListAsync(ct);
-        var aReceber = comCobranca.Sum(i => Math.Max(i.Saldo ?? 0m, 0m));
+        var saldoAReceber = comCobranca.Sum(i => Math.Max(i.Saldo ?? 0m, 0m));
+
+        // ---- a receber: taxa e anuidade das fichas aprovadas que ainda aguardam o pagamento da taxa
+        var aguardando = await contexto.Inscricoes.AsNoTracking().Include(i => i.Pagamentos).Include(i => i.Categorias)
+            .Where(i => i.Temporada!.PeriodoId == periodoId && (temporadaId == null || i.TemporadaId == temporadaId) && i.CobrancaGeradaEm == null
+                && (i.StatusAssociacao == StatusInscricaoCategoria.AguardandoPagamento || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento)))
+            .ToListAsync(ct);
+        aguardando = aguardando.Where(i => !i.TaxaPaga).ToList();
+        decimal taxasAReceber = 0m, anuidadesAReceber = 0m;
+        foreach (var grupo in aguardando.GroupBy(i => i.TemporadaId))
+        {
+            var temporada = await contexto.Temporadas.AsNoTracking().Include(t => t.Periodo).FirstAsync(t => t.Id == grupo.Key, ct);
+            var devidos = await devidoDaFicha.CalcularEmLoteAsync(grupo.ToList(), temporada, ct);
+            foreach (var d in devidos.Values) { taxasAReceber += d.Torneio; anuidadesAReceber += d.Anuidade; }
+        }
+        // a anuidade é do período, sem campeonato: no filtro por campeonato ela não entra (como nas receitas)
+        if (temporadaId is not null) anuidadesAReceber = 0m;
+        var aReceber = saldoAReceber + taxasAReceber + anuidadesAReceber;
 
         // ---- despesas
         var despesas = await contexto.DespesasDoPeriodo.AsNoTracking()
@@ -82,6 +98,7 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto)
             TotalDespesas = totalDespesas,
             Resultado = totalReceitas - totalDespesas,
             AReceber = aReceber,
+            AReceberDetalhe = new { Taxas = taxasAReceber, Anuidades = anuidadesAReceber, CobrancaFinal = saldoAReceber, Fichas = aguardando.Count },
             ADevolver = aDevolver,
             Receitas = receitas,
             DespesasPorCategoria = porCategoria,

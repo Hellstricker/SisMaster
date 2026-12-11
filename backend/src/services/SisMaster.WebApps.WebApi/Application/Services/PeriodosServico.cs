@@ -48,7 +48,7 @@ public class PeriodosServico(CampeonatoDbContext contexto)
         var periodo = await contexto.PeriodosDaAssociacao.AsNoTracking().FirstOrDefaultAsync(p => p.Id == periodoId && p.AssociacaoId == associacaoId, ct);
         if (periodo is null) return null;
         var fichas = await FichasDeAssociadosDaAssociacao(associacaoId).Where(i => i.Temporada!.PeriodoId == periodoId)
-            .Include(i => i.Pessoa).Include(i => i.Pagamentos).Include(i => i.Temporada!).ThenInclude(t => t.Campeonato).AsSplitQuery().ToListAsync(ct);
+            .Include(i => i.Pessoa).Include(i => i.Pagamentos).Include(i => i.Categorias).Include(i => i.Temporada!).ThenInclude(t => t.Campeonato).AsSplitQuery().ToListAsync(ct);
         var associados = fichas.GroupBy(f => f.PessoaId).Select(g =>
         {
             var pessoa = g.First().Pessoa;
@@ -57,7 +57,8 @@ public class PeriodosServico(CampeonatoDbContext contexto)
             {
                 PessoaId = g.Key, Nome = pessoa.Nome, Cpf = pessoa.Cpf.Numero,
                 Desde = taxas.Count > 0 ? taxas.Min(p => p.Data).ToString("yyyy-MM-dd") : null,
-                Origem = string.Join(", ", g.Select(f => f.Temporada!.Campeonato.Nome).Distinct().OrderBy(n => n)),
+                // só a ficha com categoria efetivada liga a pessoa a um campeonato; quem só se associou aparece como "Somente associação"
+                Origem = string.Join(", ", g.Select(f => f.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada) ? f.Temporada!.Campeonato.Nome : "Somente associação").Distinct().OrderBy(n => n)),
                 Pago = taxas.Sum(p => p.Valor),
                 InscricaoIds = g.Select(f => f.Id).ToList()
             };

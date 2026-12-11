@@ -153,7 +153,7 @@ export default function BalancoDoPeriodoPagina() {
       </p>
       <h1 className={base.titulo}>Balanço · {b.periodo.nome}</h1>
       <p className={base.sub}>
-        {formatarData(b.periodo.inicio)} a {formatarData(b.periodo.fim)}. Receitas: pagamentos registrados nas temporadas do período, pela data do pagamento (estornos não contam).
+        {formatarData(b.periodo.inicio)} a {formatarData(b.periodo.fim)}. Receitas: pagamentos registrados nas temporadas do período, mesmo os feitos antes de ele começar (estornos não contam).
         Despesas: lançadas aqui. Só a gestão vê o balanço. {temporadaId && 'Por campeonato, a anuidade (receita do período) não entra.'}
       </p>
       {erro && <p className={base.erroGlobal} role="alert">{erro}</p>}
@@ -182,9 +182,10 @@ export default function BalancoDoPeriodoPagina() {
         <span className={base.chip}>Receitas <b>{formatarMoeda(b.totalReceitas)}</b></span>
         <span className={base.chip}>Despesas <b>{formatarMoeda(b.totalDespesas)}</b></span>
         <span className={base.chip}>Resultado <b style={{ color: b.resultado < 0 ? 'var(--pill-inactive-text)' : undefined }}>{formatarMoeda(b.resultado)}</b></span>
-        <span className={base.chip}>A receber (saldo em aberto) <b>{formatarMoeda(b.aReceber)}</b></span>
+        <span className={base.chip} data-testid="a-receber" title={`Taxas de inscrição pendentes ${formatarMoeda(b.aReceberDetalhe.taxas)} · anuidades pendentes ${formatarMoeda(b.aReceberDetalhe.anuidades)} · cobrança final ${formatarMoeda(b.aReceberDetalhe.cobrancaFinal)}`}>A receber <b>{formatarMoeda(b.aReceber)}</b></span>
         {b.aDevolver > 0 && <span className={base.chip} data-testid="a-devolver">A devolver (pago a mais) <b>{formatarMoeda(b.aDevolver)}</b></span>}
       </div>
+      {b.aReceber > 0 && <p className={base.info} style={{ margin: '4px 0 0' }}>A receber: taxas de inscrição pendentes {formatarMoeda(b.aReceberDetalhe.taxas)}, anuidades pendentes {formatarMoeda(b.aReceberDetalhe.anuidades)} e saldo de cobrança final {formatarMoeda(b.aReceberDetalhe.cobrancaFinal)} ({b.aReceberDetalhe.fichas} inscrição(ões) aguardando a taxa).</p>}
 
       <h2 className={base.modalTitulo}>Receitas</h2>
       <section className={base.card} style={{ overflowX: 'auto' }}>

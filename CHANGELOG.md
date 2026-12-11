@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.12.1 — E-mail de aprovação com o valor, origem dos associados e "A receber" no balanço
+
+Sem migrations.
+
+- **E-mail de aprovação** (inscrição e associação): passa a trazer o valor a pagar (anuidade + taxa do torneio), Pix e links, como o reenvio do aviso. Se a montagem da mensagem falhar, a falha vai para o log e não derruba a aprovação. Sem nada a pagar, diz que já está efetivado.
+- **Associados do período:** quem só se associou aparece com origem "Somente associação", e não mais ligado a um campeonato.
+- **Balanço:** as receitas passam a incluir pagamentos feitos antes de o período começar (antes eram descartados pela data). "A receber" agora soma também a taxa e a anuidade de quem foi aprovado e ainda não pagou, com o detalhamento na tela.
+
 ## 1.12.0 — Dados complementares da inscrição e jogo ao vivo opcional no site
 
 Migrations: sim (2), **só adicionam colunas** (`AoVivoNoSiteDaAssociacao` e `DadosComplementaresDaInscricao`); nada é apagado.

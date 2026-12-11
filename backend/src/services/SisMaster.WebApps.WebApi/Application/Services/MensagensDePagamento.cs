@@ -92,7 +92,8 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
         var referencia = AvisosDeInscricao.Referencia(ficha);
         var linkOnline = tipo is TipoDeAviso.Aprovacao or TipoDeAviso.LembreteDeTaxa ? await LinkOnlineDaTaxaAsync(ficha, ct) : null;
         var bloco = Bloco(ficha, a, linkOnline);
-        var taxa = DescreverDevido(await devidoDaFicha.CalcularAsync(ficha, temporada, ct));
+        var devido = await devidoDaFicha.CalcularAsync(ficha, temporada, ct);
+        var taxa = DescreverDevido(devido);
         string Com(string texto) => bloco.Length > 0 ? $"{texto}\n\n{bloco}" : texto;
 
         switch (tipo)
@@ -106,6 +107,7 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
                 if (aprovados.Count == 0) throw new DomainException("Esta inscrição ainda não foi aprovada");
                 var o = ficha.SoAssociacao ? "O seu pedido de associação foi aprovado." : $"O seu pedido em {string.Join(", ", aprovados)} foi aprovado.";
                 if (ficha.TaxaPaga) return new(tipo, $"Inscrição aprovada — {referencia}", $"{o} A taxa já estava paga: está efetivado.");
+                if (devido.NadaADever) return new(tipo, $"Inscrição aprovada — {referencia}", $"{o} Não há nada a pagar: já está efetivado.");
                 return new(tipo, $"Inscrição aprovada — {referencia}",
                     Com($"{o} Falta pagar a taxa de inscrição{(taxa is null ? "" : $" de {taxa}")} para efetivá-lo."));
             }

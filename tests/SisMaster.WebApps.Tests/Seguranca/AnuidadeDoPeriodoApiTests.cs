@@ -131,6 +131,25 @@ public class AnuidadeDoPeriodoApiTests
     }
 
     [Fact]
+    public async Task O_balanco_mostra_como_a_receber_a_taxa_e_a_anuidade_de_quem_foi_aprovado_e_ainda_nao_pagou()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("BalReceber", 300m);
+        var b = await c.NovoAsync("Campeonato B", taxa: 50m);
+        await c.InscreverEAprovarAsync(b, 97311, "Ozias Pendente");
+        var rota = $"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}";
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.TryGetProperty("data", out var d) ? d : r; }
+
+        var inteiro = Dados(await c.Admin.GetStringAsync($"{rota}/balanco"));
+        inteiro.GetProperty("totalReceitas").GetDecimal().Should().Be(0m);
+        inteiro.GetProperty("aReceber").GetDecimal().Should().Be(350m);                                          // anuidade 300 + taxa do torneio 50
+        inteiro.GetProperty("aReceberDetalhe").GetProperty("taxas").GetDecimal().Should().Be(50m);
+        inteiro.GetProperty("aReceberDetalhe").GetProperty("anuidades").GetDecimal().Should().Be(300m);
+        // por campeonato a anuidade (do período) não entra
+        Dados(await c.Admin.GetStringAsync($"{rota}/balanco?temporadaId={b.Id}")).GetProperty("aReceber").GetDecimal().Should().Be(50m);
+    }
+
+    [Fact]
     public async Task O_balanco_soma_receitas_e_despesas_do_periodo_e_filtra_por_campeonato()
     {
         if (SemBanco) return;
