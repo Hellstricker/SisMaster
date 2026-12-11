@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 1.12.3 — "A receber" por campeonato com a anuidade pendente
+
+Sem migrations.
+
+- **Balanço, filtro por campeonato:** o "A receber" passa a incluir a anuidade pendente das fichas daquele campeonato (antes ela só aparecia no período inteiro, e o filtro mostrava zero).
+- A anuidade conta uma vez por pessoa no período, mesmo com mais de uma ficha aguardando pagamento (antes, duas fichas da mesma pessoa somavam a anuidade em dobro).
+
 ## 1.12.2 — Busca de endereço pelo CEP
 
 Sem migrations.

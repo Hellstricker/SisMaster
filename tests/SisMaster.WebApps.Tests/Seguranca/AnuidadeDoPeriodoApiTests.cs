@@ -145,8 +145,8 @@ public class AnuidadeDoPeriodoApiTests
         inteiro.GetProperty("aReceber").GetDecimal().Should().Be(350m);                                          // anuidade 300 + taxa do torneio 50
         inteiro.GetProperty("aReceberDetalhe").GetProperty("taxas").GetDecimal().Should().Be(50m);
         inteiro.GetProperty("aReceberDetalhe").GetProperty("anuidades").GetDecimal().Should().Be(300m);
-        // por campeonato a anuidade (do período) não entra
-        Dados(await c.Admin.GetStringAsync($"{rota}/balanco?temporadaId={b.Id}")).GetProperty("aReceber").GetDecimal().Should().Be(50m);
+        // por campeonato, a anuidade pendente da ficha daquele campeonato entra no "a receber" (o total do período continua batendo)
+        Dados(await c.Admin.GetStringAsync($"{rota}/balanco?temporadaId={b.Id}")).GetProperty("aReceber").GetDecimal().Should().Be(350m);
     }
 
     [Fact]

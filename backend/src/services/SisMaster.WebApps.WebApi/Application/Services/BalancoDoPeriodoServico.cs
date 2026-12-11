@@ -55,19 +55,28 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto, DevidoDaFicha
 
         // ---- a receber: taxa e anuidade das fichas aprovadas que ainda aguardam o pagamento da taxa
         var aguardando = await contexto.Inscricoes.AsNoTracking().Include(i => i.Pagamentos).Include(i => i.Categorias)
-            .Where(i => i.Temporada!.PeriodoId == periodoId && (temporadaId == null || i.TemporadaId == temporadaId) && i.CobrancaGeradaEm == null
+            .Where(i => i.Temporada!.PeriodoId == periodoId && i.CobrancaGeradaEm == null
                 && (i.StatusAssociacao == StatusInscricaoCategoria.AguardandoPagamento || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento)))
             .ToListAsync(ct);
         aguardando = aguardando.Where(i => !i.TaxaPaga).ToList();
         decimal taxasAReceber = 0m, anuidadesAReceber = 0m;
+        // a anuidade é uma só por pessoa no período: se ela tem mais de uma ficha aguardando, a anuidade conta na primeira (por campeonato e ficha)
+        var anuidadeJaContada = new HashSet<Guid>();
+        var devidos = new Dictionary<Guid, DevidoDaFicha>();
         foreach (var grupo in aguardando.GroupBy(i => i.TemporadaId))
         {
             var temporada = await contexto.Temporadas.AsNoTracking().Include(t => t.Periodo).FirstAsync(t => t.Id == grupo.Key, ct);
-            var devidos = await devidoDaFicha.CalcularEmLoteAsync(grupo.ToList(), temporada, ct);
-            foreach (var d in devidos.Values) { taxasAReceber += d.Torneio; anuidadesAReceber += d.Anuidade; }
+            foreach (var par in await devidoDaFicha.CalcularEmLoteAsync(grupo.ToList(), temporada, ct)) devidos[par.Key] = par.Value;
         }
-        // a anuidade é do período, sem campeonato: no filtro por campeonato ela não entra (como nas receitas)
-        if (temporadaId is not null) anuidadesAReceber = 0m;
+        foreach (var ficha in aguardando.OrderBy(i => i.TemporadaId).ThenBy(i => i.Id))
+        {
+            var d = devidos[ficha.Id];
+            var anuidade = d.Anuidade > 0m && anuidadeJaContada.Add(ficha.PessoaId) ? d.Anuidade : 0m;
+            if (temporadaId is { } alvo && ficha.TemporadaId != alvo) continue;
+            taxasAReceber += d.Torneio;
+            anuidadesAReceber += anuidade;
+        }
+        if (temporadaId is { } filtro) aguardando = aguardando.Where(i => i.TemporadaId == filtro).ToList();
         var aReceber = saldoAReceber + taxasAReceber + anuidadesAReceber;
 
         // ---- despesas
