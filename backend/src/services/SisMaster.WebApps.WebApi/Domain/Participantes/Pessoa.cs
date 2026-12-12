@@ -34,9 +34,9 @@ public class Pessoa : Entity, IAggregateRoot
     public string? Bairro { get; private set; }
     public string? Cidade { get; private set; }
     public string? Uf { get; private set; }
-    public string? TipoSanguineo { get; private set; }
-    public string? ContatoEmergenciaNome { get; private set; }
-    public string? ContatoEmergenciaTelefone { get; private set; }
+
+    /// <summary>Tipo sanguíneo e contato de emergência, em tabela separada (ver <see cref="Participantes.FichaDeSaude"/>).</summary>
+    public FichaDeSaude? FichaDeSaude { get; private set; }
 
     /// <summary>Id da conta do site (Identidade) ligada a este cadastro. Uma conta tem um cadastro e um cadastro tem uma conta.</summary>
     public string? ContaId { get; private set; }
@@ -75,7 +75,7 @@ public class Pessoa : Entity, IAggregateRoot
     public DadosComplementaresDaPessoa Complementares() => new()
     {
         Rg = Rg, Instagram = Instagram, Cep = Cep, Logradouro = Logradouro, Numero = NumeroEndereco, Complemento = Complemento, Bairro = Bairro,
-        Cidade = Cidade, Uf = Uf, TipoSanguineo = TipoSanguineo, ContatoEmergenciaNome = ContatoEmergenciaNome, ContatoEmergenciaTelefone = ContatoEmergenciaTelefone
+        Cidade = Cidade, Uf = Uf, TipoSanguineo = FichaDeSaude?.TipoSanguineo, ContatoEmergenciaNome = FichaDeSaude?.ContatoEmergenciaNome, ContatoEmergenciaTelefone = FichaDeSaude?.ContatoEmergenciaTelefone
     };
 
     /// <summary>
@@ -112,9 +112,15 @@ public class Pessoa : Entity, IAggregateRoot
         Bairro = Combinar("bairro", Bairro, d.Bairro);
         Cidade = Combinar("cidade", Cidade, d.Cidade);
         Uf = Combinar("UF", Uf, d.Uf);
-        TipoSanguineo = Combinar("tipo sanguíneo", TipoSanguineo, d.TipoSanguineo);
-        ContatoEmergenciaNome = Combinar("contato de emergência", ContatoEmergenciaNome, d.ContatoEmergenciaNome);
-        ContatoEmergenciaTelefone = Combinar("telefone de emergência", ContatoEmergenciaTelefone, d.ContatoEmergenciaTelefone);
+        var tipoSanguineo = Combinar("tipo sanguíneo", FichaDeSaude?.TipoSanguineo, d.TipoSanguineo);
+        var contatoNome = Combinar("contato de emergência", FichaDeSaude?.ContatoEmergenciaNome, d.ContatoEmergenciaNome);
+        var contatoTelefone = Combinar("telefone de emergência", FichaDeSaude?.ContatoEmergenciaTelefone, d.ContatoEmergenciaTelefone);
+        if (FichaDeSaude is not null) FichaDeSaude.Definir(tipoSanguineo, contatoNome, contatoTelefone);
+        else if (tipoSanguineo is not null || contatoNome is not null || contatoTelefone is not null)
+        {
+            FichaDeSaude = new FichaDeSaude(Id);
+            FichaDeSaude.Definir(tipoSanguineo, contatoNome, contatoTelefone);
+        }
         return mudou;
     }
 

@@ -86,6 +86,7 @@ public static class DependenciesConfiguration
         services.AddHostedService<Application.Pagamentos.VerificadorDeCobrancasOnline>();
         services.AddScoped<ResumoDaTemporadaQuery>();
         services.AddScoped<ExportacaoDeInscricoesQuery>();
+        services.AddScoped<Application.Services.ConsentimentosServico>();
         services.AddScoped<Application.Importacao.ImportacaoDeInscricoes>();
         services.AddScoped<PreparoSumulaQuery>();
         services.AddScoped<ImportacaoFibaPreviaQuery>();

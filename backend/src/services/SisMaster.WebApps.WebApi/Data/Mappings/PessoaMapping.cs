@@ -28,9 +28,8 @@ public class PessoaMapping : IEntityTypeConfiguration<Pessoa>
         builder.Property(p => p.Bairro).HasMaxLength(80);
         builder.Property(p => p.Cidade).HasMaxLength(80);
         builder.Property(p => p.Uf).HasMaxLength(2);
-        builder.Property(p => p.TipoSanguineo).HasMaxLength(10);
-        builder.Property(p => p.ContatoEmergenciaNome).HasMaxLength(100);
-        builder.Property(p => p.ContatoEmergenciaTelefone).HasMaxLength(11);
+        builder.HasOne(p => p.FichaDeSaude).WithOne().HasForeignKey<FichaDeSaude>(f => f.Id).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(p => p.FichaDeSaude).AutoInclude();
         builder.Property(p => p.ContaId).HasMaxLength(450);
         builder.Property(p => p.EmailAutorizadoParaLigacao).HasMaxLength(150);
         // Uma conta, um cadastro (só vale para os cadastros ligados).

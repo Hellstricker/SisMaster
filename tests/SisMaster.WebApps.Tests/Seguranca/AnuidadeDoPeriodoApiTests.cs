@@ -1,4 +1,10 @@
 using System.Net;
+using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SisMaster.WebApi.Core.Autorizacao;
+using SisMaster.WebApi.Core.Usuarios;
+using SisMaster.WebApps.WebApi.Data;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
@@ -128,6 +134,64 @@ public class AnuidadeDoPeriodoApiTests
         var associados = (quadro.TryGetProperty("data", out var d) ? d : quadro).GetProperty("associados");
         associados.GetArrayLength().Should().Be(1);
         associados[0].GetProperty("origem").GetString().Should().Contain("Campeonato A").And.Contain("Campeonato B");
+    }
+
+    [Fact]
+    public async Task O_envio_da_ficha_registra_o_consentimento_e_a_gestao_pode_revogar()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("Consent", 300m);
+        var torneio = await c.NovoAsync("Campeonato Cs", taxa: null);
+        var ficha = await c.InscreverEAprovarAsync(torneio, 98741, "Consente Da Silva");
+        var id = ficha.GetProperty("id").GetGuid();
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.ValueKind == JsonValueKind.Object && r.TryGetProperty("data", out var d) ? d : r; }
+
+        var lista = Dados(await c.Admin.GetStringAsync($"/api/inscricoes/{id}/consentimentos"));
+        var dados = lista.EnumerateArray().Single(x => x.GetProperty("finalidade").GetString() == "TratamentoDeDados");
+        dados.GetProperty("vigente").GetBoolean().Should().BeTrue();
+        dados.GetProperty("inscricaoId").GetGuid().Should().Be(id);
+
+        // sem motivo não revoga
+        var consentimentoId = dados.GetProperty("id").GetGuid();
+        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{id}/consentimentos/{consentimentoId}/revogar", new { motivo = "" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{id}/consentimentos/{consentimentoId}/revogar", new { motivo = "Pedido do titular por e-mail" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var depois = Dados(await c.Admin.GetStringAsync($"/api/inscricoes/{id}/consentimentos")).EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == consentimentoId);
+        depois.GetProperty("vigente").GetBoolean().Should().BeFalse();
+        depois.GetProperty("motivoDaRevogacao").GetString().Should().Be("Pedido do titular por e-mail");
+
+        // revogar duas vezes é recusado
+        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{id}/consentimentos/{consentimentoId}/revogar", new { motivo = "de novo" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task O_filtro_global_esconde_as_fichas_de_outra_associacao_do_usuario_de_associacao()
+    {
+        if (SemBanco) return;
+        var c1 = await NovoCenarioAsync("Esc1", 300m);
+        var c2 = await NovoCenarioAsync("Esc2", 300m);
+        var f1 = await c1.InscreverEAprovarAsync(await c1.NovoAsync("Campeonato E1", taxa: null), 98751, "Escopo Um");
+        var f2 = await c2.InscreverEAprovarAsync(await c2.NovoAsync("Campeonato E2", taxa: null), 98752, "Escopo Dois");
+        var id1 = f1.GetProperty("id").GetGuid();
+        var id2 = f2.GetProperty("id").GetGuid();
+
+        using var escopo = _fabrica.Services.CreateScope();
+        var opcoes = escopo.ServiceProvider.GetRequiredService<DbContextOptions<CampeonatoDbContext>>();
+        static ClaimsPrincipal Usuario(string perfil, params Guid[] associacoes) => new(new ClaimsIdentity(
+            new[] { new Claim(ClaimTypes.Role, perfil) }.Concat(associacoes.Select(a => new Claim(TiposDeClaim.Associacao, a.ToString()))), "teste"));
+
+        await using (var daAssociacao1 = new CampeonatoDbContext(opcoes, new AcessoDoUsuario(Usuario(Perfis.AdministradorDeAssociacao, c1.AssociacaoId))))
+        {
+            (await daAssociacao1.Inscricoes.AnyAsync(i => i.Id == id1)).Should().BeTrue();
+            (await daAssociacao1.Inscricoes.AnyAsync(i => i.Id == id2)).Should().BeFalse("a ficha é de outra associação");
+        }
+        await using (var administrador = new CampeonatoDbContext(opcoes, new AcessoDoUsuario(Usuario(Perfis.Administrador))))
+        {
+            (await administrador.Inscricoes.AnyAsync(i => i.Id == id1)).Should().BeTrue();
+            (await administrador.Inscricoes.AnyAsync(i => i.Id == id2)).Should().BeTrue();
+        }
+        await using (var semUsuario = new CampeonatoDbContext(opcoes))
+            (await semUsuario.Inscricoes.AnyAsync(i => i.Id == id2)).Should().BeTrue("tarefas de fundo e rotas públicas não são limitadas por associação");
     }
 
     [Fact]

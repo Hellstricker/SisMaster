@@ -79,6 +79,8 @@ public class InscricaoMapping : IEntityTypeConfiguration<Inscricao>
         builder.Property(i => i.LinkDePagamento).HasMaxLength(Inscricao.TamanhoMaximoDoLinkDePagamento);
         builder.Ignore(i => i.AssociacaoEfetivada);
 
+        builder.Property<Guid>("AssociacaoId");   // preenchida ao gravar a ficha nova; sustenta o filtro global por associação
+        builder.HasIndex("AssociacaoId");
         builder.HasIndex(i => new { i.TemporadaId, i.PessoaId });
 
         builder.Ignore(i => i.Notificacoes);

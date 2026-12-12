@@ -49,3 +49,36 @@ public class LancamentoDaFichaMapping : IEntityTypeConfiguration<LancamentoDaFic
         builder.Ignore(l => l.Notificacoes);
     }
 }
+
+public class FichaDeSaudeMapping : IEntityTypeConfiguration<FichaDeSaude>
+{
+    public void Configure(EntityTypeBuilder<FichaDeSaude> builder)
+    {
+        builder.ToTable("FichasDeSaude");
+        builder.HasKey(f => f.Id);
+        builder.Property(f => f.Id).ValueGeneratedNever();   // a chave é a da pessoa: sempre entra como nova ao ser ligada a uma pessoa já carregada
+        builder.Property(f => f.TipoSanguineo).HasMaxLength(10);
+        builder.Property(f => f.ContatoEmergenciaNome).HasMaxLength(100);
+        builder.Property(f => f.ContatoEmergenciaTelefone).HasMaxLength(11);
+        builder.Ignore(f => f.PessoaId);
+        builder.Ignore(f => f.Notificacoes);
+    }
+}
+
+public class ConsentimentoRegistradoMapping : IEntityTypeConfiguration<ConsentimentoRegistrado>
+{
+    public void Configure(EntityTypeBuilder<ConsentimentoRegistrado> builder)
+    {
+        builder.ToTable("ConsentimentosRegistrados");
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Finalidade).HasConversion<string>().HasMaxLength(30).IsRequired();
+        builder.Property(c => c.Versao).HasMaxLength(20).IsRequired();
+        builder.Property(c => c.MotivoDaRevogacao).HasMaxLength(200);
+        builder.Property(c => c.RevogadoPor).HasMaxLength(100);
+        builder.HasOne<Pessoa>().WithMany().HasForeignKey(c => c.PessoaId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(c => new { c.PessoaId, c.Finalidade });
+        builder.HasIndex(c => c.InscricaoId);
+        builder.Ignore(c => c.Vigente);
+        builder.Ignore(c => c.Notificacoes);
+    }
+}
