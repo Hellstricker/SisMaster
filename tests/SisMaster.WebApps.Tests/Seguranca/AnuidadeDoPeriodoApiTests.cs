@@ -200,6 +200,12 @@ public class AnuidadeDoPeriodoApiTests
         var c2 = await NovoCenarioAsync("EscA2", 300m);
         var t1 = await c1.NovoAsync("Campeonato Esc A1", taxa: null);
         var t2 = await c2.NovoAsync("Campeonato Esc A2", taxa: null);
+        // uma pessoa associada em cada associação (vínculo, adesão e consentimentos de cada período)
+        foreach (var (cenario, torneio, cpf, nome) in new[] { (c1, t1, 98781, "Escopo Vinculo Um"), (c2, t2, 98782, "Escopo Vinculo Dois") })
+        {
+            var ficha = await cenario.InscreverEAprovarAsync(torneio, cpf, nome);
+            (await cenario.PagarAsync(ficha)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        }
 
         using var escopo = _fabrica.Services.CreateScope();
         var opcoes = escopo.ServiceProvider.GetRequiredService<DbContextOptions<CampeonatoDbContext>>();
@@ -219,12 +225,43 @@ public class AnuidadeDoPeriodoApiTests
             (await daAssociacao1.Equipes.CountAsync(e => e.TemporadaCategoriaId == t2.Tc)).Should().Be(0);
             (await daAssociacao1.Jogos.CountAsync(j => j.TemporadaId == t2.Id)).Should().Be(0);
             (await daAssociacao1.Sumulas.CountAsync()).Should().BeGreaterThanOrEqualTo(0);
+
+            // período e o que depende dele: só o da própria associação
+            (await daAssociacao1.PeriodosDaAssociacao.AnyAsync(p => p.Id == c1.PeriodoId)).Should().BeTrue();
+            (await daAssociacao1.PeriodosDaAssociacao.AnyAsync(p => p.Id == c2.PeriodoId)).Should().BeFalse();
+            (await daAssociacao1.Vinculos.AnyAsync(v => v.PeriodoId == c1.PeriodoId)).Should().BeTrue();
+            (await daAssociacao1.Vinculos.AnyAsync(v => v.PeriodoId == c2.PeriodoId)).Should().BeFalse("o vínculo é do período de outra associação");
+            (await daAssociacao1.Adesoes.AnyAsync(a => a.PeriodoId == c2.PeriodoId)).Should().BeFalse();
+            (await daAssociacao1.ConsentimentosRegistrados.AnyAsync(x => x.PeriodoId == c1.PeriodoId)).Should().BeTrue();
+            (await daAssociacao1.ConsentimentosRegistrados.AnyAsync(x => x.PeriodoId == c2.PeriodoId)).Should().BeFalse();
+            (await daAssociacao1.Mandatos.AnyAsync(m => m.AssociacaoId == c2.AssociacaoId)).Should().BeFalse();
+            (await daAssociacao1.DespesasDoPeriodo.AnyAsync(d => d.PeriodoId == c2.PeriodoId)).Should().BeFalse();
+            (await daAssociacao1.CobrancasDoPeriodo.AnyAsync(d => d.PeriodoId == c2.PeriodoId)).Should().BeFalse();
+            (await daAssociacao1.PaginasPublicas.AnyAsync(p => p.AssociacaoId == c2.AssociacaoId)).Should().BeFalse();
+            (await daAssociacao1.VersoesLegais.AnyAsync(v => v.AssociacaoId == c2.AssociacaoId)).Should().BeFalse();
+            // competição, súmula e inscrição de equipe: as consultas passam pelo filtro e são traduzidas para SQL sem erro
+            (await daAssociacao1.Fases.CountAsync(f => f.TemporadaCategoriaId == t2.Tc)).Should().Be(0);
+            (await daAssociacao1.Grupos.CountAsync()).Should().BeGreaterThanOrEqualTo(0);
+            (await daAssociacao1.Confrontos.CountAsync()).Should().BeGreaterThanOrEqualTo(0);
+            (await daAssociacao1.FaseEquipes.CountAsync()).Should().BeGreaterThanOrEqualTo(0);
+            (await daAssociacao1.SorteiosDeDesempate.CountAsync()).Should().BeGreaterThanOrEqualTo(0);
+            (await daAssociacao1.Atletas.CountAsync()).Should().BeGreaterThanOrEqualTo(0);
+            (await daAssociacao1.SumulaTimes.CountAsync()).Should().BeGreaterThanOrEqualTo(0);
+            (await daAssociacao1.SumulaJogadores.CountAsync()).Should().BeGreaterThanOrEqualTo(0);
+            (await daAssociacao1.EventosSumula.CountAsync()).Should().BeGreaterThanOrEqualTo(0);
+            (await daAssociacao1.SubstituicoesSumula.CountAsync()).Should().BeGreaterThanOrEqualTo(0);
+            (await daAssociacao1.SumulaDadosExternos.CountAsync()).Should().BeGreaterThanOrEqualTo(0);
+            (await daAssociacao1.InscricoesDeEquipe.CountAsync(i => i.TemporadaId == t2.Id)).Should().Be(0);
+            (await daAssociacao1.ConvitesDeAtleta.CountAsync()).Should().BeGreaterThanOrEqualTo(0);
+            (await daAssociacao1.CargosDoMandato.CountAsync()).Should().BeGreaterThanOrEqualTo(0);
         }
         await using (var administrador = new CampeonatoDbContext(opcoes, new AcessoDoUsuario(Usuario(Perfis.Administrador))))
         {
             (await administrador.Temporadas.AnyAsync(t => t.Id == t1.Id)).Should().BeTrue();
             (await administrador.Temporadas.AnyAsync(t => t.Id == t2.Id)).Should().BeTrue();
             (await administrador.Categorias.AnyAsync(c => c.AssociacaoId == c2.AssociacaoId)).Should().BeTrue();
+            (await administrador.Vinculos.AnyAsync(v => v.PeriodoId == c2.PeriodoId)).Should().BeTrue();
+            (await administrador.ConsentimentosRegistrados.AnyAsync(x => x.PeriodoId == c2.PeriodoId)).Should().BeTrue();
         }
         await using (var semUsuario = new CampeonatoDbContext(opcoes))
             (await semUsuario.Temporadas.AnyAsync(t => t.Id == t2.Id)).Should().BeTrue("rotas públicas e tarefas de fundo não são limitadas por associação");

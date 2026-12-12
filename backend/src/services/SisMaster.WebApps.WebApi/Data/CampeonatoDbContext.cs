@@ -148,6 +148,35 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
         modelBuilder.Entity<Domain.Equipes.Equipe>().HasQueryFilter(e => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(e.TemporadaCategoria.Temporada.Campeonato.AssociacaoId));
         modelBuilder.Entity<Domain.Jogos.Jogo>().HasQueryFilter(j => EscopoDeAssociacoes == null || Temporadas.Any(t => t.Id == j.TemporadaId));
         modelBuilder.Entity<Domain.Sumula.Sumula>().HasQueryFilter(s => EscopoDeAssociacoes == null || Jogos.Any(j => j.Id == s.JogoId));
+        // Competição: cada parte segue o dono que já tem filtro (fase → categoria da temporada; equipe; súmula).
+        modelBuilder.Entity<Domain.Fases.Fase>().HasQueryFilter(f => EscopoDeAssociacoes == null || TemporadaCategorias.Any(tc => tc.Id == f.TemporadaCategoriaId));
+        modelBuilder.Entity<Domain.Jogos.Grupo>().HasQueryFilter(g => EscopoDeAssociacoes == null || Fases.Any(f => f.Id == g.FaseId));
+        modelBuilder.Entity<Domain.Jogos.Confronto>().HasQueryFilter(c => EscopoDeAssociacoes == null || Fases.Any(f => f.Id == c.FaseId));
+        modelBuilder.Entity<Domain.Jogos.FaseEquipe>().HasQueryFilter(v => EscopoDeAssociacoes == null || Fases.Any(f => f.Id == v.FaseId));
+        modelBuilder.Entity<Domain.Jogos.SorteioDeDesempate>().HasQueryFilter(s => EscopoDeAssociacoes == null || Fases.Any(f => f.Id == s.FaseId));
+        modelBuilder.Entity<Domain.Equipes.Atleta>().HasQueryFilter(a => EscopoDeAssociacoes == null || Equipes.Any(e => e.Id == a.EquipeId));
+        modelBuilder.Entity<Domain.Sumula.Time>().HasQueryFilter(t => EscopoDeAssociacoes == null || Sumulas.Any(s => s.Id == t.SumulaId));
+        modelBuilder.Entity<Domain.Sumula.Jogador>().HasQueryFilter(j => EscopoDeAssociacoes == null || SumulaTimes.Any(t => t.Id == j.TimeId));
+        modelBuilder.Entity<Domain.Sumula.EventoSumula>().HasQueryFilter(e => EscopoDeAssociacoes == null || Sumulas.Any(s => s.Id == e.SumulaId));
+        modelBuilder.Entity<Domain.Sumula.Substituicao>().HasQueryFilter(x => EscopoDeAssociacoes == null || Sumulas.Any(s => s.Id == x.SumulaId));
+        modelBuilder.Entity<Domain.Sumula.SumulaDadosExternos>().HasQueryFilter(x => EscopoDeAssociacoes == null || Sumulas.Any(s => s.Id == x.SumulaId));
+        // Inscrição de equipe pelo site: da temporada.
+        modelBuilder.Entity<Domain.Torneio.InscricaoDeEquipe>().HasQueryFilter(i => EscopoDeAssociacoes == null || Temporadas.Any(t => t.Id == i.TemporadaId));
+        modelBuilder.Entity<Domain.Torneio.ConviteDeAtleta>().HasQueryFilter(c => EscopoDeAssociacoes == null || InscricoesDeEquipe.Any(i => i.Id == c.InscricaoDeEquipeId));
+        // Período e o que depende dele: associados (vínculo, adesão, consentimento), mandato, diretoria, despesas e cobranças.
+        modelBuilder.Entity<PeriodoDaAssociacao>().HasQueryFilter(p => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(p.AssociacaoId));
+        modelBuilder.Entity<Mandato>().HasQueryFilter(m => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(m.AssociacaoId));
+        modelBuilder.Entity<CargoDoMandato>().HasQueryFilter(c => EscopoDeAssociacoes == null || Mandatos.Any(m => m.Id == c.MandatoId));
+        modelBuilder.Entity<Vinculo>().HasQueryFilter(v => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == v.PeriodoId));
+        modelBuilder.Entity<Adesao>().HasQueryFilter(a => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == a.PeriodoId));
+        modelBuilder.Entity<ConsentimentoRegistrado>().HasQueryFilter(c => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == c.PeriodoId));
+        modelBuilder.Entity<DespesaDoPeriodo>().HasQueryFilter(d => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == d.PeriodoId));
+        modelBuilder.Entity<Domain.Faturamento.ParametrosDeCobranca>().HasQueryFilter(x => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == x.PeriodoId));
+        modelBuilder.Entity<Domain.Faturamento.CobrancaDoPeriodo>().HasQueryFilter(x => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == x.PeriodoId));
+        modelBuilder.Entity<Domain.Faturamento.PagamentoDaCobranca>().HasQueryFilter(x => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == x.PeriodoId));
+        // Conteúdo e termos da associação.
+        modelBuilder.Entity<PaginaPublica>().HasQueryFilter(p => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(p.AssociacaoId));
+        modelBuilder.Entity<VersaoLegal>().HasQueryFilter(v => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(v.AssociacaoId));
 
         base.OnModelCreating(modelBuilder);
     }
