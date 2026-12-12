@@ -13,41 +13,46 @@ public class CustoDoSistema : Entity
     public CategoriaDeCusto Categoria { get; private set; }
     public PeriodicidadeDoCusto Periodicidade { get; private set; }
     public decimal Valor { get; private set; }
-    public DateOnly Inicio { get; private set; }
-    public DateOnly? Fim { get; private set; }
+    /// <summary>Quando o custo foi pago. Só registro: não define em que período ele pesa (isso é a competência).</summary>
+    public DateOnly? DataDoPagamento { get; private set; }
+
+    /// <summary>A que período o custo se refere. Único: a data a que ele se refere (o período que a contém recebe o valor inteiro). Mensal e anual: de quando vale.</summary>
+    public DateOnly CompetenciaInicio { get; private set; }
+    public DateOnly? CompetenciaFim { get; private set; }
     public string? Observacao { get; private set; }
 
     protected CustoDoSistema() { }
 
-    public CustoDoSistema(string descricao, CategoriaDeCusto categoria, PeriodicidadeDoCusto periodicidade, decimal valor, DateOnly inicio, DateOnly? fim, string? observacao) =>
-        Definir(descricao, categoria, periodicidade, valor, inicio, fim, observacao);
+    public CustoDoSistema(string descricao, CategoriaDeCusto categoria, PeriodicidadeDoCusto periodicidade, decimal valor, DateOnly? dataDoPagamento, DateOnly competenciaInicio, DateOnly? competenciaFim, string? observacao) =>
+        Definir(descricao, categoria, periodicidade, valor, dataDoPagamento, competenciaInicio, competenciaFim, observacao);
 
-    public void Definir(string descricao, CategoriaDeCusto categoria, PeriodicidadeDoCusto periodicidade, decimal valor, DateOnly inicio, DateOnly? fim, string? observacao)
+    public void Definir(string descricao, CategoriaDeCusto categoria, PeriodicidadeDoCusto periodicidade, decimal valor, DateOnly? dataDoPagamento, DateOnly competenciaInicio, DateOnly? competenciaFim, string? observacao)
     {
         Validacoes.ValidarSeVazio(descricao, "Informe a descrição do custo");
         Validacoes.ValidarSeVerdadeiro(descricao.Trim().Length > 150, "A descrição deve ter até 150 caracteres");
         Validacoes.ValidarSeVerdadeiro(!Enum.IsDefined(categoria), "Categoria inválida");
         Validacoes.ValidarSeVerdadeiro(!Enum.IsDefined(periodicidade), "Periodicidade inválida");
         Validacoes.ValidarSeVerdadeiro(valor < 0m || valor > 10_000_000m, "O valor do custo deve estar entre zero e 10.000.000,00");
-        Validacoes.ValidarSeVerdadeiro(fim is { } f && f < inicio, "O fim da vigência não pode ser antes do início");
+        Validacoes.ValidarSeVerdadeiro(competenciaFim is { } f && f < competenciaInicio, "O fim da competência não pode ser antes do início");
         var o = string.IsNullOrWhiteSpace(observacao) ? null : observacao.Trim();
         if (o is not null) Validacoes.ValidarSeVerdadeiro(o.Length > 200, "A observação deve ter até 200 caracteres");
         Descricao = descricao.Trim();
         Categoria = categoria;
         Periodicidade = periodicidade;
         Valor = Math.Round(valor, 2, MidpointRounding.AwayFromZero);
-        Inicio = inicio;
-        Fim = periodicidade == PeriodicidadeDoCusto.Unico ? null : fim;
+        DataDoPagamento = dataDoPagamento;
+        CompetenciaInicio = competenciaInicio;
+        CompetenciaFim = periodicidade == PeriodicidadeDoCusto.Unico ? null : competenciaFim;
         Observacao = o;
     }
 
-    /// <summary>Quanto este custo pesa num período: mensal × meses em que vale; anual ÷ 12 × meses; único inteiro se a data cai no período.</summary>
+    /// <summary>Quanto este custo pesa num período, pela COMPETÊNCIA (não pela data do pagamento): mensal × meses em que vale; anual ÷ 12 × meses; único inteiro se a competência cai no período.</summary>
     public decimal ValorNoPeriodo(DateOnly inicioDoPeriodo, DateOnly fimDoPeriodo)
     {
         if (Periodicidade == PeriodicidadeDoCusto.Unico)
-            return Inicio >= inicioDoPeriodo && Inicio <= fimDoPeriodo ? Valor : 0m;
-        var de = Inicio > inicioDoPeriodo ? Inicio : inicioDoPeriodo;
-        var ate = Fim is { } f && f < fimDoPeriodo ? f : fimDoPeriodo;
+            return CompetenciaInicio >= inicioDoPeriodo && CompetenciaInicio <= fimDoPeriodo ? Valor : 0m;
+        var de = CompetenciaInicio > inicioDoPeriodo ? CompetenciaInicio : inicioDoPeriodo;
+        var ate = CompetenciaFim is { } f && f < fimDoPeriodo ? f : fimDoPeriodo;
         if (de > ate) return 0m;
         var meses = (ate.Year - de.Year) * 12 + ate.Month - de.Month + 1;
         return Periodicidade == PeriodicidadeDoCusto.Mensal

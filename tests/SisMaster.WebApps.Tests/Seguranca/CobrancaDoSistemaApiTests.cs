@@ -71,7 +71,7 @@ public class CobrancaDoSistemaApiTests
         var send = (HttpMethod m, string u, object? b) => DadosDeTeste.Enviar(admin, m, u, b);
 
         var custoId = Dados(await send(HttpMethod.Post, "/api/cobranca-sistema/custos",
-            new { descricao = "VPS de teste", categoria = "Hospedagem", periodicidade = "Mensal", valor = 100m, inicio = $"{ano}-01-01", fim = (string?)null, observacao = (string?)null })).GetProperty("id").GetGuid();
+            new { descricao = "VPS de teste", categoria = "Hospedagem", periodicidade = "Mensal", valor = 100m, dataDoPagamento = $"{ano - 1}-12-20", competenciaInicio = $"{ano}-01-01", competenciaFim = (string?)null, observacao = (string?)null })).GetProperty("id").GetGuid();
         try
         {
             var custos = Dados(await send(HttpMethod.Get, $"/api/cobranca-sistema/custos?periodoId={periodo}", null));

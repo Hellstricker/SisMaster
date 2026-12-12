@@ -6,7 +6,7 @@ using SisMaster.WebApps.WebApi.Domain.Faturamento;
 
 namespace SisMaster.WebApps.WebApi.Application.Services;
 
-public sealed record CustoItem(string? Descricao, CategoriaDeCusto Categoria, PeriodicidadeDoCusto Periodicidade, decimal Valor, DateOnly Inicio, DateOnly? Fim, string? Observacao);
+public sealed record CustoItem(string? Descricao, CategoriaDeCusto Categoria, PeriodicidadeDoCusto Periodicidade, decimal Valor, DateOnly? DataDoPagamento, DateOnly CompetenciaInicio, DateOnly? CompetenciaFim, string? Observacao);
 
 /// <summary>
 /// Cobrança do uso do sistema por associado em cada período (só o Administrador). O valor base sai dos custos do sistema no período, divididos pelos
@@ -26,7 +26,7 @@ public class CobrancaDoSistemaServico(CampeonatoDbContext contexto, PeriodosServ
             Custos = custos.Select(c => new
             {
                 c.Id, c.Descricao, Categoria = c.Categoria.ToString(), Periodicidade = c.Periodicidade.ToString(), c.Valor,
-                Inicio = c.Inicio.ToString("yyyy-MM-dd"), Fim = c.Fim?.ToString("yyyy-MM-dd"), c.Observacao,
+                DataDoPagamento = c.DataDoPagamento?.ToString("yyyy-MM-dd"), CompetenciaInicio = c.CompetenciaInicio.ToString("yyyy-MM-dd"), CompetenciaFim = c.CompetenciaFim?.ToString("yyyy-MM-dd"), c.Observacao,
                 NoPeriodo = periodo is null ? (decimal?)null : c.ValorNoPeriodo(periodo.Inicio, periodo.Fim)
             }).ToList(),
             TotalNoPeriodo = periodo is null ? (decimal?)null : custos.Sum(c => c.ValorNoPeriodo(periodo.Inicio, periodo.Fim))
@@ -35,7 +35,7 @@ public class CobrancaDoSistemaServico(CampeonatoDbContext contexto, PeriodosServ
 
     public CustoDoSistema CriarCusto(CustoItem i)
     {
-        var c = new CustoDoSistema(i.Descricao ?? string.Empty, i.Categoria, i.Periodicidade, i.Valor, i.Inicio, i.Fim, i.Observacao);
+        var c = new CustoDoSistema(i.Descricao ?? string.Empty, i.Categoria, i.Periodicidade, i.Valor, i.DataDoPagamento, i.CompetenciaInicio, i.CompetenciaFim, i.Observacao);
         contexto.CustosDoSistema.Add(c);
         return c;
     }
@@ -43,7 +43,7 @@ public class CobrancaDoSistemaServico(CampeonatoDbContext contexto, PeriodosServ
     public async Task<CustoDoSistema> AtualizarCustoAsync(Guid id, CustoItem i, CancellationToken ct)
     {
         var c = await contexto.CustosDoSistema.FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new DomainException("Custo não encontrado");
-        c.Definir(i.Descricao ?? string.Empty, i.Categoria, i.Periodicidade, i.Valor, i.Inicio, i.Fim, i.Observacao);
+        c.Definir(i.Descricao ?? string.Empty, i.Categoria, i.Periodicidade, i.Valor, i.DataDoPagamento, i.CompetenciaInicio, i.CompetenciaFim, i.Observacao);
         return c;
     }
 

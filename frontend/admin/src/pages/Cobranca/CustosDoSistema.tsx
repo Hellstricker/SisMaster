@@ -13,7 +13,7 @@ const num: React.CSSProperties = { ...cel, textAlign: 'right', fontVariantNumeri
 const CATEGORIAS = Object.keys(ROTULO_CATEGORIA) as CategoriaDeCusto[];
 const PERIODICIDADES = Object.keys(ROTULO_PERIODICIDADE) as PeriodicidadeDoCusto[];
 
-interface Formulario { id: string | null; descricao: string; categoria: CategoriaDeCusto; periodicidade: PeriodicidadeDoCusto; valor: string; inicio: string; fim: string; observacao: string }
+interface Formulario { id: string | null; descricao: string; categoria: CategoriaDeCusto; periodicidade: PeriodicidadeDoCusto; valor: string; pagoEm: string; inicio: string; fim: string; observacao: string }
 
 /** Cadastro dos custos do sistema (hospedagem, domínio, e-mail, desenvolvimento...). Mostra quanto cada um pesa no período escolhido. */
 export default function CustosDoSistema() {
@@ -53,10 +53,10 @@ export default function CustosDoSistema() {
     return () => clearTimeout(t);
   }, [aviso]);
 
-  const novo = () => { setErroForm(''); setForm({ id: null, descricao: '', categoria: 'Hospedagem', periodicidade: 'Mensal', valor: '', inicio: '', fim: '', observacao: '' }); };
+  const novo = () => { setErroForm(''); setForm({ id: null, descricao: '', categoria: 'Hospedagem', periodicidade: 'Mensal', valor: '', pagoEm: '', inicio: '', fim: '', observacao: '' }); };
   const editar = (c: Custo) => {
     setErroForm('');
-    setForm({ id: c.id, descricao: c.descricao, categoria: c.categoria, periodicidade: c.periodicidade, valor: String(c.valor).replace('.', ','), inicio: formatarData(c.inicio), fim: c.fim ? formatarData(c.fim) : '', observacao: c.observacao ?? '' });
+    setForm({ id: c.id, descricao: c.descricao, categoria: c.categoria, periodicidade: c.periodicidade, valor: String(c.valor).replace('.', ','), pagoEm: c.dataDoPagamento ? formatarData(c.dataDoPagamento) : '', inicio: formatarData(c.competenciaInicio), fim: c.competenciaFim ? formatarData(c.competenciaFim) : '', observacao: c.observacao ?? '' });
   };
 
   async function salvar() {
@@ -64,11 +64,12 @@ export default function CustosDoSistema() {
     if (!form.descricao.trim()) { setErroForm('Informe a descrição.'); return; }
     const valor = paraNumero(form.valor);
     if (Number.isNaN(valor) || valor < 0) { setErroForm('Informe o valor (zero ou mais).'); return; }
-    if (!dataValida(form.inicio)) { setErroForm(form.periodicidade === 'Unico' ? 'Informe a data do custo.' : 'Informe o início da vigência.'); return; }
-    if (form.periodicidade !== 'Unico' && form.fim && !dataValida(form.fim)) { setErroForm('O fim da vigência é inválido.'); return; }
+    if (!dataValida(form.inicio)) { setErroForm(form.periodicidade === 'Unico' ? 'Informe a data da competência.' : 'Informe o início da competência.'); return; }
+    if (form.periodicidade !== 'Unico' && form.fim && !dataValida(form.fim)) { setErroForm('O fim da competência é inválido.'); return; }
+    if (form.pagoEm && !dataValida(form.pagoEm)) { setErroForm('A data do pagamento é inválida.'); return; }
     const dados = {
-      descricao: form.descricao.trim(), categoria: form.categoria, periodicidade: form.periodicidade, valor, inicio: ddmmParaIso(form.inicio),
-      fim: form.periodicidade !== 'Unico' && form.fim ? ddmmParaIso(form.fim) : null, observacao: form.observacao.trim() || null,
+      descricao: form.descricao.trim(), categoria: form.categoria, periodicidade: form.periodicidade, valor, dataDoPagamento: form.pagoEm ? ddmmParaIso(form.pagoEm) : null, competenciaInicio: ddmmParaIso(form.inicio),
+      competenciaFim: form.periodicidade !== 'Unico' && form.fim ? ddmmParaIso(form.fim) : null, observacao: form.observacao.trim() || null,
     };
     setSalvando(true); setErroForm('');
     try {
@@ -113,7 +114,7 @@ export default function CustosDoSistema() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
               <tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}>
-                <th style={{ padding: '6px 10px' }}>Descrição</th><th>Categoria</th><th>Periodicidade</th><th>Vigência</th>
+                <th style={{ padding: '6px 10px' }}>Descrição</th><th>Categoria</th><th>Periodicidade</th><th>Pago em</th><th>Competência</th>
                 <th style={{ textAlign: 'right' }}>Valor</th><th style={{ textAlign: 'right' }}>No período</th><th />
               </tr>
             </thead>
@@ -123,7 +124,8 @@ export default function CustosDoSistema() {
                   <td style={cel}>{c.descricao}{c.observacao && <small> · {c.observacao}</small>}</td>
                   <td style={cel}>{ROTULO_CATEGORIA[c.categoria]}</td>
                   <td style={cel}>{ROTULO_PERIODICIDADE[c.periodicidade]}</td>
-                  <td style={cel}>{formatarData(c.inicio)}{c.periodicidade !== 'Unico' && <> → {c.fim ? formatarData(c.fim) : 'sem fim'}</>}</td>
+                  <td style={cel}>{c.dataDoPagamento ? formatarData(c.dataDoPagamento) : '—'}</td>
+                  <td style={cel}>{formatarData(c.competenciaInicio)}{c.periodicidade !== 'Unico' && <> → {c.competenciaFim ? formatarData(c.competenciaFim) : 'sem fim'}</>}</td>
                   <td style={num}>{formatarMoeda(c.valor)}</td>
                   <td style={num}>{c.noPeriodo == null ? '—' : formatarMoeda(c.noPeriodo)}</td>
                   <td style={{ ...cel, whiteSpace: 'nowrap' }}>
@@ -156,9 +158,10 @@ export default function CustosDoSistema() {
               </select>
             </div>
             <div className={base.field}><label htmlFor="cu-valor">Valor (R$)</label><input id="cu-valor" className={base.input} inputMode="decimal" value={form.valor} onChange={e => setForm({ ...form, valor: e.target.value })} /></div>
-            <div className={base.field}><label htmlFor="cu-ini">{form.periodicidade === 'Unico' ? 'Data' : 'Início da vigência'}</label><DataInput id="cu-ini" value={form.inicio} onChange={v => setForm({ ...form, inicio: v })} anoMin={2000} anoMax={2100} /></div>
+            <div className={base.field}><label htmlFor="cu-pago">Data do pagamento <small>(opcional; só registro, não define o período)</small></label><DataInput id="cu-pago" value={form.pagoEm} onChange={v => setForm({ ...form, pagoEm: v })} anoMin={2000} anoMax={2100} /></div>
+            <div className={base.field}><label htmlFor="cu-ini">{form.periodicidade === 'Unico' ? 'Competência (data a que se refere)' : 'Competência: início'}</label><DataInput id="cu-ini" value={form.inicio} onChange={v => setForm({ ...form, inicio: v })} anoMin={2000} anoMax={2100} /></div>
             {form.periodicidade !== 'Unico' && (
-              <div className={base.field}><label htmlFor="cu-fim">Fim da vigência <small>(opcional)</small></label><DataInput id="cu-fim" value={form.fim} onChange={v => setForm({ ...form, fim: v })} anoMin={2000} anoMax={2100} /></div>
+              <div className={base.field}><label htmlFor="cu-fim">Competência: fim <small>(opcional)</small></label><DataInput id="cu-fim" value={form.fim} onChange={v => setForm({ ...form, fim: v })} anoMin={2000} anoMax={2100} /></div>
             )}
             <div className={base.field}><label htmlFor="cu-obs">Observação <small>(opcional)</small></label><input id="cu-obs" className={base.input} maxLength={200} value={form.observacao} onChange={e => setForm({ ...form, observacao: e.target.value })} /></div>
             {erroForm && <p className={base.fieldErro} role="alert">{erroForm}</p>}

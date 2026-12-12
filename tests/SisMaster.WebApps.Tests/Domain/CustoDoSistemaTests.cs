@@ -11,7 +11,7 @@ public class CustoDoSistemaTests
     private static readonly DateOnly Fim = new(2026, 12, 31);
 
     private static CustoDoSistema Custo(PeriodicidadeDoCusto p, decimal valor, DateOnly inicio, DateOnly? fim = null) =>
-        new("Custo", CategoriaDeCusto.Outros, p, valor, inicio, fim, null);
+        new("Custo", CategoriaDeCusto.Outros, p, valor, null, inicio, fim, null);
 
     [Fact]
     public void Mensal_vale_pelos_meses_em_que_esta_vigente_no_periodo()
@@ -42,7 +42,7 @@ public class CustoDoSistemaTests
     {
         var antes = () => Custo(PeriodicidadeDoCusto.Mensal, 10m, new DateOnly(2026, 5, 1), new DateOnly(2026, 4, 1));
         antes.Should().Throw<DomainException>();
-        var semDescricao = () => new CustoDoSistema(" ", CategoriaDeCusto.Outros, PeriodicidadeDoCusto.Mensal, 10m, Inicio, null, null);
+        var semDescricao = () => new CustoDoSistema(" ", CategoriaDeCusto.Outros, PeriodicidadeDoCusto.Mensal, 10m, null, Inicio, null, null);
         semDescricao.Should().Throw<DomainException>();
         var negativo = () => Custo(PeriodicidadeDoCusto.Mensal, -1m, Inicio);
         negativo.Should().Throw<DomainException>();

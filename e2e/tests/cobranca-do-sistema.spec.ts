@@ -89,6 +89,7 @@ test('Cobrança do sistema: do custo ao pagamento pela interface', async ({ page
     await page.getByRole('button', { name: '+ Novo custo' }).click();
     await page.getByLabel('Descrição').fill(`Hospedagem ${sufixo}`);
     await page.getByLabel('Valor (R$)').fill('100,00');
+    await page.locator('#cu-pago').fill(`20/12/${ano - 1}`);   // pago no ano anterior, mas a competência é a do período
     await page.locator('#cu-ini').fill(`01/01/${ano}`);
     await page.getByRole('button', { name: 'Salvar custo' }).click();
     await expect(page.getByText('Custo cadastrado.')).toBeVisible();

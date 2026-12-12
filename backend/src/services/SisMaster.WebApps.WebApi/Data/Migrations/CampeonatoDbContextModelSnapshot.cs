@@ -924,16 +924,19 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<DateOnly?>("CompetenciaFim")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("CompetenciaInicio")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("DataDoPagamento")
+                        .HasColumnType("date");
+
                     b.Property<string>("Descricao")
                         .IsRequired()
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
-
-                    b.Property<DateOnly?>("Fim")
-                        .HasColumnType("date");
-
-                    b.Property<DateOnly>("Inicio")
-                        .HasColumnType("date");
 
                     b.Property<string>("Observacao")
                         .HasMaxLength(200)

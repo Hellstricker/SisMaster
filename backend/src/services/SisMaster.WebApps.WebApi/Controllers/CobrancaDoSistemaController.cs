@@ -16,7 +16,7 @@ namespace SisMaster.WebApps.WebApi.Controllers;
 [Authorize(Policy = Politicas.SomenteAdministrador)]
 public class CobrancaDoSistemaController(CobrancaDoSistemaServico servico, CampeonatoDbContext contexto, IAuditoria auditoria, IAcessoDoUsuario acesso) : MainController
 {
-    public sealed record CustoRequest(string? Descricao, CategoriaDeCusto Categoria, PeriodicidadeDoCusto Periodicidade, decimal Valor, DateOnly Inicio, DateOnly? Fim, string? Observacao);
+    public sealed record CustoRequest(string? Descricao, CategoriaDeCusto Categoria, PeriodicidadeDoCusto Periodicidade, decimal Valor, DateOnly? DataDoPagamento, DateOnly CompetenciaInicio, DateOnly? CompetenciaFim, string? Observacao);
     public sealed record ParametrosRequest(decimal MargemPercentual, int? AssociadosPrevistos);
     public sealed record CobrancaRequest(decimal? ValorCobrado, string? Observacao);
     public sealed record PagamentoRequest(DateOnly Data, FormaDePagamentoDoSistema Forma, decimal Valor, string? Observacao);
@@ -28,7 +28,7 @@ public class CobrancaDoSistemaController(CobrancaDoSistemaServico servico, Campe
         catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
     }
 
-    private static CustoItem Item(CustoRequest c) => new(c.Descricao, c.Categoria, c.Periodicidade, c.Valor, c.Inicio, c.Fim, c.Observacao);
+    private static CustoItem Item(CustoRequest c) => new(c.Descricao, c.Categoria, c.Periodicidade, c.Valor, c.DataDoPagamento, c.CompetenciaInicio, c.CompetenciaFim, c.Observacao);
 
     [HttpGet("visao-geral")]
     public Task<ActionResult> VisaoGeral(CancellationToken ct) => Executar(async () => CustomResponse(await servico.VisaoGeralAsync(ct)));

@@ -18,14 +18,17 @@ export interface Custo {
   categoria: CategoriaDeCusto;
   periodicidade: PeriodicidadeDoCusto;
   valor: number;
-  inicio: string;
-  fim: string | null;
+  /** Quando foi pago (só registro; não define o período). */
+  dataDoPagamento: string | null;
+  /** A que período o custo se refere. */
+  competenciaInicio: string;
+  competenciaFim: string | null;
   observacao: string | null;
   noPeriodo: number | null;
 }
 export interface ListaDeCustos { custos: Custo[]; totalNoPeriodo: number | null }
 export interface DadosDoCusto {
-  descricao: string; categoria: CategoriaDeCusto; periodicidade: PeriodicidadeDoCusto; valor: number; inicio: string; fim: string | null; observacao: string | null;
+  descricao: string; categoria: CategoriaDeCusto; periodicidade: PeriodicidadeDoCusto; valor: number; dataDoPagamento: string | null; competenciaInicio: string; competenciaFim: string | null; observacao: string | null;
 }
 
 export interface LinhaDaVisaoGeral {
