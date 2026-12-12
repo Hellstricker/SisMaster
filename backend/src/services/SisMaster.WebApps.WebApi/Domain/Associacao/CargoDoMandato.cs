@@ -3,12 +3,12 @@ using SisMaster.Core.DomainObjects;
 namespace SisMaster.WebApps.WebApi.Domain.Associacao;
 
 /// <summary>
-/// Um cargo da diretoria num período (mandato). A pessoa é opcional: pode ser uma pessoa do cadastro (que não precisa ser associada no período)
+/// Um cargo da diretoria de um mandato. A pessoa é opcional: pode ser uma pessoa do cadastro (que não precisa ser associada no período)
 /// ou só um nome digitado. Cargo sem nome fica guardado, mas não aparece no site.
 /// </summary>
-public class CargoDoPeriodo : Entity
+public class CargoDoMandato : Entity
 {
-    public Guid PeriodoId { get; private set; }
+    public Guid MandatoId { get; private set; }
     public string Cargo { get; private set; } = string.Empty;
     public Guid? PessoaId { get; private set; }
     public string? Nome { get; private set; }
@@ -16,16 +16,16 @@ public class CargoDoPeriodo : Entity
     public DateOnly Fim { get; private set; }
     public int Ordem { get; private set; }
 
-    protected CargoDoPeriodo() { }
+    protected CargoDoMandato() { }
 
-    public CargoDoPeriodo(Guid periodoId, string cargo, Guid? pessoaId, string? nome, DateOnly inicio, DateOnly fim, int ordem)
+    public CargoDoMandato(Guid mandatoId, string cargo, Guid? pessoaId, string? nome, DateOnly inicio, DateOnly fim, int ordem)
     {
-        PeriodoId = periodoId;
+        MandatoId = mandatoId;
         Validacoes.ValidarSeVazio(cargo, "Informe o cargo");
         Validacoes.ValidarSeVerdadeiro(cargo.Trim().Length > 60, "O cargo deve ter até 60 caracteres");
         var n = string.IsNullOrWhiteSpace(nome) ? null : nome.Trim();
         if (n is not null) Validacoes.ValidarSeVerdadeiro(n.Length > 150, "O nome deve ter até 150 caracteres");
-        Validacoes.ValidarSeVerdadeiro(fim < inicio, "O fim do mandato não pode ser antes do início");
+        Validacoes.ValidarSeVerdadeiro(fim < inicio, "O fim do cargo não pode ser antes do início");
         Cargo = cargo.Trim();
         PessoaId = pessoaId;
         Nome = n;

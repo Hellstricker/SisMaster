@@ -17,6 +17,9 @@ export interface PeriodoDaAssociacao {
   /** Contas fechadas pela gestão: despesas, comprovantes e o período não mudam até reabrir. */
   contasFechadas: boolean;
   contasFechadasEm: string | null;
+  /** Gestão (mandato) do período; nulo = gestão ainda não definida. */
+  mandatoId: string | null;
+  mandatoNome: string | null;
 }
 
 export interface DadosDoPeriodo {
@@ -24,6 +27,7 @@ export interface DadosDoPeriodo {
   inicio: string;
   fim: string;
   anuidade: number | null;
+  mandatoId?: string | null;
 }
 
 export const listarPeriodos = (associacaoId: string) =>
@@ -55,32 +59,59 @@ export interface QuadroDoPeriodo {
 export const obterQuadroDoPeriodo = (associacaoId: string, periodoId: string) =>
   obter<QuadroDoPeriodo>(`/api/associacoes/${associacaoId}/periodos/${periodoId}/associados`, 'Erro ao carregar os associados do período');
 
-// ---- diretoria do período
+// ---- mandatos e diretoria
+
+/** A gestão eleita, de duração livre. A diretoria é dela; os períodos dela são seguidos e ficam dentro das suas datas. */
+export interface Mandato {
+  id: string;
+  nome: string;
+  inicio: string;
+  fim: string;
+  periodos: string[];
+  cargos: number;
+  situacao: SituacaoDoPeriodo;
+}
+
+export interface DadosDoMandato { nome: string; inicio: string; fim: string }
+
+export const listarMandatos = (associacaoId: string) =>
+  obter<Mandato[]>(`/api/associacoes/${associacaoId}/mandatos`, 'Erro ao carregar os mandatos');
+
+export const criarMandato = (associacaoId: string, d: DadosDoMandato) =>
+  enviarComResposta<{ id: string }>('POST', `/api/associacoes/${associacaoId}/mandatos`, d, 'Erro ao criar o mandato');
+
+export const atualizarMandato = (associacaoId: string, mandatoId: string, d: DadosDoMandato) =>
+  enviar('PUT', `/api/associacoes/${associacaoId}/mandatos/${mandatoId}`, d, 'Erro ao salvar o mandato');
+
+export const excluirMandato = (associacaoId: string, mandatoId: string) =>
+  enviar('DELETE', `/api/associacoes/${associacaoId}/mandatos/${mandatoId}`, undefined, 'Erro ao excluir o mandato');
 
 export interface CargoDaDiretoria {
   cargo: string;
   pessoaId: string | null;
   nome: string | null;
-  /** AAAA-MM-DD; em branco no envio = a data do período. */
+  /** AAAA-MM-DD; em branco no envio = a data do mandato. */
   inicio?: string;
   fim?: string;
-  /** Só um aviso: quem está na diretoria não precisa ser associado no período. */
-  associadoNoPeriodo?: boolean;
+  /** Só um aviso: quem está na diretoria não precisa ser associado. */
+  associadoNoMandato?: boolean;
 }
 
-export interface DiretoriaDoPeriodo {
-  periodo: { id: string; nome: string; inicio: string; fim: string };
+export interface DiretoriaDoMandato {
+  mandato: { id: string; nome: string; inicio: string; fim: string };
+  /** Pessoas associadas em algum período do mandato (para escolher na lista). */
+  associados: { pessoaId: string; nome: string }[];
   cargos: CargoDaDiretoria[];
 }
 
-export const obterDiretoriaDoPeriodo = (associacaoId: string, periodoId: string) =>
-  obter<DiretoriaDoPeriodo>(`/api/associacoes/${associacaoId}/periodos/${periodoId}/diretoria`, 'Erro ao carregar a diretoria');
+export const obterDiretoriaDoMandato = (associacaoId: string, mandatoId: string) =>
+  obter<DiretoriaDoMandato>(`/api/associacoes/${associacaoId}/mandatos/${mandatoId}/diretoria`, 'Erro ao carregar a diretoria');
 
-export const modeloDaDiretoria = (associacaoId: string, periodoId: string) =>
-  obter<CargoDaDiretoria[]>(`/api/associacoes/${associacaoId}/periodos/${periodoId}/diretoria/modelo`, 'Erro ao buscar o modelo da diretoria');
+export const modeloDaDiretoria = (associacaoId: string, mandatoId: string) =>
+  obter<CargoDaDiretoria[]>(`/api/associacoes/${associacaoId}/mandatos/${mandatoId}/diretoria/modelo`, 'Erro ao buscar o modelo da diretoria');
 
-export const salvarDiretoriaDoPeriodo = (associacaoId: string, periodoId: string, cargos: CargoDaDiretoria[]) =>
-  enviar('PUT', `/api/associacoes/${associacaoId}/periodos/${periodoId}/diretoria`,
+export const salvarDiretoriaDoMandato = (associacaoId: string, mandatoId: string, cargos: CargoDaDiretoria[]) =>
+  enviar('PUT', `/api/associacoes/${associacaoId}/mandatos/${mandatoId}/diretoria`,
     { cargos: cargos.map(c => ({ cargo: c.cargo, pessoaId: c.pessoaId, nome: c.nome, inicio: c.inicio, fim: c.fim })) }, 'Erro ao salvar a diretoria');
 
 // ---- balanço do período

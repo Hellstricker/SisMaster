@@ -2,7 +2,7 @@ import { test, expect, type APIRequestContext } from '@playwright/test';
 
 /**
  * Períodos da associação pela interface da diretoria: cria e edita o período (anuidade), vê o quadro de associados depois de um pagamento,
- * monta a diretoria do período e fecha o balanço com uma despesa.
+ * monta a diretoria do mandato e fecha o balanço com uma despesa.
  */
 
 const sufixo = Date.now().toString(36);
@@ -40,7 +40,7 @@ function cpfValido(n: number): string {
   return [...base, d1, dv([...base, d1])].join('');
 }
 
-test('períodos: anuidade, quadro de associados, diretoria e balanço', async ({ page, request }) => {
+test('períodos: anuidade, quadro de associados, mandato e diretoria e balanço', async ({ page, request }) => {
   const hoje = new Date();
   const ano = hoje.getFullYear();
   const token = await tokenDoAdministrador(request);
@@ -108,9 +108,24 @@ test('períodos: anuidade, quadro de associados, diretoria e balanço', async ({
     await expect(linha).toContainText(/R\$\s*300,00/);
   });
 
-  await test.step('monta e salva a diretoria do período', async () => {
+  await test.step('cria o mandato, liga o período a ele e monta a diretoria do mandato', async () => {
     await page.goto(`/admin/associacoes/${assoc}/periodos`);
-    await page.locator(`[data-periodo="${ano}"]`).getByRole('button', { name: 'Diretoria' }).click();
+    await page.getByRole('button', { name: '+ Novo mandato' }).click();
+    await page.getByLabel('Nome', { exact: true }).fill('Gestão E2E');
+    await page.getByLabel('Início', { exact: true }).fill(`01/01/${ano}`);
+    await page.getByLabel('Fim', { exact: true }).fill(`31/12/${ano + 1}`);
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('Mandato criado');
+
+    // o período ainda está com a gestão não definida; ao editar, escolhe o mandato
+    await expect(page.locator(`[data-periodo="${ano}"]`)).toContainText('Gestão não definida');
+    await page.locator(`[data-periodo="${ano}"]`).getByRole('button', { name: 'Editar' }).click();
+    await page.getByLabel(/^Mandato/).selectOption({ label: `Gestão E2E (01/01/${ano} a 31/12/${ano + 1})` });
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('Período salvo');
+    await expect(page.locator(`[data-periodo="${ano}"]`)).toContainText('Gestão E2E');
+
+    await page.locator('[data-mandato="Gestão E2E"]').getByRole('button', { name: /^Diretoria/ }).click();
     await page.getByRole('button', { name: '+ Novo cargo' }).click();
     await page.getByLabel('Cargo', { exact: true }).fill('Presidente');
     await page.getByLabel(/^Nome de/).fill('Maria Silva');

@@ -11,15 +11,13 @@ using SisMaster.WebApps.WebApi.Seguranca;
 
 namespace SisMaster.WebApps.WebApi.Controllers;
 
-/// <summary>Diretoria (mandato) e balanço (receitas e despesas) de um período da associação. Só a gestão.</summary>
+/// <summary>Balanço (receitas e despesas) de um período da associação. Só a gestão.</summary>
 [Route("api/associacoes/{id:guid}/periodos/{periodoId:guid}")]
 [IdEh(Recurso.Associacao)]
 [Authorize(Policy = Politicas.Gestao)]
-public class PeriodosController(DiretoriaDoPeriodoServico diretoria, BalancoDoPeriodoServico balanco, CampeonatoDbContext contexto, IAuditoria auditoria,
+public class PeriodosController(BalancoDoPeriodoServico balanco, CampeonatoDbContext contexto, IAuditoria auditoria,
     SisMaster.WebApi.Core.Usuarios.IAcessoDoUsuario acesso) : MainController
 {
-    public sealed record CargoRequest(string? Cargo, Guid? PessoaId, string? Nome, DateOnly? Inicio, DateOnly? Fim);
-    public sealed record DiretoriaRequest(List<CargoRequest>? Cargos);
     public sealed record DespesaRequest(Guid? TemporadaId, DateOnly Data, string? Descricao, CategoriaDeDespesa Categoria, decimal Valor, string? Referencia);
 
     private async Task<ActionResult> Executar(Func<Task<ActionResult>> acao)
@@ -27,27 +25,6 @@ public class PeriodosController(DiretoriaDoPeriodoServico diretoria, BalancoDoPe
         try { return await acao(); }
         catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
     }
-
-    // ---- diretoria
-
-    [HttpGet("diretoria")]
-    public Task<ActionResult> ListarDiretoria(Guid id, Guid periodoId, CancellationToken ct) =>
-        Executar(async () => CustomResponse(await diretoria.ListarAsync(id, periodoId, ct)));
-
-    /// <summary>Ponto de partida para o editor (não grava): a diretoria do período anterior.</summary>
-    [HttpGet("diretoria/modelo")]
-    public Task<ActionResult> Modelo(Guid id, Guid periodoId, CancellationToken ct) =>
-        Executar(async () => CustomResponse(await diretoria.ModeloAsync(id, periodoId, ct)));
-
-    [HttpPut("diretoria")]
-    public Task<ActionResult> SalvarDiretoria(Guid id, Guid periodoId, [FromBody] DiretoriaRequest corpo, CancellationToken ct) => Executar(async () =>
-    {
-        var itens = (corpo.Cargos ?? []).Select(c => new CargoItem(c.Cargo, c.PessoaId, c.Nome, c.Inicio, c.Fim)).ToList();
-        await diretoria.SalvarAsync(id, periodoId, itens, ct);
-        auditoria.Registrar("DiretoriaDoPeriodoSalva", "PeriodoDaAssociacao", periodoId, $"{itens.Count} cargos");
-        await contexto.Commit();
-        return NoContent();
-    });
 
     // ---- balanço
 

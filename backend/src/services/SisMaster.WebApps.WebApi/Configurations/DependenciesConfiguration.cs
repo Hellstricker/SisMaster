@@ -81,7 +81,7 @@ public static class DependenciesConfiguration
         services.AddScoped<Application.Services.CobrancaDoSistemaServico>();
         services.AddScoped<Application.Services.CorrecaoDeDadosDaPessoaServico>();
         services.AddScoped<Application.Services.DevidoDaFichaServico>();
-        services.AddScoped<Application.Services.DiretoriaDoPeriodoServico>();
+        services.AddScoped<Application.Services.MandatosServico>();
         services.AddScoped<Application.Services.BalancoDoPeriodoServico>();
         services.AddHostedService<Application.Pagamentos.VerificadorDeCobrancasOnline>();
         services.AddScoped<ResumoDaTemporadaQuery>();

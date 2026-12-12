@@ -185,7 +185,7 @@ public class AssociacoesController : MainController
         return NoContent();
     }
 
-    public sealed record PeriodoRequest(string? Nome, DateOnly Inicio, DateOnly Fim, decimal? Anuidade);
+    public sealed record PeriodoRequest(string? Nome, DateOnly Inicio, DateOnly Fim, decimal? Anuidade, Guid? MandatoId = null);
 
     /// <summary>Períodos da associação (o ano dela), do mais recente ao mais antigo.</summary>
     [Authorize(Policy = Politicas.Gestao)]
@@ -208,7 +208,7 @@ public class AssociacoesController : MainController
     {
         try
         {
-            var p = await periodos.CriarAsync(id, c.Nome, c.Inicio, c.Fim, c.Anuidade, ct);
+            var p = await periodos.CriarAsync(id, c.Nome, c.Inicio, c.Fim, c.Anuidade, ct, c.MandatoId);
             return CustomResponse(new { p.Id });
         }
         catch (SisMaster.Core.DomainObjects.DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
@@ -220,7 +220,7 @@ public class AssociacoesController : MainController
     {
         try
         {
-            await periodos.AtualizarAsync(id, periodoId, c.Nome, c.Inicio, c.Fim, c.Anuidade, ct);
+            await periodos.AtualizarAsync(id, periodoId, c.Nome, c.Inicio, c.Fim, c.Anuidade, c.MandatoId, ct);
             return NoContent();
         }
         catch (SisMaster.Core.DomainObjects.DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }

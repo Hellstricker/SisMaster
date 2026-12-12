@@ -30,14 +30,14 @@ public class PublicoQuery
         if (a is null) return null;
         var p = await _context.PaginasPublicas.AsNoTracking().FirstOrDefaultAsync(x => x.AssociacaoId == a.Id, ct);
 
-        // A diretoria é a do período em andamento (ou, sem ela, a do último período que começou e tem diretoria); sem nenhuma, a lista vai vazia.
+        // A diretoria é a do mandato em andamento (ou, sem ele, a do último mandato que começou e tem diretoria); sem nenhum, a lista vai vazia.
         var hoje = Services.RelogioLocal.Hoje;
-        var comDiretoria = await _context.PeriodosDaAssociacao.AsNoTracking()
-            .Where(x => x.AssociacaoId == a.Id && x.Inicio <= hoje && _context.CargosDoPeriodo.Any(c => c.PeriodoId == x.Id && c.Nome != null))
+        var comDiretoria = await _context.Mandatos.AsNoTracking()
+            .Where(x => x.AssociacaoId == a.Id && x.Inicio <= hoje && _context.CargosDoMandato.Any(c => c.MandatoId == x.Id && c.Nome != null))
             .OrderByDescending(x => x.Inicio).ToListAsync(ct);
-        var periodoDaDiretoria = comDiretoria.FirstOrDefault(x => x.Fim >= hoje) ?? comDiretoria.FirstOrDefault();
-        var cargos = periodoDaDiretoria is null ? null
-            : await _context.CargosDoPeriodo.AsNoTracking().Where(c => c.PeriodoId == periodoDaDiretoria.Id && c.Nome != null).OrderBy(c => c.Ordem)
+        var mandatoDaDiretoria = comDiretoria.FirstOrDefault(x => x.Fim >= hoje) ?? comDiretoria.FirstOrDefault();
+        var cargos = mandatoDaDiretoria is null ? null
+            : await _context.CargosDoMandato.AsNoTracking().Where(c => c.MandatoId == mandatoDaDiretoria.Id && c.Nome != null).OrderBy(c => c.Ordem)
                 .Select(c => new { c.Cargo, c.Nome }).ToListAsync(ct);
 
         return new
@@ -45,7 +45,7 @@ public class PublicoQuery
             Associacao = new { a.Nome, a.Sigla, a.Uf },
             Missao = p?.Missao,
             QuemSomos = p?.QuemSomos,
-            Gestao = string.IsNullOrWhiteSpace(p?.GestaoDaDiretoria) && periodoDaDiretoria is not null ? periodoDaDiretoria.Nome : p?.GestaoDaDiretoria,
+            Gestao = string.IsNullOrWhiteSpace(p?.GestaoDaDiretoria) && mandatoDaDiretoria is not null ? mandatoDaDiretoria.Nome : p?.GestaoDaDiretoria,
             Diretoria = (cargos ?? []).Select(c => new { c.Cargo, c.Nome }).ToList(),
             Contato = new { p?.Whatsapp, p?.Instagram, p?.Email, p?.OndeJogamos },
             // Dados da controladora para a política de privacidade e os termos (são públicos por natureza).

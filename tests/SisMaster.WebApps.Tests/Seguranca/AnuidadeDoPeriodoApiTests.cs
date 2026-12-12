@@ -189,31 +189,86 @@ public class AnuidadeDoPeriodoApiTests
     }
 
     [Fact]
-    public async Task A_diretoria_e_do_periodo_e_o_site_mostra_a_do_periodo_em_andamento()
+    public async Task A_diretoria_e_do_mandato_e_o_site_mostra_a_do_mandato_em_andamento()
     {
         if (SemBanco) return;
-        var c = await NovoCenarioAsync("DirPer", 300m);
-        var rota = $"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}";
+        var c = await NovoCenarioAsync("DirMand", 300m);
+        var rotaMandatos = $"/api/associacoes/{c.AssociacaoId}/mandatos";
         static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.TryGetProperty("data", out var d) ? d : r; }
+
+        var criado = await c.Admin.PostAsJsonAsync(rotaMandatos, new { nome = "Gestão do teste", inicio = $"{c.Ano}-01-01", fim = $"{c.Ano + 1}-12-31" });
+        criado.StatusCode.Should().Be(HttpStatusCode.OK);
+        var mandatoId = Dados(await criado.Content.ReadAsStringAsync()).GetProperty("id").GetGuid();
+        var rota = $"{rotaMandatos}/{mandatoId}";
 
         (await c.Admin.PutAsJsonAsync($"{rota}/diretoria", new { cargos = new object[] { new { cargo = "Presidente", nome = "Maria Silva" }, new { cargo = "Secretário" } } }))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
         var lista = Dados(await c.Admin.GetStringAsync($"{rota}/diretoria")).GetProperty("cargos");
         lista.GetArrayLength().Should().Be(2);
-        lista[0].GetProperty("inicio").GetString().Should().Be($"{c.Ano}-01-01");   // mandato em branco = as datas do período
-        lista[0].GetProperty("associadoNoPeriodo").GetBoolean().Should().BeFalse();
+        lista[0].GetProperty("inicio").GetString().Should().Be($"{c.Ano}-01-01");   // cargo em branco = as datas do mandato
+        lista[0].GetProperty("fim").GetString().Should().Be($"{c.Ano + 1}-12-31");
+        lista[0].GetProperty("associadoNoMandato").GetBoolean().Should().BeFalse();
 
-        // cargo sem nome não aparece no site; o do período em andamento aparece
+        // cargo sem nome não aparece no site; o do mandato em andamento aparece, com o nome do mandato como gestão
         var site = _fabrica.ClienteCom(null);
-        var pagina = Dados(await site.GetStringAsync("/api/publico/associacoes/DirPer/pagina"));
+        var pagina = Dados(await site.GetStringAsync("/api/publico/associacoes/DirMand/pagina"));
         var diretoria = pagina.GetProperty("diretoria");
         diretoria.GetArrayLength().Should().Be(1);
         diretoria[0].GetProperty("nome").GetString().Should().Be("Maria Silva");
-        pagina.GetProperty("gestao").GetString().Should().Be(c.Ano.ToString());
+        pagina.GetProperty("gestao").GetString().Should().Be("Gestão do teste");
 
         // pessoa que não existe é recusada
         (await c.Admin.PutAsJsonAsync($"{rota}/diretoria", new { cargos = new object[] { new { cargo = "Tesoureiro", pessoaId = Guid.NewGuid() } } }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Mandatos_nao_se_sobrepoem_e_os_periodos_do_mandato_sao_seguidos_e_dentro_das_datas()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("MandReg", 300m);
+        var rotaMandatos = $"/api/associacoes/{c.AssociacaoId}/mandatos";
+        var rotaPeriodos = $"/api/associacoes/{c.AssociacaoId}/periodos";
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.ValueKind == JsonValueKind.Object && r.TryGetProperty("data", out var d) ? d : r; }
+        object Periodo(int ano, int anoFim, Guid? mandatoId) => new { nome = $"{ano}", inicio = $"{ano}-01-01", fim = $"{anoFim}-12-31", anuidade = 100m, mandatoId };
+
+        var m = await c.Admin.PostAsJsonAsync(rotaMandatos, new { nome = "Gestão A", inicio = $"{c.Ano}-01-01", fim = $"{c.Ano + 1}-12-31" });
+        var mandatoId = Dados(await m.Content.ReadAsStringAsync()).GetProperty("id").GetGuid();
+
+        // outro mandato por cima é recusado
+        (await c.Admin.PostAsJsonAsync(rotaMandatos, new { nome = "Gestão B", inicio = $"{c.Ano + 1}-06-01", fim = $"{c.Ano + 2}-12-31" }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // o período do cenário entra no mandato; o seguinte (ano + 1) também, sem lacuna
+        (await c.Admin.PutAsJsonAsync($"{rotaPeriodos}/{c.PeriodoId}", Periodo(c.Ano, c.Ano, mandatoId))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await c.Admin.PostAsJsonAsync(rotaPeriodos, Periodo(c.Ano + 1, c.Ano + 1, mandatoId))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // período fora das datas do mandato é recusado; o período sem mandato (gestão não definida) é aceito
+        (await c.Admin.PostAsJsonAsync(rotaPeriodos, Periodo(c.Ano + 2, c.Ano + 2, mandatoId))).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.Admin.PostAsJsonAsync(rotaPeriodos, Periodo(c.Ano + 2, c.Ano + 2, null))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // encurtar o mandato deixando um período de fora é recusado; mandato com períodos não se exclui
+        (await c.Admin.PutAsJsonAsync($"{rotaMandatos}/{mandatoId}", new { nome = "Gestão A", inicio = $"{c.Ano}-01-01", fim = $"{c.Ano}-12-31" }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.Admin.DeleteAsync($"{rotaMandatos}/{mandatoId}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var periodos = Dados(await c.Admin.GetStringAsync(rotaPeriodos));
+        periodos.EnumerateArray().Count(p => p.GetProperty("mandatoId").ValueKind == JsonValueKind.String).Should().Be(2);
+        var mandatos = Dados(await c.Admin.GetStringAsync(rotaMandatos));
+        mandatos[0].GetProperty("periodos").GetArrayLength().Should().Be(2);
+    }
+
+    [Fact]
+    public void Periodos_do_mandato_com_lacuna_ou_fora_das_datas_sao_recusados()
+    {
+        var m = new SisMaster.WebApps.WebApi.Domain.Associacao.Mandato(Guid.NewGuid(), "Gestão", new DateOnly(2027, 1, 1), new DateOnly(2028, 12, 31));
+        m.ValidarPeriodos([("2027", new DateOnly(2027, 1, 1), new DateOnly(2027, 12, 31)), ("2028", new DateOnly(2028, 1, 1), new DateOnly(2028, 12, 31))]);
+        m.ValidarPeriodos([("2028", new DateOnly(2028, 1, 1), new DateOnly(2028, 12, 31))]);   // começar no meio do mandato é permitido (planejamento)
+
+        var lacuna = () => m.ValidarPeriodos([("2027", new DateOnly(2027, 1, 1), new DateOnly(2027, 6, 30)), ("2028", new DateOnly(2028, 1, 1), new DateOnly(2028, 12, 31))]);
+        lacuna.Should().Throw<SisMaster.Core.DomainObjects.DomainException>().WithMessage("*lacuna*");
+        var fora = () => m.ValidarPeriodos([("2029", new DateOnly(2029, 1, 1), new DateOnly(2029, 12, 31))]);
+        fora.Should().Throw<SisMaster.Core.DomainObjects.DomainException>().WithMessage("*fora do mandato*");
     }
 
     [Fact]

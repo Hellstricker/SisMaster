@@ -13,6 +13,7 @@ public class PeriodosServico(CampeonatoDbContext contexto)
     {
         var hoje = RelogioLocal.Hoje;
         var periodos = await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.AssociacaoId == associacaoId).OrderByDescending(p => p.Inicio).ToListAsync(ct);
+        var mandatos = await contexto.Mandatos.AsNoTracking().Where(m => m.AssociacaoId == associacaoId).ToDictionaryAsync(m => m.Id, m => m.Nome, ct);
         var contagem = await contexto.Temporadas.AsNoTracking().Where(t => t.Periodo.AssociacaoId == associacaoId)
             .GroupBy(t => t.PeriodoId).Select(g => new { Id = g.Key, Quantas = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Quantas, ct);
         var associados = (await FichasDeAssociadosDaAssociacao(associacaoId).Select(i => new { i.Temporada!.PeriodoId, i.PessoaId }).Distinct().ToListAsync(ct))
@@ -22,6 +23,7 @@ public class PeriodosServico(CampeonatoDbContext contexto)
             p.Id, p.Nome,
             Inicio = p.Inicio.ToString("yyyy-MM-dd"), Fim = p.Fim.ToString("yyyy-MM-dd"),
             p.Anuidade,
+            p.MandatoId, MandatoNome = p.MandatoId is { } mid ? mandatos.GetValueOrDefault(mid) : null,
             p.ContasFechadas, ContasFechadasEm = RelogioLocal.DeUtc(p.ContasFechadasEm),
             Temporadas = contagem.GetValueOrDefault(p.Id),
             Associados = associados.GetValueOrDefault(p.Id),
@@ -70,24 +72,38 @@ public class PeriodosServico(CampeonatoDbContext contexto)
         };
     }
 
-    public async Task<PeriodoDaAssociacao> CriarAsync(Guid associacaoId, string? nome, DateOnly inicio, DateOnly fim, decimal? anuidade, CancellationToken ct)
+    public async Task<PeriodoDaAssociacao> CriarAsync(Guid associacaoId, string? nome, DateOnly inicio, DateOnly fim, decimal? anuidade, CancellationToken ct, Guid? mandatoId = null)
     {
         if (!await contexto.Associacoes.AnyAsync(a => a.Id == associacaoId, ct)) throw new DomainException("Associação não encontrada");
         var periodo = new PeriodoDaAssociacao(associacaoId, nome ?? string.Empty, inicio, fim, anuidade);
+        periodo.DefinirMandato(mandatoId);
         await ConferirSemSobreposicaoAsync(associacaoId, periodo.Id, inicio, fim, ct);
+        await ConferirMandatoAsync(associacaoId, periodo.Id, periodo.Nome, periodo.MandatoId, inicio, fim, ct);
         contexto.PeriodosDaAssociacao.Add(periodo);
         await contexto.SaveChangesAsync(ct);
         return periodo;
     }
 
-    public async Task<PeriodoDaAssociacao> AtualizarAsync(Guid associacaoId, Guid periodoId, string? nome, DateOnly inicio, DateOnly fim, decimal? anuidade, CancellationToken ct)
+    public async Task<PeriodoDaAssociacao> AtualizarAsync(Guid associacaoId, Guid periodoId, string? nome, DateOnly inicio, DateOnly fim, decimal? anuidade, Guid? mandatoId, CancellationToken ct)
     {
         var periodo = await contexto.PeriodosDaAssociacao.FirstOrDefaultAsync(p => p.Id == periodoId && p.AssociacaoId == associacaoId, ct)
             ?? throw new DomainException("Período não encontrado");
         periodo.Definir(nome ?? string.Empty, inicio, fim, anuidade);
+        periodo.DefinirMandato(mandatoId);
         await ConferirSemSobreposicaoAsync(associacaoId, periodo.Id, inicio, fim, ct);
+        await ConferirMandatoAsync(associacaoId, periodo.Id, periodo.Nome, periodo.MandatoId, inicio, fim, ct);
         await contexto.SaveChangesAsync(ct);
         return periodo;
+    }
+
+    /// <summary>O período de um mandato tem de ser da mesma associação, ficar dentro das datas dele e ser seguido aos demais períodos do mandato.</summary>
+    private async Task ConferirMandatoAsync(Guid associacaoId, Guid periodoId, string nome, Guid? mandatoId, DateOnly inicio, DateOnly fim, CancellationToken ct)
+    {
+        if (mandatoId is not { } id) return;
+        var mandato = await contexto.Mandatos.AsNoTracking().FirstOrDefaultAsync(m => m.Id == id && m.AssociacaoId == associacaoId, ct)
+            ?? throw new DomainException("Mandato não encontrado nesta associação");
+        var outros = await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.MandatoId == id && p.Id != periodoId).ToListAsync(ct);
+        mandato.ValidarPeriodos(outros.Select(p => (p.Nome, p.Inicio, p.Fim)).Append((nome, inicio, fim)));
     }
 
     private async Task ConferirSemSobreposicaoAsync(Guid associacaoId, Guid ignorar, DateOnly inicio, DateOnly fim, CancellationToken ct)

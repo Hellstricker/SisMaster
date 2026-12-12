@@ -5,7 +5,7 @@ namespace SisMaster.WebApps.WebApi.Domain.Associacao;
 
 /// <summary>
 /// O conteúdo das páginas "A associação" e "Contato" do site público, uma por associação: missão, quem somos e canais de contato.
-/// Texto simples (nunca HTML). Só aparece no site o que está preenchido. A diretoria não é daqui: é por período (CargoDoPeriodo).
+/// Texto simples (nunca HTML). Só aparece no site o que está preenchido. A diretoria não é daqui: é por mandato (CargoDoMandato).
 /// </summary>
 public class PaginaPublica : Entity, IAggregateRoot
 {
