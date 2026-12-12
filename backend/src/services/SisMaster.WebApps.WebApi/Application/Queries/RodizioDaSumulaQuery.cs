@@ -31,7 +31,7 @@ public class RodizioDaSumulaQuery
         var categoria = fase?.TemporadaCategoria;
         var minimoQuadra = categoria?.MinimoPeriodosEmQuadra ?? 0;
         var minimoFora = categoria?.MinimoPeriodosForaQuadra ?? 0;
-        var valor = categoria?.Temporada.ValorBonificacaoPorAtleta ?? 0m;
+        var valor = categoria?.Temporada.Regras.ValorBonificacaoPorAtleta ?? 0m;
 
         object Lado(LadoTime lado)
         {

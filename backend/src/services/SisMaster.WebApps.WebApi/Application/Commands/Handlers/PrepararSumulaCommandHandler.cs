@@ -54,7 +54,7 @@ public class PrepararSumulaCommandHandler : IRequestHandler<PrepararSumulaComman
                 ?? throw new DomainException("Equipe visitante não encontrada");
 
             var sumula = new Sumula(jogo.Id, casa.Id, casa.Nome, casa.Cor, visitante.Id, visitante.Nome, visitante.Cor,
-                temporada.DuracaoDoQuartoMinutos, temporada.DuracaoDaProrrogacaoMinutos);
+                temporada.Regras.DuracaoDoQuartoMinutos, temporada.Regras.DuracaoDaProrrogacaoMinutos);
             _sumulaRepository.Adicionar(sumula);
             jogo.VincularSumula(sumula.Id);
             await _sumulaRepository.UnitOfWork.Commit();

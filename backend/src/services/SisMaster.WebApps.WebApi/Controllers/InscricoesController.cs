@@ -133,7 +133,7 @@ public class InscricoesController : MainController
                     ? lista.Select(x => new { x.Id, x.Pessoa.Nome, Conta = x.ContaComoIndicacao }).OrderBy(x => x.Nome).ToList()
                     : null
             },
-            Pessoa = ProjetarPessoa(i.Pessoa, temporada.DataDeReferenciaDaIdade, associados),
+            Pessoa = ProjetarPessoa(i.Pessoa, temporada.Regras.DataDeReferenciaDaIdade, associados),
             Dados = new { i.AlturaCm, i.PesoKg, i.Posicao, i.PossuiPlanoSaude, i.NomePlanoSaude },
             i.DataEnvio,
             i.Protocolo,
@@ -161,7 +161,7 @@ public class InscricoesController : MainController
                     c.JustificativaExcecao,
                     c.RecusadaEm,
                     c.MotivoRecusa,
-                    ForaDoEsperado = c.TemporadaCategoria.DescreverExcecoes(i.Pessoa.Nascimento, i.Pessoa.Sexo, temporada.DataDeReferenciaDaIdade)
+                    ForaDoEsperado = c.TemporadaCategoria.DescreverExcecoes(i.Pessoa.Nascimento, i.Pessoa.Sexo, temporada.Regras.DataDeReferenciaDaIdade)
                 })
         }));
     }
@@ -177,7 +177,7 @@ public class InscricoesController : MainController
             var i = ic.Inscricao;
             var p = i.Pessoa;
             var tc = ic.TemporadaCategoria;
-            var referencia = tc.Temporada.DataDeReferenciaDaIdade;
+            var referencia = tc.Temporada.Regras.DataDeReferenciaDaIdade;
             return new
             {
                 ic.Id,

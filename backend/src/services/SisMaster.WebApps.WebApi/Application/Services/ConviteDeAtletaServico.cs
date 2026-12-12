@@ -130,7 +130,7 @@ public class ConviteDeAtletaServico
         // Equipe já aprovada: o pedido do atleta que chega depois é aprovado junto, salvo se estiver fora do esperado (aí a diretoria decide).
         var aprovadoNaHora = false;
         if (equipe.Status == StatusInscricaoDeEquipe.Aprovada
-            && categoria.DescreverExcecoes(pessoa.Nascimento, pessoa.Sexo, temporada.DataDeReferenciaDaIdade).Count == 0)
+            && categoria.DescreverExcecoes(pessoa.Nascimento, pessoa.Sexo, temporada.Regras.DataDeReferenciaDaIdade).Count == 0)
         {
             inscricao.AprovarCategoria(pedido.Id, null, false);
             aprovadoNaHora = true;

@@ -42,7 +42,7 @@ public class SalvarRelacaoCommandHandler : IRequestHandler<SalvarRelacaoCommand,
             {
                 var jogo = await _jogoRepository.ObterPorIdAsync(request.JogoId, cancellationToken);
                 var temporada = jogo is null ? null : await _temporadaRepository.ObterPorIdAsync(jogo.TemporadaId, cancellationToken);
-                if (temporada is null || !temporada.UsaCoringa)
+                if (temporada is null || !temporada.Regras.UsaCoringa)
                     throw new DomainException("Esta temporada não usa jogador coringa");
             }
 

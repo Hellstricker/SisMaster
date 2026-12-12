@@ -74,10 +74,10 @@ public class InscricaoDeEquipeServico
             atletas.Add(d.Responsavel ?? throw new DomainException("Informe os seus dados de atleta"));
         atletas.AddRange(d.Atletas);
 
-        if (atletas.Count < temporada.MinimoAtletasPorEquipe)
-            throw new DomainException($"A equipe precisa de pelo menos {temporada.MinimoAtletasPorEquipe} atletas");
-        if (atletas.Count > temporada.MaximoAtletasPorEquipe)
-            throw new DomainException($"A equipe pode ter no máximo {temporada.MaximoAtletasPorEquipe} atletas");
+        if (atletas.Count < temporada.Regras.MinimoAtletasPorEquipe)
+            throw new DomainException($"A equipe precisa de pelo menos {temporada.Regras.MinimoAtletasPorEquipe} atletas");
+        if (atletas.Count > temporada.Regras.MaximoAtletasPorEquipe)
+            throw new DomainException($"A equipe pode ter no máximo {temporada.Regras.MaximoAtletasPorEquipe} atletas");
 
         var hoje = DateOnly.FromDateTime(agora);
         var cpfs = new List<string>();
@@ -93,7 +93,7 @@ public class InscricaoDeEquipeServico
 
         var numero = await _equipes.ContarProtocolosAsync(temporada.Id, ct) + 1;
         var inscricao = new InscricaoDeEquipe(temporada.Id, categoria.Id, contaId, d.ResponsavelNome, contaEmail, d.ResponsavelTelefone, nome,
-            $"E{temporada.Ano}-{numero:D4}", d.CodigoDeEnvio, Relogio.UtcAgora, temporada.MinimoAtletasPorEquipe, temporada.MaximoAtletasPorEquipe);
+            $"E{temporada.Ano}-{numero:D4}", d.CodigoDeEnvio, Relogio.UtcAgora, temporada.Regras.MinimoAtletasPorEquipe, temporada.Regras.MaximoAtletasPorEquipe);
 
         var envios = new List<(AtletaConvidado Atleta, string Codigo)>();
         for (var i = 0; i < atletas.Count; i++)
@@ -328,7 +328,7 @@ public class InscricaoDeEquipeServico
             var ficha = await _inscricoes.ObterPorIdAsync(c.InscricaoId!.Value, ct);
             var pedido = ficha?.Categorias.FirstOrDefault(p => p.TemporadaCategoriaId == categoria.Id && p.Status == StatusInscricaoCategoria.Pendente);
             if (ficha is null || pedido is null) continue;
-            var motivos = categoria.DescreverExcecoes(ficha.Pessoa.Nascimento, ficha.Pessoa.Sexo, temporada.DataDeReferenciaDaIdade);
+            var motivos = categoria.DescreverExcecoes(ficha.Pessoa.Nascimento, ficha.Pessoa.Sexo, temporada.Regras.DataDeReferenciaDaIdade);
             if (motivos.Count > 0) comExcecao.Add($"{ficha.Pessoa.Nome}: {string.Join("; ", motivos)}");
             aprovacoes.Add((ficha, pedido));
         }
@@ -341,7 +341,7 @@ public class InscricaoDeEquipeServico
         _elencos.Adicionar(equipe);
         foreach (var (ficha, pedido) in aprovacoes)
         {
-            var fora = categoria.DescreverExcecoes(ficha.Pessoa.Nascimento, ficha.Pessoa.Sexo, temporada.DataDeReferenciaDaIdade).Count > 0;
+            var fora = categoria.DescreverExcecoes(ficha.Pessoa.Nascimento, ficha.Pessoa.Sexo, temporada.Regras.DataDeReferenciaDaIdade).Count > 0;
             ficha.AprovarCategoria(pedido.Id, fora ? justificativaExcecao : null, fora);
         }
         inscricao.Aprovar(equipe.Id, justificativaExcecao, Relogio.UtcAgora);

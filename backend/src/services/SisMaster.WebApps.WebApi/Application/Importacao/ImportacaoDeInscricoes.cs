@@ -194,7 +194,7 @@ public class ImportacaoDeInscricoes(
 
             if (ja.Count > 0) avisos.Add($"Já inscrita em {string.Join(", ", ja.Select(c => c.Nome))}: entra só em {string.Join(", ", novas.Select(c => c.Nome))}.");
             foreach (var tc in novas)
-                foreach (var fora in tc.DescreverExcecoes(nascimento, sexo, temporada.DataDeReferenciaDaIdade))
+                foreach (var fora in tc.DescreverExcecoes(nascimento, sexo, temporada.Regras.DataDeReferenciaDaIdade))
                     avisos.Add($"{tc.Nome}: {fora}. Entra como pedido pendente para a diretoria decidir.");
 
             var comando = new EnviarInscricaoCommand

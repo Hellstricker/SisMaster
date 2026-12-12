@@ -18,7 +18,6 @@ public class TemporadaMapping : IEntityTypeConfiguration<Temporada>
         builder.HasOne(t => t.Periodo).WithMany().HasForeignKey(t => t.PeriodoId).OnDelete(DeleteBehavior.Restrict);
         builder.Navigation(t => t.Periodo).AutoInclude();
         builder.Property(t => t.Edicao).HasMaxLength(Temporada.TamanhoMaximoDaEdicao);
-        builder.Property(t => t.DataDeReferenciaDaIdade).IsRequired();
         builder.HasIndex(t => t.PeriodoId);
         builder.Property(t => t.Status).IsRequired();
         builder.Property(t => t.DataInicioInscricoes).IsRequired();
@@ -28,7 +27,6 @@ public class TemporadaMapping : IEntityTypeConfiguration<Temporada>
         builder.Property(t => t.InscricoesHabilitadas).IsRequired();
         builder.Ignore(t => t.CadastroFasesEncerrado);
         builder.Ignore(t => t.TabelaJogosGerada);
-        builder.Property(t => t.ValorBonificacaoPorAtleta).HasPrecision(6, 2).IsRequired();
         builder.Property(t => t.TaxaInscricao).HasPrecision(10, 2);
         builder.Property(t => t.PlanoPrimeiraParcela);
         builder.Property(t => t.PlanoNumeroParcelas);
@@ -40,11 +38,18 @@ public class TemporadaMapping : IEntityTypeConfiguration<Temporada>
         builder.Property(t => t.IndicacaoLimitePercentual).HasPrecision(5, 2);
         builder.Ignore(t => t.IndicacaoHabilitada);
         builder.Property(t => t.Publico).IsRequired().HasDefaultValue(TipoDePublico.Associados);
-        builder.Property(t => t.DuracaoDoQuartoMinutos).IsRequired().HasDefaultValue(10);
-        builder.Property(t => t.DuracaoDaProrrogacaoMinutos).IsRequired().HasDefaultValue(5);
-        builder.Property(t => t.MinimoAtletasPorEquipe).IsRequired().HasDefaultValue(5);
-        builder.Property(t => t.MaximoAtletasPorEquipe).IsRequired().HasDefaultValue(15);
-        builder.Property(t => t.UsaCoringa).IsRequired().HasDefaultValue(false);
+        // Regras agrupadas: as mesmas colunas da tabela Temporadas, só vistas como um grupo no código.
+        builder.OwnsOne(t => t.Regras, r =>
+        {
+            r.Property(x => x.DataDeReferenciaDaIdade).HasColumnName("DataDeReferenciaDaIdade").IsRequired();
+            r.Property(x => x.ValorBonificacaoPorAtleta).HasColumnName("ValorBonificacaoPorAtleta").HasPrecision(6, 2).IsRequired();
+            r.Property(x => x.DuracaoDoQuartoMinutos).HasColumnName("DuracaoDoQuartoMinutos").IsRequired().HasDefaultValue(10);
+            r.Property(x => x.DuracaoDaProrrogacaoMinutos).HasColumnName("DuracaoDaProrrogacaoMinutos").IsRequired().HasDefaultValue(5);
+            r.Property(x => x.MinimoAtletasPorEquipe).HasColumnName("MinimoAtletasPorEquipe").IsRequired().HasDefaultValue(5);
+            r.Property(x => x.MaximoAtletasPorEquipe).HasColumnName("MaximoAtletasPorEquipe").IsRequired().HasDefaultValue(15);
+            r.Property(x => x.UsaCoringa).HasColumnName("UsaCoringa").IsRequired().HasDefaultValue(false);
+        });
+        builder.Navigation(t => t.Regras).IsRequired();
 
         builder.HasMany(t => t.Descontos)
                .WithOne()

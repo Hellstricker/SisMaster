@@ -46,7 +46,7 @@ public class CampeonatosController : MainController
                     DataInicioCompeticao = t.DataInicioCompeticao?.ToString("yyyy-MM-dd"),
                     DataFimCompeticao = t.DataFimCompeticao?.ToString("yyyy-MM-dd"),
                     t.InscricoesHabilitadas,
-                    t.ValorBonificacaoPorAtleta
+                    t.Regras.ValorBonificacaoPorAtleta
                 })
         });
     }

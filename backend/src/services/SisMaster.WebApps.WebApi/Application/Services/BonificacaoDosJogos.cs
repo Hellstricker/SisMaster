@@ -34,7 +34,7 @@ public class BonificacaoDosJogos
             if (!sumulas.TryGetValue(jogo.Id, out var sumula) || !fasePorId.TryGetValue(jogo.FaseId, out var fase)) continue;
 
             var categoria = fase.TemporadaCategoria;
-            var valor = categoria.Temporada.ValorBonificacaoPorAtleta;
+            var valor = categoria.Temporada.Regras.ValorBonificacaoPorAtleta;
             if (valor <= 0) continue;
 
             decimal DoTime(LadoTime lado)

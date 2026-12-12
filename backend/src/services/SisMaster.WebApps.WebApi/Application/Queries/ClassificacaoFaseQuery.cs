@@ -60,7 +60,7 @@ public class ClassificacaoFaseQuery
             fase.Tipo,
             Status = StatusFaseDerivado.De(tabela.Jogos.Select(j => j.Status).ToList()),
             Categoria = new { categoria.Id, categoria.Nome },
-            Temporada = new { temporada.Id, temporada.Ano, TabelaGerada = temporada.TabelaJogosGerada, temporada.ValorBonificacaoPorAtleta },
+            Temporada = new { temporada.Id, temporada.Ano, TabelaGerada = temporada.TabelaJogosGerada, temporada.Regras.ValorBonificacaoPorAtleta },
             fase.NumeroTurnos,
             fase.NumeroGrupos,
             fase.JogosPorConfronto,
@@ -69,7 +69,7 @@ public class ClassificacaoFaseQuery
             TotalJogos = tabela.Jogos.Count,
             JogosEncerrados = tabela.Jogos.Count(Concluido),
             // A bonificação vem do rodízio das súmulas; 0 na temporada = bonificação desligada.
-            BonificacaoAtiva = temporada.ValorBonificacaoPorAtleta > 0,
+            BonificacaoAtiva = temporada.Regras.ValorBonificacaoPorAtleta > 0,
             Classificacao = corpo
         };
     }

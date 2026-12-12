@@ -29,9 +29,9 @@ public class AlterarDatasTemporadaCommandHandler : IRequestHandler<AlterarDatasT
 
             temporada.AlterarDatas(request.DataInicioInscricoes, request.DataFimInscricoes, request.DataInicioCompeticao, request.DataFimCompeticao);
 
-            if (request.DataDeReferenciaDaIdade is { } nova && nova != temporada.DataDeReferenciaDaIdade)
+            if (request.DataDeReferenciaDaIdade is { } nova && nova != temporada.Regras.DataDeReferenciaDaIdade)
             {
-                var atingidos = await _repository.ContarPedidosQuePassamAFicarForaDaIdadeAsync(temporada.Id, temporada.DataDeReferenciaDaIdade, nova, cancellationToken);
+                var atingidos = await _repository.ContarPedidosQuePassamAFicarForaDaIdadeAsync(temporada.Id, temporada.Regras.DataDeReferenciaDaIdade, nova, cancellationToken);
                 if (atingidos > 0 && !request.Confirmar)
                 {
                     request.ValidationResult.Errors.Add(new ValidationFailure(string.Empty,
