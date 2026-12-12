@@ -254,7 +254,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         var provedor = provedores.Ativo();
         var d = await contexto.Inscricoes.AsNoTracking().Where(i => i.Id == inscricaoId).Select(i => new
         {
-            a = i.Temporada!.Campeonato.Associacao, limite = i.SoAssociacao ? null : i.Temporada!.DataLimiteDaTaxa
+            a = i.Temporada!.Campeonato.Associacao, limite = i.Adesao != null && i.Adesao.SemCategoria ? null : i.Temporada!.DataLimiteDaTaxa
         }).FirstOrDefaultAsync(ct);
         if (d is null) return new { Disponivel = false };
         var a = d.a;

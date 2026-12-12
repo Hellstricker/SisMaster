@@ -67,9 +67,12 @@ public class InscricaoMapping : IEntityTypeConfiguration<Inscricao>
         builder.Ignore(i => i.Saldo);
         builder.Ignore(i => i.CategoriasCobradas);
 
-        builder.Property(i => i.SoAssociacao).HasDefaultValue(false);
-        builder.Property(i => i.StatusAssociacao).HasDefaultValue(StatusInscricaoCategoria.Pendente);
-        builder.Property(i => i.MotivoRecusaAssociacao).HasMaxLength(500);
+        builder.HasOne(i => i.Adesao).WithOne().HasForeignKey<Adesao>(a => a.InscricaoId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(i => i.Adesao).AutoInclude();
+        builder.Ignore(i => i.SoAssociacao);
+        builder.Ignore(i => i.StatusAssociacao);
+        builder.Ignore(i => i.AssociacaoRecusadaEm);
+        builder.Ignore(i => i.MotivoRecusaAssociacao);
         builder.Property(i => i.LinkDePagamento).HasMaxLength(Inscricao.TamanhoMaximoDoLinkDePagamento);
         builder.Ignore(i => i.AssociacaoEfetivada);
 

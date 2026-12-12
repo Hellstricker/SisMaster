@@ -131,6 +131,34 @@ public class AnuidadeDoPeriodoApiTests
     }
 
     [Fact]
+    public async Task O_vinculo_nasce_ao_efetivar_guarda_desde_e_origem_e_some_ao_estornar_a_taxa()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("VincVida", 300m);
+        var torneio = await c.NovoAsync("Campeonato V", taxa: null);
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.ValueKind == JsonValueKind.Object && r.TryGetProperty("data", out var d) ? d : r; }
+        async Task<JsonElement> QuadroAsync() => Dados(await c.Admin.GetStringAsync($"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}/associados"));
+
+        // aprovada mas sem pagar: ainda não é associada
+        var ficha = await c.InscreverEAprovarAsync(torneio, 98721, "Vinculo Da Silva");
+        (await QuadroAsync()).GetProperty("associados").GetArrayLength().Should().Be(0);
+
+        // pagou: o vínculo nasce, desde a data do pagamento, com origem Categoria
+        (await c.PagarAsync(ficha)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var associado = (await QuadroAsync()).GetProperty("associados").EnumerateArray().Single();
+        associado.GetProperty("nome").GetString().Should().Be("Vinculo Da Silva");
+        associado.GetProperty("desde").GetString().Should().Be($"{c.Ano}-06-15");
+        associado.GetProperty("vinculoOrigem").GetString().Should().Be("Categoria");
+        var periodos = Dados(await c.Admin.GetStringAsync($"/api/associacoes/{c.AssociacaoId}/periodos"));
+        periodos.EnumerateArray().Single(p => p.GetProperty("id").GetGuid() == c.PeriodoId).GetProperty("associados").GetInt32().Should().Be(1);
+
+        // estornou a taxa: nada mais sustenta o vínculo, que some
+        ficha = await c.FichaAsync(torneio, "Vinculo Da Silva");
+        (await Estornar(c, ficha)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await QuadroAsync()).GetProperty("associados").GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
     public async Task O_quadro_mostra_a_antiguidade_a_renovacao_e_quem_ainda_falta_renovar()
     {
         if (SemBanco) return;

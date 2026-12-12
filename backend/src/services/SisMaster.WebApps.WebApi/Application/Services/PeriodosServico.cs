@@ -16,8 +16,9 @@ public class PeriodosServico(CampeonatoDbContext contexto)
         var mandatos = await contexto.Mandatos.AsNoTracking().Where(m => m.AssociacaoId == associacaoId).ToDictionaryAsync(m => m.Id, m => m.Nome, ct);
         var contagem = await contexto.Temporadas.AsNoTracking().Where(t => t.Periodo.AssociacaoId == associacaoId)
             .GroupBy(t => t.PeriodoId).Select(g => new { Id = g.Key, Quantas = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Quantas, ct);
-        var associados = (await FichasDeAssociadosDaAssociacao(associacaoId).Select(i => new { i.Temporada!.PeriodoId, i.PessoaId }).Distinct().ToListAsync(ct))
-            .GroupBy(x => x.PeriodoId).ToDictionary(g => g.Key, g => g.Count());
+        var idsDosPeriodos = periodos.Select(p => p.Id).ToList();
+        var associados = await contexto.Vinculos.AsNoTracking().Where(v => idsDosPeriodos.Contains(v.PeriodoId))
+            .GroupBy(v => v.PeriodoId).Select(g => new { Id = g.Key, Quantos = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Quantos, ct);
         return periodos.Select(p => (object)new
         {
             p.Id, p.Nome,
@@ -32,23 +33,22 @@ public class PeriodosServico(CampeonatoDbContext contexto)
     }
 
     /// <summary>
-    /// Fichas que tornam a pessoa associada: de temporada de associados, com algum pedido efetivado (taxa paga) ou só de associação efetivada.
-    /// O vínculo não é gravado à parte: é isto que existe nas fichas, então estornar a taxa desfaz o vínculo sozinho.
+    /// Fichas que sustentam o vínculo de associado: de temporada de associados, com algum pedido efetivado ou a adesão efetivada.
+    /// O vínculo em si é gravado à parte (<see cref="Vinculo"/>) e mantido em dia a cada gravação; estas fichas servem para detalhar origem e valores.
     /// </summary>
     private IQueryable<Inscricao> FichasDeAssociadosDaAssociacao(Guid associacaoId) =>
         contexto.Inscricoes.AsNoTracking().Where(i => i.Temporada!.Periodo.AssociacaoId == associacaoId
             && i.Temporada!.Publico != TipoDePublico.Aberto
-            && (i.StatusAssociacao == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)));
+            && (i.Adesao!.Status == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)));
 
     /// <summary>As pessoas associadas no período, sem precisar da associação (o período já a define).</summary>
     public async Task<HashSet<Guid>> PessoasAssociadasDoPeriodoAsync(Guid periodoId, CancellationToken ct) =>
-        (await contexto.Inscricoes.AsNoTracking().Where(i => i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
-            && (i.StatusAssociacao == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)))
-            .Select(i => i.PessoaId).Distinct().ToListAsync(ct)).ToHashSet();
+        (await contexto.Vinculos.AsNoTracking().Where(v => v.PeriodoId == periodoId).Select(v => v.PessoaId).ToListAsync(ct)).ToHashSet();
 
     /// <summary>As pessoas associadas no período (quem tem ficha efetivada em campeonato de associados dele).</summary>
     public async Task<HashSet<Guid>> PessoasAssociadasAsync(Guid associacaoId, Guid periodoId, CancellationToken ct) =>
-        (await FichasDeAssociadosDaAssociacao(associacaoId).Where(i => i.Temporada!.PeriodoId == periodoId).Select(i => i.PessoaId).Distinct().ToListAsync(ct)).ToHashSet();
+        (await contexto.Vinculos.AsNoTracking().Where(v => v.PeriodoId == periodoId && contexto.PeriodosDaAssociacao.Any(p => p.Id == v.PeriodoId && p.AssociacaoId == associacaoId))
+            .Select(v => v.PessoaId).ToListAsync(ct)).ToHashSet();
 
     /// <summary>O quadro de associados de um período: cada pessoa uma vez, desde o primeiro pagamento da taxa e com onde se associou.</summary>
     public async Task<object?> AssociadosAsync(Guid associacaoId, Guid periodoId, CancellationToken ct)
@@ -58,10 +58,13 @@ public class PeriodosServico(CampeonatoDbContext contexto)
         var fichas = await FichasDeAssociadosDaAssociacao(associacaoId).Where(i => i.Temporada!.PeriodoId == periodoId)
             .Include(i => i.Pessoa).Include(i => i.Pagamentos).Include(i => i.Categorias).Include(i => i.Temporada!).ThenInclude(t => t.Campeonato).AsSplitQuery().ToListAsync(ct);
         // Antiguidade: o primeiro período em que cada pessoa foi associada (todos os períodos da associação).
-        var vinculos = (await FichasDeAssociadosDaAssociacao(associacaoId)
-            .Select(i => new { i.PessoaId, PeriodoId = i.Temporada!.PeriodoId, i.Temporada!.Periodo.Inicio, i.Temporada!.Periodo.Nome }).Distinct().ToListAsync(ct))
+        var doPeriodo = await contexto.Vinculos.AsNoTracking().Where(v => v.PeriodoId == periodoId).ToDictionaryAsync(v => v.PessoaId, ct);
+        var periodosDaAssociacao = await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.AssociacaoId == associacaoId).ToDictionaryAsync(p => p.Id, ct);
+        var idsDosPeriodos = periodosDaAssociacao.Keys.ToList();
+        var vinculos = (await contexto.Vinculos.AsNoTracking().Where(v => idsDosPeriodos.Contains(v.PeriodoId)).ToListAsync(ct))
+            .Select(v => new { v.PessoaId, v.PeriodoId, periodosDaAssociacao[v.PeriodoId].Inicio, periodosDaAssociacao[v.PeriodoId].Nome })
             .GroupBy(v => v.PessoaId).ToDictionary(g => g.Key, g => g.OrderBy(v => v.Inicio).ToList());
-        var associados = fichas.GroupBy(f => f.PessoaId).Select(g =>
+        var associados = fichas.GroupBy(f => f.PessoaId).Where(g => doPeriodo.ContainsKey(g.Key)).Select(g =>
         {
             var primeiro = vinculos[g.Key][0];
             var pessoa = g.First().Pessoa;
@@ -71,7 +74,8 @@ public class PeriodosServico(CampeonatoDbContext contexto)
                 PessoaId = g.Key, Nome = pessoa.Nome, Cpf = pessoa.Cpf.Numero,
                 // Associado desde o primeiro período; "Renovou" quando já era associado em período anterior a este.
                 PrimeiroPeriodo = primeiro.Nome, Renovou = primeiro.PeriodoId != periodoId,
-                Desde = taxas.Count > 0 ? taxas.Min(p => p.Data).ToString("yyyy-MM-dd") : null,
+                Desde = doPeriodo[g.Key].Desde.ToString("yyyy-MM-dd"),
+                VinculoOrigem = doPeriodo[g.Key].Origem,
                 // só a ficha com categoria efetivada liga a pessoa a um campeonato; quem só se associou aparece como "Somente associação"
                 Origem = string.Join(", ", g.Select(f => f.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada) ? f.Temporada!.Campeonato.Nome : "Somente associação").Distinct().OrderBy(n => n)),
                 Pago = taxas.Sum(p => p.Valor),

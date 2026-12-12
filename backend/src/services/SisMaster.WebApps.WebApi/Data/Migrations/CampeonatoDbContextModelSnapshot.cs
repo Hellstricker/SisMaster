@@ -1398,6 +1398,48 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.ToTable("ItensDeCobrancaOnline", (string)null);
                 });
 
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.Adesao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("InscricaoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("MotivoRecusa")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("PeriodoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PessoaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("RecusadaEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("SemCategoria")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InscricaoId")
+                        .IsUnique();
+
+                    b.HasIndex("PessoaId");
+
+                    b.HasIndex("PeriodoId", "PessoaId");
+
+                    b.ToTable("Adesoes", (string)null);
+                });
+
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.ComprovanteDePagamento", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1505,9 +1547,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<int?>("AlturaCm")
                         .HasColumnType("int");
 
-                    b.Property<DateTime?>("AssociacaoRecusadaEm")
-                        .HasColumnType("datetime2");
-
                     b.Property<DateTime?>("CobrancaGeradaEm")
                         .HasColumnType("datetime2");
 
@@ -1531,10 +1570,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasColumnType("nvarchar(150)");
 
                     b.Property<string>("LinkDePagamento")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<string>("MotivoRecusaAssociacao")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
@@ -1565,16 +1600,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<string>("Protocolo")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
-
-                    b.Property<bool>("SoAssociacao")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(false);
-
-                    b.Property<int>("StatusAssociacao")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(0);
 
                     b.Property<Guid>("TemporadaId")
                         .HasColumnType("uniqueidentifier");
@@ -1879,6 +1904,36 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasFilter("[ContaId] IS NOT NULL");
 
                     b.ToTable("Pessoas", (string)null);
+                });
+
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.Vinculo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Desde")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Origem")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<Guid>("PeriodoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PessoaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PeriodoId");
+
+                    b.HasIndex("PessoaId", "PeriodoId")
+                        .IsUnique();
+
+                    b.ToTable("Vinculos", (string)null);
                 });
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Sumula.EventoSumula", b =>
@@ -2768,6 +2823,27 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.Adesao", b =>
+                {
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Participantes.Inscricao", null)
+                        .WithOne("Adesao")
+                        .HasForeignKey("SisMaster.WebApps.WebApi.Domain.Participantes.Adesao", "InscricaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.PeriodoDaAssociacao", null)
+                        .WithMany()
+                        .HasForeignKey("PeriodoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Participantes.Pessoa", null)
+                        .WithMany()
+                        .HasForeignKey("PessoaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.DescontoIndividual", b =>
                 {
                     b.HasOne("SisMaster.WebApps.WebApi.Domain.Participantes.Inscricao", null)
@@ -2863,6 +2939,21 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         });
 
                     b.Navigation("Cpf")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.Vinculo", b =>
+                {
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.PeriodoDaAssociacao", null)
+                        .WithMany()
+                        .HasForeignKey("PeriodoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Participantes.Pessoa", null)
+                        .WithMany()
+                        .HasForeignKey("PessoaId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -2971,6 +3062,8 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.Inscricao", b =>
                 {
+                    b.Navigation("Adesao");
+
                     b.Navigation("Categorias");
 
                     b.Navigation("Pagamentos");

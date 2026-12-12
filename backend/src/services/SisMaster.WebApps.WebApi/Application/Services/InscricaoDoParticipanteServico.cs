@@ -412,7 +412,7 @@ public class InscricaoDoParticipanteServico
         if (ficha.Complementares is { Vazio: false } complementares)
             pessoa.DefinirComplementares(complementares, ModoDosComplementares.SubstituirSeInformado);
         foreach (var tc in categorias) inscricao.AdicionarCategoria(tc.Id);
-        if (soAssociacao) inscricao.MarcarSoAssociacao();
+        if (soAssociacao) inscricao.MarcarSoAssociacao(temporada.PeriodoId);
         if (temporada.IndicacaoHabilitada) inscricao.InformarIndicacaoPorTexto(ficha.IndicadoPor);
 
         var numero = await _inscricoes.ContarProtocolosAsync(temporada.Id, ct) + 1;

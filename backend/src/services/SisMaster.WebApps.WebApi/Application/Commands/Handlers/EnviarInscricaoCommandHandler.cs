@@ -98,7 +98,7 @@ public class EnviarInscricaoCommandHandler : IRequestHandler<EnviarInscricaoComm
             foreach (var tc in categorias)
                 inscricao.AdicionarCategoria(tc.Id);
             inscricao.InformarUltimoAnoBasquete(request.UltimoAnoBasquete);
-            if (request.SoAssociacao) inscricao.MarcarSoAssociacao();
+            if (request.SoAssociacao) inscricao.MarcarSoAssociacao(temporada.PeriodoId);
             if (temporada.IndicacaoHabilitada)
                 inscricao.InformarIndicacaoPorTexto(request.IndicadoPorTexto);
 

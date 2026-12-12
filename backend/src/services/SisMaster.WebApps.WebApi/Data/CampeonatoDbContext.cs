@@ -23,6 +23,8 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
     public DbSet<Domain.Participantes.PedidoDeCorrecaoDeDados> PedidosDeCorrecaoDeDados { get; set; }
     public DbSet<Domain.Participantes.Inscricao> Inscricoes { get; set; }
     public DbSet<Domain.Participantes.InscricaoCategoria> InscricoesCategorias { get; set; }
+    public DbSet<Domain.Participantes.Adesao> Adesoes { get; set; }
+    public DbSet<Domain.Participantes.Vinculo> Vinculos { get; set; }
     public DbSet<Domain.Fases.Fase> Fases { get; set; }
     public DbSet<Domain.Equipes.Equipe> Equipes { get; set; }
     public DbSet<Domain.Equipes.Atleta> Atletas { get; set; }
@@ -57,6 +59,25 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
 
     public async Task<bool> Commit() =>
         await SaveChangesAsync() > 0;
+
+    private bool _sincronizandoVinculos;
+
+    /// <summary>Depois de gravar mudanças nas fichas, refaz os vínculos de associado das pessoas afetadas (ver <see cref="SincronizacaoDeVinculos"/>).</summary>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        if (_sincronizandoVinculos) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var afetados = SincronizacaoDeVinculos.Coletar(this);
+        var gravados = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (afetados.Vazio) return gravados;
+        _sincronizandoVinculos = true;
+        try
+        {
+            if (await SincronizacaoDeVinculos.SincronizarAsync(this, afetados, cancellationToken))
+                gravados += await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        finally { _sincronizandoVinculos = false; }
+        return gravados;
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

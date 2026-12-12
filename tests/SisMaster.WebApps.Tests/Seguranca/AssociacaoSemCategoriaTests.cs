@@ -14,7 +14,7 @@ public class AssociacaoSemCategoriaDominioTests
     private static Inscricao Nova()
     {
         var i = new Inscricao(Guid.NewGuid(), Guid.NewGuid(), null, null, null, false, null, true);
-        i.MarcarSoAssociacao();
+        i.MarcarSoAssociacao(Guid.NewGuid());
         return i;
     }
 
@@ -106,7 +106,7 @@ public class AssociacaoSemCategoriaDominioTests
 
         var comCategoria = new Inscricao(Guid.NewGuid(), Guid.NewGuid(), null, null, null, false, null, true);
         comCategoria.AdicionarCategoria(Guid.NewGuid());
-        var marcar = () => comCategoria.MarcarSoAssociacao();
+        var marcar = () => comCategoria.MarcarSoAssociacao(Guid.NewGuid());
         marcar.Should().Throw<DomainException>();
         var aprovar = () => comCategoria.AprovarAssociacao();
         aprovar.Should().Throw<DomainException>();

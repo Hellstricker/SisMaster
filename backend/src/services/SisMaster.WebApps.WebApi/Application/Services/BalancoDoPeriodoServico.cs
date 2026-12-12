@@ -56,7 +56,7 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto, DevidoDaFicha
         // ---- a receber: taxa e anuidade das fichas aprovadas que ainda aguardam o pagamento da taxa
         var aguardando = await contexto.Inscricoes.AsNoTracking().Include(i => i.Pagamentos).Include(i => i.Categorias)
             .Where(i => i.Temporada!.PeriodoId == periodoId && i.CobrancaGeradaEm == null
-                && (i.StatusAssociacao == StatusInscricaoCategoria.AguardandoPagamento || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento)))
+                && (i.Adesao!.Status == StatusInscricaoCategoria.AguardandoPagamento || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento)))
             .ToListAsync(ct);
         aguardando = aguardando.Where(i => !i.TaxaPaga).ToList();
         decimal taxasAReceber = 0m, anuidadesAReceber = 0m;

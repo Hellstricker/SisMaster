@@ -64,7 +64,7 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
         // Quem já tem ficha efetivada no período (a própria ficha incluída: para quem já pagou, o "devido" já não importa).
         var associados = (await contexto.Inscricoes.AsNoTracking()
             .Where(i => pessoas.Contains(i.PessoaId) && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
-                && (i.StatusAssociacao == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)))
+                && (i.Adesao!.Status == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)))
             .Select(i => i.PessoaId).Distinct().ToListAsync(ct)).ToHashSet();
         foreach (var f in fichas)
         {
@@ -85,7 +85,7 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
         var periodoId = temporada.PeriodoId;
         var outras = await contexto.Inscricoes.Include(i => i.Categorias).Include(i => i.Pagamentos)
             .Where(i => i.PessoaId == ficha.PessoaId && i.Id != ficha.Id && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
-                && (i.StatusAssociacao == StatusInscricaoCategoria.AguardandoPagamento || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento)))
+                && (i.Adesao!.Status == StatusInscricaoCategoria.AguardandoPagamento || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento)))
             .AsSplitQuery().ToListAsync(ct);
         foreach (var outra in outras)
         {
@@ -106,7 +106,7 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
         var periodoId = temporada.PeriodoId;
         return await contexto.Inscricoes.Include(i => i.Categorias).Include(i => i.Pagamentos).Include(i => i.Temporada).ThenInclude(t => t!.Campeonato)
             .Where(i => i.PessoaId == ficha.PessoaId && i.Id != ficha.Id && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
-                && (i.StatusAssociacao == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)))
+                && (i.Adesao!.Status == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)))
             .AsSplitQuery().ToListAsync(ct);
     }
 
@@ -114,5 +114,5 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
     public Task<bool> JaAssociadoAsync(Guid pessoaId, Guid periodoId, Guid? exetoFichaId, CancellationToken ct) =>
         contexto.Inscricoes.AsNoTracking().AnyAsync(i => i.PessoaId == pessoaId && i.Id != exetoFichaId
             && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
-            && (i.StatusAssociacao == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)), ct);
+            && (i.Adesao!.Status == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)), ct);
 }
