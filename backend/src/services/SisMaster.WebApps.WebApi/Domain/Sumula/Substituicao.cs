@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Domain.Sumula.Enums;
 
@@ -34,6 +35,6 @@ public class Substituicao : Entity
         Periodo = periodo;
         TempoJogoSegundos = tempoJogoSegundos;
         NoInicio = noInicio;
-        RegistradoEm = DateTime.UtcNow;
+        RegistradoEm = Relogio.UtcAgora;
     }
 }

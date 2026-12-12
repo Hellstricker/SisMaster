@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Domain.Associacao;
 
@@ -89,7 +90,7 @@ public class InscricaoCategoria : Entity
         Validacoes.ValidarSeVazio(motivo, "Informe o motivo da recusa");
 
         MotivoRecusa = motivo.Trim();
-        RecusadaEm = DateTime.UtcNow;
+        RecusadaEm = Relogio.UtcAgora;
         Status = StatusInscricaoCategoria.Recusada;
     }
 }

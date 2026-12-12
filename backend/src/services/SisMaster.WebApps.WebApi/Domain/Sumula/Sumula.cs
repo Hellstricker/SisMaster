@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Domain.Sumula.Enums;
 
@@ -124,14 +125,14 @@ public class Sumula : Entity, IAggregateRoot
 
         Status = StatusSumula.EmAndamento;
         CronometroAtivo = true;
-        CronometroIniciadoEm = DateTime.UtcNow;
+        CronometroIniciadoEm = Relogio.UtcAgora;
         CronometroSegundosAoIniciar = CronometroSegundosRestantes;
 
         // Se o período acaba antes que o shot clock pudesse estourar, ele não liga: só o cronômetro de jogo importa daqui pra frente.
         if (!ShotClockAtivo && CronometroSegundosRestantes >= ShotClockSegundosRestantes)
         {
             ShotClockAtivo = true;
-            ShotClockIniciadoEm = DateTime.UtcNow;
+            ShotClockIniciadoEm = Relogio.UtcAgora;
             ShotClockSegundosAoIniciar = ShotClockSegundosRestantes;
         }
     }
@@ -161,7 +162,7 @@ public class Sumula : Entity, IAggregateRoot
         if (CronometroAtivo && CalcularSegundosRestantesCronometro() >= segundos)
         {
             ShotClockAtivo = true;
-            ShotClockIniciadoEm = DateTime.UtcNow;
+            ShotClockIniciadoEm = Relogio.UtcAgora;
             ShotClockSegundosAoIniciar = segundos;
         }
         else
@@ -512,7 +513,7 @@ public class Sumula : Entity, IAggregateRoot
         ShotClockSegundosRestantes = 0;
         Status = StatusSumula.Encerrada;
         CodigoExterno = codigoExterno.Trim();
-        ImportadaEm = DateTime.UtcNow;
+        ImportadaEm = Relogio.UtcAgora;
 
         return new ResultadoImportacao(eventosRemovidos, trocasRemovidas, eventosNovos, trocasNovas);
     }
@@ -545,14 +546,14 @@ public class Sumula : Entity, IAggregateRoot
     private double CalcularSegundosRestantesCronometro()
     {
         if (!CronometroAtivo || CronometroIniciadoEm is null) return CronometroSegundosRestantes;
-        var decorrido = (DateTime.UtcNow - CronometroIniciadoEm.Value).TotalSeconds;
+        var decorrido = (Relogio.UtcAgora - CronometroIniciadoEm.Value).TotalSeconds;
         return Math.Max(0, CronometroSegundosAoIniciar - decorrido);
     }
 
     private double CalcularSegundosRestantesShotClock()
     {
         if (!ShotClockAtivo || ShotClockIniciadoEm is null) return ShotClockSegundosRestantes;
-        var decorrido = (DateTime.UtcNow - ShotClockIniciadoEm.Value).TotalSeconds;
+        var decorrido = (Relogio.UtcAgora - ShotClockIniciadoEm.Value).TotalSeconds;
         return Math.Max(0, ShotClockSegundosAoIniciar - decorrido);
     }
 }

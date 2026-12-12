@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.DomainObjects;
 
 namespace SisMaster.WebApps.WebApi.Domain.Associacao;
@@ -194,7 +195,7 @@ public class Temporada : Entity
         ValidarCadastroFasesAberto();
         if (!existeFase)
             throw new DomainException("Cadastre ao menos uma fase antes de encerrar o cadastro");
-        CadastroFasesEncerradoEm = DateTime.UtcNow;
+        CadastroFasesEncerradoEm = Relogio.UtcAgora;
     }
 
     public void ValidarPodeGerarTabelaJogos()
@@ -209,7 +210,7 @@ public class Temporada : Entity
     public void MarcarTabelaJogosGerada()
     {
         ValidarPodeGerarTabelaJogos();
-        TabelaJogosGeradaEm = DateTime.UtcNow;
+        TabelaJogosGeradaEm = Relogio.UtcAgora;
     }
 
     public void ReabrirCadastroFases()

@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using Microsoft.EntityFrameworkCore;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Data;
@@ -133,7 +134,7 @@ public class CobrancaDoSistemaServico(CampeonatoDbContext contexto, PeriodosServ
         var quantidade = a.Apurados - existentes.Sum(c => c.Quantidade);
         if (a.Apurados == 0 || a.ValorBase is null) throw new DomainException("O período ainda não tem associados para cobrar");
         if (quantidade <= 0) throw new DomainException("Todos os associados apurados já foram cobrados");
-        var cobranca = new CobrancaDoPeriodo(periodoId, existentes.Count == 0 ? 1 : existentes.Max(c => c.Numero) + 1, DateTime.UtcNow, usuario, a.Custo, a.Usados,
+        var cobranca = new CobrancaDoPeriodo(periodoId, existentes.Count == 0 ? 1 : existentes.Max(c => c.Numero) + 1, Relogio.UtcAgora, usuario, a.Custo, a.Usados,
             a.MargemPercentual, a.ValorBase.Value, valorCobrado ?? a.ValorBase.Value, quantidade, observacao);
         contexto.CobrancasDoPeriodo.Add(cobranca);
         return cobranca;
@@ -150,7 +151,7 @@ public class CobrancaDoSistemaServico(CampeonatoDbContext contexto, PeriodosServ
     public async Task<PagamentoDaCobranca> EstornarPagamentoAsync(Guid pagamentoId, string? motivo, CancellationToken ct)
     {
         var p = await contexto.PagamentosDaCobranca.FirstOrDefaultAsync(x => x.Id == pagamentoId, ct) ?? throw new DomainException("Pagamento não encontrado");
-        p.Estornar(DateTime.UtcNow, motivo);
+        p.Estornar(Relogio.UtcAgora, motivo);
         return p;
     }
 

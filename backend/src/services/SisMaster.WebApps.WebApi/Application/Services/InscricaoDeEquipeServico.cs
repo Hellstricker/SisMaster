@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using Microsoft.EntityFrameworkCore;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Domain.Associacao;
@@ -92,7 +93,7 @@ public class InscricaoDeEquipeServico
 
         var numero = await _equipes.ContarProtocolosAsync(temporada.Id, ct) + 1;
         var inscricao = new InscricaoDeEquipe(temporada.Id, categoria.Id, contaId, d.ResponsavelNome, contaEmail, d.ResponsavelTelefone, nome,
-            $"E{temporada.Ano}-{numero:D4}", d.CodigoDeEnvio, DateTime.UtcNow, temporada.MinimoAtletasPorEquipe, temporada.MaximoAtletasPorEquipe);
+            $"E{temporada.Ano}-{numero:D4}", d.CodigoDeEnvio, Relogio.UtcAgora, temporada.MinimoAtletasPorEquipe, temporada.MaximoAtletasPorEquipe);
 
         var envios = new List<(AtletaConvidado Atleta, string Codigo)>();
         for (var i = 0; i < atletas.Count; i++)
@@ -101,7 +102,7 @@ public class InscricaoDeEquipeServico
             var ehResponsavel = d.ResponsavelJoga && i == 0;
             // O responsável recebe o próprio convite no e-mail da conta; os demais, no e-mail informado.
             var email = ehResponsavel ? contaEmail : a.Email;
-            var (_, codigo) = inscricao.Convidar(a.Nome, cpfs[i], a.Nascimento, a.Sexo, email, DateTime.UtcNow, ehResponsavel);
+            var (_, codigo) = inscricao.Convidar(a.Nome, cpfs[i], a.Nascimento, a.Sexo, email, Relogio.UtcAgora, ehResponsavel);
             envios.Add((a with { Email = email }, codigo));
         }
 
@@ -147,7 +148,7 @@ public class InscricaoDeEquipeServico
         if (await _inscricoes.ExisteAtivaPorCpfAsync(cpf, inscricao.TemporadaCategoriaId, ct))
             throw new DomainException("Este atleta já tem inscrição ativa nesta categoria");
 
-        var (convite, codigo) = inscricao.Convidar(a.Nome, cpf, a.Nascimento, a.Sexo, a.Email, DateTime.UtcNow);
+        var (convite, codigo) = inscricao.Convidar(a.Nome, cpf, a.Nascimento, a.Sexo, a.Email, Relogio.UtcAgora);
         _equipes.AdicionarConvite(convite);
         await _equipes.UnitOfWork.Commit();
         await EnviarConviteAsync(inscricao, temporada, a.Nome, a.Email, codigo, ct);
@@ -158,7 +159,7 @@ public class InscricaoDeEquipeServico
     {
         var inscricao = await ObterDaContaAsync(contaId, id, ct);
         var temporada = await _temporadas.ObterPorIdAsync(inscricao.TemporadaId, ct) ?? throw new DomainException("Temporada não encontrada");
-        var codigo = inscricao.Reenviar(conviteId, DateTime.UtcNow);
+        var codigo = inscricao.Reenviar(conviteId, Relogio.UtcAgora);
         await _equipes.UnitOfWork.Commit();
         var c = inscricao.Obter(conviteId);
         await EnviarConviteAsync(inscricao, temporada, c.Nome, c.Email, codigo, ct);
@@ -255,7 +256,7 @@ public class InscricaoDeEquipeServico
                 c.Id, Nome = paraResponsavel ? c.Nome : c.Nome, c.Email, c.EhResponsavel,
                 Cpf = paraResponsavel || c.Cpf is null ? null : InscricaoDoParticipanteServico.Mascarar(c.Cpf),
                 Nascimento = paraResponsavel ? null : c.Nascimento?.ToString("yyyy-MM-dd"),
-                Status = c.Status == StatusDoConvite.Enviado && c.Vencido(DateTime.UtcNow) ? "Vencido" : c.Status.ToString(),
+                Status = c.Status == StatusDoConvite.Enviado && c.Vencido(Relogio.UtcAgora) ? "Vencido" : c.Status.ToString(),
                 ValidoAte = RelogioLocal.DeUtc(c.ValidoAte),
                 RespondidoEm = RelogioLocal.DeUtc(c.RespondidoEm),
                 FichaId = paraResponsavel ? (Guid?)null : c.InscricaoId,
@@ -343,7 +344,7 @@ public class InscricaoDeEquipeServico
             var fora = categoria.DescreverExcecoes(ficha.Pessoa.Nascimento, ficha.Pessoa.Sexo, temporada.DataDeReferenciaDaIdade).Count > 0;
             ficha.AprovarCategoria(pedido.Id, fora ? justificativaExcecao : null, fora);
         }
-        inscricao.Aprovar(equipe.Id, justificativaExcecao, DateTime.UtcNow);
+        inscricao.Aprovar(equipe.Id, justificativaExcecao, Relogio.UtcAgora);
         await _equipes.UnitOfWork.Commit();
         _auditoria.Registrar("AprovacaoDeEquipe", "InscricaoDeEquipe", inscricao.Id, $"Equipe {inscricao.Nome} aprovada com {aprovacoes.Count} atletas ({usuario})");
 
@@ -357,7 +358,7 @@ public class InscricaoDeEquipeServico
     public async Task RecusarAsync(Guid id, string motivo, string? usuario, CancellationToken ct)
     {
         var inscricao = await _equipes.ObterPorIdAsync(id, ct) ?? throw new DomainException("Inscrição de equipe não encontrada");
-        inscricao.Recusar(motivo, DateTime.UtcNow);
+        inscricao.Recusar(motivo, Relogio.UtcAgora);
         var recusados = new List<Inscricao>();
         foreach (var c in inscricao.Convites.Where(c => c.Status == StatusDoConvite.Confirmado && c.InscricaoId is not null))
         {
@@ -384,7 +385,7 @@ public class InscricaoDeEquipeServico
     /// </summary>
     public async Task ColocarNaEquipeAsync(Inscricao ficha, CancellationToken ct)
     {
-        if (ficha.Origem != "Equipe") return;
+        if (ficha.Origem != OrigemDaInscricao.Equipe) return;
         var inscricao = await _equipes.ObterPorFichaAsync(ficha.Id, ct);
         if (inscricao is not { Status: StatusInscricaoDeEquipe.Aprovada, EquipeId: { } equipeId }) return;
 

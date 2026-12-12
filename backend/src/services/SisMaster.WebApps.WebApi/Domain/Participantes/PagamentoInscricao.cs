@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.DomainObjects;
 
 namespace SisMaster.WebApps.WebApi.Domain.Participantes;
@@ -44,7 +45,7 @@ public class PagamentoInscricao : Entity
         if (ExcedenteResolvidoEm is not null) throw new DomainException("O valor pago a mais já foi marcado como resolvido");
         Validacoes.ValidarSeVazio(nota, "Informe como o valor pago a mais foi resolvido (devolvido, compensado...)");
         Validacoes.ValidarSeVerdadeiro(nota.Trim().Length > 200, "A observação deve ter até 200 caracteres");
-        ExcedenteResolvidoEm = DateTime.UtcNow;
+        ExcedenteResolvidoEm = Relogio.UtcAgora;
         ExcedenteNota = nota.Trim();
     }
 
@@ -88,7 +89,7 @@ public class PagamentoInscricao : Entity
         if (!Ativo)
             throw new DomainException("Este pagamento já foi estornado");
         Validacoes.ValidarSeVazio(motivo, "Informe o motivo do estorno");
-        EstornadoEm = DateTime.UtcNow;
+        EstornadoEm = Relogio.UtcAgora;
         MotivoEstorno = motivo.Trim();
         EstornadoPor = usuario;
     }

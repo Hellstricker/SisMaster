@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using Microsoft.EntityFrameworkCore;
 using SisMaster.Core.Communications;
 using SisMaster.Core.DomainObjects;
@@ -110,7 +111,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
             pedido.Itens.Any(i => i.Tipo == TipoPagamento.Taxa) ? fichas.Select(LimiteDaTaxa).Min() : null);
 
         var cobranca = new CobrancaOnline(provedor.Nome, itens, pedido.Parcelas, formas, pedido.Descricao ?? DescricaoPadrao(pedido, fichas),
-            expiraEm, pedido.CriadaPor, pedido.AvisarPorEmail, DateTime.UtcNow);
+            expiraEm, pedido.CriadaPor, pedido.AvisarPorEmail, Relogio.UtcAgora);
 
         LinkCriado link;
         try
@@ -326,7 +327,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         await Trava.WaitAsync(ct);
         try
         {
-            var agora = DateTime.UtcNow;
+            var agora = Relogio.UtcAgora;
             var ids = await contexto.CobrancasOnline.AsNoTracking()
                 .Where(c => c.ProximaConsultaEm != null && c.ProximaConsultaEm <= agora)
                 .OrderBy(c => c.ProximaConsultaEm).Select(c => c.Id).Take(50).ToListAsync(ct);
@@ -340,7 +341,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
                     log.LogError(ex, "Erro ao consultar a cobrança {Id}", id);
                     contexto.ChangeTracker.Clear();
                     var de_novo = await contexto.CobrancasOnline.FirstAsync(x => x.Id == id, ct);
-                    de_novo.AgendarProximaConsulta(DateTime.UtcNow.Add(IntervaloDaConsulta * 5));
+                    de_novo.AgendarProximaConsulta(Relogio.UtcAgora.Add(IntervaloDaConsulta * 5));
                     await contexto.SaveChangesAsync(ct);
                 }
             }
@@ -351,7 +352,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
 
     private async Task AplicarAsync(CobrancaOnline c, CancellationToken ct)
     {
-        var agora = DateTime.UtcNow;
+        var agora = Relogio.UtcAgora;
         if (c.IdExterno is null) { c.AgendarProximaConsulta(null); await contexto.SaveChangesAsync(ct); return; }
 
         SituacaoDoLink situacao;
@@ -414,7 +415,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
             return;
         }
 
-        var dataLocal = DateOnly.FromDateTime(RelogioLocal.DeUtc(c.PagaEm ?? DateTime.UtcNow));
+        var dataLocal = DateOnly.FromDateTime(RelogioLocal.DeUtc(c.PagaEm ?? Relogio.UtcAgora));
         var problemas = new List<string>();
         foreach (var item in c.Itens)
         {

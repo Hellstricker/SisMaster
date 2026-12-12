@@ -6,11 +6,16 @@ namespace SisMaster.WebApps.WebApi.Domain.Participantes;
 /// A pessoa é associada em um período (um registro por pessoa e período). Nasce quando uma ficha dela se efetiva em campeonato de associados
 /// (por categoria ou pela adesão) e some quando nada mais a sustenta (ex.: a taxa foi estornada). A antiguidade é o primeiro vínculo, em qualquer período.
 /// </summary>
-public static class OrigemDoVinculo
+public enum OrigemDoVinculo
 {
-    public const string Categoria = "Categoria";
-    public const string Adesao = "Adesao";
-    public const string Migracao = "Migracao";
+    /// <summary>A pessoa participa de um campeonato de associados (pedido de categoria efetivado).</summary>
+    Categoria,
+
+    /// <summary>A pessoa só se associou (adesão efetivada), sem categoria.</summary>
+    Adesao,
+
+    /// <summary>Veio do modelo anterior à 2.0, a partir das fichas efetivadas.</summary>
+    Migracao
 }
 
 public class Vinculo : Entity
@@ -21,12 +26,11 @@ public class Vinculo : Entity
     /// <summary>Desde quando: o primeiro pagamento de taxa, ou o dia em que o vínculo nasceu quando não houve pagamento.</summary>
     public DateOnly Desde { get; private set; }
 
-    /// <summary>"Categoria" (participa de um campeonato), "Adesao" (só se associou) ou "Migracao" (veio do modelo anterior).</summary>
-    public string Origem { get; private set; }
+    public OrigemDoVinculo Origem { get; private set; }
 
-    protected Vinculo() { Origem = string.Empty; }
+    protected Vinculo() { }
 
-    public Vinculo(Guid pessoaId, Guid periodoId, DateOnly desde, string origem)
+    public Vinculo(Guid pessoaId, Guid periodoId, DateOnly desde, OrigemDoVinculo origem)
     {
         PessoaId = pessoaId;
         PeriodoId = periodoId;
@@ -34,5 +38,5 @@ public class Vinculo : Entity
         Origem = origem;
     }
 
-    public void AtualizarOrigem(string origem) => Origem = origem;
+    public void AtualizarOrigem(OrigemDoVinculo origem) => Origem = origem;
 }

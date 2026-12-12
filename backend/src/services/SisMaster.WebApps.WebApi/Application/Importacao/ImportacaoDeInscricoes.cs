@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using System.Globalization;
 using System.Text;
 using SisMaster.Core.Communications;
@@ -114,7 +115,7 @@ public class ImportacaoDeInscricoes(
             if (!CpfValido(cpf)) erros.Add("CPF inválido.");
 
             if (!TentarData(Valor("nascimento"), out var nascimento)) erros.Add("Data de nascimento inválida (use DD/MM/AAAA).");
-            else if (nascimento > DateOnly.FromDateTime(DateTime.Today) || nascimento.Year < 1900) erros.Add("Data de nascimento inválida.");
+            else if (nascimento > Relogio.Hoje || nascimento.Year < 1900) erros.Add("Data de nascimento inválida.");
 
             Sexo sexo = default;
             var sexoTxt = Normalizar(Valor("sexo"));
@@ -140,7 +141,7 @@ public class ImportacaoDeInscricoes(
             }.Avaliar();
             avisos.AddRange(errosDeComplementares.Select(e => $"{e} (campo ignorado)."));
             int? ultimoAno = null;
-            if (Valor("ultimoano") != "" && !TentarInteiro(Valor("ultimoano"), 1930, DateTime.Today.Year, out ultimoAno)) avisos.Add($"Último ano jogando basquete deve ficar entre 1930 e {DateTime.Today.Year} (campo ignorado).");
+            if (Valor("ultimoano") != "" && !TentarInteiro(Valor("ultimoano"), 1930, Relogio.Hoje.Year, out ultimoAno)) avisos.Add($"Último ano jogando basquete deve ficar entre 1930 e {Relogio.Hoje.Year} (campo ignorado).");
             var nomePlano = Valor("qualplano") is { Length: > 0 } qp && Normalizar(qp) is not ("nao" or "n" or "-" or "nenhum" or "no") ? qp : null;
             var planoTxt = Normalizar(Valor("plano"));
             var possuiPlano = nomePlano is not null && planoTxt is not ("nao" or "n");

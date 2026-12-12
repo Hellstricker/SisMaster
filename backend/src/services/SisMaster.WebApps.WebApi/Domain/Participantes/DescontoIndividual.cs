@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Domain.Associacao;
 
@@ -40,7 +41,7 @@ public class DescontoIndividual : Entity
         Valor = valor;
         Teto = tipo == TipoDesconto.Percentual ? teto : null;
         Observacao = obs;
-        CriadoEm = DateTime.UtcNow;
+        CriadoEm = Relogio.UtcAgora;
     }
 
     internal static void ValidarRegra(TipoDesconto tipo, decimal valor, decimal? teto)

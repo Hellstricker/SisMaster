@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using SisMaster.Core.DomainObjects;
@@ -78,7 +79,7 @@ public class CorrecaoDeDadosDaPessoaServico(CampeonatoDbContext contexto, IAudit
                 break;
             case CampoCorrigivel.Nascimento:
                 if (!DateOnly.TryParseExact(novo, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var data)
-                    || data > DateOnly.FromDateTime(DateTime.Today) || data.Year < 1900)
+                    || data > Relogio.Hoje || data.Year < 1900)
                     throw new DomainException("Data de nascimento inválida");
                 novo = data.ToString("yyyy-MM-dd");
                 atual = p.Nascimento.ToString("yyyy-MM-dd");
@@ -94,7 +95,7 @@ public class CorrecaoDeDadosDaPessoaServico(CampeonatoDbContext contexto, IAudit
         if (await contexto.PedidosDeCorrecaoDeDados.AnyAsync(x => x.PessoaId == p.Id && x.Campo == campo && x.Situacao == SituacaoDoPedidoDeCorrecao.EmAnalise, ct))
             throw new DomainException("Você já tem um pedido em análise para este dado. Aguarde a resposta da diretoria.");
 
-        var pedido = new PedidoDeCorrecaoDeDados(p.Id, campo, atual, novo, motivo, DateTime.UtcNow);
+        var pedido = new PedidoDeCorrecaoDeDados(p.Id, campo, atual, novo, motivo, Relogio.UtcAgora);
         contexto.PedidosDeCorrecaoDeDados.Add(pedido);
         auditoria.Registrar("PedidoDeCorrecaoCriado", "Pessoa", p.Id, $"A própria pessoa pediu a correção de {Rotulo(campo)}");
         await contexto.Commit();
@@ -202,7 +203,7 @@ public class CorrecaoDeDadosDaPessoaServico(CampeonatoDbContext contexto, IAudit
             default: sexo = Enum.Parse<Sexo>(pedido.ValorNovo); detalhe = $"sexo: {pessoa.Sexo} → {sexo}"; break;
         }
         pessoa.CorrigirIdentificacao(nome, pessoa.Cpf.Numero, nasc, sexo);
-        pedido.Aprovar(DateTime.UtcNow, por);
+        pedido.Aprovar(Relogio.UtcAgora, por);
         auditoria.Registrar("CorrecaoDeIdentificacao", "Pessoa", pessoa.Id, $"{detalhe} (pedido da própria pessoa, aprovado pela diretoria)");
         await contexto.Commit();
         await AvisarAsync(pessoa, $"Correção de {Rotulo(pedido.Campo)} aprovada",
@@ -213,7 +214,7 @@ public class CorrecaoDeDadosDaPessoaServico(CampeonatoDbContext contexto, IAudit
     {
         var pedido = await PedidosDaAssociacao(associacaoId).FirstOrDefaultAsync(x => x.Id == pedidoId, ct) ?? throw new DomainException("Pedido não encontrado");
         var pessoa = await contexto.Pessoas.FirstAsync(p => p.Id == pedido.PessoaId, ct);
-        pedido.Recusar(DateTime.UtcNow, por, motivo);
+        pedido.Recusar(Relogio.UtcAgora, por, motivo);
         auditoria.Registrar("PedidoDeCorrecaoRecusado", "Pessoa", pessoa.Id, $"Pedido de correção de {Rotulo(pedido.Campo)} recusado: {pedido.MotivoDaDecisao}");
         await contexto.Commit();
         await AvisarAsync(pessoa, $"Correção de {Rotulo(pedido.Campo)} recusada",

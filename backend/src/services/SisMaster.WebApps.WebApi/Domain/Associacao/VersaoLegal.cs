@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.Data;
 using SisMaster.Core.DomainObjects;
 
@@ -51,7 +52,7 @@ public class VersaoLegal : Entity, IAggregateRoot
         TextoTermos = textoTermos;
         VigenteDesde = vigenteDesde;
         PublicadaPor = string.IsNullOrWhiteSpace(publicadaPor) ? "?" : publicadaPor.Trim();
-        PublicadaEm = DateTime.UtcNow;
+        PublicadaEm = Relogio.UtcAgora;
     }
 
     /// <summary>"1.0" + relevante = "2.0"; "1.0" + pequena = "1.1".</summary>

@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using FluentValidation.Results;
 using SisMaster.Core.Communications;
 using SisMaster.Core.DomainObjects;
@@ -30,7 +31,7 @@ public class DesligarAtletaCommandHandler : IRequestHandler<DesligarAtletaComman
             if (await _repository.AtletaEstaEmSumulaEmAbertoAsync(request.AtletaId, cancellationToken))
                 throw new DomainException("O atleta está na relação de um jogo que ainda não terminou. Refaça a relação desse jogo (ou encerre-o) antes de desligar");
 
-            equipe.DesligarAtleta(request.AtletaId, request.Motivo, request.Observacao, DateTime.UtcNow);
+            equipe.DesligarAtleta(request.AtletaId, request.Motivo, request.Observacao, Relogio.UtcAgora);
             await _repository.UnitOfWork.Commit();
 
             return request.ValidationResult;

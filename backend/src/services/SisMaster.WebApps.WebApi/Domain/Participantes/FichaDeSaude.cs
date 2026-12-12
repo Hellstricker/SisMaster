@@ -8,7 +8,10 @@ namespace SisMaster.WebApps.WebApi.Domain.Participantes;
 /// </summary>
 public class FichaDeSaude : Entity
 {
-    public string? TipoSanguineo { get; private set; }
+    public TipoSanguineo? TipoSanguineo { get; private set; }
+
+    /// <summary>O tipo como texto (A+, A-, ..., NaoSei), do jeito que a API troca.</summary>
+    public string? TipoSanguineoTexto => TipoSanguineo?.ComoTexto();
     public string? ContatoEmergenciaNome { get; private set; }
     public string? ContatoEmergenciaTelefone { get; private set; }
 
@@ -23,7 +26,7 @@ public class FichaDeSaude : Entity
 
     public void Definir(string? tipoSanguineo, string? contatoEmergenciaNome, string? contatoEmergenciaTelefone)
     {
-        TipoSanguineo = tipoSanguineo;
+        TipoSanguineo = TiposSanguineos.DoTexto(tipoSanguineo);
         ContatoEmergenciaNome = contatoEmergenciaNome;
         ContatoEmergenciaTelefone = contatoEmergenciaTelefone;
     }

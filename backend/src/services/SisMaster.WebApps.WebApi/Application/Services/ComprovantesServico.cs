@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using Microsoft.EntityFrameworkCore;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Data;
@@ -27,7 +28,7 @@ public class ComprovantesServico(CampeonatoDbContext contexto, IAuditoria audito
         if (!await contexto.Inscricoes.AnyAsync(i => i.Id == inscricaoId, ct))
             throw new DomainException("Inscrição não encontrada");
 
-        var comprovante = new ComprovanteDePagamento(inscricaoId, dados, nome, usuario, DateTime.UtcNow);
+        var comprovante = new ComprovanteDePagamento(inscricaoId, dados, nome, usuario, Relogio.UtcAgora);
         var usos = await UsosDoArquivoAsync(comprovante.Hash, ct);
         contexto.ComprovantesDePagamento.Add(comprovante);
         await contexto.SaveChangesAsync(ct);
@@ -37,7 +38,7 @@ public class ComprovantesServico(CampeonatoDbContext contexto, IAuditoria audito
     /// <summary>Comprovante enviado pela própria pessoa, pelo site: fica "a conferir"; só a diretoria o liga a um pagamento.</summary>
     public async Task<ComprovanteEnviado> EnviarDaPessoaAsync(Guid inscricaoId, byte[] dados, string nome, string? usuario, decimal? valorInformado, CancellationToken ct)
     {
-        var comprovante = new ComprovanteDePagamento(inscricaoId, dados, nome, usuario, DateTime.UtcNow, enviadoPelaPessoa: true, valorInformado: valorInformado);
+        var comprovante = new ComprovanteDePagamento(inscricaoId, dados, nome, usuario, Relogio.UtcAgora, enviadoPelaPessoa: true, valorInformado: valorInformado);
         var usos = await UsosDoArquivoAsync(comprovante.Hash, ct);
         contexto.ComprovantesDePagamento.Add(comprovante);
         await contexto.SaveChangesAsync(ct);

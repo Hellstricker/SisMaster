@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.WebApps.WebApi.Application.Services;
 using SisMaster.WebApps.WebApi.Domain.Associacao;
 using SisMaster.WebApps.WebApi.Domain.Auditoria;
@@ -81,7 +82,7 @@ public class DetalheJogoQuery
         var avisosFinanceiros = new List<object>();
         if (temporada.AvisoDeAtrasoNosJogos && temporada.TemPlanoDePagamento)
         {
-            var hoje = DateOnly.FromDateTime(DateTime.Today);
+            var hoje = Relogio.Hoje;
             foreach (var equipe in new[] { jogo.Casa.EquipeId, jogo.Visitante.EquipeId }.Where(id => id is not null).Select(id => equipes.FirstOrDefault(e => e.Id == id)).OfType<Equipe>())
             {
                 foreach (var atleta in equipe.Atletas.Where(a => a.Ativo))

@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Domain.Associacao;
 
@@ -75,7 +76,7 @@ public class Pessoa : Entity, IAggregateRoot
     public DadosComplementaresDaPessoa Complementares() => new()
     {
         Rg = Rg, Instagram = Instagram, Cep = Cep, Logradouro = Logradouro, Numero = NumeroEndereco, Complemento = Complemento, Bairro = Bairro,
-        Cidade = Cidade, Uf = Uf, TipoSanguineo = FichaDeSaude?.TipoSanguineo, ContatoEmergenciaNome = FichaDeSaude?.ContatoEmergenciaNome, ContatoEmergenciaTelefone = FichaDeSaude?.ContatoEmergenciaTelefone
+        Cidade = Cidade, Uf = Uf, TipoSanguineo = FichaDeSaude?.TipoSanguineoTexto, ContatoEmergenciaNome = FichaDeSaude?.ContatoEmergenciaNome, ContatoEmergenciaTelefone = FichaDeSaude?.ContatoEmergenciaTelefone
     };
 
     /// <summary>
@@ -112,7 +113,7 @@ public class Pessoa : Entity, IAggregateRoot
         Bairro = Combinar("bairro", Bairro, d.Bairro);
         Cidade = Combinar("cidade", Cidade, d.Cidade);
         Uf = Combinar("UF", Uf, d.Uf);
-        var tipoSanguineo = Combinar("tipo sanguíneo", FichaDeSaude?.TipoSanguineo, d.TipoSanguineo);
+        var tipoSanguineo = Combinar("tipo sanguíneo", FichaDeSaude?.TipoSanguineoTexto, d.TipoSanguineo);
         var contatoNome = Combinar("contato de emergência", FichaDeSaude?.ContatoEmergenciaNome, d.ContatoEmergenciaNome);
         var contatoTelefone = Combinar("telefone de emergência", FichaDeSaude?.ContatoEmergenciaTelefone, d.ContatoEmergenciaTelefone);
         if (FichaDeSaude is not null) FichaDeSaude.Definir(tipoSanguineo, contatoNome, contatoTelefone);
@@ -192,7 +193,7 @@ public class Pessoa : Entity, IAggregateRoot
         Validacoes.ValidarTamanho(nome, 3, 150, "Nome deve ter entre 3 e 150 caracteres");
         Validacoes.ValidarSemMarcacao(nome, "O nome não pode conter os caracteres < e > nem endereços de internet");
         Validacoes.ValidarSeVerdadeiro(
-            nascimento > DateOnly.FromDateTime(DateTime.Today) || nascimento.Year < 1900,
+            nascimento > Relogio.Hoje || nascimento.Year < 1900,
             "Data de nascimento inválida");
         Validacoes.ValidarSeVazio(email, "E-mail não pode ser vazio");
         Validacoes.ValidarTamanho(email, 5, 150, "E-mail deve ter entre 5 e 150 caracteres");

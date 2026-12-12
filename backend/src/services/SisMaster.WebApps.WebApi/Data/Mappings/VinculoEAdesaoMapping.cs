@@ -28,7 +28,7 @@ public class VinculoMapping : IEntityTypeConfiguration<Vinculo>
     {
         builder.ToTable("Vinculos");
         builder.HasKey(v => v.Id);
-        builder.Property(v => v.Origem).HasMaxLength(30).IsRequired();
+        builder.Property(v => v.Origem).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.HasOne<Pessoa>().WithMany().HasForeignKey(v => v.PessoaId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<PeriodoDaAssociacao>().WithMany().HasForeignKey(v => v.PeriodoId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(v => new { v.PessoaId, v.PeriodoId }).IsUnique();
@@ -57,7 +57,8 @@ public class FichaDeSaudeMapping : IEntityTypeConfiguration<FichaDeSaude>
         builder.ToTable("FichasDeSaude");
         builder.HasKey(f => f.Id);
         builder.Property(f => f.Id).ValueGeneratedNever();   // a chave é a da pessoa: sempre entra como nova ao ser ligada a uma pessoa já carregada
-        builder.Property(f => f.TipoSanguineo).HasMaxLength(10);
+        builder.Property(f => f.TipoSanguineo).HasMaxLength(10)
+            .HasConversion(t => t == null ? null : t.Value.ComoTexto(), s => TiposSanguineos.DoTexto(s));
         builder.Property(f => f.ContatoEmergenciaNome).HasMaxLength(100);
         builder.Property(f => f.ContatoEmergenciaTelefone).HasMaxLength(11);
         builder.Ignore(f => f.PessoaId);

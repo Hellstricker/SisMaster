@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Domain.Sumula.Enums;
 
@@ -30,7 +31,7 @@ public class EventoSumula : Entity
         Periodo = periodo;
         TempoJogoSegundos = tempoJogoSegundos;
         BonusDoCoringa = bonusDoCoringa && tipo is TipoEvento.Ponto2 or TipoEvento.Ponto3 ? 1 : 0;
-        RegistradoEm = DateTime.UtcNow;
+        RegistradoEm = Relogio.UtcAgora;
     }
 
     public bool GeraEntrada =>

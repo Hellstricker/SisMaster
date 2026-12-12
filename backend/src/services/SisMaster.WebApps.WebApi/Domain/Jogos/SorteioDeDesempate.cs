@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.DomainObjects;
 
 namespace SisMaster.WebApps.WebApi.Domain.Jogos;
@@ -34,6 +35,6 @@ public class SorteioDeDesempate : Entity, IAggregateRoot
         if (ordem.Count < 2) throw new DomainException("Um sorteio precisa de ao menos 2 equipes");
         if (ordem.Distinct().Count() != ordem.Count) throw new DomainException("O sorteio tem equipes repetidas");
         Ordem = string.Join(',', ordem);
-        DefinidoEm = DateTime.UtcNow;
+        DefinidoEm = Relogio.UtcAgora;
     }
 }

@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Domain.Associacao;
 
@@ -36,8 +37,7 @@ public class Inscricao : Entity, IAggregateRoot
     /// <summary>Protocolo da inscrição feita pelo site (ex.: 2027-0142: ano da temporada e sequencial dela). Nulo nas feitas pela diretoria.</summary>
     public string? Protocolo { get; private set; }
 
-    /// <summary>"Site" ou "Diretoria".</summary>
-    public string Origem { get; private set; } = "Diretoria";
+    public OrigemDaInscricao Origem { get; private set; } = OrigemDaInscricao.Diretoria;
 
     /// <summary>Código gerado pela tela ao abrir o formulário: reenviar o mesmo envio (duplo clique, recarregar) não cria outra inscrição.</summary>
     public Guid? CodigoDeEnvio { get; private set; }
@@ -128,7 +128,7 @@ public class Inscricao : Entity, IAggregateRoot
         Posicao = string.IsNullOrWhiteSpace(posicao) ? null : posicao.Trim();
         PossuiPlanoSaude = possuiPlanoSaude;
         NomePlanoSaude = possuiPlanoSaude ? nomePlanoSaude!.Trim() : null;
-        DataEnvio = DateTime.UtcNow;
+        DataEnvio = Relogio.UtcAgora;
         ConsentimentoLgpdEm = DataEnvio;
     }
 
@@ -140,7 +140,7 @@ public class Inscricao : Entity, IAggregateRoot
     }
 
     /// <summary>Marca a ficha como enviada pelo site: protocolo, as duas autorizações com a versão do texto e o código de envio.</summary>
-    public void RegistrarEnvioPeloSite(string protocolo, DateTime consentimentoImagemEm, string versaoTermos, Guid codigoDeEnvio, string origem = "Site")
+    public void RegistrarEnvioPeloSite(string protocolo, DateTime consentimentoImagemEm, string versaoTermos, Guid codigoDeEnvio, OrigemDaInscricao origem = OrigemDaInscricao.Site)
     {
         Validacoes.ValidarSeVazio(protocolo, "Protocolo inválido");
         Protocolo = protocolo;
@@ -151,7 +151,7 @@ public class Inscricao : Entity, IAggregateRoot
     }
 
     /// <summary>Veio do site (pessoa) ou do convite de uma equipe: nos dois casos quem se inscreveu é avisado por e-mail.</summary>
-    public bool VeioDoSite => Origem is "Site" or "Equipe";
+    public bool VeioDoSite => Origem is OrigemDaInscricao.Site or OrigemDaInscricao.Equipe;
 
     // ---- Situação financeira
 
@@ -267,7 +267,7 @@ public class Inscricao : Entity, IAggregateRoot
     public void InformarUltimoAnoBasquete(int? ano)
     {
         if (ano is not null)
-            Validacoes.ValidarMinimoMaximo(ano.Value, 1930, DateTime.Today.Year, $"O último ano em que jogou basquete deve ficar entre 1930 e {DateTime.Today.Year}");
+            Validacoes.ValidarMinimoMaximo(ano.Value, 1930, Relogio.Hoje.Year, $"O último ano em que jogou basquete deve ficar entre 1930 e {Relogio.Hoje.Year}");
         UltimoAnoBasquete = ano;
     }
 
@@ -399,7 +399,7 @@ public class Inscricao : Entity, IAggregateRoot
         Validacoes.ValidarSeMenorQue(descontoIndividual, 0m, "Desconto individual inválido");
 
         var geracao = GeracaoAtual + 1;
-        var agora = DateTime.UtcNow;
+        var agora = Relogio.UtcAgora;
         var novas = new List<LancamentoDaFicha> { new(Id, geracao, LadoDoLancamento.Debito, NaturezaDoLancamento.Categorias, total, agora) };
         void Credito(NaturezaDoLancamento natureza, decimal valor)
         {

@@ -38,7 +38,7 @@ public sealed record DadosComplementaresDaPessoa
     public string? ContatoEmergenciaTelefone { get; init; }
 
     public const string TipoSanguineoNaoSei = "NaoSei";
-    public static readonly string[] TiposSanguineos = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-", TipoSanguineoNaoSei];
+    public static IReadOnlyList<string> TiposSanguineos => Participantes.TiposSanguineos.Textos;
 
     public bool Vazio =>
         string.IsNullOrWhiteSpace(Rg) && string.IsNullOrWhiteSpace(Instagram) && string.IsNullOrWhiteSpace(Cep) && string.IsNullOrWhiteSpace(Logradouro)

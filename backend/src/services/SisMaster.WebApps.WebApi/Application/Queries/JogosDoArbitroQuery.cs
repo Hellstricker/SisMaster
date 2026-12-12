@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.WebApi.Core.Usuarios;
 using SisMaster.WebApps.WebApi.Domain.Associacao;
 using SisMaster.WebApps.WebApi.Domain.Equipes;
@@ -40,12 +41,12 @@ public class JogosDoArbitroQuery
         var jogos = (await _jogoRepository.ListarAgendadosPendentesAsync(ct)).ToList();
         if (paraTransmissao)
         {
-            var hoje = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-3));   // horário de Brasília
+            var hoje = Relogio.Hoje;   // horário de Brasília
             jogos = jogos.Where(j => j.Status == StatusJogo.EmAndamento || (j.Status == StatusJogo.Agendado && j.Data == hoje)).ToList();
         }
         else
         // Encerrados de ontem e de hoje (data do servidor, que pode estar adiantada em relação ao fuso do árbitro): permitem reabrir a súmula.
-            jogos.AddRange(await _jogoRepository.ListarEncerradosEntreAsync(DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-1)), DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)), ct));
+            jogos.AddRange(await _jogoRepository.ListarEncerradosEntreAsync(Relogio.Hoje.AddDays(-1), Relogio.Hoje.AddDays(1), ct));
         var sumulas = jogos.Count == 0
             ? new Dictionary<Guid, Sumula>()
             : (await _sumulaRepository.ListarPorJogosAsync(jogos.Select(j => j.Id).ToList(), ct)).ToDictionary(s => s.JogoId);

@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.DomainObjects;
 
 namespace SisMaster.WebApps.WebApi.Domain.Participantes;
@@ -45,7 +46,7 @@ public class Adesao : Entity
             throw new DomainException("Só é possível recusar uma associação pendente");
         Validacoes.ValidarSeVazio(motivo, "Informe o motivo da recusa");
         MotivoRecusa = motivo.Trim();
-        RecusadaEm = DateTime.UtcNow;
+        RecusadaEm = Relogio.UtcAgora;
         Status = StatusInscricaoCategoria.Recusada;
     }
 

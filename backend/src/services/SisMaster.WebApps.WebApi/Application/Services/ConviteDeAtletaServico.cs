@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using Microsoft.EntityFrameworkCore;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Domain.Associacao;
@@ -56,7 +57,7 @@ public class ConviteDeAtletaServico
         var temporada = await _temporadas.ObterPorIdAsync(i.TemporadaId, ct);
         var categoria = temporada?.Categorias.FirstOrDefault(x => x.Id == i.TemporadaCategoriaId);
         var situacao = i.Status == StatusInscricaoDeEquipe.Recusada ? "EquipeRecusada"
-            : c.Status == StatusDoConvite.Enviado && c.Vencido(DateTime.UtcNow) ? "Vencido"
+            : c.Status == StatusDoConvite.Enviado && c.Vencido(Relogio.UtcAgora) ? "Vencido"
             : c.Status.ToString();
         return new
         {
@@ -81,7 +82,7 @@ public class ConviteDeAtletaServico
         var (i, c) = achado;
         if (c.Status != StatusDoConvite.Enviado) throw new DomainException("Este convite já foi respondido");
         var nome = c.Nome.Split(' ')[0];
-        c.Recusar(DateTime.UtcNow);
+        c.Recusar(Relogio.UtcAgora);
         await _equipes.UnitOfWork.Commit();
         await Avisar(i.ResponsavelEmail, i.ResponsavelNome, $"{nome} recusou o convite — {i.Nome}",
             $"{nome} recusou o convite para a equipe {i.Nome}. Você pode convidar outro atleta em Minhas inscrições.", ct);
@@ -97,7 +98,7 @@ public class ConviteDeAtletaServico
 
         if (equipe.Status == StatusInscricaoDeEquipe.Recusada) throw new DomainException("A inscrição desta equipe não foi aprovada");
         if (convite.Status != StatusDoConvite.Enviado) throw new DomainException("Este convite já foi respondido");
-        if (convite.Vencido(DateTime.UtcNow)) throw new DomainException("O convite venceu. Peça ao responsável da equipe para reenviar");
+        if (convite.Vencido(Relogio.UtcAgora)) throw new DomainException("O convite venceu. Peça ao responsável da equipe para reenviar");
         if (!string.Equals(contaEmail.Trim(), convite.Email, StringComparison.OrdinalIgnoreCase))
             throw new DomainException($"Este convite é para o e-mail {MascararEmail(convite.Email)}. Entre no site com a conta desse e-mail");
 
@@ -124,7 +125,7 @@ public class ConviteDeAtletaServico
         var inscricao = new Inscricao(pessoa.Id, temporada.Id, ficha.AlturaCm, ficha.PesoKg, ficha.Posicao, ficha.PossuiPlanoSaude, ficha.NomePlanoSaude, aceiteDados);
         var pedido = inscricao.AdicionarCategoria(categoria.Id);
         var numero = await _inscricoes.ContarProtocolosAsync(temporada.Id, ct) + 1;
-        inscricao.RegistrarEnvioPeloSite($"{temporada.Ano}-{numero:D4}", DateTime.UtcNow, versaoTermos, Guid.NewGuid(), "Equipe");
+        inscricao.RegistrarEnvioPeloSite($"{temporada.Ano}-{numero:D4}", Relogio.UtcAgora, versaoTermos, Guid.NewGuid(), OrigemDaInscricao.Equipe);
 
         // Equipe já aprovada: o pedido do atleta que chega depois é aprovado junto, salvo se estiver fora do esperado (aí a diretoria decide).
         var aprovadoNaHora = false;
@@ -135,7 +136,7 @@ public class ConviteDeAtletaServico
             aprovadoNaHora = true;
         }
 
-        convite.Confirmar(inscricao.Id, pessoa.Id, DateTime.UtcNow);
+        convite.Confirmar(inscricao.Id, pessoa.Id, Relogio.UtcAgora);
         _inscricoes.Adicionar(inscricao);
         try
         {

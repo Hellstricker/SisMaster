@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.DomainObjects;
 
 namespace SisMaster.WebApps.WebApi.Domain.Auditoria;
@@ -22,7 +23,7 @@ public class RegistroDeAuditoria : Entity
 
     public RegistroDeAuditoria(string? usuarioId, string acao, string entidade, Guid? entidadeId, string detalhe)
     {
-        Em = DateTime.UtcNow;
+        Em = Relogio.UtcAgora;
         UsuarioId = usuarioId;
         Acao = acao;
         Entidade = entidade;

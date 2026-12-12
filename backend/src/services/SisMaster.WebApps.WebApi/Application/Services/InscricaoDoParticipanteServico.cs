@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using Microsoft.EntityFrameworkCore;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Domain.Associacao;
@@ -416,7 +417,7 @@ public class InscricaoDoParticipanteServico
         if (temporada.IndicacaoHabilitada) inscricao.InformarIndicacaoPorTexto(ficha.IndicadoPor);
 
         var numero = await _inscricoes.ContarProtocolosAsync(temporada.Id, ct) + 1;
-        inscricao.RegistrarEnvioPeloSite($"{temporada.Ano}-{numero:D4}", DateTime.UtcNow, versaoTermos, codigoDeEnvio);
+        inscricao.RegistrarEnvioPeloSite($"{temporada.Ano}-{numero:D4}", Relogio.UtcAgora, versaoTermos, codigoDeEnvio);
 
         _inscricoes.Adicionar(inscricao);
         try

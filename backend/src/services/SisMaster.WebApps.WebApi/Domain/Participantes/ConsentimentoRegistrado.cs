@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.DomainObjects;
 
 namespace SisMaster.WebApps.WebApi.Domain.Participantes;
@@ -48,7 +49,7 @@ public class ConsentimentoRegistrado : Entity
         if (!Vigente) throw new DomainException("Esta autorização já foi revogada");
         Validacoes.ValidarSeVazio(motivo, "Informe o motivo da revogação (pedido do titular, por exemplo)");
         Validacoes.ValidarSeVerdadeiro(motivo.Trim().Length > 200, "O motivo deve ter até 200 caracteres");
-        RevogadoEm = DateTime.UtcNow;
+        RevogadoEm = Relogio.UtcAgora;
         MotivoDaRevogacao = motivo.Trim();
         RevogadoPor = por;
     }

@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Domain;
 using Microsoft.EntityFrameworkCore;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Data;
@@ -160,7 +161,7 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto, DevidoDaFicha
         var despesa = await DespesaAsync(associacaoId, periodoId, despesaId, ct, alterando: true);
         if (await contexto.ComprovantesDeDespesa.CountAsync(c => c.DespesaId == despesa.Id, ct) >= ComprovanteDeDespesa.MaximoPorDespesa)
             throw new DomainException($"Cada despesa aceita até {ComprovanteDeDespesa.MaximoPorDespesa} comprovantes");
-        var c = new ComprovanteDeDespesa(despesa.Id, dados, nome, usuario, DateTime.UtcNow);
+        var c = new ComprovanteDeDespesa(despesa.Id, dados, nome, usuario, Relogio.UtcAgora);
         await contexto.ComprovantesDeDespesa.AddAsync(c, ct);
         return c;
     }
@@ -188,7 +189,7 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto, DevidoDaFicha
     public async Task<PeriodoDaAssociacao> FecharContasAsync(Guid associacaoId, Guid periodoId, string? usuario, CancellationToken ct)
     {
         var periodo = await PeriodoParaAlterarAsync(associacaoId, periodoId, ct);
-        periodo.FecharContas(DateTime.UtcNow, usuario);
+        periodo.FecharContas(Relogio.UtcAgora, usuario);
         return periodo;
     }
 
