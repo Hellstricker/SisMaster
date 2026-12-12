@@ -17,17 +17,21 @@ public class ResumoDaTemporadaQuery
 
     public async Task<ResumoDaTemporada> ExecutarAsync(Guid temporadaId, CancellationToken ct = default)
     {
-        var fichas = await _context.Inscricoes.AsNoTracking()
+        // A cobrança vem do razão da ficha; carregar as fichas inteiras deixa o domínio calcular o valor final (vigente) de cada uma.
+        var fichas = (await _context.Inscricoes.AsNoTracking()
             .Where(i => i.TemporadaId == temporadaId)
+            .Include(i => i.Pagamentos).Include(i => i.Categorias)
+            .AsSplitQuery()
+            .ToListAsync(ct))
             .Select(i => new
             {
                 i.CobrancaGeradaEm,
                 i.ValorTotal,
                 i.ValorDesconto,
-                Pago = i.Pagamentos.Sum(p => (decimal?)p.Valor) ?? 0m,
+                Pago = i.Pagamentos.Sum(p => p.Valor),
                 TemPedidoAtivo = i.Categorias.Any(c => c.Status != StatusInscricaoCategoria.Recusada),
             })
-            .ToListAsync(ct);
+            .ToList();
 
         var pedidos = await _context.InscricoesCategorias.AsNoTracking()
             .Where(c => c.Inscricao.TemporadaId == temporadaId)
@@ -51,8 +55,7 @@ public class ResumoDaTemporadaQuery
             .ToListAsync(ct);
 
         var comCobranca = fichas.Where(f => f.CobrancaGeradaEm != null).ToList();
-        var geradaEm = comCobranca.Count == 0 ? (DateTime?)null : await _context.Inscricoes.AsNoTracking()
-            .Where(i => i.TemporadaId == temporadaId).MaxAsync(i => i.CobrancaGeradaEm, ct);
+        var geradaEm = comCobranca.Count == 0 ? (DateTime?)null : comCobranca.Max(f => f.CobrancaGeradaEm);
 
         var categorias = pedidos.GroupBy(p => p.TemporadaCategoriaId).ToDictionary(g => g.Key, g => new UsoDeCategoria(
             Pedidos: g.Sum(x => x.N),

@@ -42,16 +42,35 @@ public class Inscricao : Entity, IAggregateRoot
     /// <summary>Código gerado pela tela ao abrir o formulário: reenviar o mesmo envio (duplo clique, recarregar) não cria outra inscrição.</summary>
     public Guid? CodigoDeEnvio { get; private set; }
 
-    // Cobrança final (nula até a diretoria gerar as cobranças da temporada)
-    public decimal? ValorTotal { get; private set; }
-    public decimal? ValorDesconto { get; private set; }
-    public DateTime? CobrancaGeradaEm { get; private set; }
+    // Cobrança final: não é guardada na ficha, é lida do razão (LancamentosDaFicha); fica nula até a diretoria gerar as cobranças da temporada.
+    private readonly List<LancamentoDaFicha> _lancamentos = [];
+
+    /// <summary>Razão da ficha: débitos e descontos de cada geração da cobrança final (histórico completo).</summary>
+    public IReadOnlyCollection<LancamentoDaFicha> Lancamentos => _lancamentos.AsReadOnly();
+
+    private int GeracaoAtual => _lancamentos.Count == 0 ? 0 : _lancamentos.Max(l => l.Geracao);
+
+    private decimal SomaDaCobranca(NaturezaDoLancamento natureza)
+    {
+        var g = GeracaoAtual;
+        return _lancamentos.Where(l => l.Geracao == g && l.Natureza == natureza).Sum(l => l.Valor);
+    }
+
+    public DateTime? CobrancaGeradaEm => _lancamentos.Count == 0 ? null : _lancamentos.Max(l => l.LancadoEm);
+
+    /// <summary>Total dos pedidos de categoria da cobrança vigente.</summary>
+    public decimal? ValorTotal => CobrancaGerada ? SomaDaCobranca(NaturezaDoLancamento.Categorias) : null;
+
+    /// <summary>Soma dos descontos da cobrança vigente, sem passar do total.</summary>
+    public decimal? ValorDesconto => !CobrancaGerada ? null : Math.Min(
+        SomaDaCobranca(NaturezaDoLancamento.DescontoPorCombinacao) + SomaDaCobranca(NaturezaDoLancamento.DescontoPorIndicacao) + SomaDaCobranca(NaturezaDoLancamento.DescontoIndividual),
+        SomaDaCobranca(NaturezaDoLancamento.Categorias));
 
     /// <summary>Parte de <see cref="ValorDesconto"/> que veio de indicações (o resto é o desconto por combinação de categorias).</summary>
-    public decimal? ValorDescontoIndicacao { get; private set; }
+    public decimal? ValorDescontoIndicacao => CobrancaGerada ? SomaDaCobranca(NaturezaDoLancamento.DescontoPorIndicacao) : null;
 
     /// <summary>Parte de <see cref="ValorDesconto"/> que veio dos descontos individuais (ex.: ABABAS CAMP).</summary>
-    public decimal? ValorDescontoIndividual { get; private set; }
+    public decimal? ValorDescontoIndividual => CobrancaGerada ? SomaDaCobranca(NaturezaDoLancamento.DescontoIndividual) : null;
 
     // Indicação: quem indicou esta pessoa. O texto é o que ela digitou no site; o vínculo é feito (ou corrigido) pela diretoria.
     public Guid? IndicadoPorInscricaoId { get; private set; }
@@ -141,7 +160,7 @@ public class Inscricao : Entity, IAggregateRoot
     /// <summary>O que foi pago pela inscrição no torneio (taxa e saldo). A anuidade do período fica de fora: ela não abate o valor final.</summary>
     public decimal TotalPago => _pagamentos.Where(p => p.Ativo).Sum(p => p.Valor - p.ValorAnuidade);
     public decimal TotalAnuidadePaga => _pagamentos.Where(p => p.Ativo).Sum(p => p.ValorAnuidade);
-    public bool CobrancaGerada => CobrancaGeradaEm is not null;
+    public bool CobrancaGerada => _lancamentos.Count > 0;
 
     /// <summary>Total das categorias menos o desconto. Nulo até a cobrança ser gerada.</summary>
     public decimal? ValorFinal => CobrancaGerada ? ValorTotal - ValorDesconto : null;
@@ -371,17 +390,26 @@ public class Inscricao : Entity, IAggregateRoot
     /// <param name="desconto">Desconto por combinação de categorias.</param>
     /// <param name="descontoPorIndicacao">Desconto por indicações; soma-se ao anterior, sem passar do total.</param>
     /// <param name="descontoIndividual">Descontos individuais dados à ficha; soma-se aos anteriores, sem passar do total.</param>
-    public void GerarCobranca(decimal total, decimal desconto, decimal descontoPorIndicacao = 0m, decimal descontoIndividual = 0m)
+    /// <returns>As linhas novas do razão (quem chama as adiciona ao contexto: são filhos novos de uma ficha já carregada).</returns>
+    public IReadOnlyList<LancamentoDaFicha> GerarCobranca(decimal total, decimal desconto, decimal descontoPorIndicacao = 0m, decimal descontoIndividual = 0m)
     {
         Validacoes.ValidarSeMenorQue(total, 0m, "Total inválido");
         Validacoes.ValidarSeMenorQue(desconto, 0m, "Desconto inválido");
         Validacoes.ValidarSeMenorQue(descontoPorIndicacao, 0m, "Desconto por indicação inválido");
         Validacoes.ValidarSeMenorQue(descontoIndividual, 0m, "Desconto individual inválido");
-        ValorTotal = total;
-        ValorDesconto = Math.Min(desconto + descontoPorIndicacao + descontoIndividual, total);
-        ValorDescontoIndicacao = descontoPorIndicacao;
-        ValorDescontoIndividual = descontoIndividual;
-        CobrancaGeradaEm = DateTime.UtcNow;
+
+        var geracao = GeracaoAtual + 1;
+        var agora = DateTime.UtcNow;
+        var novas = new List<LancamentoDaFicha> { new(Id, geracao, LadoDoLancamento.Debito, NaturezaDoLancamento.Categorias, total, agora) };
+        void Credito(NaturezaDoLancamento natureza, decimal valor)
+        {
+            if (valor > 0m) novas.Add(new LancamentoDaFicha(Id, geracao, LadoDoLancamento.Credito, natureza, valor, agora));
+        }
+        Credito(NaturezaDoLancamento.DescontoPorCombinacao, desconto);
+        Credito(NaturezaDoLancamento.DescontoPorIndicacao, descontoPorIndicacao);
+        Credito(NaturezaDoLancamento.DescontoIndividual, descontoIndividual);
+        _lancamentos.AddRange(novas);
+        return novas;
     }
 
     // ---- Indicação

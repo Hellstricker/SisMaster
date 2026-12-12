@@ -41,10 +41,13 @@ public class InscricaoMapping : IEntityTypeConfiguration<Inscricao>
 
         builder.Navigation(i => i.Categorias).UsePropertyAccessMode(PropertyAccessMode.Field);
 
-        builder.Property(i => i.ValorTotal).HasPrecision(10, 2);
-        builder.Property(i => i.ValorDesconto).HasPrecision(10, 2);
-        builder.Property(i => i.ValorDescontoIndicacao).HasPrecision(10, 2);
-        builder.Property(i => i.ValorDescontoIndividual).HasPrecision(10, 2);
+        builder.HasMany(i => i.Lancamentos).WithOne().HasForeignKey(l => l.InscricaoId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(i => i.Lancamentos).UsePropertyAccessMode(PropertyAccessMode.Field).AutoInclude();
+        builder.Ignore(i => i.ValorTotal);
+        builder.Ignore(i => i.ValorDesconto);
+        builder.Ignore(i => i.ValorDescontoIndicacao);
+        builder.Ignore(i => i.ValorDescontoIndividual);
+        builder.Ignore(i => i.CobrancaGeradaEm);
         builder.Property(i => i.IndicadoPorTexto).HasMaxLength(Inscricao.TamanhoMaximoDoTextoDeIndicacao);
         // Quem indicou: outra ficha da mesma tabela. Restrict: apagar a ficha de quem indicou não leva as indicadas junto.
         builder.HasOne<Inscricao>()

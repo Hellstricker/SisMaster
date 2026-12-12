@@ -60,6 +60,9 @@ public interface IInscricaoRepository : IRepository<Inscricao>
     void Adicionar(Inscricao inscricao);
     void AdicionarPagamento(PagamentoInscricao pagamento);
 
+    /// <summary>Linhas novas do razão de uma ficha já carregada (cobrança gerada ou recalculada).</summary>
+    void AdicionarLancamentos(IEnumerable<LancamentoDaFicha> lancamentos);
+
     /// <summary>Pedido de categoria novo numa ficha já existente (Add explícito, não Update do agregado).</summary>
     void AdicionarPedido(InscricaoCategoria pedido);
 }

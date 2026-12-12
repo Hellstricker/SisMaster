@@ -49,13 +49,13 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto, DevidoDaFicha
 
         // ---- a receber: o saldo em aberto das fichas com cobrança final
         var comCobranca = await contexto.Inscricoes.AsNoTracking().Include(i => i.Pagamentos)
-            .Where(i => i.Temporada!.PeriodoId == periodoId && (temporadaId == null || i.TemporadaId == temporadaId) && i.CobrancaGeradaEm != null)
+            .Where(i => i.Temporada!.PeriodoId == periodoId && (temporadaId == null || i.TemporadaId == temporadaId) && i.Lancamentos.Any())
             .ToListAsync(ct);
         var saldoAReceber = comCobranca.Sum(i => Math.Max(i.Saldo ?? 0m, 0m));
 
         // ---- a receber: taxa e anuidade das fichas aprovadas que ainda aguardam o pagamento da taxa
         var aguardando = await contexto.Inscricoes.AsNoTracking().Include(i => i.Pagamentos).Include(i => i.Categorias)
-            .Where(i => i.Temporada!.PeriodoId == periodoId && i.CobrancaGeradaEm == null
+            .Where(i => i.Temporada!.PeriodoId == periodoId && !i.Lancamentos.Any()
                 && (i.Adesao!.Status == StatusInscricaoCategoria.AguardandoPagamento || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento)))
             .ToListAsync(ct);
         aguardando = aguardando.Where(i => !i.TaxaPaga).ToList();

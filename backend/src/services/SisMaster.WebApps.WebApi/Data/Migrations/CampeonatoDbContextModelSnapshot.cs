@@ -1547,9 +1547,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<int?>("AlturaCm")
                         .HasColumnType("int");
 
-                    b.Property<DateTime?>("CobrancaGeradaEm")
-                        .HasColumnType("datetime2");
-
                     b.Property<Guid?>("CodigoDeEnvio")
                         .HasColumnType("uniqueidentifier");
 
@@ -1606,22 +1603,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
                     b.Property<int?>("UltimoAnoBasquete")
                         .HasColumnType("int");
-
-                    b.Property<decimal?>("ValorDesconto")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
-
-                    b.Property<decimal?>("ValorDescontoIndicacao")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
-
-                    b.Property<decimal?>("ValorDescontoIndividual")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
-
-                    b.Property<decimal?>("ValorTotal")
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)");
 
                     b.Property<string>("VersaoTermos")
                         .HasMaxLength(20)
@@ -1681,6 +1662,42 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.HasIndex("TemporadaCategoriaId", "Status");
 
                     b.ToTable("InscricoesCategorias", (string)null);
+                });
+
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.LancamentoDaFicha", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Geracao")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("InscricaoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Lado")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<DateTime>("LancadoEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Natureza")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal>("Valor")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InscricaoId", "Geracao");
+
+                    b.ToTable("LancamentosDaFicha", (string)null);
                 });
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.PagamentoInscricao", b =>
@@ -2896,6 +2913,15 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Navigation("TemporadaCategoria");
                 });
 
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.LancamentoDaFicha", b =>
+                {
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Participantes.Inscricao", null)
+                        .WithMany("Lancamentos")
+                        .HasForeignKey("InscricaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.PagamentoInscricao", b =>
                 {
                     b.HasOne("SisMaster.WebApps.WebApi.Domain.Participantes.Inscricao", null)
@@ -3065,6 +3091,8 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Navigation("Adesao");
 
                     b.Navigation("Categorias");
+
+                    b.Navigation("Lancamentos");
 
                     b.Navigation("Pagamentos");
                 });

@@ -22,7 +22,7 @@ public class ParcelasDaMinhaContaServico(CampeonatoDbContext contexto, IPessoaRe
         var fichas = await contexto.Inscricoes.AsNoTracking().AsSplitQuery()
             .Include(i => i.Pagamentos)
             .Include(i => i.Temporada!).ThenInclude(t => t.Campeonato)
-            .Where(i => i.PessoaId == pessoa.Id && i.CobrancaGeradaEm != null)
+            .Where(i => i.PessoaId == pessoa.Id && i.Lancamentos.Any())
             .OrderByDescending(i => i.DataEnvio)
             .ToListAsync(ct);
 

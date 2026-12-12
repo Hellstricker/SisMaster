@@ -63,7 +63,7 @@ public class GerarCobrancasCommandHandler : IRequestHandler<GerarCobrancasComman
             }
 
             foreach (var (ficha, c) in cobrancas)
-                ficha.GerarCobranca(c.Total, c.PorCombinacao, c.PorIndicacao, c.Individual);
+                _inscricaoRepository.AdicionarLancamentos(ficha.GerarCobranca(c.Total, c.PorCombinacao, c.PorIndicacao, c.Individual));
             await _inscricaoRepository.UnitOfWork.Commit();
 
             return request.ValidationResult;

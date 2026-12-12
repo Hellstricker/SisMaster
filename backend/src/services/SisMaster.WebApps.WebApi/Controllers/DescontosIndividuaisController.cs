@@ -164,7 +164,7 @@ public class DescontosIndividuaisController : MainController
         var novoFinal = c.Total - Math.Min(c.PorCombinacao + c.PorIndicacao + c.Individual, c.Total);
         if (ficha.TotalPago > novoFinal)
             throw new DomainException($"Esta ficha já pagou {ficha.TotalPago:N2}, mais que o novo valor final ({novoFinal:N2}). Estorne o excesso antes de mudar o desconto.");
-        ficha.GerarCobranca(c.Total, c.PorCombinacao, c.PorIndicacao, c.Individual);
+        _fichas.AdicionarLancamentos(ficha.GerarCobranca(c.Total, c.PorCombinacao, c.PorIndicacao, c.Individual));
     }
 
     private static string Descrever(TipoDeDescontoIndividual t) =>

@@ -35,3 +35,17 @@ public class VinculoMapping : IEntityTypeConfiguration<Vinculo>
         builder.Ignore(v => v.Notificacoes);
     }
 }
+
+public class LancamentoDaFichaMapping : IEntityTypeConfiguration<LancamentoDaFicha>
+{
+    public void Configure(EntityTypeBuilder<LancamentoDaFicha> builder)
+    {
+        builder.ToTable("LancamentosDaFicha");
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.Lado).HasConversion<string>().HasMaxLength(10).IsRequired();
+        builder.Property(l => l.Natureza).HasConversion<string>().HasMaxLength(30).IsRequired();
+        builder.Property(l => l.Valor).HasPrecision(10, 2);
+        builder.HasIndex(l => new { l.InscricaoId, l.Geracao });
+        builder.Ignore(l => l.Notificacoes);
+    }
+}

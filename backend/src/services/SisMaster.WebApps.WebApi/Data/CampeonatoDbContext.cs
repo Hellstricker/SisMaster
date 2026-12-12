@@ -24,6 +24,7 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
     public DbSet<Domain.Participantes.Inscricao> Inscricoes { get; set; }
     public DbSet<Domain.Participantes.InscricaoCategoria> InscricoesCategorias { get; set; }
     public DbSet<Domain.Participantes.Adesao> Adesoes { get; set; }
+    public DbSet<Domain.Participantes.LancamentoDaFicha> LancamentosDaFicha { get; set; }
     public DbSet<Domain.Participantes.Vinculo> Vinculos { get; set; }
     public DbSet<Domain.Fases.Fase> Fases { get; set; }
     public DbSet<Domain.Equipes.Equipe> Equipes { get; set; }

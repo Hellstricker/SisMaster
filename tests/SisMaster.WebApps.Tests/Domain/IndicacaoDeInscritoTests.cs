@@ -174,6 +174,37 @@ public class IndicacaoDeInscritoTests
     }
 
     [Fact]
+    public void O_razao_guarda_cada_geracao_da_cobranca_e_so_a_ultima_vale()
+    {
+        var ficha = FichaEfetivada();
+
+        var primeira = ficha.GerarCobranca(1000m, 100m, 180m);
+        primeira.Should().Contain(l => l.Natureza == NaturezaDoLancamento.Categorias && l.Lado == LadoDoLancamento.Debito && l.Valor == 1000m);
+        primeira.Should().Contain(l => l.Natureza == NaturezaDoLancamento.DescontoPorIndicacao && l.Lado == LadoDoLancamento.Credito && l.Valor == 180m);
+
+        // recálculo (ex.: desconto individual novo): uma geração nova; a anterior fica no histórico
+        ficha.GerarCobranca(1000m, 100m, 180m, 50m);
+
+        ficha.Lancamentos.Select(l => l.Geracao).Distinct().Should().BeEquivalentTo(new[] { 1, 2 });
+        ficha.ValorTotal.Should().Be(1000m);
+        ficha.ValorDescontoIndividual.Should().Be(50m);
+        ficha.ValorDesconto.Should().Be(330m);
+        ficha.ValorFinal.Should().Be(670m);
+    }
+
+    [Fact]
+    public void Ficha_sem_cobranca_tem_o_razao_vazio_e_valores_nulos()
+    {
+        var ficha = FichaEfetivada();
+
+        ficha.CobrancaGerada.Should().BeFalse();
+        ficha.Lancamentos.Should().BeEmpty();
+        ficha.ValorTotal.Should().BeNull();
+        ficha.ValorFinal.Should().BeNull();
+        ficha.Saldo.Should().BeNull();
+    }
+
+    [Fact]
     public void Sem_indicacao_a_cobranca_e_a_de_antes()
     {
         var ficha = FichaEfetivada();

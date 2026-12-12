@@ -116,12 +116,14 @@ public class InscricaoRepository : IInscricaoRepository
             && c.Status != StatusInscricaoCategoria.Recusada, ct);
 
     public async Task<bool> ExisteCobrancaGeradaAsync(Guid temporadaId, CancellationToken ct = default) =>
-        await _context.Inscricoes.AnyAsync(i => i.TemporadaId == temporadaId && i.CobrancaGeradaEm != null, ct);
+        await _context.Inscricoes.AnyAsync(i => i.TemporadaId == temporadaId && i.Lancamentos.Any(), ct);
 
     public void Adicionar(Inscricao inscricao) => _context.Inscricoes.Add(inscricao);
 
     // Filho novo de agregado já carregado: Add explícito (ver nota sobre DbSet.Update/Modified).
     public void AdicionarPagamento(PagamentoInscricao pagamento) => _context.PagamentosInscricao.Add(pagamento);
+
+    public void AdicionarLancamentos(IEnumerable<LancamentoDaFicha> lancamentos) => _context.LancamentosDaFicha.AddRange(lancamentos);
 
     public void AdicionarPedido(InscricaoCategoria pedido) => _context.InscricoesCategorias.Add(pedido);
 
