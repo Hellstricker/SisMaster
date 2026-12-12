@@ -30,11 +30,13 @@ public class InscricoesController : MainController
     private readonly IDescontoIndividualRepository _descontos;
     private readonly ComprovantesServico _comprovantes;
     private readonly DevidoDaFichaServico _devido;
+    private readonly PeriodosServico _periodos;
 
     public InscricoesController(IMediatorHandler mediator, IInscricaoRepository repository, ITemporadaRepository temporadaRepository,
         ExportacaoDeInscricoesQuery exportacao, ImportacaoDeInscricoes importacao, UniaoDeCadastros uniao,
-        IPessoaRepository pessoas, Domain.Auditoria.IAuditoria auditoria, IDescontoIndividualRepository descontos, ComprovantesServico comprovantes, DevidoDaFichaServico devido)
+        IPessoaRepository pessoas, Domain.Auditoria.IAuditoria auditoria, IDescontoIndividualRepository descontos, ComprovantesServico comprovantes, DevidoDaFichaServico devido, PeriodosServico periodos)
     {
+        _periodos = periodos;
         _devido = devido;
         _comprovantes = comprovantes;
         _descontos = descontos;
@@ -77,7 +79,7 @@ public class InscricoesController : MainController
         })
     };
 
-    private static object ProjetarPessoa(Pessoa p, DateOnly dataDeReferenciaDaIdade) => new
+    private static object ProjetarPessoa(Pessoa p, DateOnly dataDeReferenciaDaIdade, ISet<Guid> associados) => new
     {
         p.Id,
         p.Nome,
@@ -85,7 +87,7 @@ public class InscricoesController : MainController
         Nascimento = p.Nascimento.ToString("yyyy-MM-dd"),
         Idade = CalculoDeIdade.Em(p.Nascimento, dataDeReferenciaDaIdade),
         p.Sexo,
-        p.Perfil,
+        Associado = associados.Contains(p.Id),
         p.Email,
         p.Telefone,
         p.TelefoneWhatsapp,
@@ -102,6 +104,7 @@ public class InscricoesController : MainController
         var fichas = await _repository.ListarFichasPorTemporadaAsync(temporadaId, ct);
         var porId = fichas.ToDictionary(f => f.Id);
         var devidos = await _devido.CalcularEmLoteAsync(fichas, temporada, ct);
+        var associados = await _periodos.PessoasAssociadasDoPeriodoAsync(temporada.PeriodoId, ct);
         var aConferir = await _comprovantes.ContarAConferirAsync(fichas.Select(f => f.Id).ToList(), ct);
         var descontosDasFichas = await _descontos.ListarPorFichasAsync(fichas.Select(f => f.Id).ToList(), ct);
         // Indicações válidas de cada indicador: o indicado já pagou a taxa e tem pedido efetivado.
@@ -123,7 +126,7 @@ public class InscricoesController : MainController
                     ? lista.Select(x => new { x.Id, x.Pessoa.Nome, Conta = x.ContaComoIndicacao }).OrderBy(x => x.Nome).ToList()
                     : null
             },
-            Pessoa = ProjetarPessoa(i.Pessoa, temporada.DataDeReferenciaDaIdade),
+            Pessoa = ProjetarPessoa(i.Pessoa, temporada.DataDeReferenciaDaIdade, associados),
             Dados = new { i.AlturaCm, i.PesoKg, i.Posicao, i.PossuiPlanoSaude, i.NomePlanoSaude },
             i.DataEnvio,
             i.Protocolo,
@@ -160,6 +163,8 @@ public class InscricoesController : MainController
     public async Task<ActionResult> Listar(Guid temporadaCategoriaId, CancellationToken ct)
     {
         var pedidos = await _repository.ListarPorTemporadaCategoriaAsync(temporadaCategoriaId, ct);
+        var periodoDaTemporada = pedidos.Select(ic => (Guid?)ic.TemporadaCategoria.Temporada.PeriodoId).FirstOrDefault();
+        var associados = periodoDaTemporada is { } pid ? await _periodos.PessoasAssociadasDoPeriodoAsync(pid, ct) : [];
         return CustomResponse(pedidos.Select(ic =>
         {
             var i = ic.Inscricao;
@@ -170,7 +175,7 @@ public class InscricoesController : MainController
             {
                 ic.Id,
                 InscricaoId = i.Id,
-                Pessoa = ProjetarPessoa(p, referencia),
+                Pessoa = ProjetarPessoa(p, referencia, associados),
                 Ficha = new { i.AlturaCm, i.PesoKg, i.Posicao, i.PossuiPlanoSaude, i.NomePlanoSaude },
                 i.DataEnvio,
                 ic.Status,

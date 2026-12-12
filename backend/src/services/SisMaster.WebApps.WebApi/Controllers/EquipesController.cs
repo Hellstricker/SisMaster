@@ -18,25 +18,27 @@ public class EquipesController : MainController
     private readonly IMediatorHandler _mediator;
     private readonly IEquipeRepository _repository;
     private readonly ITemporadaRepository _temporadaRepository;
+    private readonly Application.Services.PeriodosServico _periodos;
 
-    public EquipesController(IMediatorHandler mediator, IEquipeRepository repository, ITemporadaRepository temporadaRepository)
+    public EquipesController(IMediatorHandler mediator, IEquipeRepository repository, ITemporadaRepository temporadaRepository, Application.Services.PeriodosServico periodos)
     {
+        _periodos = periodos;
         _mediator = mediator;
         _repository = repository;
         _temporadaRepository = temporadaRepository;
     }
 
     /// <summary>Atleta/candidato a atleta exibido na tela. Id vazio = ainda sem equipe (só existe o pedido efetivado).</summary>
-    private sealed record AtletaItem(Guid Id, Guid InscricaoCategoriaId, string Nome, PerfilPessoa Perfil, decimal? SaldoEmAberto,
+    private sealed record AtletaItem(Guid Id, Guid InscricaoCategoriaId, string Nome, bool Associado, decimal? SaldoEmAberto,
         int Jogos, IReadOnlyList<ParticipacaoDoAtleta> EquipesAnteriores, bool Ativo = true, DateTime? DesligadoEm = null,
         string? MotivoDoDesligamento = null, string? ObservacaoDoDesligamento = null);
 
     private static AtletaItem ProjetarAtleta(Guid id, InscricaoCategoria ic,
-        IReadOnlyList<ParticipacaoDoAtleta>? participacoes = null, Guid? equipeAtualId = null, Atleta? vinculo = null) => new(
+        ISet<Guid> associados, IReadOnlyList<ParticipacaoDoAtleta>? participacoes = null, Guid? equipeAtualId = null, Atleta? vinculo = null) => new(
         id,
         ic.Id,
         ic.Inscricao.Pessoa.Nome,
-        ic.Inscricao.Pessoa.Perfil,
+        associados.Contains(ic.Inscricao.PessoaId),
         // Aviso (não bloqueante): cobrança final gerada e ainda com saldo em aberto na ficha.
         ic.Inscricao.CobrancaGerada && (ic.Inscricao.Saldo ?? 0) > 0 ? ic.Inscricao.Saldo : null,
         // Jogos já iniciados em que foi relacionado (quem já jogou só pode ser transferido, não removido) e equipes pelas quais jogou antes.
@@ -54,6 +56,8 @@ public class EquipesController : MainController
         var equipes = await _repository.ListarPorTemporadaAsync(temporadaId, ct);
         var semEquipe = await _repository.ListarEfetivadosSemEquipeAsync(temporadaId, ct);
         var participacoes = await _repository.ObterParticipacoesDaTemporadaAsync(temporadaId, ct);
+        // associado = vínculo no período da temporada (vem das fichas efetivadas; não é um rótulo gravado na pessoa)
+        var associados = await _periodos.PessoasAssociadasDoPeriodoAsync(temporada.PeriodoId, ct);
 
         var permiteFormar = temporada.Status is StatusTemporada.InscricoesEncerradas or StatusTemporada.EmAndamento;
         return CustomResponse(new
@@ -71,9 +75,9 @@ public class EquipesController : MainController
                     e.Id,
                     e.Nome,
                     e.Cor,
-                    Atletas = e.Atletas.Select(a => ProjetarAtleta(a.Id, a.InscricaoCategoria, participacoes.GetValueOrDefault(a.Id), e.Id, a)).OrderBy(a => !a.Ativo).ThenBy(a => a.Nome)
+                    Atletas = e.Atletas.Select(a => ProjetarAtleta(a.Id, a.InscricaoCategoria, associados, participacoes.GetValueOrDefault(a.Id), e.Id, a)).OrderBy(a => !a.Ativo).ThenBy(a => a.Nome)
                 }),
-                SemEquipe = semEquipe.Where(ic => ic.TemporadaCategoriaId == c.Id).Select(ic => ProjetarAtleta(Guid.Empty, ic))
+                SemEquipe = semEquipe.Where(ic => ic.TemporadaCategoriaId == c.Id).Select(ic => ProjetarAtleta(Guid.Empty, ic, associados))
             })
         });
     }

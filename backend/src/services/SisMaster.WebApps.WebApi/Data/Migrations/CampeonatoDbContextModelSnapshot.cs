@@ -1846,11 +1846,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<string>("Perfil")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
                     b.Property<string>("Rg")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");

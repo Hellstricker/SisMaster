@@ -355,7 +355,7 @@ export function ModalExportar({ temporadaId, ano, filtro, quantidade, rotuloFilt
       <p className={styles.modalTexto}>Exporta as fichas do filtro atual ({rotuloFiltro}: {quantidade} {quantidade === 1 ? 'ficha' : 'fichas'}). O arquivo abre direto no Excel.</p>
       <div className={styles.field}>
         <label>Colunas</label>
-        <label className={styles.check}><input type="checkbox" checked disabled /> Nome, idade, perfil, categorias, situação e financeiro</label>
+        <label className={styles.check}><input type="checkbox" checked disabled /> Nome, idade, se é associado no período, categorias, situação e financeiro</label>
         <label className={styles.check}><input type="checkbox" checked={cpf} onChange={e => setCpf(e.target.checked)} /> CPF</label>
         <label className={styles.check}><input type="checkbox" checked={contato} onChange={e => setContato(e.target.checked)} /> E-mail e telefone</label>
         <label className={styles.check}><input type="checkbox" checked={ficha} onChange={e => setFicha(e.target.checked)} /> Altura, peso e posição</label>

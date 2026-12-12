@@ -1,4 +1,3 @@
-import type { PerfilPessoa } from './inscricoes';
 import { enviar, obter } from './http';
 
 export interface AtletaItem {
@@ -6,7 +5,8 @@ export interface AtletaItem {
   id: string;
   inscricaoCategoriaId: string;
   nome: string;
-  perfil: PerfilPessoa;
+  /** Associado no período da temporada. */
+  associado: boolean;
   /** Saldo em aberto da cobrança final (aviso, não bloqueia). */
   saldoEmAberto: number | null;
   /** Jogos já iniciados em que foi relacionado (quem já jogou não pode ser removido, só transferido). */

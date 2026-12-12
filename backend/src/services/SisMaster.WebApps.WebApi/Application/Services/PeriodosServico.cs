@@ -40,6 +40,12 @@ public class PeriodosServico(CampeonatoDbContext contexto)
             && i.Temporada!.Publico != TipoDePublico.Aberto
             && (i.StatusAssociacao == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)));
 
+    /// <summary>As pessoas associadas no período, sem precisar da associação (o período já a define).</summary>
+    public async Task<HashSet<Guid>> PessoasAssociadasDoPeriodoAsync(Guid periodoId, CancellationToken ct) =>
+        (await contexto.Inscricoes.AsNoTracking().Where(i => i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
+            && (i.StatusAssociacao == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)))
+            .Select(i => i.PessoaId).Distinct().ToListAsync(ct)).ToHashSet();
+
     /// <summary>As pessoas associadas no período (quem tem ficha efetivada em campeonato de associados dele).</summary>
     public async Task<HashSet<Guid>> PessoasAssociadasAsync(Guid associacaoId, Guid periodoId, CancellationToken ct) =>
         (await FichasDeAssociadosDaAssociacao(associacaoId).Where(i => i.Temporada!.PeriodoId == periodoId).Select(i => i.PessoaId).Distinct().ToListAsync(ct)).ToHashSet();
@@ -51,13 +57,20 @@ public class PeriodosServico(CampeonatoDbContext contexto)
         if (periodo is null) return null;
         var fichas = await FichasDeAssociadosDaAssociacao(associacaoId).Where(i => i.Temporada!.PeriodoId == periodoId)
             .Include(i => i.Pessoa).Include(i => i.Pagamentos).Include(i => i.Categorias).Include(i => i.Temporada!).ThenInclude(t => t.Campeonato).AsSplitQuery().ToListAsync(ct);
+        // Antiguidade: o primeiro período em que cada pessoa foi associada (todos os períodos da associação).
+        var vinculos = (await FichasDeAssociadosDaAssociacao(associacaoId)
+            .Select(i => new { i.PessoaId, PeriodoId = i.Temporada!.PeriodoId, i.Temporada!.Periodo.Inicio, i.Temporada!.Periodo.Nome }).Distinct().ToListAsync(ct))
+            .GroupBy(v => v.PessoaId).ToDictionary(g => g.Key, g => g.OrderBy(v => v.Inicio).ToList());
         var associados = fichas.GroupBy(f => f.PessoaId).Select(g =>
         {
+            var primeiro = vinculos[g.Key][0];
             var pessoa = g.First().Pessoa;
             var taxas = g.SelectMany(f => f.Pagamentos).Where(p => p.Ativo && p.Tipo == TipoPagamento.Taxa).ToList();
             return new
             {
                 PessoaId = g.Key, Nome = pessoa.Nome, Cpf = pessoa.Cpf.Numero,
+                // Associado desde o primeiro período; "Renovou" quando já era associado em período anterior a este.
+                PrimeiroPeriodo = primeiro.Nome, Renovou = primeiro.PeriodoId != periodoId,
                 Desde = taxas.Count > 0 ? taxas.Min(p => p.Data).ToString("yyyy-MM-dd") : null,
                 // só a ficha com categoria efetivada liga a pessoa a um campeonato; quem só se associou aparece como "Somente associação"
                 Origem = string.Join(", ", g.Select(f => f.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada) ? f.Temporada!.Campeonato.Nome : "Somente associação").Distinct().OrderBy(n => n)),
@@ -65,10 +78,23 @@ public class PeriodosServico(CampeonatoDbContext contexto)
                 InscricaoIds = g.Select(f => f.Id).ToList()
             };
         }).OrderBy(a => a.Nome).ToList();
+        // A renovar: associados do período anterior mais recente que tem quadro e que ainda não estão neste.
+        var ids = associados.Select(a => a.PessoaId).ToHashSet();
+        var anterior = vinculos.Values.SelectMany(v => v).Where(v => v.Inicio < periodo.Inicio).GroupBy(v => v.PeriodoId)
+            .Select(g => g.First()).OrderByDescending(v => v.Inicio).FirstOrDefault();
+        object? aRenovar = null;
+        if (anterior is not null)
+        {
+            var faltam = vinculos.Where(kv => kv.Value.Any(v => v.PeriodoId == anterior.PeriodoId) && !ids.Contains(kv.Key)).Select(kv => kv.Key).ToList();
+            var pessoas = await contexto.Pessoas.AsNoTracking().Where(p => faltam.Contains(p.Id)).OrderBy(p => p.Nome)
+                .Select(p => new { PessoaId = p.Id, p.Nome, Cpf = p.Cpf.Numero, p.Email, p.Telefone }).ToListAsync(ct);
+            aRenovar = new { PeriodoAnterior = anterior.Nome, Pessoas = pessoas };
+        }
         return new
         {
             Periodo = new { periodo.Id, periodo.Nome, Inicio = periodo.Inicio.ToString("yyyy-MM-dd"), Fim = periodo.Fim.ToString("yyyy-MM-dd"), periodo.Anuidade },
-            Associados = associados
+            Associados = associados,
+            ARenovar = aRenovar
         };
     }
 

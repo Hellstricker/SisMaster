@@ -38,8 +38,6 @@ public class Pessoa : Entity, IAggregateRoot
     public string? ContatoEmergenciaNome { get; private set; }
     public string? ContatoEmergenciaTelefone { get; private set; }
 
-    public PerfilPessoa Perfil { get; private set; }
-
     /// <summary>Id da conta do site (Identidade) ligada a este cadastro. Uma conta tem um cadastro e um cadastro tem uma conta.</summary>
     public string? ContaId { get; private set; }
 
@@ -62,7 +60,6 @@ public class Pessoa : Entity, IAggregateRoot
         Email = email.Trim();
         Telefone = string.IsNullOrWhiteSpace(telefone) ? null : telefone.Trim();
         TelefoneWhatsapp = Telefone is not null && telefoneWhatsapp;
-        Perfil = PerfilPessoa.Convidado;
     }
 
     /// <summary>Define o apelido (vazio apaga).</summary>
@@ -156,8 +153,6 @@ public class Pessoa : Entity, IAggregateRoot
 
     /// <summary>Menor de 18 anos na data: a inscrição é feita pela diretoria, com o responsável.</summary>
     public static bool EhMenorDeIdade(DateOnly nascimento, DateOnly hoje) => nascimento.AddYears(18) > hoje;
-
-    public void TornarAssociado() => Perfil = PerfilPessoa.Associado;
 
     /// <summary>
     /// Corrige e-mail e telefone (não afetam a elegibilidade). <paramref name="telefoneWhatsapp"/> nulo = não informado: o número igual mantém a marca;

@@ -17,7 +17,7 @@ public sealed record ArquivoExportado(byte[] Conteudo, string Nome, int Linhas);
 /// Exporta as inscrições da temporada em CSV (UTF-8 com marca, separador ";", decimais com vírgula: abre direto no Excel).
 /// Uma linha por pedido de categoria; o financeiro é o da ficha. Cada exportação fica registrada na auditoria.
 /// </summary>
-public class ExportacaoDeInscricoesQuery(IInscricaoRepository fichas, ITemporadaRepository temporadas, IAuditoria auditoria)
+public class ExportacaoDeInscricoesQuery(IInscricaoRepository fichas, ITemporadaRepository temporadas, IAuditoria auditoria, Services.PeriodosServico periodos)
 {
     private static readonly CultureInfo Pt = new("pt-BR");
 
@@ -29,13 +29,14 @@ public class ExportacaoDeInscricoesQuery(IInscricaoRepository fichas, ITemporada
         var busca = filtro.Busca?.Trim();
         var buscaDigitos = new string((busca ?? string.Empty).Where(char.IsDigit).ToArray());
 
-        var cabecalho = new List<string> { "Nome", "Idade", "Perfil" };
+        var cabecalho = new List<string> { "Nome", "Idade", "Associado no período" };
         if (colunas.Cpf) cabecalho.Add("CPF");
         if (colunas.Contato) cabecalho.AddRange(["E-mail", "Telefone", "Telefone é WhatsApp"]);
         if (colunas.Ficha) cabecalho.AddRange(["Altura (cm)", "Peso (kg)", "Posição"]);
         cabecalho.AddRange(["Categoria", "Situação", "Valor final", "Desconto", "Pago", "Saldo", "Taxa paga"]);
 
         var linhas = new List<string> { string.Join(';', cabecalho) };
+        var associados = await periodos.PessoasAssociadasDoPeriodoAsync(temporada.PeriodoId, ct);
         foreach (var f in await fichas.ListarFichasPorTemporadaAsync(temporadaId, ct))
         {
             var p = f.Pessoa;
@@ -55,7 +56,7 @@ public class ExportacaoDeInscricoesQuery(IInscricaoRepository fichas, ITemporada
                 if (filtro.TemporadaCategoriaId is not null && pedido.CategoriaId != filtro.TemporadaCategoriaId) continue;
                 if (filtro.SoAssociacao && pedido.CategoriaId is not null) continue;
 
-                var campos = new List<string> { Texto(p.Nome), (temporada.Ano - p.Nascimento.Year).ToString(Pt), p.Perfil.ToString() };
+                var campos = new List<string> { Texto(p.Nome), temporada.IdadeNaReferencia(p.Nascimento).ToString(Pt), associados.Contains(p.Id) ? "Sim" : "Não" };
                 if (colunas.Cpf) campos.Add(p.Cpf.ToString());
                 if (colunas.Contato) campos.AddRange([Texto(p.Email), Texto(p.Telefone), p.Telefone is null ? "" : p.TelefoneWhatsapp ? "Sim" : "Não"]);
                 if (colunas.Ficha) campos.AddRange([f.AlturaCm?.ToString(Pt) ?? "", f.PesoKg?.ToString(Pt) ?? "", Texto(f.Posicao)]);

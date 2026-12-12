@@ -743,7 +743,7 @@ public class InscricaoPelaContaApiTests
         fichaAberta.GetProperty("torneioAberto").GetBoolean().Should().BeTrue();
         Dados((await Chamar(fechado.Admin, HttpMethod.Get, $"/api/temporadas/{fechado.TemporadaId}/inscricoes")).Json).EnumerateArray().Single()
             .GetProperty("associadoNaTemporada").GetBoolean().Should().BeTrue();
-        // quem só participa do torneio aberto continua sem o perfil de associado
+        // quem só participa do torneio aberto continua sem o vínculo de associado
         var soAberto = Conta(out _, out _);
         await Chamar(soAberto, HttpMethod.Post, "/api/participante/vinculo", Vinculo(CpfValido(_semente++), nome: "Só Torneio"));
         await Chamar(soAberto, HttpMethod.Post, "/api/participante/inscricoes", Envio(aberto, Guid.NewGuid(), [aberto.CategoriaMaster]));
@@ -752,7 +752,7 @@ public class InscricaoPelaContaApiTests
         await Chamar(aberto.Admin, HttpMethod.Patch, $"/api/inscricoes-categorias/{dele.GetProperty("categorias")[0].GetProperty("id").GetGuid()}/aprovar", new { });
         await Chamar(aberto.Admin, HttpMethod.Post, $"/api/inscricoes/{dele.GetProperty("id").GetGuid()}/pagamentos/taxa", new { dataPagamento = "2027-01-03" });
         Dados((await Chamar(aberto.Admin, HttpMethod.Get, $"/api/temporadas/{aberto.TemporadaId}/inscricoes")).Json).EnumerateArray()
-            .Single(x => x.GetProperty("pessoa").GetProperty("nome").GetString() == "Só Torneio").GetProperty("pessoa").GetProperty("perfil").GetString().Should().Be("Convidado");
+            .Single(x => x.GetProperty("pessoa").GetProperty("nome").GetString() == "Só Torneio").GetProperty("pessoa").GetProperty("associado").GetBoolean().Should().BeFalse();
     }
 
     // ------------------------------------------------------------------ isolamento

@@ -2,7 +2,6 @@ import type { Sexo } from './categorias';
 import { BASE, enviar, enviarComResposta, lerErro, obter } from './http';
 
 export type StatusInscricao = 'Pendente' | 'AguardandoPagamento' | 'Efetivada' | 'Recusada';
-export type PerfilPessoa = 'Convidado' | 'Associado';
 
 export interface PagamentoInscricao {
   id: string;
@@ -119,7 +118,8 @@ export interface Ficha {
     nascimento: string;
     idade: number;
     sexo: Sexo;
-    perfil: PerfilPessoa;
+    /** Associado no período da temporada (vem das fichas efetivadas; não é gravado na pessoa). */
+    associado: boolean;
     email: string;
     telefone: string | null;
     /** O telefone é WhatsApp: só assim a pessoa recebe avisos por WhatsApp. */

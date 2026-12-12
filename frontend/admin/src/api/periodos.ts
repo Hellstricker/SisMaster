@@ -49,11 +49,19 @@ export interface AssociadoDoPeriodo {
   origem: string;
   pago: number;
   inscricaoIds: string[];
+  /** Nome do primeiro período em que a pessoa foi associada (antiguidade). */
+  primeiroPeriodo: string;
+  /** Já era associada em período anterior a este. */
+  renovou: boolean;
 }
+
+export interface AssociadoARenovar { pessoaId: string; nome: string; cpf: string; email: string | null; telefone: string | null }
 
 export interface QuadroDoPeriodo {
   periodo: { id: string; nome: string; inicio: string; fim: string; anuidade: number | null };
   associados: AssociadoDoPeriodo[];
+  /** Quem era associado no período anterior com quadro e ainda não está neste. */
+  aRenovar: { periodoAnterior: string; pessoas: AssociadoARenovar[] } | null;
 }
 
 export const obterQuadroDoPeriodo = (associacaoId: string, periodoId: string) =>

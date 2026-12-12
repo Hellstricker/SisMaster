@@ -55,9 +55,7 @@ public class RegistrarPagamentoTaxaCommandHandler : IRequestHandler<RegistrarPag
             _inscricaoRepository.AdicionarPagamento(pagamento);
             await _comprovantes.AnexarAsync(pagamento, request.ComprovanteId, request.MotivoDeReuso, cancellationToken, request.ComprovanteDaEquipe);
 
-            // Regra: quem paga a inscrição passa a ser Associado automaticamente
-            // (só em temporada de associados: em torneio aberto, participar não cria vínculo)
-            if (!temporada.Aberta) ficha.Pessoa.TornarAssociado();
+            // O vínculo de associado não é gravado na pessoa: vem das fichas efetivadas do período (só em temporada de associados).
             await _devido.EfetivarOutrasFichasSemDevidoAsync(ficha, cancellationToken);
 
             // Atleta que veio por convite de equipe aprovada entra no elenco ao ser efetivado (na mesma gravação).

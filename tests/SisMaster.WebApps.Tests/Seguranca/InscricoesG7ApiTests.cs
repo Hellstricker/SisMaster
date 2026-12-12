@@ -259,7 +259,7 @@ public class InscricoesG7ApiTests
         var bytes = await resp.Content.ReadAsByteArrayAsync();
         bytes.Take(3).Should().Equal(0xEF, 0xBB, 0xBF);
         var csv = Encoding.UTF8.GetString(bytes);
-        csv.Should().Contain("Nome;Idade;Perfil;Altura (cm);Peso (kg);Posição;Categoria;Situação").And.Contain("Exporta Pendente").And.Contain("Exporta Aprovado");
+        csv.Should().Contain("Nome;Idade;Associado no período;Altura (cm);Peso (kg);Posição;Categoria;Situação").And.Contain("Exporta Pendente").And.Contain("Exporta Aprovado");
         csv.Should().NotContain(CpfValido(11)[..3] + ".", "sem a coluna CPF").And.NotContain("atleta@exemplo.test").And.NotContain("E-mail");
         csv.Should().Contain("'=SOMA", "texto que começa com = é neutralizado para não virar fórmula no Excel");
 

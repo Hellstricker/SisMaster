@@ -30,7 +30,6 @@ public class UniaoDeCadastros(IPessoaRepository pessoas, IInscricaoRepository in
 
         var conta = duplicada.DesligarConta();
         foreach (var ficha in fichas) ficha.ReatribuirPara(principal.Id);
-        if (duplicada.Perfil == PerfilPessoa.Associado) principal.TornarAssociado();
 
         auditoria.Registrar("UniaoDeCadastros", "Pessoa", principal.Id,
             $"Cadastro de {duplicada.Nome} (CPF {Mascarar(duplicada.Cpf.Numero)}) unido a {principal.Nome} (CPF {Mascarar(principal.Cpf.Numero)}): {fichas.Count} ficha(s) passaram para o principal" +

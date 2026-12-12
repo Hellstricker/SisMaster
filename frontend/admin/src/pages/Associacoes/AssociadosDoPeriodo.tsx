@@ -48,7 +48,7 @@ export default function AssociadosDoPeriodo() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
             <thead>
               <tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}>
-                <th>Nome</th><th>CPF</th><th>Associado desde</th><th>Campeonatos</th><th style={{ textAlign: 'right' }}>Pago</th>
+                <th>Nome</th><th>CPF</th><th>Situação</th><th>Associado desde</th><th>Primeiro período</th><th>Campeonatos</th><th style={{ textAlign: 'right' }}>Pago</th>
               </tr>
             </thead>
             <tbody>
@@ -56,7 +56,9 @@ export default function AssociadosDoPeriodo() {
                 <tr key={a.pessoaId} style={{ borderTop: '1px solid var(--border)' }}>
                   <td><b>{a.nome}</b></td>
                   <td>{aplicarMascaraCpf(a.cpf)}</td>
+                  <td>{a.renovou ? 'Renovou' : 'Novo'}</td>
                   <td>{a.desde ? formatarData(a.desde) : '—'}</td>
+                  <td>{a.primeiroPeriodo}</td>
                   <td>{a.origem}</td>
                   <td style={{ textAlign: 'right' }}>{formatarMoeda(a.pago)}</td>
                 </tr>
@@ -64,6 +66,29 @@ export default function AssociadosDoPeriodo() {
             </tbody>
           </table>
         </section>
+      )}
+
+      {quadro.aRenovar && quadro.aRenovar.pessoas.length > 0 && (
+        <>
+          <h2 className={base.titulo} style={{ fontSize: 18, marginTop: 24 }}>A renovar</h2>
+          <p className={base.sub}>
+            Eram associados em {quadro.aRenovar.periodoAnterior} e ainda não estão neste período. A pessoa se associa ao participar de um campeonato de associados do período.
+          </p>
+          <section className={base.card} style={{ overflowX: 'auto' }} data-testid="a-renovar">
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+              <thead>
+                <tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}><th>Nome</th><th>CPF</th><th>E-mail</th><th>Telefone</th></tr>
+              </thead>
+              <tbody>
+                {quadro.aRenovar.pessoas.map(a => (
+                  <tr key={a.pessoaId} style={{ borderTop: '1px solid var(--border)' }}>
+                    <td><b>{a.nome}</b></td><td>{aplicarMascaraCpf(a.cpf)}</td><td>{a.email ?? '—'}</td><td>{a.telefone ?? '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </>
       )}
     </div>
   );

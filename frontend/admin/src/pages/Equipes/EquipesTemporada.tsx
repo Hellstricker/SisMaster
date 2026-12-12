@@ -257,7 +257,7 @@ function LinhaDisponivel({ atleta, equipes, liberado, escolhida, onEscolher, onA
       <div className={styles.dispInfo}>
         <b>{atleta.nome}</b>
         <span>
-          {atleta.perfil}
+          {atleta.associado ? 'Associado' : 'Convidado'}
           {atleta.saldoEmAberto != null && <> · <span className={styles.selo}>saldo {formatarMoeda(atleta.saldoEmAberto)}</span></>}
         </span>
       </div>

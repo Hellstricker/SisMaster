@@ -68,7 +68,7 @@ public class AnuidadeDoPeriodoApiTests
 
         public async Task<JsonElement> FichaAsync(Torneio t, string nome) =>
             (await DadosDeTeste.Enviar(Admin, HttpMethod.Get, $"/api/temporadas/{t.Id}/inscricoes")).EnumerateArray()
-                .First(f => f.GetProperty("pessoa").GetProperty("nome").GetString() == nome);
+                .DefaultIfEmpty(default).First(f => f.ValueKind == JsonValueKind.Undefined ? throw new InvalidOperationException($"nenhuma ficha na temporada {t.Id} ao buscar {nome}") : true && f.GetProperty("pessoa").GetProperty("nome").GetString() == nome);
 
         public async Task<HttpResponseMessage> PagarAsync(JsonElement ficha) =>
             await Admin.PostAsJsonAsync($"/api/inscricoes/{ficha.GetProperty("id").GetGuid()}/pagamentos/taxa", new { dataPagamento = $"{Ano}-06-15" });
@@ -128,6 +128,52 @@ public class AnuidadeDoPeriodoApiTests
         var associados = (quadro.TryGetProperty("data", out var d) ? d : quadro).GetProperty("associados");
         associados.GetArrayLength().Should().Be(1);
         associados[0].GetProperty("origem").GetString().Should().Contain("Campeonato A").And.Contain("Campeonato B");
+    }
+
+    [Fact]
+    public async Task O_quadro_mostra_a_antiguidade_a_renovacao_e_quem_ainda_falta_renovar()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("Renova", 300m);
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.ValueKind == JsonValueKind.Object && r.TryGetProperty("data", out var d) ? d : r; }
+
+        // período anterior, com dois associados
+        var anterior = await c.Admin.PostAsJsonAsync($"/api/associacoes/{c.AssociacaoId}/periodos",
+            new { nome = (c.Ano - 1).ToString(), inicio = $"{c.Ano - 1}-01-01", fim = $"{c.Ano - 1}-12-31", anuidade = 250m });
+        var periodoAnterior = Dados(await anterior.Content.ReadAsStringAsync()).GetProperty("id").GetGuid();
+        var cAnterior = new Cenario { Admin = c.Admin, AssociacaoId = c.AssociacaoId, PeriodoId = periodoAnterior, CategoriaId = c.CategoriaId, Ano = c.Ano - 1 };
+        var antigo = await cAnterior.NovoAsync("Torneio Anterior", taxa: null);
+        (await cAnterior.PagarAsync(await cAnterior.InscreverEAprovarAsync(antigo, 98711, "Renovou Da Silva"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await cAnterior.PagarAsync(await cAnterior.InscreverEAprovarAsync(antigo, 98712, "Faltou Renovar"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        // período atual: uma pessoa renova e outra se associa pela primeira vez
+        var atual = await c.NovoAsync("Torneio Atual", taxa: null);
+        (await c.PagarAsync(await c.InscreverEAprovarAsync(atual, 98711, "Renovou Da Silva"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await c.PagarAsync(await c.InscreverEAprovarAsync(atual, 98713, "Chegou Agora"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var quadro = Dados(await c.Admin.GetStringAsync($"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}/associados"));
+        var associados = quadro.GetProperty("associados");
+        associados.GetArrayLength().Should().Be(2);
+        var renovou = associados.EnumerateArray().First(a => a.GetProperty("nome").GetString() == "Renovou Da Silva");
+        renovou.GetProperty("renovou").GetBoolean().Should().BeTrue();
+        renovou.GetProperty("primeiroPeriodo").GetString().Should().Be((c.Ano - 1).ToString());
+        var novo = associados.EnumerateArray().First(a => a.GetProperty("nome").GetString() == "Chegou Agora");
+        novo.GetProperty("renovou").GetBoolean().Should().BeFalse();
+        novo.GetProperty("primeiroPeriodo").GetString().Should().Be(c.Ano.ToString());
+
+        var aRenovar = quadro.GetProperty("aRenovar");
+        aRenovar.GetProperty("periodoAnterior").GetString().Should().Be((c.Ano - 1).ToString());
+        aRenovar.GetProperty("pessoas").GetArrayLength().Should().Be(1);
+        aRenovar.GetProperty("pessoas")[0].GetProperty("nome").GetString().Should().Be("Faltou Renovar");
+
+        // o período anterior não tem ninguém "a renovar" (não há período antes dele)
+        var quadroAnterior = Dados(await c.Admin.GetStringAsync($"/api/associacoes/{c.AssociacaoId}/periodos/{periodoAnterior}/associados"));
+        quadroAnterior.GetProperty("aRenovar").ValueKind.Should().Be(JsonValueKind.Null);
+        quadroAnterior.GetProperty("associados").EnumerateArray().All(a => !a.GetProperty("renovou").GetBoolean()).Should().BeTrue();
+
+        // a lista de atletas e a das equipes dizem quem é associado no período, sem rótulo gravado na pessoa
+        var fichas = Dados(await c.Admin.GetStringAsync($"/api/temporadas/{atual.Id}/inscricoes"));
+        fichas.EnumerateArray().All(f => f.GetProperty("pessoa").GetProperty("associado").GetBoolean()).Should().BeTrue();
     }
 
     [Fact]

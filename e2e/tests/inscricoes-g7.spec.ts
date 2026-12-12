@@ -165,7 +165,7 @@ test('G7: correções, exportação e importação pela interface', async ({ pag
     await page.getByRole('button', { name: 'Baixar CSV' }).click();
     const arquivo = await (await download).path();
     const csv = (await readFile(arquivo!, 'utf8')).replace(/^﻿/, '');
-    expect(csv.split('\r\n')[0]).toContain('Nome;Idade;Perfil;Altura (cm)');
+    expect(csv.split('\r\n')[0]).toContain('Nome;Idade;Associado no período;Altura (cm)');
     expect(csv).toContain(nomes.pago);
     expect(csv).not.toContain('CPF');
     await expect(page.getByText('Arquivo gerado (a exportação foi registrada).')).toBeVisible();
