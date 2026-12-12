@@ -74,12 +74,10 @@ public class ConsentimentoRegistradoMapping : IEntityTypeConfiguration<Consentim
         builder.HasKey(c => c.Id);
         builder.Property(c => c.Finalidade).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(c => c.Versao).HasMaxLength(20).IsRequired();
-        builder.Property(c => c.MotivoDaRevogacao).HasMaxLength(200);
-        builder.Property(c => c.RevogadoPor).HasMaxLength(100);
         builder.HasOne<Pessoa>().WithMany().HasForeignKey(c => c.PessoaId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasIndex(c => new { c.PessoaId, c.Finalidade });
+        builder.HasOne<PeriodoDaAssociacao>().WithMany().HasForeignKey(c => c.PeriodoId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(c => new { c.PessoaId, c.PeriodoId, c.Finalidade });
         builder.HasIndex(c => c.InscricaoId);
-        builder.Ignore(c => c.Vigente);
         builder.Ignore(c => c.Notificacoes);
     }
 }

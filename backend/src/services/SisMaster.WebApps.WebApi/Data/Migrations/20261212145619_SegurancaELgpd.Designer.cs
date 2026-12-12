@@ -12,7 +12,7 @@ using SisMaster.WebApps.WebApi.Data;
 namespace SisMaster.WebApps.WebApi.Data.Migrations
 {
     [DbContext(typeof(CampeonatoDbContext))]
-    [Migration("20261212141758_SegurancaELgpd")]
+    [Migration("20261212145619_SegurancaELgpd")]
     partial class SegurancaELgpd
     {
         /// <inheritdoc />
@@ -1514,19 +1514,11 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<Guid?>("InscricaoId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("MotivoDaRevogacao")
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
+                    b.Property<Guid>("PeriodoId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("PessoaId")
                         .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateTime?>("RevogadoEm")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("RevogadoPor")
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("Versao")
                         .IsRequired()
@@ -1537,7 +1529,9 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
                     b.HasIndex("InscricaoId");
 
-                    b.HasIndex("PessoaId", "Finalidade");
+                    b.HasIndex("PeriodoId");
+
+                    b.HasIndex("PessoaId", "PeriodoId", "Finalidade");
 
                     b.ToTable("ConsentimentosRegistrados", (string)null);
                 });
@@ -2926,6 +2920,12 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.ConsentimentoRegistrado", b =>
                 {
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.PeriodoDaAssociacao", null)
+                        .WithMany()
+                        .HasForeignKey("PeriodoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("SisMaster.WebApps.WebApi.Domain.Participantes.Pessoa", null)
                         .WithMany()
                         .HasForeignKey("PessoaId")

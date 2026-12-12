@@ -24,13 +24,11 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                 {
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     PessoaId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    PeriodoId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     InscricaoId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     Finalidade = table.Column<string>(type: "nvarchar(30)", maxLength: 30, nullable: false),
                     Versao = table.Column<string>(type: "nvarchar(20)", maxLength: 20, nullable: false),
-                    ConcedidoEm = table.Column<DateTime>(type: "datetime2", nullable: false),
-                    RevogadoEm = table.Column<DateTime>(type: "datetime2", nullable: true),
-                    MotivoDaRevogacao = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
-                    RevogadoPor = table.Column<string>(type: "nvarchar(100)", maxLength: 100, nullable: true)
+                    ConcedidoEm = table.Column<DateTime>(type: "datetime2", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -41,6 +39,12 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         principalTable: "Pessoas",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
+                    table.ForeignKey(
+                        name: "FK_ConsentimentosRegistrados_PeriodosDaAssociacao_PeriodoId",
+                        column: x => x.PeriodoId,
+                        principalTable: "PeriodosDaAssociacao",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -74,9 +78,14 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                 column: "InscricaoId");
 
             migrationBuilder.CreateIndex(
-                name: "IX_ConsentimentosRegistrados_PessoaId_Finalidade",
+                name: "IX_ConsentimentosRegistrados_PeriodoId",
                 table: "ConsentimentosRegistrados",
-                columns: new[] { "PessoaId", "Finalidade" });
+                column: "PeriodoId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_ConsentimentosRegistrados_PessoaId_PeriodoId_Finalidade",
+                table: "ConsentimentosRegistrados",
+                columns: new[] { "PessoaId", "PeriodoId", "Finalidade" });
 
             // Associação de cada ficha (a do campeonato da temporada), que sustenta o filtro global.
             migrationBuilder.Sql(@"EXEC(N'
@@ -89,12 +98,12 @@ INSERT INTO FichasDeSaude (Id, TipoSanguineo, ContatoEmergenciaNome, ContatoEmer
 SELECT Id, TipoSanguineo, ContatoEmergenciaNome, ContatoEmergenciaTelefone FROM Pessoas
 WHERE TipoSanguineo IS NOT NULL OR ContatoEmergenciaNome IS NOT NULL OR ContatoEmergenciaTelefone IS NOT NULL')");
 
-            // Autorizações: cada ficha já enviada vira o registro do aceite de dados e, quando houve, do aceite de imagem.
+            // Autorizações: cada ficha já enviada vira o registro do aceite de dados e, quando houve, do aceite de imagem, valendo para o período da temporada.
             migrationBuilder.Sql(@"EXEC(N'
-INSERT INTO ConsentimentosRegistrados (Id, PessoaId, InscricaoId, Finalidade, Versao, ConcedidoEm)
-SELECT NEWID(), PessoaId, Id, ''TratamentoDeDados'', ISNULL(VersaoTermos, ''?''), ConsentimentoLgpdEm FROM Inscricoes;
-INSERT INTO ConsentimentosRegistrados (Id, PessoaId, InscricaoId, Finalidade, Versao, ConcedidoEm)
-SELECT NEWID(), PessoaId, Id, ''UsoDeImagem'', ISNULL(VersaoTermos, ''?''), ConsentimentoImagemEm FROM Inscricoes WHERE ConsentimentoImagemEm IS NOT NULL')");
+INSERT INTO ConsentimentosRegistrados (Id, PessoaId, PeriodoId, InscricaoId, Finalidade, Versao, ConcedidoEm)
+SELECT NEWID(), i.PessoaId, t.PeriodoId, i.Id, ''TratamentoDeDados'', ISNULL(i.VersaoTermos, ''?''), i.ConsentimentoLgpdEm FROM Inscricoes i JOIN Temporadas t ON t.Id = i.TemporadaId;
+INSERT INTO ConsentimentosRegistrados (Id, PessoaId, PeriodoId, InscricaoId, Finalidade, Versao, ConcedidoEm)
+SELECT NEWID(), i.PessoaId, t.PeriodoId, i.Id, ''UsoDeImagem'', ISNULL(i.VersaoTermos, ''?''), i.ConsentimentoImagemEm FROM Inscricoes i JOIN Temporadas t ON t.Id = i.TemporadaId WHERE i.ConsentimentoImagemEm IS NOT NULL')");
 
             migrationBuilder.DropColumn(name: "ContatoEmergenciaNome", table: "Pessoas");
             migrationBuilder.DropColumn(name: "ContatoEmergenciaTelefone", table: "Pessoas");

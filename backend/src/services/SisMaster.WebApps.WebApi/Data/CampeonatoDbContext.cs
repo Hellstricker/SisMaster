@@ -75,43 +75,58 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
 
     /// <summary>
     /// Ficha nova: grava a associação dela (do campeonato da temporada) e registra as autorizações que a pessoa deu no envio
-    /// (tratamento de dados e, se aceitou, uso de imagem), com a versão do texto.
+    /// (tratamento de dados e, se aceitou, uso de imagem), com a versão do texto, valendo para o período da temporada.
     /// </summary>
     private async Task PrepararFichasNovasAsync(CancellationToken ct)
     {
         var novas = ChangeTracker.Entries<Inscricao>().Where(e => e.State == EntityState.Added).ToList();
         if (novas.Count == 0) return;
         var temporadas = novas.Select(e => e.Entity.TemporadaId).Distinct().ToList();
-        var associacoes = await Temporadas.AsNoTracking().Where(t => temporadas.Contains(t.Id))
-            .Select(t => new { t.Id, t.Campeonato.AssociacaoId }).ToDictionaryAsync(x => x.Id, x => x.AssociacaoId, ct);
+        var dados = await Temporadas.AsNoTracking().Where(t => temporadas.Contains(t.Id))
+            .Select(t => new { t.Id, t.Campeonato.AssociacaoId, t.PeriodoId }).ToDictionaryAsync(x => x.Id, ct);
         foreach (var e in novas)
         {
             var ficha = e.Entity;
-            if (associacoes.TryGetValue(ficha.TemporadaId, out var associacaoId)) e.Property("AssociacaoId").CurrentValue = associacaoId;
-            ConsentimentosRegistrados.Add(new ConsentimentoRegistrado(ficha.PessoaId, ficha.Id, FinalidadeDoConsentimento.TratamentoDeDados, ficha.VersaoTermos ?? "?", ficha.ConsentimentoLgpdEm));
+            if (!dados.TryGetValue(ficha.TemporadaId, out var da)) continue;
+            e.Property("AssociacaoId").CurrentValue = da.AssociacaoId;
+            ConsentimentosRegistrados.Add(new ConsentimentoRegistrado(ficha.PessoaId, da.PeriodoId, ficha.Id, FinalidadeDoConsentimento.TratamentoDeDados, ficha.VersaoTermos ?? "?", ficha.ConsentimentoLgpdEm));
             if (ficha.ConsentimentoImagemEm is { } imagem)
-                ConsentimentosRegistrados.Add(new ConsentimentoRegistrado(ficha.PessoaId, ficha.Id, FinalidadeDoConsentimento.UsoDeImagem, ficha.VersaoTermos ?? "?", imagem));
+                ConsentimentosRegistrados.Add(new ConsentimentoRegistrado(ficha.PessoaId, da.PeriodoId, ficha.Id, FinalidadeDoConsentimento.UsoDeImagem, ficha.VersaoTermos ?? "?", imagem));
         }
     }
 
     private bool _sincronizandoVinculos;
 
-    /// <summary>Depois de gravar mudanças nas fichas, refaz os vínculos de associado das pessoas afetadas (ver <see cref="SincronizacaoDeVinculos"/>).</summary>
+    /// <summary>
+    /// Depois de gravar mudanças nas fichas, refaz os vínculos de associado das pessoas afetadas (ver <see cref="SincronizacaoDeVinculos"/>).
+    /// A mudança da ficha e o ajuste do vínculo valem juntos: ou os dois são gravados, ou nenhum (uma transação só; se quem chamou já abriu
+    /// uma transação, as duas gravações entram nela).
+    /// </summary>
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         if (_sincronizandoVinculos) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         await PrepararFichasNovasAsync(cancellationToken);
         var afetados = SincronizacaoDeVinculos.Coletar(this);
-        var gravados = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
-        if (afetados.Vazio) return gravados;
-        _sincronizandoVinculos = true;
+        if (afetados.Vazio) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+
+        var transacaoPropria = Database.CurrentTransaction is null ? await Database.BeginTransactionAsync(cancellationToken) : null;
         try
         {
-            if (await SincronizacaoDeVinculos.SincronizarAsync(this, afetados, cancellationToken))
-                gravados += await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            var gravados = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            _sincronizandoVinculos = true;
+            try
+            {
+                if (await SincronizacaoDeVinculos.SincronizarAsync(this, afetados, cancellationToken))
+                    gravados += await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+            }
+            finally { _sincronizandoVinculos = false; }
+            if (transacaoPropria is not null) await transacaoPropria.CommitAsync(cancellationToken);
+            return gravados;
         }
-        finally { _sincronizandoVinculos = false; }
-        return gravados;
+        finally
+        {
+            if (transacaoPropria is not null) await transacaoPropria.DisposeAsync();
+        }
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -119,8 +134,20 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(CampeonatoDbContext).Assembly,
             t => t.Namespace?.Contains("Data.Mappings") == true);
 
-        // Defesa em profundidade: mesmo que uma rota esqueça de conferir a associação, o usuário de uma associação não lê ficha de outra.
+        // Defesa em profundidade: mesmo que uma rota esqueça de conferir a associação, o usuário de uma associação não lê dados de outra.
+        // Sem limite (null) para Administrador, conta do público, chamadas anônimas e tarefas de fundo. O filtro das rotas (EscopoDeAssociacaoFilter) continua.
         modelBuilder.Entity<Inscricao>().HasQueryFilter(i => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(EF.Property<Guid>(i, "AssociacaoId")));
+        // Entidades da associação: dono direto.
+        modelBuilder.Entity<Campeonato>().HasQueryFilter(c => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(c.AssociacaoId));
+        modelBuilder.Entity<Categoria>().HasQueryFilter(c => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(c.AssociacaoId));
+        modelBuilder.Entity<Domain.Jogos.Local>().HasQueryFilter(l => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(l.AssociacaoId));
+        modelBuilder.Entity<Domain.Noticias.Noticia>().HasQueryFilter(n => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(n.AssociacaoId));
+        // Abaixo do campeonato: a associação vem do campeonato da temporada.
+        modelBuilder.Entity<Temporada>().HasQueryFilter(t => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(t.Campeonato.AssociacaoId));
+        modelBuilder.Entity<TemporadaCategoria>().HasQueryFilter(tc => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(tc.Temporada.Campeonato.AssociacaoId));
+        modelBuilder.Entity<Domain.Equipes.Equipe>().HasQueryFilter(e => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(e.TemporadaCategoria.Temporada.Campeonato.AssociacaoId));
+        modelBuilder.Entity<Domain.Jogos.Jogo>().HasQueryFilter(j => EscopoDeAssociacoes == null || Temporadas.Any(t => t.Id == j.TemporadaId));
+        modelBuilder.Entity<Domain.Sumula.Sumula>().HasQueryFilter(s => EscopoDeAssociacoes == null || Jogos.Any(j => j.Id == s.JogoId));
 
         base.OnModelCreating(modelBuilder);
     }

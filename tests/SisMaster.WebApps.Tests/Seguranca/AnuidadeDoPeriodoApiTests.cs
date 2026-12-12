@@ -1,6 +1,8 @@
 using System.Net;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using SisMaster.WebApps.WebApi.Domain.Participantes;
 using Microsoft.Extensions.DependencyInjection;
 using SisMaster.WebApi.Core.Autorizacao;
 using SisMaster.WebApi.Core.Usuarios;
@@ -137,7 +139,7 @@ public class AnuidadeDoPeriodoApiTests
     }
 
     [Fact]
-    public async Task O_envio_da_ficha_registra_o_consentimento_e_a_gestao_pode_revogar()
+    public async Task O_envio_da_ficha_registra_o_consentimento_para_o_periodo_e_ele_nao_pode_ser_revogado()
     {
         if (SemBanco) return;
         var c = await NovoCenarioAsync("Consent", 300m);
@@ -148,20 +150,16 @@ public class AnuidadeDoPeriodoApiTests
 
         var lista = Dados(await c.Admin.GetStringAsync($"/api/inscricoes/{id}/consentimentos"));
         var dados = lista.EnumerateArray().Single(x => x.GetProperty("finalidade").GetString() == "TratamentoDeDados");
-        dados.GetProperty("vigente").GetBoolean().Should().BeTrue();
         dados.GetProperty("inscricaoId").GetGuid().Should().Be(id);
+        dados.GetProperty("periodoId").GetGuid().Should().NotBeEmpty();
+        dados.GetProperty("versao").GetString().Should().NotBeNullOrWhiteSpace();
+        dados.TryGetProperty("vigente", out _).Should().BeFalse("o aceite vale para o período e não tem estado de revogação");
 
-        // sem motivo não revoga
+        // não existe rota para revogar: o aceite é a prova do que foi aceito
         var consentimentoId = dados.GetProperty("id").GetGuid();
-        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{id}/consentimentos/{consentimentoId}/revogar", new { motivo = "" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-
-        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{id}/consentimentos/{consentimentoId}/revogar", new { motivo = "Pedido do titular por e-mail" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var depois = Dados(await c.Admin.GetStringAsync($"/api/inscricoes/{id}/consentimentos")).EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == consentimentoId);
-        depois.GetProperty("vigente").GetBoolean().Should().BeFalse();
-        depois.GetProperty("motivoDaRevogacao").GetString().Should().Be("Pedido do titular por e-mail");
-
-        // revogar duas vezes é recusado
-        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{id}/consentimentos/{consentimentoId}/revogar", new { motivo = "de novo" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var tentativa = await c.Admin.PostAsJsonAsync($"/api/inscricoes/{id}/consentimentos/{consentimentoId}/revogar", new { motivo = "Pedido do titular" });
+        tentativa.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+        Dados(await c.Admin.GetStringAsync($"/api/inscricoes/{id}/consentimentos")).EnumerateArray().Should().Contain(x => x.GetProperty("id").GetGuid() == consentimentoId);
     }
 
     [Fact]
@@ -192,6 +190,113 @@ public class AnuidadeDoPeriodoApiTests
         }
         await using (var semUsuario = new CampeonatoDbContext(opcoes))
             (await semUsuario.Inscricoes.AnyAsync(i => i.Id == id2)).Should().BeTrue("tarefas de fundo e rotas públicas não são limitadas por associação");
+    }
+
+    [Fact]
+    public async Task O_filtro_global_cobre_campeonato_temporada_categoria_e_o_que_vem_abaixo()
+    {
+        if (SemBanco) return;
+        var c1 = await NovoCenarioAsync("EscA1", 300m);
+        var c2 = await NovoCenarioAsync("EscA2", 300m);
+        var t1 = await c1.NovoAsync("Campeonato Esc A1", taxa: null);
+        var t2 = await c2.NovoAsync("Campeonato Esc A2", taxa: null);
+
+        using var escopo = _fabrica.Services.CreateScope();
+        var opcoes = escopo.ServiceProvider.GetRequiredService<DbContextOptions<CampeonatoDbContext>>();
+        static ClaimsPrincipal Usuario(string perfil, params Guid[] associacoes) => new(new ClaimsIdentity(
+            new[] { new Claim(ClaimTypes.Role, perfil) }.Concat(associacoes.Select(a => new Claim(TiposDeClaim.Associacao, a.ToString()))), "teste"));
+
+        await using (var daAssociacao1 = new CampeonatoDbContext(opcoes, new AcessoDoUsuario(Usuario(Perfis.AdministradorDeAssociacao, c1.AssociacaoId))))
+        {
+            (await daAssociacao1.Temporadas.AnyAsync(t => t.Id == t1.Id)).Should().BeTrue();
+            (await daAssociacao1.Temporadas.AnyAsync(t => t.Id == t2.Id)).Should().BeFalse("a temporada é de outra associação");
+            (await daAssociacao1.TemporadaCategorias.AnyAsync(tc => tc.Id == t2.Tc)).Should().BeFalse();
+            (await daAssociacao1.Campeonatos.AnyAsync(c => c.AssociacaoId == c2.AssociacaoId)).Should().BeFalse();
+            (await daAssociacao1.Campeonatos.AnyAsync(c => c.AssociacaoId == c1.AssociacaoId)).Should().BeTrue();
+            (await daAssociacao1.Categorias.AnyAsync(c => c.AssociacaoId == c2.AssociacaoId)).Should().BeFalse();
+            (await daAssociacao1.Categorias.AnyAsync(c => c.AssociacaoId == c1.AssociacaoId)).Should().BeTrue();
+            // o que vem abaixo (equipes, jogos, súmulas) também passa pelo filtro, e a consulta é traduzida para SQL sem erro
+            (await daAssociacao1.Equipes.CountAsync(e => e.TemporadaCategoriaId == t2.Tc)).Should().Be(0);
+            (await daAssociacao1.Jogos.CountAsync(j => j.TemporadaId == t2.Id)).Should().Be(0);
+            (await daAssociacao1.Sumulas.CountAsync()).Should().BeGreaterThanOrEqualTo(0);
+        }
+        await using (var administrador = new CampeonatoDbContext(opcoes, new AcessoDoUsuario(Usuario(Perfis.Administrador))))
+        {
+            (await administrador.Temporadas.AnyAsync(t => t.Id == t1.Id)).Should().BeTrue();
+            (await administrador.Temporadas.AnyAsync(t => t.Id == t2.Id)).Should().BeTrue();
+            (await administrador.Categorias.AnyAsync(c => c.AssociacaoId == c2.AssociacaoId)).Should().BeTrue();
+        }
+        await using (var semUsuario = new CampeonatoDbContext(opcoes))
+            (await semUsuario.Temporadas.AnyAsync(t => t.Id == t2.Id)).Should().BeTrue("rotas públicas e tarefas de fundo não são limitadas por associação");
+    }
+
+    /// <summary>Faz a segunda gravação de cada ciclo falhar: a primeira grava a ficha, a segunda seria a do vínculo.</summary>
+    private sealed class FalhaNaSegundaGravacao : SaveChangesInterceptor
+    {
+        private int _chamadas;
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (++_chamadas == 2) throw new InvalidOperationException("falha simulada na gravação do vínculo");
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task A_ficha_e_o_vinculo_sao_gravados_juntos_ou_nenhum_dos_dois()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("Atomo", 300m);
+        var torneio = await c.NovoAsync("Campeonato At", taxa: null);
+        var ficha = await c.InscreverEAprovarAsync(torneio, 98761, "Atomico Da Silva");
+        var fichaId = ficha.GetProperty("id").GetGuid();
+
+        using var escopo = _fabrica.Services.CreateScope();
+        var banco = escopo.ServiceProvider.GetRequiredService<CampeonatoDbContext>().Database.GetConnectionString();
+        var opcoes = new DbContextOptionsBuilder<CampeonatoDbContext>().UseSqlServer(banco).AddInterceptors(new FalhaNaSegundaGravacao()).Options;
+
+        await using (var contexto = new CampeonatoDbContext(opcoes))
+        {
+            var entidade = await contexto.Inscricoes.Include(i => i.Categorias).Include(i => i.Pagamentos).SingleAsync(i => i.Id == fichaId);
+            contexto.Add(entidade.RegistrarPagamentoTaxa(300m, 300m, new DateOnly(c.Ano, 6, 15)));
+            var gravar = () => contexto.SaveChangesAsync();
+            await gravar.Should().ThrowAsync<InvalidOperationException>().WithMessage("*vínculo*");
+        }
+
+        // nada ficou pela metade: a ficha continua aguardando pagamento, sem pagamento e sem vínculo
+        await using var conferencia = new CampeonatoDbContext(escopo.ServiceProvider.GetRequiredService<DbContextOptions<CampeonatoDbContext>>());
+        var depois = await conferencia.Inscricoes.AsNoTracking().Include(i => i.Categorias).Include(i => i.Pagamentos).SingleAsync(i => i.Id == fichaId);
+        depois.Pagamentos.Should().BeEmpty();
+        depois.Categorias.Should().OnlyContain(x => x.Status == StatusInscricaoCategoria.AguardandoPagamento);
+        (await conferencia.Vinculos.AnyAsync(v => v.PessoaId == depois.PessoaId && v.PeriodoId == c.PeriodoId)).Should().BeFalse();
+
+        // e sem falha, as duas coisas entram juntas
+        (await c.PagarAsync(ficha)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await conferencia.Vinculos.AnyAsync(v => v.PessoaId == depois.PessoaId && v.PeriodoId == c.PeriodoId)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task O_ja_e_associado_vem_do_vinculo_e_sem_vinculo_a_anuidade_volta_a_ser_cobrada()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("JaVinc", 300m);
+        var a = await c.NovoAsync("Campeonato Ja A", taxa: null);
+        var b = await c.NovoAsync("Campeonato Ja B", taxa: 50m);
+        var fichaA = await c.InscreverEAprovarAsync(a, 98771, "Vinculado Da Silva");
+        (await c.PagarAsync(fichaA)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        var fichaB = await c.InscreverEAprovarAsync(b, 98771, "Vinculado Da Silva");
+        fichaB.GetProperty("financeiro").GetProperty("jaAssociadoNoPeriodo").GetBoolean().Should().BeTrue();
+        Num(fichaB, "anuidadeDevida").Should().Be(0m);
+
+        // se o vínculo não existe, a pessoa não é associada para a cobrança, mesmo com a ficha antiga (o vínculo é a fonte da verdade)
+        using var escopo = _fabrica.Services.CreateScope();
+        var contexto = escopo.ServiceProvider.GetRequiredService<CampeonatoDbContext>();
+        var pessoaId = await contexto.Inscricoes.AsNoTracking().Where(i => i.Id == fichaB.GetProperty("id").GetGuid()).Select(i => i.PessoaId).SingleAsync();
+        await contexto.Vinculos.Where(v => v.PessoaId == pessoaId && v.PeriodoId == c.PeriodoId).ExecuteDeleteAsync();
+
+        fichaB = await c.FichaAsync(b, "Vinculado Da Silva");
+        fichaB.GetProperty("financeiro").GetProperty("jaAssociadoNoPeriodo").GetBoolean().Should().BeFalse();
+        Num(fichaB, "anuidadeDevida").Should().Be(300m);
     }
 
     [Fact]

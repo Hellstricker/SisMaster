@@ -61,11 +61,10 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
         var anuidade = temporada.Periodo?.Anuidade
             ?? await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.Id == periodoId).Select(p => p.Anuidade).FirstOrDefaultAsync(ct);
         var pessoas = fichas.Select(f => f.PessoaId).Distinct().ToList();
-        // Quem já tem ficha efetivada no período (a própria ficha incluída: para quem já pagou, o "devido" já não importa).
-        var associados = (await contexto.Inscricoes.AsNoTracking()
-            .Where(i => pessoas.Contains(i.PessoaId) && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
-                && (i.Adesao!.Status == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)))
-            .Select(i => i.PessoaId).Distinct().ToListAsync(ct)).ToHashSet();
+        // Quem já é associado no período, pelo vínculo (a própria ficha incluída: para quem já pagou, o "devido" já não importa).
+        var associados = (await contexto.Vinculos.AsNoTracking()
+            .Where(v => pessoas.Contains(v.PessoaId) && v.PeriodoId == periodoId)
+            .Select(v => v.PessoaId).ToListAsync(ct)).ToHashSet();
         foreach (var f in fichas)
         {
             var ja = associados.Contains(f.PessoaId);
@@ -110,9 +109,17 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
             .AsSplitQuery().ToListAsync(ct);
     }
 
-    /// <summary>A pessoa já é associada no período: outra ficha dela, em campeonato de associados dele, já foi efetivada.</summary>
-    public Task<bool> JaAssociadoAsync(Guid pessoaId, Guid periodoId, Guid? exetoFichaId, CancellationToken ct) =>
-        contexto.Inscricoes.AsNoTracking().AnyAsync(i => i.PessoaId == pessoaId && i.Id != exetoFichaId
+    /// <summary>
+    /// A pessoa já é associada no período: tem vínculo nele (a fonte da verdade da associação) e, quando se pergunta por uma ficha, o vínculo
+    /// não se apoia só nela — outra ficha dela, em campeonato de associados do período, já foi efetivada. Sem vínculo, a resposta é não, sem olhar as fichas.
+    /// </summary>
+    public async Task<bool> JaAssociadoAsync(Guid pessoaId, Guid periodoId, Guid? exetoFichaId, CancellationToken ct)
+    {
+        var temVinculo = await contexto.Vinculos.AsNoTracking().AnyAsync(v => v.PessoaId == pessoaId && v.PeriodoId == periodoId, ct);
+        if (!temVinculo) return false;
+        if (exetoFichaId is null) return true;
+        return await contexto.Inscricoes.AsNoTracking().AnyAsync(i => i.PessoaId == pessoaId && i.Id != exetoFichaId
             && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
             && (i.Adesao!.Status == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)), ct);
+    }
 }

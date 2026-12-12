@@ -243,30 +243,12 @@ public class InscricoesController : MainController
     /// RG, Instagram, endereço, tipo sanguíneo, contato de emergência e último ano jogando. Tipo sanguíneo e contato de emergência são
     /// dados de saúde: a leitura fica na auditoria e eles só saem por aqui (nunca na lista, no site público nem em e-mails).
     /// </summary>
-    /// <summary>As autorizações (LGPD) da pessoa desta ficha, com versão, data e revogação.</summary>
+    /// <summary>As autorizações (LGPD) da pessoa desta ficha, com versão, data e período de validade. Não são revogáveis.</summary>
     [HttpGet("inscricoes/{inscricaoId:guid}/consentimentos")]
     public async Task<ActionResult> ListarConsentimentos(Guid inscricaoId, CancellationToken ct)
     {
         var lista = await _consentimentos.ListarDaFichaAsync(inscricaoId, ct);
         return lista is null ? NotFound() : CustomResponse(lista);
-    }
-
-    public sealed record RevogarConsentimentoRequest(string? Motivo);
-
-    /// <summary>Revoga uma autorização a pedido do titular (o registro fica, com motivo e quem revogou).</summary>
-    [HttpPost("inscricoes/{inscricaoId:guid}/consentimentos/{consentimentoId:guid}/revogar")]
-    public async Task<ActionResult> RevogarConsentimento(Guid inscricaoId, Guid consentimentoId, [FromBody] RevogarConsentimentoRequest corpo, CancellationToken ct)
-    {
-        try
-        {
-            await _consentimentos.RevogarAsync(inscricaoId, consentimentoId, corpo.Motivo ?? string.Empty, User.Identity?.Name, ct);
-            return NoContent();
-        }
-        catch (DomainException ex)
-        {
-            AdicionarErro(ex.Message);
-            return CustomResponse();
-        }
     }
 
     [HttpGet("inscricoes/{inscricaoId:guid}/dados-complementares")]

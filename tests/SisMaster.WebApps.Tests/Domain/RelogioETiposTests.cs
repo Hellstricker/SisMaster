@@ -32,9 +32,6 @@ public class RelogioETiposTests
         ficha.DataEnvio.Should().Be(instante);
         ficha.ConsentimentoLgpdEm.Should().Be(instante);
 
-        var consentimento = new ConsentimentoRegistrado(Guid.NewGuid(), ficha.Id, FinalidadeDoConsentimento.UsoDeImagem, "1.0", instante);
-        consentimento.Revogar("pedido do titular", "gestao");
-        consentimento.RevogadoEm.Should().Be(instante);
     }
 
     [Fact]

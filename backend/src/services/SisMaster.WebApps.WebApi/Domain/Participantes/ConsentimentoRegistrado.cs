@@ -1,4 +1,3 @@
-using SisMaster.WebApps.WebApi.Domain;
 using SisMaster.Core.DomainObjects;
 
 namespace SisMaster.WebApps.WebApi.Domain.Participantes;
@@ -13,44 +12,32 @@ public enum FinalidadeDoConsentimento
 }
 
 /// <summary>
-/// Autorização dada por uma pessoa, com finalidade, versão do texto aceito e instante. Pode ser revogada (o registro continua: prova do que foi
-/// aceito e de quando deixou de valer). Nasce junto da ficha em que a pessoa deu o aceite.
+/// Autorização dada por uma pessoa, com finalidade, versão do texto aceito e instante. Vale para o período da ficha em que foi dada e não é
+/// revogável: é a prova do que foi aceito e de quando. Em um período novo, a pessoa dá o aceite de novo ao se inscrever. Nasce junto da ficha.
 /// </summary>
 public class ConsentimentoRegistrado : Entity
 {
     public Guid PessoaId { get; private set; }
 
-    /// <summary>A ficha em que o aceite foi dado (nulo nos de origem anterior ao registro).</summary>
+    /// <summary>O período para o qual o aceite vale (o da temporada da ficha).</summary>
+    public Guid PeriodoId { get; private set; }
+
+    /// <summary>A ficha em que o aceite foi dado.</summary>
     public Guid? InscricaoId { get; private set; }
 
     public FinalidadeDoConsentimento Finalidade { get; private set; }
     public string Versao { get; private set; }
     public DateTime ConcedidoEm { get; private set; }
 
-    public DateTime? RevogadoEm { get; private set; }
-    public string? MotivoDaRevogacao { get; private set; }
-    public string? RevogadoPor { get; private set; }
-
-    public bool Vigente => RevogadoEm is null;
-
     protected ConsentimentoRegistrado() { Versao = string.Empty; }
 
-    public ConsentimentoRegistrado(Guid pessoaId, Guid? inscricaoId, FinalidadeDoConsentimento finalidade, string versao, DateTime concedidoEm)
+    public ConsentimentoRegistrado(Guid pessoaId, Guid periodoId, Guid? inscricaoId, FinalidadeDoConsentimento finalidade, string versao, DateTime concedidoEm)
     {
         PessoaId = pessoaId;
+        PeriodoId = periodoId;
         InscricaoId = inscricaoId;
         Finalidade = finalidade;
         Versao = string.IsNullOrWhiteSpace(versao) ? "?" : versao.Trim();
         ConcedidoEm = concedidoEm;
-    }
-
-    public void Revogar(string motivo, string? por)
-    {
-        if (!Vigente) throw new DomainException("Esta autorização já foi revogada");
-        Validacoes.ValidarSeVazio(motivo, "Informe o motivo da revogação (pedido do titular, por exemplo)");
-        Validacoes.ValidarSeVerdadeiro(motivo.Trim().Length > 200, "O motivo deve ter até 200 caracteres");
-        RevogadoEm = Relogio.UtcAgora;
-        MotivoDaRevogacao = motivo.Trim();
-        RevogadoPor = por;
     }
 }
