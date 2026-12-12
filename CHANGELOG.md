@@ -3,6 +3,23 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.0.0 — Domínio 2.0: períodos, mandatos, vínculo de associado, razão da ficha e LGPD
+
+**Versão maior: exige ação manual depois de publicar** (ver "Depois de publicar"). Migrations (7, na ordem): `PeriodoObrigatorioEDataDeReferenciaDaIdade`, `MandatoEDiretoriaDoMandato`, `CustoComCompetencia`, `RemoverPerfilDaPessoa`, `AdesaoEVinculoDoPeriodo`, `RazaoDaFicha`, `SegurancaELgpd`. Mudam e movem dados existentes: **faça o backup antes**. Ensaiada em cópia do banco de produção (1,7 s; jogos, súmulas, equipes, atletas, inscrições e pessoas idênticos antes e depois).
+
+- **Período e mandato:** a temporada pertence a um período (obrigatório) e o rótulo "2027" vem dele; `Temporada.Ano` deixa de existir. A diretoria pertence ao **mandato** (gestão eleita, duração livre), que agrupa períodos. Prestação de contas e fechamento de contas continuam no fim do período. A migração cria o mandato **"Gestão provisória"** (01/01 a 31/12/2026) com os cargos atuais.
+- **Data de referência da idade:** campo próprio e obrigatório na temporada. Nas temporadas existentes vale 31/12 do ano antigo (o Torneio de Verão fica em 31/12/2027). Aviso, em vez de erro, quando a competição cai fora do período.
+- **Vínculo de associado por período:** "já é associado" passa a vir do vínculo da pessoa no período (origem: inscrição, adesão direta ou migração), gravado junto com a ficha, tudo ou nada. A anuidade é cobrada uma vez por período. Nova lista **"A renovar"** no período: quem era associado no anterior e ainda não renovou, com e-mail e telefone.
+- **Razão da ficha:** o valor da inscrição, descontos (combinação, indicação, individual), taxa e saldo saem de lançamentos com histórico (geração do cálculo), em vez de colunas soltas. Pagamento parcial, estorno com motivo, pago a mais e excedente do provedor seguem as mesmas regras, agora cobertas por 25 cenários de teste.
+- **Custo do sistema com competência:** a despesa tem data de pagamento e competência separadas, então uma despesa paga em dezembro para 2027 cai em 2027.
+- **Segurança e LGPD:** ficha de saúde em tabela própria (só a gestão vê); consentimentos (tratamento de dados e uso de imagem) registrados **por período**, com versão e data, e **sem revogação**; filtro global por associação em todas as entidades da associação (a diretoria só enxerga a sua); Pessoa e custo do sistema ficam fora do filtro de propósito.
+- **Por baixo:** relógio único no sistema (fuso de Brasília) e enums no lugar de textos (origem da inscrição, origem do vínculo, tipo sanguíneo). `Pessoa.Perfil` global saiu; o que valia ficou no vínculo.
+
+**Depois de publicar:**
+1. No admin, em Mandatos, ajustar o mandato provisório e criar o mandato que vale para 2027 (o período 2027 nasce sem mandato). Períodos do mesmo mandato não podem ter lacuna.
+2. Conferir o Torneio de Verão: as inscrições estão desligadas (`InscricoesHabilitadas`) e a data final da competição é editável na temporada.
+3. O script de zerar o financeiro de temporadas de teste fica só no computador de desenvolvimento (`scripts/manutencao/`, fora do Git).
+
 ## 1.16.0 — Transmissão: faixa de placar para o OBS e perfil Transmissão
 
 Sem migration. Só código.
