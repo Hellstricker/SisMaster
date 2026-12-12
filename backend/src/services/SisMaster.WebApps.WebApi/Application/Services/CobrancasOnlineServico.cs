@@ -179,7 +179,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
     private static string DescricaoPadrao(PedidoDeCobranca pedido, IReadOnlyList<Inscricao> fichas)
     {
         var t = fichas[0].Temporada!;
-        var nome = $"{t.Campeonato.Nome} {t.Ano}";
+        var nome = $"{t.Campeonato.Nome} {t.Rotulo}";
         if (pedido.Itens.All(i => i.Tipo == TipoPagamento.Taxa))
             return pedido.Itens.Count == 1 ? $"Taxa de inscrição {nome}" : $"Taxas de inscrição ({pedido.Itens.Count}) {nome}";
         return $"Saldo {nome}";
@@ -187,7 +187,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
 
     private async Task<CobrancaOnline?> LinkAtivoDaAnuidadeEmOutraFichaAsync(Inscricao ficha, Temporada temporada, DateOnly hoje, CancellationToken ct)
     {
-        if (temporada.PeriodoId is not { } periodoId) return null;
+        var periodoId = temporada.PeriodoId;
         return await contexto.CobrancasOnline.Include(c => c.Itens)
             .Where(c => c.Status == StatusDaCobranca.Criada && c.ExpiraEm >= hoje
                 && c.Itens.Any(i => i.Tipo == TipoPagamento.Taxa && i.InscricaoId != ficha.Id

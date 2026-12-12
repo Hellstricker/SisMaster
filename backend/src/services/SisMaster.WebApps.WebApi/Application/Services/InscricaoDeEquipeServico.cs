@@ -118,7 +118,7 @@ public class InscricaoDeEquipeServico
 
         foreach (var (a, codigo) in envios) await EnviarConviteAsync(inscricao, temporada, a.Nome, a.Email, codigo, ct);
         await AvisarResponsavelAsync(inscricao, $"Inscrição da equipe recebida — #{inscricao.Protocolo}",
-            $"Recebemos a inscrição da equipe {inscricao.Nome} ({categoria.Nome}) no {temporada.Campeonato?.Nome} {temporada.Ano}.\n\nProtocolo: #{inscricao.Protocolo}\n\n" +
+            $"Recebemos a inscrição da equipe {inscricao.Nome} ({categoria.Nome}) no {temporada.Campeonato?.Nome} {temporada.Rotulo}.\n\nProtocolo: #{inscricao.Protocolo}\n\n" +
             $"Cada atleta recebeu um e-mail com o link para confirmar a participação (vale por {InscricaoDeEquipe.DiasParaConfirmar} dias). Quando pelo menos {inscricao.MinimoAtletas} confirmarem, a diretoria analisa a equipe.", ct);
         return inscricao;
     }
@@ -232,7 +232,7 @@ public class InscricaoDeEquipeServico
     {
         var categoria = temporada?.Categorias.FirstOrDefault(c => c.Id == i.TemporadaCategoriaId);
         if (categoria is null || categoria.Exigencias.Count == 0) return null;
-        var idades = i.Ativos.Where(c => c.Nascimento is not null).Select(c => temporada!.Ano - c.Nascimento!.Value.Year);
+        var idades = i.Ativos.Where(c => c.Nascimento is not null).Select(c => temporada!.IdadeNaReferencia(c.Nascimento!.Value));
         return new
         {
             Exigencias = categoria.Exigencias.Select(e => new { e.IdadeMinima, e.Quantidade }),
@@ -327,11 +327,11 @@ public class InscricaoDeEquipeServico
             var ficha = await _inscricoes.ObterPorIdAsync(c.InscricaoId!.Value, ct);
             var pedido = ficha?.Categorias.FirstOrDefault(p => p.TemporadaCategoriaId == categoria.Id && p.Status == StatusInscricaoCategoria.Pendente);
             if (ficha is null || pedido is null) continue;
-            var motivos = categoria.DescreverExcecoes(ficha.Pessoa.Nascimento, ficha.Pessoa.Sexo, temporada.Ano);
+            var motivos = categoria.DescreverExcecoes(ficha.Pessoa.Nascimento, ficha.Pessoa.Sexo, temporada.DataDeReferenciaDaIdade);
             if (motivos.Count > 0) comExcecao.Add($"{ficha.Pessoa.Nome}: {string.Join("; ", motivos)}");
             aprovacoes.Add((ficha, pedido));
         }
-        var faltasDeComposicao = categoria.FaltasDeComposicao(aprovacoes.Select(a => temporada.Ano - a.Ficha.Pessoa.Nascimento.Year));
+        var faltasDeComposicao = categoria.FaltasDeComposicao(aprovacoes.Select(a => temporada.IdadeNaReferencia(a.Ficha.Pessoa.Nascimento)));
         comExcecao.AddRange(faltasDeComposicao);
         if (comExcecao.Count > 0 && string.IsNullOrWhiteSpace(justificativaExcecao))
             throw new DomainException($"Há pendência de elegibilidade ou composição da equipe ({string.Join(" | ", comExcecao)}). Informe a justificativa para aprovar mesmo assim");
@@ -340,7 +340,7 @@ public class InscricaoDeEquipeServico
         _elencos.Adicionar(equipe);
         foreach (var (ficha, pedido) in aprovacoes)
         {
-            var fora = categoria.DescreverExcecoes(ficha.Pessoa.Nascimento, ficha.Pessoa.Sexo, temporada.Ano).Count > 0;
+            var fora = categoria.DescreverExcecoes(ficha.Pessoa.Nascimento, ficha.Pessoa.Sexo, temporada.DataDeReferenciaDaIdade).Count > 0;
             ficha.AprovarCategoria(pedido.Id, fora ? justificativaExcecao : null, fora);
         }
         inscricao.Aprovar(equipe.Id, justificativaExcecao, DateTime.UtcNow);
@@ -348,7 +348,7 @@ public class InscricaoDeEquipeServico
         _auditoria.Registrar("AprovacaoDeEquipe", "InscricaoDeEquipe", inscricao.Id, $"Equipe {inscricao.Nome} aprovada com {aprovacoes.Count} atletas ({usuario})");
 
         await AvisarResponsavelAsync(inscricao, $"Equipe aprovada — #{inscricao.Protocolo}",
-            $"A equipe {inscricao.Nome} foi aprovada no {temporada.Campeonato?.Nome} {temporada.Ano}!\n\nCada atleta entra no elenco quando a taxa de inscrição dele é registrada pela associação.", ct);
+            $"A equipe {inscricao.Nome} foi aprovada no {temporada.Campeonato?.Nome} {temporada.Rotulo}!\n\nCada atleta entra no elenco quando a taxa de inscrição dele é registrada pela associação.", ct);
         foreach (var (ficha, pedido) in aprovacoes)
             await TentarAvisarAtletaAsync(ficha.Pessoa.Email, ficha.Pessoa.Nome, $"Inscrição aprovada — #{ficha.Protocolo}",
                 $"A equipe {inscricao.Nome} foi aprovada e o seu pedido em {categoria.Nome} também. Falta pagar a taxa de inscrição para efetivar a sua participação: a associação confirma o pagamento por aqui.", ct);
@@ -403,7 +403,7 @@ public class InscricaoDeEquipeServico
 
     private async Task EnviarConviteAsync(InscricaoDeEquipe i, Temporada t, string nome, string email, string codigo, CancellationToken ct) =>
         await TentarAvisarAtletaAsync(email, nome, $"Convite para a equipe {i.Nome}",
-            $"{i.ResponsavelNome} convidou você para jogar na equipe {i.Nome} no {t.Campeonato?.Nome} {t.Ano}.\n\n" +
+            $"{i.ResponsavelNome} convidou você para jogar na equipe {i.Nome} no {t.Campeonato?.Nome} {t.Rotulo}.\n\n" +
             $"Para confirmar a sua participação (e aceitar os termos), acesse:\n{LinkDoConvite(codigo)}\n\n" +
             $"O link é pessoal e vale por {InscricaoDeEquipe.DiasParaConfirmar} dias. Se você não conhece esta equipe, ignore este e-mail.", ct);
 

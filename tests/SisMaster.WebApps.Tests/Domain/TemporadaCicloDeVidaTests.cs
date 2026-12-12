@@ -8,7 +8,7 @@ namespace SisMaster.WebApps.Tests.Domain;
 /// <summary>Regras de transição de status da temporada (tela G6): iniciar, encerrar, reabrir inscrições, datas.</summary>
 public class TemporadaCicloDeVidaTests
 {
-    private static Temporada Nova() => new(Guid.NewGuid(), 2026, new DateTime(2026, 1, 1), new DateTime(2026, 2, 1));
+    private static Temporada Nova() => new(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 12, 31), new DateTime(2026, 1, 1), new DateTime(2026, 2, 1));
 
     private static Temporada ComInscricoesEncerradas()
     {
@@ -143,8 +143,8 @@ public class TemporadaCicloDeVidaTests
     [Fact]
     public void Datas_da_competicao_sao_opcionais()
     {
-        var sem = new Temporada(Guid.NewGuid(), 2026, new DateTime(2026, 1, 1), new DateTime(2026, 2, 1));
-        var com = new Temporada(Guid.NewGuid(), 2026, new DateTime(2026, 1, 1), new DateTime(2026, 2, 1),
+        var sem = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 12, 31), new DateTime(2026, 1, 1), new DateTime(2026, 2, 1));
+        var com = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 12, 31), new DateTime(2026, 1, 1), new DateTime(2026, 2, 1),
             new DateTime(2026, 3, 1), new DateTime(2026, 6, 30));
 
         sem.DataInicioCompeticao.Should().BeNull();
@@ -156,7 +156,7 @@ public class TemporadaCicloDeVidaTests
     [Fact]
     public void Competicao_nao_pode_terminar_antes_de_comecar()
     {
-        var criar = () => new Temporada(Guid.NewGuid(), 2026, new DateTime(2026, 1, 1), new DateTime(2026, 2, 1),
+        var criar = () => new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 12, 31), new DateTime(2026, 1, 1), new DateTime(2026, 2, 1),
             new DateTime(2026, 6, 30), new DateTime(2026, 3, 1));
 
         criar.Should().Throw<DomainException>().WithMessage("*fim da competição*");
@@ -165,7 +165,7 @@ public class TemporadaCicloDeVidaTests
     [Fact]
     public void Alterar_datas_valida_e_aceita_limpar_as_da_competicao()
     {
-        var t = new Temporada(Guid.NewGuid(), 2026, new DateTime(2026, 1, 1), new DateTime(2026, 2, 1),
+        var t = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 12, 31), new DateTime(2026, 1, 1), new DateTime(2026, 2, 1),
             new DateTime(2026, 3, 1), new DateTime(2026, 6, 30));
 
         t.AlterarDatas(new DateTime(2026, 1, 5), new DateTime(2026, 2, 10), null, null);

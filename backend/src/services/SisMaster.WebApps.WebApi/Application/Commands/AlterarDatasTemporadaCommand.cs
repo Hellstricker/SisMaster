@@ -13,6 +13,12 @@ public class AlterarDatasTemporadaCommand : Command
     public DateTime? DataInicioCompeticao { get; set; }
     public DateTime? DataFimCompeticao { get; set; }
 
+    /// <summary>Nova data de referência da idade. Nula = não muda.</summary>
+    public DateOnly? DataDeReferenciaDaIdade { get; set; }
+
+    /// <summary>Confirma a mudança mesmo quando ela faz pedidos de inscrição passarem a ficar fora da idade esperada.</summary>
+    public bool Confirmar { get; set; }
+
     public override bool EhValido()
     {
         ValidationResult = new AlterarDatasTemporadaCommandValidation().Validate(this);

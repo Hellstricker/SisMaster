@@ -12,8 +12,13 @@ public class TemporadaMapping : IEntityTypeConfiguration<Temporada>
 
         builder.HasKey(t => t.Id);
 
-        builder.Property(t => t.Ano).IsRequired();
+        builder.Ignore(t => t.Ano);
+        builder.Ignore(t => t.Rotulo);
+        builder.Property(t => t.PeriodoId).IsRequired();
         builder.HasOne(t => t.Periodo).WithMany().HasForeignKey(t => t.PeriodoId).OnDelete(DeleteBehavior.Restrict);
+        builder.Navigation(t => t.Periodo).AutoInclude();
+        builder.Property(t => t.Edicao).HasMaxLength(Temporada.TamanhoMaximoDaEdicao);
+        builder.Property(t => t.DataDeReferenciaDaIdade).IsRequired();
         builder.HasIndex(t => t.PeriodoId);
         builder.Property(t => t.Status).IsRequired();
         builder.Property(t => t.DataInicioInscricoes).IsRequired();

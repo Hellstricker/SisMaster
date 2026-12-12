@@ -64,7 +64,7 @@ export default function DetalheTemporada() {
   const [aRemover, setARemover] = useState<{ categoriaId: string; nome: string } | null>(null);
 
   // campos editáveis
-  const [datas, setDatas] = useState({ inscIni: '', inscFim: '', compIni: '', compFim: '' });
+  const [datas, setDatas] = useState({ inscIni: '', inscFim: '', compIni: '', compFim: '', referencia: '' });
   const [erroDatas, setErroDatas] = useState('');
   const [taxa, setTaxa] = useState('');
   const [planoMes, setPlanoMes] = useState('');
@@ -100,7 +100,7 @@ export default function DetalheTemporada() {
         const e = await listarEquipesInscritas(t.id).catch(() => null);
         setEquipesInscritas(e ? { total: e.equipes.length, pendentes: e.equipes.filter(x => x.situacao === 'EmAnalise' || x.situacao === 'AguardandoConfirmacoes').length } : null);
       } else setEquipesInscritas(null);
-      setDatas({ inscIni: isoParaDdmm(t.dataInicioInscricoes), inscFim: isoParaDdmm(t.dataFimInscricoes), compIni: isoParaDdmm(t.dataInicioCompeticao), compFim: isoParaDdmm(t.dataFimCompeticao) });
+      setDatas({ inscIni: isoParaDdmm(t.dataInicioInscricoes), inscFim: isoParaDdmm(t.dataFimInscricoes), compIni: isoParaDdmm(t.dataInicioCompeticao), compFim: isoParaDdmm(t.dataFimCompeticao), referencia: isoParaDdmm(t.dataDeReferenciaDaIdade) });
       setTaxa(dinheiro(t.taxaInscricao));
       setPlanoMes(t.planoPrimeiraParcela ? t.planoPrimeiraParcela.slice(5, 7) + '/' + t.planoPrimeiraParcela.slice(0, 4) : '');
       setPlanoN(t.planoNumeroParcelas ? String(t.planoNumeroParcelas) : '');
@@ -200,12 +200,24 @@ export default function DetalheTemporada() {
     if (datas.compFim && !dataValida(datas.compFim)) return setErroDatas('Fim da competição inválido (DD/MM/AAAA).');
     if (dataValida(datas.compIni) && dataValida(datas.compFim) && ddmmParaIso(datas.compFim) < ddmmParaIso(datas.compIni))
       return setErroDatas('O fim da competição não pode ser antes do início.');
-    void executar(() => alterarDatas(temporada.id, {
+    if (datas.referencia && !dataValida(datas.referencia)) return setErroDatas('Data de referência da idade inválida (DD/MM/AAAA).');
+    const corpo = {
       dataInicioInscricoes: ddmmParaIso(datas.inscIni),
       dataFimInscricoes: ddmmParaIso(datas.inscFim),
       dataInicioCompeticao: dataValida(datas.compIni) ? ddmmParaIso(datas.compIni) : undefined,
       dataFimCompeticao: dataValida(datas.compFim) ? ddmmParaIso(datas.compFim) : undefined,
-    }), 'Datas salvas.');
+      dataDeReferenciaDaIdade: dataValida(datas.referencia) ? ddmmParaIso(datas.referencia) : undefined,
+    };
+    void executar(async () => {
+      try {
+        await alterarDatas(temporada.id, corpo);
+      } catch (e) {
+        const m = e instanceof Error ? e.message : '';
+        if (!m.includes('CONFIRMAR:')) throw e;
+        if (!window.confirm(m.replace(/^.*CONFIRMAR:\s*/, ''))) throw new Error('Alteração cancelada.');
+        await alterarDatas(temporada.id, { ...corpo, confirmar: true });
+      }
+    }, 'Datas salvas.');
   }
 
   function salvarTaxa() {
@@ -462,6 +474,9 @@ export default function DetalheTemporada() {
           <div className={styles.linha}>
             <div className={styles.field}><label htmlFor="d-ci">Início da competição <small>(opcional)</small></label><DataInput id="d-ci" anoMin={2000} anoMax={2100} value={datas.compIni} onChange={v => setDatas(d => ({ ...d, compIni: v }))} /></div>
             <div className={styles.field}><label htmlFor="d-cf">Fim da competição <small>(opcional)</small></label><DataInput id="d-cf" anoMin={2000} anoMax={2100} value={datas.compFim} onChange={v => setDatas(d => ({ ...d, compFim: v }))} /></div>
+          </div>
+          <div className={styles.linha}>
+            <div className={styles.field}><label htmlFor="d-ref">Data de referência da idade</label><DataInput id="d-ref" anoMin={2000} anoMax={2100} value={datas.referencia} onChange={v => setDatas(d => ({ ...d, referencia: v }))} /><small>A idade dos atletas é a completa nesta data.</small></div>
           </div>
           {erroDatas && <p className={styles.fieldErro}>{erroDatas}</p>}
           <button className={styles.btnSecondary} onClick={salvarDatas} disabled={encerrada || salvando}>Salvar datas</button>

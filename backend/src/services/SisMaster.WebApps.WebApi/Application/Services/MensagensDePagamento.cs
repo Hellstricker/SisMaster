@@ -142,7 +142,7 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
             case TipoDeAviso.InscricaoRecebida:
             {
                 var categorias = ficha.Categorias.Select(c => c.TemporadaCategoria.Nome).ToList();
-                var onde = $"{temporada.Campeonato?.Nome} {temporada.Ano} {(categorias.Count > 0 ? $"({string.Join(", ", categorias)})" : "(só associação, sem categoria)")}";
+                var onde = $"{temporada.Campeonato?.Nome} {temporada.Rotulo} {(categorias.Count > 0 ? $"({string.Join(", ", categorias)})" : "(só associação, sem categoria)")}";
                 var texto = $"Recebemos o seu pedido de inscrição no {onde}.\n\n" + (a is not null ? $"Associação: {a.Nome}\n" : string.Empty) +
                     (ficha.Protocolo is not null ? $"Protocolo: #{ficha.Protocolo}\n\n" : "\n") +
                     "A diretoria vai analisar o pedido e você será avisado a cada mudança de situação. Nada é cobrado agora: se for aprovado, a associação envia as instruções de pagamento.";

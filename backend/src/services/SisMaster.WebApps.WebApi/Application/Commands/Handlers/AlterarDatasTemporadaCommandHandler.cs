@@ -28,6 +28,18 @@ public class AlterarDatasTemporadaCommandHandler : IRequestHandler<AlterarDatasT
             }
 
             temporada.AlterarDatas(request.DataInicioInscricoes, request.DataFimInscricoes, request.DataInicioCompeticao, request.DataFimCompeticao);
+
+            if (request.DataDeReferenciaDaIdade is { } nova && nova != temporada.DataDeReferenciaDaIdade)
+            {
+                var atingidos = await _repository.ContarPedidosQuePassamAFicarForaDaIdadeAsync(temporada.Id, temporada.DataDeReferenciaDaIdade, nova, cancellationToken);
+                if (atingidos > 0 && !request.Confirmar)
+                {
+                    request.ValidationResult.Errors.Add(new ValidationFailure(string.Empty,
+                        $"CONFIRMAR: com a nova data de referência, {atingidos} pedido{(atingidos == 1 ? "" : "s")} de inscrição passa{(atingidos == 1 ? "" : "m")} a ficar fora da idade esperada. Confirme para continuar."));
+                    return request.ValidationResult;
+                }
+                temporada.DefinirDataDeReferenciaDaIdade(nova);
+            }
             await _repository.UnitOfWork.Commit();
 
             return request.ValidationResult;

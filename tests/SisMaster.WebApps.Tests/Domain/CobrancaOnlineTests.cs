@@ -107,7 +107,7 @@ public class CobrancaOnlineTests
     [Fact]
     public void Temporada_nao_aceita_data_limite_no_passado_mas_mantem_a_ja_gravada()
     {
-        var t = new Temporada(Guid.NewGuid(), 2027, new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+        var t = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2027, 12, 31), new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
         t.DefinirDataLimiteDaTaxa(Hoje.AddDays(5), Hoje);
         t.Invoking(x => x.DefinirDataLimiteDaTaxa(Hoje.AddDays(-1), Hoje)).Should().Throw<DomainException>();
         t.DefinirDataLimiteDaTaxa(null, Hoje);

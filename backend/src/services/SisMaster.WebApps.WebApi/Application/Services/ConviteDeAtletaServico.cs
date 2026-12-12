@@ -129,7 +129,7 @@ public class ConviteDeAtletaServico
         // Equipe já aprovada: o pedido do atleta que chega depois é aprovado junto, salvo se estiver fora do esperado (aí a diretoria decide).
         var aprovadoNaHora = false;
         if (equipe.Status == StatusInscricaoDeEquipe.Aprovada
-            && categoria.DescreverExcecoes(pessoa.Nascimento, pessoa.Sexo, temporada.Ano).Count == 0)
+            && categoria.DescreverExcecoes(pessoa.Nascimento, pessoa.Sexo, temporada.DataDeReferenciaDaIdade).Count == 0)
         {
             inscricao.AprovarCategoria(pedido.Id, null, false);
             aprovadoNaHora = true;
@@ -149,7 +149,7 @@ public class ConviteDeAtletaServico
 
         var taxa = temporada.TaxaInscricao is { } t ? $" A taxa de inscrição é de R$ {t:N2}." : string.Empty;
         await Avisar(pessoa.Email, pessoa.Nome, $"Participação confirmada — #{inscricao.Protocolo}",
-            $"Você confirmou a participação na equipe {equipe.Nome} ({categoria.Nome}) no {temporada.Campeonato?.Nome} {temporada.Ano}.\n\nProtocolo: #{inscricao.Protocolo}\n\n" +
+            $"Você confirmou a participação na equipe {equipe.Nome} ({categoria.Nome}) no {temporada.Campeonato?.Nome} {temporada.Rotulo}.\n\nProtocolo: #{inscricao.Protocolo}\n\n" +
             (aprovadoNaHora
                 ? $"A equipe já foi aprovada. Falta pagar a taxa de inscrição para efetivar a sua participação.{taxa}"
                 : $"A diretoria vai analisar a equipe. Nada é cobrado agora.{taxa}"), ct);

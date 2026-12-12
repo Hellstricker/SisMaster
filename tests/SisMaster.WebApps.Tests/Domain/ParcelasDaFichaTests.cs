@@ -13,7 +13,7 @@ public class ParcelasDaFichaTests
 
     private static Temporada TemporadaComPlano(int parcelas = 3)
     {
-        var t = new Temporada(Guid.NewGuid(), 2027, new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+        var t = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2027, 12, 31), new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
         t.DefinirTaxaInscricao(100m);
         t.DefinirPlanoDePagamento(new DateOnly(2027, 2, 15), parcelas, 10);
         return t;
@@ -96,7 +96,7 @@ public class ParcelasDaFichaTests
     [Fact]
     public void Sem_plano_ou_sem_cobranca_nao_ha_parcelas()
     {
-        var semPlano = new Temporada(Guid.NewGuid(), 2027, new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+        var semPlano = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2027, 12, 31), new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
         ParcelasDaFicha.Calcular(semPlano, FichaCobrada(), Hoje).Should().BeEmpty();
 
         var semCobranca = new Inscricao(Guid.NewGuid(), Guid.NewGuid(), 180, 80, "Ala", false, null, true);
@@ -110,7 +110,7 @@ public class ParcelasDaFichaTests
     [InlineData(3, 29)]
     public void O_plano_valida_numero_de_parcelas_e_dia(int parcelas, int dia)
     {
-        var t = new Temporada(Guid.NewGuid(), 2027, new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+        var t = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2027, 12, 31), new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
 
         var acao = () => t.DefinirPlanoDePagamento(new DateOnly(2027, 2, 1), parcelas, dia);
 
@@ -135,7 +135,7 @@ public class AvisoDeAtrasoTests
     [Fact]
     public void Por_padrao_avisa_nos_jogos_apos_30_dias()
     {
-        var t = new Temporada(Guid.NewGuid(), 2027, new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+        var t = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2027, 12, 31), new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
 
         t.AvisoDeAtrasoNosJogos.Should().BeTrue();
         t.AvisoDeAtrasoDias.Should().Be(30);
@@ -144,7 +144,7 @@ public class AvisoDeAtrasoTests
     [Fact]
     public void Permite_desligar_e_mudar_os_dias()
     {
-        var t = new Temporada(Guid.NewGuid(), 2027, new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+        var t = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2027, 12, 31), new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
 
         t.DefinirAvisoDeAtraso(false, 45);
 
@@ -157,7 +157,7 @@ public class AvisoDeAtrasoTests
     [InlineData(366)]
     public void Valida_os_dias(int dias)
     {
-        var t = new Temporada(Guid.NewGuid(), 2027, new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+        var t = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2027, 12, 31), new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
 
         var acao = () => t.DefinirAvisoDeAtraso(true, dias);
 

@@ -421,9 +421,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<int>("Ano")
-                        .HasColumnType("int");
-
                     b.Property<int>("AvisoDeAtrasoDias")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -439,6 +436,9 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
                     b.Property<Guid>("CampeonatoId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("DataDeReferenciaDaIdade")
+                        .HasColumnType("date");
 
                     b.Property<DateTime?>("DataFimCompeticao")
                         .HasColumnType("datetime2");
@@ -465,6 +465,10 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(10);
 
+                    b.Property<string>("Edicao")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
                     b.Property<decimal?>("IndicacaoLimitePercentual")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
@@ -486,7 +490,7 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(5);
 
-                    b.Property<Guid?>("PeriodoId")
+                    b.Property<Guid>("PeriodoId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int?>("PlanoDiaVencimento")
@@ -2382,7 +2386,8 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.PeriodoDaAssociacao", "Periodo")
                         .WithMany()
                         .HasForeignKey("PeriodoId")
-                        .OnDelete(DeleteBehavior.Restrict);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Campeonato");
 

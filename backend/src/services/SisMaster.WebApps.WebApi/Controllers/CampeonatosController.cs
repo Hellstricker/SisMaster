@@ -34,11 +34,12 @@ public class CampeonatosController : MainController
             c.Nome,
             c.AssociacaoId,
             Temporadas = c.Temporadas
-                .OrderByDescending(t => t.Ano)
+                .OrderByDescending(t => t.Periodo.Inicio)
                 .Select(t => new
                 {
                     t.Id,
                     t.Ano,
+                    t.Rotulo,
                     t.Status,
                     DataInicioInscricoes = t.DataInicioInscricoes.ToString("yyyy-MM-dd"),
                     DataFimInscricoes = t.DataFimInscricoes.ToString("yyyy-MM-dd"),

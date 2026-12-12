@@ -38,6 +38,11 @@ export interface TemporadaDetalhe {
   campeonatoId: string;
   associacaoId: string;
   ano: number;
+  /** Nome da temporada: período + edição (se houver). */
+  rotulo?: string;
+  edicao?: string | null;
+  /** Data em que se mede a idade dos atletas (AAAA-MM-DD). */
+  dataDeReferenciaDaIdade?: string;
   /** Período da associação a que a temporada pertence (o ano dela). */
   periodoId: string | null;
   periodoNome: string | null;
@@ -167,6 +172,10 @@ export interface DatasDaTemporada {
   dataFimInscricoes: string;
   dataInicioCompeticao?: string;
   dataFimCompeticao?: string;
+  /** Data em que se mede a idade (AAAA-MM-DD); omitida = não muda. */
+  dataDeReferenciaDaIdade?: string;
+  /** Confirma mudanças que deixam pedidos fora da idade esperada. */
+  confirmar?: boolean;
 }
 
 export function alterarDatas(temporadaId: string, datas: DatasDaTemporada): Promise<void> {

@@ -21,7 +21,7 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto, DevidoDaFicha
     {
         var periodo = await PeriodoAsync(associacaoId, periodoId, ct);
         var temporadas = await contexto.Temporadas.AsNoTracking().Where(t => t.PeriodoId == periodoId)
-            .Select(t => new { t.Id, Campeonato = t.Campeonato.Nome, t.Ano }).ToListAsync(ct);
+            .Select(t => new { t.Id, Campeonato = t.Campeonato.Nome, Rotulo = t.Edicao == null ? t.Periodo.Nome : t.Periodo.Nome + " — " + t.Edicao }).ToListAsync(ct);
         if (temporadaId is { } tid && temporadas.All(t => t.Id != tid)) throw new DomainException("Esta temporada não é deste período");
 
         // ---- receitas
@@ -83,7 +83,7 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto, DevidoDaFicha
         var despesas = await contexto.DespesasDoPeriodo.AsNoTracking()
             .Where(d => d.PeriodoId == periodoId && (temporadaId == null || d.TemporadaId == temporadaId))
             .OrderByDescending(d => d.Data).ThenBy(d => d.Descricao).ToListAsync(ct);
-        var nomes = temporadas.ToDictionary(t => t.Id, t => $"{t.Campeonato} {t.Ano}");
+        var nomes = temporadas.ToDictionary(t => t.Id, t => $"{t.Campeonato} {t.Rotulo}");
         var porCategoria = Enum.GetValues<CategoriaDeDespesa>().Select(c => new
         {
             Categoria = c.ToString(), Lancamentos = despesas.Count(d => d.Categoria == c), Valor = despesas.Where(d => d.Categoria == c).Sum(d => d.Valor)

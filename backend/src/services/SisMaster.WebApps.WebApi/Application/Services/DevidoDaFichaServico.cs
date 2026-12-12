@@ -36,8 +36,9 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
         var torneio = temporada.TaxaInscricao ?? 0m;
         var anuidade = 0m;
         var jaAssociado = false;
-        if (temporada.Publico != TipoDePublico.Aberto && temporada.PeriodoId is { } periodoId)
+        if (temporada.Publico != TipoDePublico.Aberto)
         {
+            var periodoId = temporada.PeriodoId;
             var valor = temporada.Periodo?.Anuidade
                 ?? (await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.Id == periodoId).Select(p => p.Anuidade).FirstOrDefaultAsync(ct));
             jaAssociado = await JaAssociadoAsync(ficha.PessoaId, periodoId, ficha.Id, ct);
@@ -51,11 +52,12 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
     {
         var torneio = temporada.TaxaInscricao ?? 0m;
         var resultado = new Dictionary<Guid, DevidoDaFicha>(fichas.Count);
-        if (temporada.Publico == TipoDePublico.Aberto || temporada.PeriodoId is not { } periodoId)
+        if (temporada.Publico == TipoDePublico.Aberto)
         {
             foreach (var f in fichas) resultado[f.Id] = new DevidoDaFicha(0m, torneio, false);
             return resultado;
         }
+        var periodoId = temporada.PeriodoId;
         var anuidade = temporada.Periodo?.Anuidade
             ?? await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.Id == periodoId).Select(p => p.Anuidade).FirstOrDefaultAsync(ct);
         var pessoas = fichas.Select(f => f.PessoaId).Distinct().ToList();
@@ -79,7 +81,8 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
     public async Task EfetivarOutrasFichasSemDevidoAsync(Inscricao ficha, CancellationToken ct)
     {
         var temporada = await contexto.Temporadas.Include(t => t.Periodo).FirstAsync(t => t.Id == ficha.TemporadaId, ct);
-        if (temporada.Publico == TipoDePublico.Aberto || temporada.PeriodoId is not { } periodoId) return;
+        if (temporada.Publico == TipoDePublico.Aberto) return;
+        var periodoId = temporada.PeriodoId;
         var outras = await contexto.Inscricoes.Include(i => i.Categorias).Include(i => i.Pagamentos)
             .Where(i => i.PessoaId == ficha.PessoaId && i.Id != ficha.Id && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
                 && (i.StatusAssociacao == StatusInscricaoCategoria.AguardandoPagamento || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento)))
@@ -99,7 +102,8 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
     public async Task<List<Inscricao>> OutrasFichasEfetivadasNoPeriodoAsync(Inscricao ficha, CancellationToken ct)
     {
         var temporada = await contexto.Temporadas.FirstAsync(t => t.Id == ficha.TemporadaId, ct);
-        if (temporada.Publico == TipoDePublico.Aberto || temporada.PeriodoId is not { } periodoId) return [];
+        if (temporada.Publico == TipoDePublico.Aberto) return [];
+        var periodoId = temporada.PeriodoId;
         return await contexto.Inscricoes.Include(i => i.Categorias).Include(i => i.Pagamentos).Include(i => i.Temporada).ThenInclude(t => t!.Campeonato)
             .Where(i => i.PessoaId == ficha.PessoaId && i.Id != ficha.Id && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
                 && (i.StatusAssociacao == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)))

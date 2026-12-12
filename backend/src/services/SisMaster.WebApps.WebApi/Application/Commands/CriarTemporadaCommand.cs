@@ -11,6 +11,12 @@ public class CriarTemporadaCommand : Command
 
     /// <summary>Período da associação a que a temporada pertence. Nulo = o que contém o ano (ou o do ano, criado na hora).</summary>
     public Guid? PeriodoId { get; set; }
+
+    /// <summary>Data em que se mede a idade. Nula = 31/12 do ano do início da competição (ou, sem ela, do ano do período).</summary>
+    public DateOnly? DataDeReferenciaDaIdade { get; set; }
+
+    /// <summary>Nome opcional da edição (várias temporadas do mesmo campeonato no mesmo período).</summary>
+    public string? Edicao { get; set; }
     public DateTime DataInicioInscricoes { get; set; }
     public DateTime DataFimInscricoes { get; set; }
     public DateTime? DataInicioCompeticao { get; set; }
@@ -28,7 +34,8 @@ public class CriarTemporadaCommandValidation : AbstractValidator<CriarTemporadaC
     public CriarTemporadaCommandValidation()
     {
         RuleFor(c => c.CampeonatoId).NotEmpty().WithMessage("Id do campeonato inválido");
-        RuleFor(c => c.Ano).InclusiveBetween(2000, 2100).WithMessage("Ano inválido");
+        RuleFor(c => c.Ano).InclusiveBetween(2000, 2100).When(c => c.PeriodoId is null).WithMessage("Ano inválido");
+        RuleFor(c => c.Edicao).MaximumLength(Domain.Associacao.Temporada.TamanhoMaximoDaEdicao).WithMessage("O nome da edição deve ter até 80 caracteres");
         RuleFor(c => c.DataInicioInscricoes).NotEmpty().WithMessage("Data início das inscrições é obrigatória");
         RuleFor(c => c.DataFimInscricoes)
             .NotEmpty().WithMessage("Data fim das inscrições é obrigatória")

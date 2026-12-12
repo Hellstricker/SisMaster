@@ -77,13 +77,13 @@ public class InscricoesController : MainController
         })
     };
 
-    private static object ProjetarPessoa(Pessoa p, int anoTemporada) => new
+    private static object ProjetarPessoa(Pessoa p, DateOnly dataDeReferenciaDaIdade) => new
     {
         p.Id,
         p.Nome,
         Cpf = p.Cpf.ToString(),
         Nascimento = p.Nascimento.ToString("yyyy-MM-dd"),
-        Idade = anoTemporada - p.Nascimento.Year,
+        Idade = CalculoDeIdade.Em(p.Nascimento, dataDeReferenciaDaIdade),
         p.Sexo,
         p.Perfil,
         p.Email,
@@ -123,7 +123,7 @@ public class InscricoesController : MainController
                     ? lista.Select(x => new { x.Id, x.Pessoa.Nome, Conta = x.ContaComoIndicacao }).OrderBy(x => x.Nome).ToList()
                     : null
             },
-            Pessoa = ProjetarPessoa(i.Pessoa, temporada.Ano),
+            Pessoa = ProjetarPessoa(i.Pessoa, temporada.DataDeReferenciaDaIdade),
             Dados = new { i.AlturaCm, i.PesoKg, i.Posicao, i.PossuiPlanoSaude, i.NomePlanoSaude },
             i.DataEnvio,
             i.Protocolo,
@@ -151,7 +151,7 @@ public class InscricoesController : MainController
                     c.JustificativaExcecao,
                     c.RecusadaEm,
                     c.MotivoRecusa,
-                    ForaDoEsperado = c.TemporadaCategoria.DescreverExcecoes(i.Pessoa.Nascimento, i.Pessoa.Sexo, temporada.Ano)
+                    ForaDoEsperado = c.TemporadaCategoria.DescreverExcecoes(i.Pessoa.Nascimento, i.Pessoa.Sexo, temporada.DataDeReferenciaDaIdade)
                 })
         }));
     }
@@ -165,12 +165,12 @@ public class InscricoesController : MainController
             var i = ic.Inscricao;
             var p = i.Pessoa;
             var tc = ic.TemporadaCategoria;
-            var ano = tc.Temporada.Ano;
+            var referencia = tc.Temporada.DataDeReferenciaDaIdade;
             return new
             {
                 ic.Id,
                 InscricaoId = i.Id,
-                Pessoa = ProjetarPessoa(p, ano),
+                Pessoa = ProjetarPessoa(p, referencia),
                 Ficha = new { i.AlturaCm, i.PesoKg, i.Posicao, i.PossuiPlanoSaude, i.NomePlanoSaude },
                 i.DataEnvio,
                 ic.Status,
@@ -178,7 +178,7 @@ public class InscricoesController : MainController
                 ic.JustificativaExcecao,
                 ic.RecusadaEm,
                 ic.MotivoRecusa,
-                ForaDoEsperado = tc.DescreverExcecoes(p.Nascimento, p.Sexo, ano)
+                ForaDoEsperado = tc.DescreverExcecoes(p.Nascimento, p.Sexo, referencia)
             };
         }));
     }

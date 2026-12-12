@@ -127,7 +127,7 @@ public class PublicoVitrineQuery
 
         var temporadas = await _context.Temporadas.AsNoTracking().Include(t => t.Campeonato)
             .Where(t => t.Campeonato.AssociacaoId == associacao.Id && t.Campeonato.Ativo)
-            .OrderByDescending(t => t.Ano).ThenBy(t => t.Campeonato.Nome).ToListAsync(ct);
+            .OrderByDescending(t => t.Periodo.Inicio).ThenBy(t => t.Campeonato.Nome).ToListAsync(ct);
 
         return new
         {

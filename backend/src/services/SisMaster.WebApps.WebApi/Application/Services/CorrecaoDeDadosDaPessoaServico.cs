@@ -169,12 +169,12 @@ public class CorrecaoDeDadosDaPessoaServico(CampeonatoDbContext contexto, IAudit
             foreach (var pedido in ficha.Categorias.Where(c => c.Ativa))
             {
                 var tc = pedido.TemporadaCategoria;
-                var antes = tc.DescreverExcecoes(pessoa.Nascimento, pessoa.Sexo, ficha.Temporada!.Ano);
-                var depois = tc.DescreverExcecoes(novoNasc, novoSexo, ficha.Temporada.Ano).Where(e => !antes.Contains(e)).ToList();
+                var antes = tc.DescreverExcecoes(pessoa.Nascimento, pessoa.Sexo, ficha.Temporada!.DataDeReferenciaDaIdade);
+                var depois = tc.DescreverExcecoes(novoNasc, novoSexo, ficha.Temporada.DataDeReferenciaDaIdade).Where(e => !antes.Contains(e)).ToList();
                 if (depois.Count > 0)
                 {
                     fora = true;
-                    linhas.Add($"Em {tc.Nome} ({ficha.Temporada.Ano}) deixaria de caber: {string.Join("; ", depois)}.");
+                    linhas.Add($"Em {tc.Nome} ({ficha.Temporada.Rotulo}) deixaria de caber: {string.Join("; ", depois)}.");
                 }
             }
         if (!fora) linhas.Add(fichas.Count == 0 ? "Sem inscrição em andamento: nada muda nas categorias." : "Continua cabendo nas categorias em que está inscrita.");

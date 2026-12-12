@@ -73,7 +73,7 @@ public class AvisosDeInscricao(IEnviadorDeEmail email, ILogger<AvisosDeInscricao
     /// <summary>"#2027-0142" nas fichas do site; o ano e o campeonato nas feitas pela diretoria (que não têm protocolo).</summary>
     public static string Referencia(Inscricao ficha) =>
         ficha.Protocolo is not null ? $"#{ficha.Protocolo}"
-        : (ficha.Categorias.Select(c => c.TemporadaCategoria.Temporada).FirstOrDefault() ?? ficha.Temporada) is { } t ? $"inscrição de {t.Ano}" : "sua inscrição";
+        : (ficha.Categorias.Select(c => c.TemporadaCategoria.Temporada).FirstOrDefault() ?? ficha.Temporada) is { } t ? $"inscrição de {t.Rotulo}" : "sua inscrição";
 
     private async Task Enviar(Inscricao ficha, bool avisar, string assunto, string texto, CancellationToken ct)
     {

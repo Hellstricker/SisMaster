@@ -36,7 +36,7 @@ public class AprovarInscricaoCategoriaCommandHandler : IRequestHandler<AprovarIn
 
             var ic = ficha.Categorias.First(c => c.Id == request.InscricaoCategoriaId);
             var pessoa = ficha.Pessoa;
-            var motivos = ic.TemporadaCategoria.DescreverExcecoes(pessoa.Nascimento, pessoa.Sexo, ic.TemporadaCategoria.Temporada.Ano);
+            var motivos = ic.TemporadaCategoria.DescreverExcecoes(pessoa.Nascimento, pessoa.Sexo, ic.TemporadaCategoria.Temporada.DataDeReferenciaDaIdade);
 
             if (request.LinkDePagamento is not null) ficha.DefinirLinkDePagamento(request.LinkDePagamento);
 

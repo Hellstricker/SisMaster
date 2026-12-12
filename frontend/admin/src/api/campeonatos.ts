@@ -47,7 +47,7 @@ export async function editarCampeonato(campeonatoId: string, body: { nome: strin
 
 export async function criarTemporada(
   campeonatoId: string,
-  body: { ano: number; dataInicioInscricoes: string; dataFimInscricoes: string; dataInicioCompeticao?: string; dataFimCompeticao?: string; periodoId?: string }
+  body: { ano: number; dataInicioInscricoes: string; dataFimInscricoes: string; dataInicioCompeticao?: string; dataFimCompeticao?: string; periodoId?: string; dataDeReferenciaDaIdade?: string; edicao?: string }
 ): Promise<void> {
   const res = await fetch(`${BASE}/api/campeonatos/${campeonatoId}/temporadas`, {
     method: 'POST',

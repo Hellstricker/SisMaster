@@ -11,7 +11,7 @@ public class DescontoPorCombinacaoTests
 
     private static (Temporada Temporada, Guid M30, Guid M40, Guid M55) NovaTemporada()
     {
-        var t = new Temporada(Guid.NewGuid(), 2026, new DateTime(2026, 1, 1), new DateTime(2026, 2, 1));
+        var t = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2026, 12, 31), new DateTime(2026, 1, 1), new DateTime(2026, 2, 1));
         Guid Adicionar(string nome, int idade) => t.AdicionarCategoria(new Categoria(AssociacaoId, nome, idade)).Id;
         return (t, Adicionar("M30+", 30), Adicionar("M40+", 40), Adicionar("M55+", 55));
     }

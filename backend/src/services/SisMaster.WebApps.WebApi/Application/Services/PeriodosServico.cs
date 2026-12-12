@@ -13,10 +13,10 @@ public class PeriodosServico(CampeonatoDbContext contexto)
     {
         var hoje = RelogioLocal.Hoje;
         var periodos = await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.AssociacaoId == associacaoId).OrderByDescending(p => p.Inicio).ToListAsync(ct);
-        var contagem = await contexto.Temporadas.AsNoTracking().Where(t => t.PeriodoId != null && t.Periodo!.AssociacaoId == associacaoId)
-            .GroupBy(t => t.PeriodoId!.Value).Select(g => new { Id = g.Key, Quantas = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Quantas, ct);
+        var contagem = await contexto.Temporadas.AsNoTracking().Where(t => t.Periodo.AssociacaoId == associacaoId)
+            .GroupBy(t => t.PeriodoId).Select(g => new { Id = g.Key, Quantas = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Quantas, ct);
         var associados = (await FichasDeAssociadosDaAssociacao(associacaoId).Select(i => new { i.Temporada!.PeriodoId, i.PessoaId }).Distinct().ToListAsync(ct))
-            .GroupBy(x => x.PeriodoId!.Value).ToDictionary(g => g.Key, g => g.Count());
+            .GroupBy(x => x.PeriodoId).ToDictionary(g => g.Key, g => g.Count());
         return periodos.Select(p => (object)new
         {
             p.Id, p.Nome,
@@ -34,7 +34,7 @@ public class PeriodosServico(CampeonatoDbContext contexto)
     /// O vínculo não é gravado à parte: é isto que existe nas fichas, então estornar a taxa desfaz o vínculo sozinho.
     /// </summary>
     private IQueryable<Inscricao> FichasDeAssociadosDaAssociacao(Guid associacaoId) =>
-        contexto.Inscricoes.AsNoTracking().Where(i => i.Temporada!.PeriodoId != null && i.Temporada!.Periodo!.AssociacaoId == associacaoId
+        contexto.Inscricoes.AsNoTracking().Where(i => i.Temporada!.Periodo.AssociacaoId == associacaoId
             && i.Temporada!.Publico != TipoDePublico.Aberto
             && (i.StatusAssociacao == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)));
 
@@ -92,8 +92,9 @@ public class PeriodosServico(CampeonatoDbContext contexto)
 
     private async Task ConferirSemSobreposicaoAsync(Guid associacaoId, Guid ignorar, DateOnly inicio, DateOnly fim, CancellationToken ct)
     {
-        var outro = await contexto.PeriodosDaAssociacao.AsNoTracking()
-            .Where(p => p.AssociacaoId == associacaoId && p.Id != ignorar && p.Inicio <= fim && p.Fim >= inicio).FirstOrDefaultAsync(ct);
+        // A regra mora no domínio (SobrepoeCom); a associação tem poucos períodos, então a conferência é feita em memória.
+        var periodos = await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.AssociacaoId == associacaoId && p.Id != ignorar).ToListAsync(ct);
+        var outro = periodos.FirstOrDefault(p => p.SobrepoeCom(inicio, fim));
         if (outro is not null)
             throw new DomainException($"As datas se sobrepõem ao período {outro.Nome} ({outro.Inicio:dd/MM/yyyy} a {outro.Fim:dd/MM/yyyy})");
     }
@@ -102,16 +103,18 @@ public class PeriodosServico(CampeonatoDbContext contexto)
     /// O período de uma temporada nova: o escolhido (se for desta associação) ou o que contém o meio do ano da temporada;
     /// se não há, cria o do ano (1º de janeiro a 31 de dezembro, sem anuidade até a diretoria definir).
     /// </summary>
-    public async Task<Guid> ParaTemporadaAsync(Guid associacaoId, int ano, Guid? escolhido, CancellationToken ct)
+    public async Task<(Guid Id, int AnoDoInicio)> ParaTemporadaAsync(Guid associacaoId, int ano, Guid? escolhido, CancellationToken ct)
     {
         if (escolhido is { } id)
         {
-            if (!await contexto.PeriodosDaAssociacao.AnyAsync(p => p.Id == id && p.AssociacaoId == associacaoId, ct)) throw new DomainException("Período não encontrado nesta associação");
-            return id;
+            var doEscolhido = await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.Id == id && p.AssociacaoId == associacaoId).Select(p => new { p.Id, p.Inicio }).FirstOrDefaultAsync(ct)
+                ?? throw new DomainException("Período não encontrado nesta associação");
+            return (doEscolhido.Id, doEscolhido.Inicio.Year);
         }
         var meio = new DateOnly(ano, 7, 1);
-        var existente = await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.AssociacaoId == associacaoId && p.Inicio <= meio && p.Fim >= meio).Select(p => (Guid?)p.Id).FirstOrDefaultAsync(ct);
-        if (existente is { } e) return e;
-        return (await CriarAsync(associacaoId, ano.ToString(), new DateOnly(ano, 1, 1), new DateOnly(ano, 12, 31), null, ct)).Id;
+        var existente = await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.AssociacaoId == associacaoId && p.Inicio <= meio && p.Fim >= meio).Select(p => new { p.Id, p.Inicio }).FirstOrDefaultAsync(ct);
+        if (existente is not null) return (existente.Id, existente.Inicio.Year);
+        var criado = await CriarAsync(associacaoId, ano.ToString(), new DateOnly(ano, 1, 1), new DateOnly(ano, 12, 31), null, ct);
+        return (criado.Id, ano);
     }
 }

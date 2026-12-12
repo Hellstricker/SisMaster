@@ -13,7 +13,7 @@ public class IndicacaoDeInscritoTests
 
     private static Temporada TemporadaComIndicacao(decimal percentual = 10m, decimal limite = 30m)
     {
-        var t = new Temporada(Guid.NewGuid(), 2027, new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+        var t = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2027, 12, 31), new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
         t.ConfigurarIndicacao(percentual, limite);
         return t;
     }
@@ -34,7 +34,7 @@ public class IndicacaoDeInscritoTests
     [Fact]
     public void A_indicacao_vem_desligada()
     {
-        var t = new Temporada(Guid.NewGuid(), 2027, new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+        var t = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2027, 12, 31), new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
 
         t.IndicacaoHabilitada.Should().BeFalse();
         t.PercentualPorIndicacoes(3).Should().Be(0m);
@@ -73,7 +73,7 @@ public class IndicacaoDeInscritoTests
     [InlineData(10, 0)]
     public void Valores_invalidos_sao_recusados(double percentual, double limite)
     {
-        var t = new Temporada(Guid.NewGuid(), 2027, new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+        var t = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2027, 12, 31), new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
 
         var acao = () => t.ConfigurarIndicacao((decimal)percentual, (decimal)limite);
 

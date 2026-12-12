@@ -28,6 +28,16 @@ public class TemporadaRepository : ITemporadaRepository
             .Include(tc => tc.Temporada).ThenInclude(t => t.Descontos)
             .FirstOrDefaultAsync(tc => tc.Id == temporadaCategoriaId, ct);
 
+    public async Task<int> ContarPedidosQuePassamAFicarForaDaIdadeAsync(Guid temporadaId, DateOnly dataAtual, DateOnly dataNova, CancellationToken ct = default)
+    {
+        var pedidos = await _context.InscricoesCategorias.AsNoTracking()
+            .Where(ic => ic.TemporadaCategoria.TemporadaId == temporadaId && ic.Status != Domain.Participantes.StatusInscricaoCategoria.Recusada)
+            .Select(ic => new { ic.TemporadaCategoria, ic.Inscricao.Pessoa.Nascimento, ic.Inscricao.Pessoa.Sexo })
+            .ToListAsync(ct);
+        return pedidos.Count(p => p.TemporadaCategoria.DescreverExcecoes(p.Nascimento, p.Sexo, dataAtual).Count == 0
+                               && p.TemporadaCategoria.DescreverExcecoes(p.Nascimento, p.Sexo, dataNova).Count > 0);
+    }
+
     public void AdicionarCategoria(TemporadaCategoria categoria) =>
         _context.TemporadaCategorias.Add(categoria);
 

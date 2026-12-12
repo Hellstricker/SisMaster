@@ -49,12 +49,12 @@ public class TemporadaCategoria : Entity
 
     /// <summary>
     /// Motivos pelos quais a pessoa foge do esperado para a categoria (idade abaixo do mínimo ou
-    /// sexo diferente do exigido). Idade = ano da temporada − ano de nascimento. Vazio = dentro do esperado.
+    /// sexo diferente do exigido). Idade = idade completa na data de referência da temporada. Vazio = dentro do esperado.
     /// </summary>
-    public IReadOnlyList<string> DescreverExcecoes(DateOnly nascimento, Sexo sexoPessoa, int anoTemporada)
+    public IReadOnlyList<string> DescreverExcecoes(DateOnly nascimento, Sexo sexoPessoa, DateOnly dataDeReferenciaDaIdade)
     {
         var motivos = new List<string>();
-        var idade = anoTemporada - nascimento.Year;
+        var idade = CalculoDeIdade.Em(nascimento, dataDeReferenciaDaIdade);
         if (!AceitaAbaixoIdadeMinima && idade < IdadeMinima)
             motivos.Add($"{Nome}: {idade} anos (mínimo {IdadeMinima})");
         if (Sexo is not null && sexoPessoa != Sexo)

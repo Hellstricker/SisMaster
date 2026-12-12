@@ -9,7 +9,7 @@ public class ComposicaoPorIdadeTests
 {
     private static TemporadaCategoria Categoria()
     {
-        var t = new Temporada(Guid.NewGuid(), 2027, new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+        var t = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2027, 12, 31), new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
         return t.AdicionarCategoria(new Categoria(Guid.NewGuid(), "30+ Masculino", 30));
     }
 

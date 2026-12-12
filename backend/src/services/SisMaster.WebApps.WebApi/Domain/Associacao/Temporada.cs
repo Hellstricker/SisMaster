@@ -5,7 +5,6 @@ namespace SisMaster.WebApps.WebApi.Domain.Associacao;
 public class Temporada : Entity
 {
     public Guid CampeonatoId { get; private set; }
-    public int Ano { get; private set; }
     public StatusTemporada Status { get; private set; }
     public DateTime DataInicioInscricoes { get; private set; }
     public DateTime DataFimInscricoes { get; private set; }
@@ -41,14 +40,47 @@ public class Temporada : Entity
     /// <summary>A temporada usa jogador coringa (cesta de campo vale +1). Desligado por padrão: a coluna do coringa só aparece na súmula quando está ligado.</summary>
     public bool UsaCoringa { get; private set; }
 
-    /// <summary>O período da associação a que esta temporada pertence (o campeonato X no período Y). Pode haver mais de uma temporada do mesmo campeonato no mesmo período.</summary>
-    public Guid? PeriodoId { get; private set; }
-    public PeriodoDaAssociacao? Periodo { get; private set; }
+    /// <summary>O período da associação a que esta temporada pertence (o campeonato X no período Y). Pode haver mais de uma temporada do mesmo campeonato no mesmo período. Não muda depois de criada.</summary>
+    public Guid PeriodoId { get; private set; }
 
-    public void DefinirPeriodo(Guid periodoId)
+    /// <summary>Carregado sempre junto com a temporada (inclusão automática no mapeamento).</summary>
+    public PeriodoDaAssociacao Periodo { get; private set; } = null!;
+
+    /// <summary>Nome opcional da edição, para distinguir mais de uma temporada do mesmo campeonato no mesmo período (ex.: "3º Torneio de Verão").</summary>
+    public string? Edicao { get; private set; }
+
+    public const int TamanhoMaximoDaEdicao = 80;
+
+    /// <summary>
+    /// Data em que se mede a idade das pessoas nesta temporada (padrão dos campeonatos master: 31/12 do ano da competição).
+    /// Não depende do período nem das datas da competição: um atraso no calendário não muda a idade de ninguém.
+    /// </summary>
+    public DateOnly DataDeReferenciaDaIdade { get; private set; }
+
+    /// <summary>Ano de exibição: o ano em que o período começa. Só o período tem o ano; a temporada não guarda outro.</summary>
+    public int Ano => PeriodoCarregado().Inicio.Year;
+
+    /// <summary>Como a temporada é chamada junto do campeonato: o nome do período e, se houver, a edição.</summary>
+    public string Rotulo => Edicao is null ? PeriodoCarregado().Nome : $"{PeriodoCarregado().Nome} — {Edicao}";
+
+    private PeriodoDaAssociacao PeriodoCarregado() =>
+        Periodo ?? throw new InvalidOperationException("O período da temporada não foi carregado");
+
+    /// <summary>Idade completa na data de referência da temporada.</summary>
+    public int IdadeNaReferencia(DateOnly nascimento) => CalculoDeIdade.Em(nascimento, DataDeReferenciaDaIdade);
+
+    public void DefinirDataDeReferenciaDaIdade(DateOnly data)
     {
-        if (periodoId == Guid.Empty) throw new DomainException("Período inválido");
-        PeriodoId = periodoId;
+        Validacoes.ValidarMinimoMaximo(data.Year, 2000, 2100, "Data de referência da idade inválida");
+        DataDeReferenciaDaIdade = data;
+    }
+
+    public void DefinirEdicao(string? edicao)
+    {
+        var e = string.IsNullOrWhiteSpace(edicao) ? null : edicao.Trim();
+        if (e is not null && e.Length > TamanhoMaximoDaEdicao)
+            throw new DomainException($"O nome da edição deve ter até {TamanhoMaximoDaEdicao} caracteres");
+        Edicao = e;
     }
 
     public Campeonato Campeonato { get; private set; } = null!;
@@ -73,16 +105,17 @@ public class Temporada : Entity
 
     protected Temporada() { }
 
-    public Temporada(Guid campeonatoId, int ano, DateTime dataInicioInscricoes, DateTime dataFimInscricoes,
+    public Temporada(Guid campeonatoId, Guid periodoId, DateOnly dataDeReferenciaDaIdade, DateTime dataInicioInscricoes, DateTime dataFimInscricoes,
         DateTime? dataInicioCompeticao = null, DateTime? dataFimCompeticao = null)
     {
-        Validacoes.ValidarMinimoMaximo(ano, 2000, 2100, "Ano inválido para a temporada");
+        if (periodoId == Guid.Empty) throw new DomainException("Período inválido");
+        DefinirDataDeReferenciaDaIdade(dataDeReferenciaDaIdade);
         if (dataFimInscricoes <= dataInicioInscricoes)
             throw new DomainException("Data fim das inscrições deve ser posterior à data início");
         ValidarDatasDaCompeticao(dataInicioCompeticao, dataFimCompeticao);
 
         CampeonatoId = campeonatoId;
-        Ano = ano;
+        PeriodoId = periodoId;
         DataInicioInscricoes = dataInicioInscricoes;
         DataFimInscricoes = dataFimInscricoes;
         DataInicioCompeticao = dataInicioCompeticao;

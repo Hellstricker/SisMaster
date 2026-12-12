@@ -78,8 +78,8 @@ export default function DetalheCampeonato() {
   const [erroNome, setErroNome] = useState('');
 
   const anoAtual = new Date().getFullYear();
-  const [form, setForm] = useState({ ano: String(anoAtual), dataInicio: '', dataFim: '', compInicio: '', compFim: '' });
-  const [formErros, setFormErros] = useState({ ano: '', dataInicio: '', dataFim: '', compInicio: '', compFim: '' });
+  const [form, setForm] = useState({ ano: String(anoAtual), dataInicio: '', dataFim: '', compInicio: '', compFim: '', referencia: '', edicao: '' });
+  const [formErros, setFormErros] = useState({ ano: '', dataInicio: '', dataFim: '', compInicio: '', compFim: '', referencia: '', edicao: '' });
   const anoRef = useRef<HTMLInputElement>(null);
   // Período da associação ao qual a temporada fica vinculada. Escolhido só na criação: depois não há como trocar.
   const [periodos, setPeriodos] = useState<PeriodoDaAssociacao[]>([]);
@@ -102,8 +102,8 @@ export default function DetalheCampeonato() {
 
   useEffect(() => {
     if (modalAberto) {
-      setForm({ ano: String(anoAtual), dataInicio: '', dataFim: '', compInicio: '', compFim: '' });
-      setFormErros({ ano: '', dataInicio: '', dataFim: '', compInicio: '', compFim: '' });
+      setForm({ ano: String(anoAtual), dataInicio: '', dataFim: '', compInicio: '', compFim: '', referencia: '', edicao: '' });
+      setFormErros({ ano: '', dataInicio: '', dataFim: '', compInicio: '', compFim: '', referencia: '', edicao: '' });
       setPeriodoManual(null);
       setTimeout(() => anoRef.current?.focus(), 50);
     }
@@ -122,7 +122,7 @@ export default function DetalheCampeonato() {
   const nomeDoPeriodo = periodoEscolhido ? periodoEscolhido.nome : `${form.ano} (novo)`;
 
   function validar() {
-    const erros = { ano: '', dataInicio: '', dataFim: '', compInicio: '', compFim: '' };
+    const erros = { ano: '', dataInicio: '', dataFim: '', compInicio: '', compFim: '', referencia: '', edicao: '' };
     const anoNum = Number(form.ano);
     if (!anoNum || anoNum < 2000 || anoNum > 2100) erros.ano = 'Ano inválido.';
     if (!dataValida(form.dataInicio)) erros.dataInicio = 'Data inválida (DD/MM/AAAA).';
@@ -137,7 +137,7 @@ export default function DetalheCampeonato() {
     if (dataValida(form.compInicio) && dataValida(form.compFim) && ddmmParaIso(form.compFim) < ddmmParaIso(form.compInicio))
       erros.compFim = 'O fim da competição não pode ser antes do início.';
     setFormErros(erros);
-    return !erros.ano && !erros.dataInicio && !erros.dataFim && !erros.compInicio && !erros.compFim;
+    return !erros.ano && !erros.dataInicio && !erros.dataFim && !erros.compInicio && !erros.compFim && !erros.referencia;
   }
 
   async function salvar() {
@@ -151,6 +151,8 @@ export default function DetalheCampeonato() {
         dataInicioCompeticao: dataValida(form.compInicio) ? ddmmParaIso(form.compInicio) : undefined,
         dataFimCompeticao: dataValida(form.compFim) ? ddmmParaIso(form.compFim) : undefined,
         periodoId: periodoSel || undefined,
+        dataDeReferenciaDaIdade: dataValida(form.referencia) ? ddmmParaIso(form.referencia) : undefined,
+        edicao: form.edicao.trim() || undefined,
       });
       setModalAberto(false);
       await carregar();
@@ -370,6 +372,23 @@ export default function DetalheCampeonato() {
                   onChange={v => { setForm(p => ({ ...p, compFim: v })); setFormErros(p => ({ ...p, compFim: '' })); }}
                 />
                 {formErros.compFim && <span className={styles.fieldErro}>{formErros.compFim}</span>}
+              </div>
+            </div>
+
+            <div className={styles.fieldsRow}>
+              <div className={styles.field}>
+                <label htmlFor="temp-referencia">Data de referência da idade <small>(opcional)</small></label>
+                <DataInput anoMin={2000} anoMax={2100} id="temp-referencia"
+                  value={form.referencia}
+                  onChange={v => { setForm(p => ({ ...p, referencia: v })); setFormErros(p => ({ ...p, referencia: '' })); }}
+                />
+                {formErros.referencia && <span className={styles.fieldErro}>{formErros.referencia}</span>}
+                <small>Vazio = 31/12 do ano do início da competição (ou do período). A idade é a completa nesta data.</small>
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="temp-edicao">Edição <small>(opcional)</small></label>
+                <input id="temp-edicao" className={styles.input} maxLength={80} value={form.edicao}
+                  onChange={e => setForm(p => ({ ...p, edicao: e.target.value }))} placeholder="Ex.: Torneio de Verão" />
               </div>
             </div>
 

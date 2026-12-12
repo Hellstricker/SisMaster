@@ -30,10 +30,13 @@ public class CriarTemporadaCommandHandler : IRequestHandler<CriarTemporadaComman
             }
 
             // O período é resolvido antes de a temporada nascer: ele grava sozinho quando precisa criar o do ano, e isso não pode pegar a temporada nova ainda solta no rastreamento.
-            var periodoId = await _periodos.ParaTemporadaAsync(campeonato.AssociacaoId, request.Ano, request.PeriodoId, cancellationToken);
-            var temporada = campeonato.AdicionarTemporada(request.Ano, request.DataInicioInscricoes, request.DataFimInscricoes,
+            var periodo = await _periodos.ParaTemporadaAsync(campeonato.AssociacaoId, request.Ano, request.PeriodoId, cancellationToken);
+            // Padrão dos campeonatos master: 31/12 do ano da competição; sem data de competição, o ano em que o período começa.
+            var referenciaDaIdade = request.DataDeReferenciaDaIdade
+                ?? CalculoDeIdade.FimDoAno(request.DataInicioCompeticao?.Year ?? periodo.AnoDoInicio);
+            var temporada = campeonato.AdicionarTemporada(periodo.Id, referenciaDaIdade, request.DataInicioInscricoes, request.DataFimInscricoes,
                 request.DataInicioCompeticao, request.DataFimCompeticao);
-            temporada.DefinirPeriodo(periodoId);
+            temporada.DefinirEdicao(request.Edicao);
             _repository.AdicionarTemporada(temporada);
             await _repository.UnitOfWork.Commit();
 
