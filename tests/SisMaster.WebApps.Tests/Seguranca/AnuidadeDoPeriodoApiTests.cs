@@ -312,6 +312,59 @@ public class AnuidadeDoPeriodoApiTests
     }
 
     [Fact]
+    public async Task O_balanco_do_periodo_acompanha_pagamento_estorno_despesa_e_o_fechamento_das_contas()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("Balan", 300m);
+        var torneio = await c.NovoAsync("Campeonato Ba", taxa: 50m);
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.ValueKind == JsonValueKind.Object && r.TryGetProperty("data", out var d) ? d : r; }
+        async Task<JsonElement> BalancoAsync() => Dados(await c.Admin.GetStringAsync($"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}/balanco"));
+        async Task<HttpResponseMessage> DespesaAsync(decimal valor) => await c.Admin.PostAsJsonAsync($"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}/despesas",
+            new { data = $"{c.Ano}-07-01", descricao = "Quadra", categoria = "Quadra", valor });
+        static decimal Receita(JsonElement b, string origem) =>
+            b.GetProperty("receitas").EnumerateArray().Single(r => r.GetProperty("origem").GetString()!.StartsWith(origem)).GetProperty("valor").GetDecimal();
+
+        // aprovada e sem pagar: nada recebido, a receber a taxa do torneio e a anuidade
+        var ficha = await c.InscreverEAprovarAsync(torneio, 98791, "Balanco Da Silva");
+        var antes = await BalancoAsync();
+        antes.GetProperty("totalReceitas").GetDecimal().Should().Be(0m);
+        antes.GetProperty("aReceber").GetDecimal().Should().Be(350m);
+        antes.GetProperty("aReceberDetalhe").GetProperty("taxas").GetDecimal().Should().Be(50m);
+        antes.GetProperty("aReceberDetalhe").GetProperty("anuidades").GetDecimal().Should().Be(300m);
+
+        // pagou: anuidade e taxa viram receita, separadas, e nada mais a receber
+        (await c.PagarAsync(ficha)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var pago = await BalancoAsync();
+        pago.GetProperty("totalReceitas").GetDecimal().Should().Be(350m);
+        Receita(pago, "Anuidades").Should().Be(300m);
+        Receita(pago, "Taxas").Should().Be(50m);
+        pago.GetProperty("aReceber").GetDecimal().Should().Be(0m);
+
+        // despesa abate o resultado
+        (await DespesaAsync(120m)).StatusCode.Should().Be(HttpStatusCode.OK);
+        var comDespesa = await BalancoAsync();
+        comDespesa.GetProperty("totalDespesas").GetDecimal().Should().Be(120m);
+        comDespesa.GetProperty("resultado").GetDecimal().Should().Be(230m);
+
+        // estornou: a receita some (o pagamento fica no histórico) e a ficha volta a dever
+        ficha = await c.FichaAsync(torneio, "Balanco Da Silva");
+        (await Estornar(c, ficha)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var estornado = await BalancoAsync();
+        estornado.GetProperty("totalReceitas").GetDecimal().Should().Be(0m);
+        estornado.GetProperty("resultado").GetDecimal().Should().Be(-120m);
+        estornado.GetProperty("aReceber").GetDecimal().Should().Be(350m);
+
+        // contas fechadas: as despesas não mudam; reabrindo (com motivo) voltam a aceitar
+        (await c.Admin.PostAsync($"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}/fechar-contas", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await BalancoAsync()).GetProperty("periodo").GetProperty("contasFechadas").GetBoolean().Should().BeTrue();
+        (await DespesaAsync(10m)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.Admin.PostAsync($"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}/fechar-contas", null)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.Admin.PostAsJsonAsync($"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}/reabrir-contas", new { motivo = "ajuste de despesa" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await DespesaAsync(10m)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await BalancoAsync()).GetProperty("totalDespesas").GetDecimal().Should().Be(130m);
+    }
+
+    [Fact]
     public async Task O_ja_e_associado_vem_do_vinculo_e_sem_vinculo_a_anuidade_volta_a_ser_cobrada()
     {
         if (SemBanco) return;
