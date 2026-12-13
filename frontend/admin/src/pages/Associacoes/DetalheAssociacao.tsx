@@ -8,15 +8,23 @@ import {
   editarAssociacao,
   obterAssociacao,
 } from '../../api/associacoes';
+import { useDialogo } from '../../components/Dialogo/Dialogo';
+import { useTitulo } from '../../hooks/useTitulo';
 import styles from './DetalheAssociacao.module.css';
+
+const SITUACAO: Record<string, string> = {
+  InscricoesAbertas: 'Inscrições abertas', InscricoesEncerradas: 'Inscrições encerradas', EmAndamento: 'Em andamento', Encerrada: 'Encerrada',
+};
 
 type ModalTipo = 'editar' | 'campeonato' | null;
 
 export default function DetalheAssociacao() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { confirmar } = useDialogo();
 
   const [assoc, setAssoc] = useState<AssociacaoDetalhe | null>(null);
+  useTitulo(assoc?.nome);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
   const [erroStatus, setErroStatus] = useState('');
@@ -63,6 +71,12 @@ export default function DetalheAssociacao() {
 
   async function toggleAtiva() {
     if (!assoc) return;
+    if (assoc.ativa && !(await confirmar({
+      titulo: 'Desativar associação',
+      mensagem: `Desativar ${assoc.nome}? O site público e as inscrições dela deixam de funcionar até você ativar de novo.`,
+      confirmar: 'Desativar',
+      perigo: true,
+    }))) return;
     try {
       setErroStatus('');
       await alterarStatusAssociacao(assoc.id, !assoc.ativa);
@@ -170,7 +184,7 @@ export default function DetalheAssociacao() {
           <button className={styles.btnSecondary} onClick={() => setModal('editar')}>
             Editar
           </button>
-          <button className={styles.btnToggle} onClick={toggleAtiva}>
+          <button className={styles.btnToggle} style={{ marginLeft: 'auto' }} onClick={toggleAtiva}>
             {assoc.ativa ? 'Desativar' : 'Ativar'}
           </button>
           {erroStatus && <span className={styles.fieldErro} role="alert">{erroStatus}</span>}
@@ -193,7 +207,11 @@ export default function DetalheAssociacao() {
         <div className={styles.list}>
           {assoc.campeonatos.map((c: Campeonato) => (
             <div key={c.id} className={styles.campCard}>
-              <div className={styles.campNome}>{c.nome}</div>
+              <div className={styles.campNome}>
+                {c.nome}
+                {c.situacao && <span className={styles.badge} style={{ marginLeft: 8 }}>{SITUACAO[c.situacao] ?? c.situacao}</span>}
+                {c.ativo === false && <span className={styles.badge} style={{ marginLeft: 6 }} title="Não aparece no site público">Oculto no site</span>}
+              </div>
               <button
                 className={styles.btnDetalhe}
                 onClick={() => navigate(`/campeonatos/${c.id}`)}

@@ -1,0 +1,7 @@
+.trilha { margin: 0 0 10px; font-size: .85rem; }
+.trilha ol { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.trilha li { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); }
+.trilha li + li::before { content: '›'; color: var(--text-muted); }
+.trilha a { color: var(--accent); text-decoration: none; padding: 6px 2px; }
+.trilha a:hover { text-decoration: underline; }
+.trilha [aria-current] { color: var(--text-primary); font-weight: 600; }

@@ -7,6 +7,7 @@ import {
 import DataInput, { dataValida, ddmmParaIso } from '../../components/DataInput/DataInput';
 import { aplicarMascaraCpf, aplicarMascaraTelefone, formatarData, formatarMoeda } from '../../utils/formatacao';
 import CamposComplementares, { type ComplementaresForm, complementaresDeApi, complementaresParaApi, validarComplementares } from './CamposComplementares';
+import { useDialogo } from '../../components/Dialogo/Dialogo';
 import Modal from './Modal';
 import styles from './Inscricoes.module.css';
 
@@ -228,6 +229,7 @@ export function ModalPagamentos({ ficha, somenteLeitura, onEstornar, onResolverE
   ficha: Ficha; somenteLeitura: boolean; onEstornar: (pagamentoId: string, motivo: string) => Promise<void>;
   onResolverExcedente?: (pagamentoId: string, nota: string) => Promise<void>; onFechar: () => void;
 }) {
+  const { pedirTexto } = useDialogo();
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -241,7 +243,7 @@ export function ModalPagamentos({ ficha, somenteLeitura, onEstornar, onResolverE
   }
 
   async function resolver(id: string) {
-    const nota = window.prompt('Como o valor pago a mais foi resolvido? (ex.: devolvido por Pix, compensado na taxa do torneio)');
+    const nota = await pedirTexto({ titulo: 'Valor pago a mais', mensagem: 'Como o valor pago a mais foi resolvido? (ex.: devolvido por Pix, compensado na taxa do torneio)', rotulo: 'Como foi resolvido', confirmar: 'Registrar', opcional: true });
     if (nota === null || !onResolverExcedente) return;
     setSalvando(true);
     setErro('');

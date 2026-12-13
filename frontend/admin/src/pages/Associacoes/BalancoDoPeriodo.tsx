@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDialogo } from '../../components/Dialogo/Dialogo';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   type BalancoDoPeriodo, type CategoriaDeDespesa, type DespesaDoPeriodo, ROTULOS_DESPESA,
@@ -34,6 +35,7 @@ function baixarCsv(b: BalancoDoPeriodo) {
 
 /** Balanço do período: receitas (pagamentos do período), despesas lançadas à mão e o resultado, no período inteiro ou por campeonato. */
 export default function BalancoDoPeriodoPagina() {
+  const { confirmar, pedirTexto } = useDialogo();
   const { id, periodoId } = useParams<{ id: string; periodoId: string }>();
   const navigate = useNavigate();
   const [balanco, setBalanco] = useState<BalancoDoPeriodo | null>(null);
@@ -111,27 +113,27 @@ export default function BalancoDoPeriodoPagina() {
   }
 
   async function removerComprovante(d: DespesaDoPeriodo, comprovanteId: string, nome: string) {
-    if (!id || !periodoId || !window.confirm(`Remover o comprovante "${nome}"?`)) return;
+    if (!id || !periodoId || !(await confirmar({ titulo: 'Remover comprovante', mensagem: `Remover o comprovante "${nome}"?`, confirmar: 'Remover', perigo: true }))) return;
     try { await excluirComprovanteDeDespesa(id, periodoId, d.id, comprovanteId); await carregar(); }
     catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível remover o comprovante.'); }
   }
 
   async function fechar() {
-    if (!id || !periodoId || !window.confirm('Fechar as contas deste período? Depois disso ninguém lança, edita nem exclui despesas e comprovantes, até a gestão reabrir.')) return;
+    if (!id || !periodoId || !(await confirmar({ titulo: 'Fechar as contas', mensagem: 'Fechar as contas deste período? Depois disso ninguém lança, edita nem exclui despesas e comprovantes, até a gestão reabrir.', confirmar: 'Fechar as contas' }))) return;
     try { await fecharContasDoPeriodo(id, periodoId); setAviso('Contas fechadas.'); await carregar(); }
     catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível fechar as contas.'); }
   }
 
   async function reabrir() {
     if (!id || !periodoId) return;
-    const motivo = window.prompt('Por que reabrir as contas? (fica registrado)');
+    const motivo = await pedirTexto({ titulo: 'Reabrir as contas', mensagem: 'Por que reabrir as contas? O motivo fica registrado.', rotulo: 'Motivo', confirmar: 'Reabrir' });
     if (motivo === null) return;
     try { await reabrirContasDoPeriodo(id, periodoId, motivo); setAviso('Contas reabertas.'); await carregar(); }
     catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível reabrir as contas.'); }
   }
 
   async function excluir(d: DespesaDoPeriodo) {
-    if (!id || !periodoId || !window.confirm(`Excluir a despesa "${d.descricao}" (${formatarMoeda(d.valor)})?`)) return;
+    if (!id || !periodoId || !(await confirmar({ titulo: 'Excluir despesa', mensagem: `Excluir a despesa "${d.descricao}" (${formatarMoeda(d.valor)})?`, confirmar: 'Excluir', perigo: true }))) return;
     try {
       await excluirDespesa(id, periodoId, d.id);
       setAviso('Despesa excluída.');

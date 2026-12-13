@@ -42,6 +42,8 @@ import ImportarFiba from './pages/Sumula/ImportarFiba';
 import JogosDoDia from './pages/Arbitros/JogosDoDia';
 import Transmissao from './pages/Arbitros/Transmissao';
 import { AREA_ARBITROS } from './utils/area';
+import { DialogoProvider } from './components/Dialogo/Dialogo';
+import JanelasAcessiveis from './components/Dialogo/JanelasAcessiveis';
 
 /** Perfil Transmissão vê só a lista de jogos com o link da faixa; os demais, os jogos do dia da mesa. */
 function InicioDaArbitragem() {
@@ -61,6 +63,8 @@ export default function App() {
     <ThemeContext.Provider value={{ theme, toggle }}>
       <BrowserRouter basename={AREA_ARBITROS ? '/arbitros' : '/admin'}>
         <AuthProvider>
+          <DialogoProvider>
+          <JanelasAcessiveis />
           {AREA_ARBITROS ? (
             // Área do árbitro: só os jogos agendados e a súmula (nada de inscrições, financeiro ou cadastros).
             <Routes>
@@ -123,6 +127,7 @@ export default function App() {
               </Route>
             </Routes>
           )}
+          </DialogoProvider>
         </AuthProvider>
       </BrowserRouter>
     </ThemeContext.Provider>

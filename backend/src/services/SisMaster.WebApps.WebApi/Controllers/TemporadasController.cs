@@ -38,6 +38,7 @@ public class TemporadasController : MainController
         {
             t.Id,
             t.CampeonatoId,
+            CampeonatoNome = t.Campeonato.Nome,
             AssociacaoId = t.Campeonato.AssociacaoId,
             t.Ano,
             t.PeriodoId,

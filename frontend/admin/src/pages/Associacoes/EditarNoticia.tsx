@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDialogo } from '../../components/Dialogo/Dialogo';
 import { useNavigate, useParams } from 'react-router-dom';
 import { obterAssociacao } from '../../api/associacoes';
 import {
@@ -15,6 +16,7 @@ const MAX_CAPA = 2 * 1024 * 1024;
  * limpa tudo o que não for isso antes de guardar. A capa é opcional: JPG, PNG ou WebP, até 2 MB.
  */
 export default function EditarNoticia() {
+  const { pedirTexto } = useDialogo();
   const { id, noticiaId } = useParams<{ id: string; noticiaId: string }>();
   const navigate = useNavigate();
   const nova = noticiaId === 'nova';
@@ -71,9 +73,15 @@ export default function EditarNoticia() {
     document.execCommand(cmd, false, valor);
   }
 
-  function inserirLink() {
-    const endereco = window.prompt('Endereço do link (começa com https://)');
-    if (endereco) comando('createLink', endereco.trim());
+  async function inserirLink() {
+    // O diálogo tira o foco do texto: guarda a seleção para aplicar o link no trecho certo.
+    const sel = window.getSelection();
+    const trecho = sel && sel.rangeCount > 0 ? sel.getRangeAt(0).cloneRange() : null;
+    const endereco = await pedirTexto({ titulo: 'Inserir link', mensagem: 'Endereço do link (começa com https://)', rotulo: 'Endereço', confirmar: 'Inserir' });
+    if (!endereco) return;
+    editor.current?.focus();
+    if (trecho) { const s = window.getSelection(); s?.removeAllRanges(); s?.addRange(trecho); }
+    comando('createLink', endereco.trim());
   }
 
   // Colar sempre como texto simples: não traz cores, fontes nem estilos de outro site.

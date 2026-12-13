@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useDialogo } from '../../components/Dialogo/Dialogo';
+import { useTitulo } from '../../hooks/useTitulo';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   alterarVisibilidadeNoSite,
@@ -70,7 +72,10 @@ export default function DetalheCampeonato() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
+  const { confirmar } = useDialogo();
+  const [avisoAcao, setAvisoAcao] = useState('');
   const [camp, setCamp] = useState<CampeonatoDetalhe | null>(null);
+  useTitulo(camp?.nome);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
   const [modalAberto, setModalAberto] = useState(false);
@@ -186,19 +191,26 @@ export default function DetalheCampeonato() {
       await alterarVisibilidadeNoSite(camp.id, !camp.ativo);
       await carregar();
     } catch (e) {
-      setErro(e instanceof Error ? e.message : 'Erro ao alterar a visibilidade no site.');
+      setAvisoAcao(e instanceof Error ? e.message : 'Erro ao alterar a visibilidade no site.');
     }
   }
 
   async function acao(t: Temporada) {
     if (!camp) return;
+    const aviso = t.status === 'InscricoesAbertas'
+      ? { titulo: 'Encerrar inscrições', mensagem: `Encerrar as inscrições da temporada ${t.ano}? O site deixa de aceitar novas inscrições (dá para reabrir depois).`, confirmar: 'Encerrar inscrições' }
+      : t.status === 'InscricoesEncerradas'
+        ? { titulo: 'Iniciar temporada', mensagem: `Iniciar a temporada ${t.ano}? Ela passa a "em andamento" e aparece assim no site.`, confirmar: 'Iniciar temporada' }
+        : { titulo: 'Encerrar temporada', mensagem: `Encerrar a temporada ${t.ano}? Ela vai para o histórico do site.`, confirmar: 'Encerrar temporada', perigo: true };
+    if (!(await confirmar(aviso))) return;
     try {
+      setAvisoAcao('');
       if (t.status === 'InscricoesAbertas') await encerrarInscricoes(camp.id, t.id);
       else if (t.status === 'InscricoesEncerradas') await iniciarTemporada(camp.id, t.id);
       else if (t.status === 'EmAndamento') await encerrarTemporada(camp.id, t.id);
       await carregar();
-    } catch {
-      // silencioso
+    } catch (e) {
+      setAvisoAcao(e instanceof Error && e.message ? e.message : 'Não foi possível mudar a situação da temporada.');
     }
   }
 
@@ -232,6 +244,8 @@ export default function DetalheCampeonato() {
           {!camp.ativo && <span className={styles.badge} data-testid="oculto-no-site">Oculto no site público</span>}
         </div>
       </div>
+
+      {avisoAcao && <p role="alert" className={styles.erroGlobal}>{avisoAcao}</p>}
 
       <div className={styles.sectionHeader}>
         <span className={styles.sectionTitle}>

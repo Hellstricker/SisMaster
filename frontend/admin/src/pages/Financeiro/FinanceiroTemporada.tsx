@@ -12,6 +12,8 @@ import {
   registrarPagamentoSaldo,
   registrarPagamentoTaxa,
 } from '../../api/inscricoes';
+import Trilha from '../../components/Trilha/Trilha';
+import { useTitulo } from '../../hooks/useTitulo';
 import { type TemporadaDetalhe, obterTemporada } from '../../api/temporadas';
 import { formatarData, formatarMoeda } from '../../utils/formatacao';
 import { ModalPagamento } from '../Inscricoes/ModaisDiretoria';
@@ -77,6 +79,7 @@ export default function FinanceiroTemporada() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [temporada, setTemporada] = useState<TemporadaDetalhe | null>(null);
+  useTitulo('Financeiro', temporada?.campeonatoNome, temporada && `Temporada ${temporada.ano}`);
   const [fichas, setFichas] = useState<Ficha[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
@@ -198,6 +201,12 @@ export default function FinanceiroTemporada() {
         <button className={styles.btnVoltar} onClick={() => navigate(`/temporadas/${temporada.id}`)}>‹ Voltar à temporada</button>
         <button className={styles.btnSecondary} onClick={() => navigate(`/temporadas/${temporada.id}/inscricoes`)}>Ir para Inscrições ›</button>
       </div>
+      <Trilha passos={[
+        { rotulo: 'Associação', para: `/associacoes/${temporada.associacaoId}` },
+        { rotulo: temporada.campeonatoNome ?? 'Campeonato', para: `/campeonatos/${temporada.campeonatoId}` },
+        { rotulo: `Temporada ${temporada.ano}`, para: `/temporadas/${temporada.id}` },
+        { rotulo: 'Financeiro' },
+      ]} />
 
       {aviso && (
         <div className={`${styles.banner} ${aviso.erro ? styles.bannerOff : styles.bannerOn}`} role={aviso.erro ? 'alert' : 'status'}>{aviso.texto}</div>
@@ -290,7 +299,7 @@ export default function FinanceiroTemporada() {
                       <td><span className={`${styles.selo} ${ESTILO[s]}`}>{ROTULO[s]}</span>{atrasoDa(f) > 0 && <> <span className={`${styles.selo} ${styles.stRecusada}`}>Atrasada {atrasoDa(f)} d</span></>}{f.comprovantesAConferir > 0 && <> <span className={`${styles.selo} ${styles.stAguardandoPagamento}`} title="A pessoa enviou comprovante pelo site. Registre o pagamento escolhendo o arquivo na janela de pagamento.">📎 {f.comprovantesAConferir} a conferir</span></>}</td>
                       <td className={styles.direita}>{devido == null ? '—' : formatarMoeda(devido)}</td>
                       <td className={styles.direita}>{formatarMoeda(fin.totalPago)}</td>
-                      <td className={styles.direita}>{s === 'SemCobranca' || s === 'Recusada' ? '—' : <b>{formatarMoeda(falta)}</b>}</td>
+                      <td className={styles.direita}>{s === 'SemCobranca' || s === 'Recusada' || s === 'Pendente' ? '—' : <b>{formatarMoeda(falta)}</b>}</td>
                       <td onClick={e => e.stopPropagation()}>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                           {(s === 'TaxaAReceber' || s === 'EmAberto') && (

@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
+import { responderDialogo } from './dialogo';
 import { readFile } from 'node:fs/promises';
 
 /**
@@ -104,8 +105,8 @@ test('Cobrança do sistema: do custo ao pagamento pela interface', async ({ page
     await expect(page.getByText('Parâmetros salvos.')).toBeVisible();
     await expect(page.getByTestId('valor-base')).not.toHaveText('—');
     await page.getByLabel(/Valor cobrado por associado/).fill('50,00');
-    page.once('dialog', d => void d.accept());
     await page.getByRole('button', { name: 'Gerar cobrança do período' }).click();
+    await responderDialogo(page, 'Gerar cobrança');
     await expect(page.getByText('Cobrança gerada.')).toBeVisible();
     await expect(page.getByTestId('cobrado')).toContainText('50,00');
     await expect(page.getByTestId('situacao')).toHaveText('Cobrada');
@@ -117,8 +118,8 @@ test('Cobrança do sistema: do custo ao pagamento pela interface', async ({ page
     await page.getByRole('button', { name: 'Registrar pagamento' }).click();
     await expect(page.getByText('Pagamento registrado.')).toBeVisible();
     await expect(page.getByTestId('situacao')).toHaveText('Paga parcialmente');
-    page.once('dialog', d => void d.accept('lançado errado'));
     await page.getByRole('button', { name: 'Estornar' }).click();
+    await responderDialogo(page, 'Estornar', 'lançado errado');
     await expect(page.getByText('Pagamento estornado.')).toBeVisible();
     await expect(page.getByTestId('situacao')).toHaveText('Cobrada');
     await page.getByLabel('Valor (R$)', { exact: true }).fill('50,00');

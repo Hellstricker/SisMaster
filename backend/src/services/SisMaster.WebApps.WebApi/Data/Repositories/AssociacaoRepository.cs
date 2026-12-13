@@ -17,7 +17,7 @@ public class AssociacaoRepository : IAssociacaoRepository
 
     public async Task<Associacao?> ObterPorIdAsync(Guid id, CancellationToken ct = default) =>
         await _context.Associacoes
-            .Include(a => a.Campeonatos)
+            .Include(a => a.Campeonatos).ThenInclude(c => c.Temporadas)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
 
     public async Task<IEnumerable<Associacao>> ListarAsync(CancellationToken ct = default) =>

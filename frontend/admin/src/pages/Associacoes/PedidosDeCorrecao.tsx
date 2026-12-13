@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDialogo } from '../../components/Dialogo/Dialogo';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   aprovarPedidoDeCorrecao, listarPedidosDeCorrecao, recusarPedidoDeCorrecao,
@@ -13,6 +14,7 @@ const legivel = (campo: CampoDoPedido, v: string) => (campo === 'Nascimento' ? f
 
 /** Pedidos de correção de nome, nascimento e sexo feitos pelas próprias pessoas: a diretoria da associação aprova ou recusa. */
 export default function PedidosDeCorrecao() {
+  const { confirmar } = useDialogo();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [aba, setAba] = useState<SituacaoDoPedido>('EmAnalise');
@@ -32,7 +34,7 @@ export default function PedidosDeCorrecao() {
 
   async function aprovar(p: PedidoDeCorrecao) {
     if (!id) return;
-    if (p.foraDeCategoria && !window.confirm(`Atenção: ${p.impacto.join(' ')}\n\nA inscrição NÃO é desfeita sozinha. Aprovar mesmo assim?`)) return;
+    if (p.foraDeCategoria && !(await confirmar({ titulo: 'Aprovar correção', mensagem: `Atenção: ${p.impacto.join(' ')}\n\nA inscrição NÃO é desfeita sozinha. Aprovar mesmo assim?`, confirmar: 'Aprovar mesmo assim' }))) return;
     setOcupado(true); setErro(''); setAviso('');
     try {
       await aprovarPedidoDeCorrecao(id, p.id, p.foraDeCategoria);

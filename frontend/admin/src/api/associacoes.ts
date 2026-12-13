@@ -13,6 +13,10 @@ export interface Associacao {
 export interface Campeonato {
   id: string;
   nome: string;
+  /** Falso = oculto do site público. */
+  ativo?: boolean;
+  /** Situação da temporada mais recente (InscricoesAbertas, EmAndamento...), se houver. */
+  situacao?: string | null;
 }
 
 export interface AssociacaoDetalhe {

@@ -107,7 +107,7 @@ test('sair encerra a sessão', async ({ page, request }) => {
   await entrarNaInterface(page);
   await expect(page.getByRole('button', { name: '+ Nova associação' })).toBeVisible();
   await page.getByRole('button', { name: 'Menu do usuário' }).click();
-  await page.getByRole('button', { name: 'Sair' }).click();
+  await page.getByRole('menuitem', { name: 'Sair' }).click();
   await expect(page).toHaveURL(/\/admin\/entrar/);
   await page.goto('/admin/');
   await expect(page).toHaveURL(/\/admin\/entrar/);

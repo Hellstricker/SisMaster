@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
+import { responderDialogo } from './dialogo';
 
 /**
  * Períodos da associação pela interface da diretoria: cria e edita o período (anuidade), vê o quadro de associados depois de um pagamento,
@@ -153,14 +154,14 @@ test('períodos: anuidade, quadro de associados, mandato e diretoria e balanço'
     await expect(page.getByRole('row').filter({ hasText: 'Aluguel da quadra' })).toContainText('Quadra / ginásio');
     const linha = page.getByRole('row').filter({ hasText: 'Aluguel da quadra' });
     await expect(linha).toContainText('nota.png');
-    page.once('dialog', d => void d.accept());
     await linha.getByRole('button', { name: 'Remover comprovante nota.png' }).click();
+    await responderDialogo(page, 'Remover');
     await expect(linha).not.toContainText('nota.png');
   });
 
   await test.step('fecha as contas: nada de despesa nova; reabrir pede o motivo', async () => {
-    page.once('dialog', d => void d.accept());
     await page.getByRole('button', { name: 'Fechar contas' }).click();
+    await responderDialogo(page, 'Fechar as contas');
     await expect(page.getByTestId('contas-fechadas')).toContainText('Contas fechadas');
     await expect(page.getByRole('button', { name: '+ Lançar despesa' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Editar' })).toHaveCount(0);
@@ -169,8 +170,8 @@ test('períodos: anuidade, quadro de associados, mandato e diretoria e balanço'
     await expect(cartao).toContainText('Contas fechadas');
     await expect(cartao.getByRole('button', { name: 'Editar' })).toBeDisabled();
     await cartao.getByRole('button', { name: 'Balanço' }).click();
-    page.once('dialog', d => void d.accept('conferência da nota fiscal'));
     await page.getByRole('button', { name: 'Reabrir contas' }).click();
+    await responderDialogo(page, 'Reabrir', 'conferência da nota fiscal');
     await expect(page.getByRole('button', { name: '+ Lançar despesa' })).toBeVisible();
     await expect(page.getByTestId('contas-fechadas')).toHaveCount(0);
   });

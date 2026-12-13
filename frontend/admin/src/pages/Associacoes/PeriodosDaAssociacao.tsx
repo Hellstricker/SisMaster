@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDialogo } from '../../components/Dialogo/Dialogo';
 import { useNavigate, useParams } from 'react-router-dom';
 import { obterAssociacao } from '../../api/associacoes';
 import { type Mandato, type PeriodoDaAssociacao, type SituacaoDoPeriodo, atualizarMandato, atualizarPeriodo, criarMandato, criarPeriodo, excluirMandato, listarMandatos, listarPeriodos } from '../../api/periodos';
@@ -19,6 +20,7 @@ interface FormularioMandato { id: string | null; nome: string; inicio: string; f
  * Acima deles, os mandatos (gestões eleitas, de duração livre): a diretoria é do mandato; o período pode existir antes de a gestão ser eleita.
  */
 export default function PeriodosDaAssociacao() {
+  const { confirmar } = useDialogo();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [nome, setNome] = useState('');
@@ -119,7 +121,7 @@ export default function PeriodosDaAssociacao() {
   }
 
   async function removerMandato(m: Mandato) {
-    if (!id || !window.confirm(`Excluir o mandato ${m.nome}? A diretoria dele também será excluída.`)) return;
+    if (!id || !(await confirmar({ titulo: 'Excluir mandato', mensagem: `Excluir o mandato ${m.nome}? A diretoria dele também será excluída.`, confirmar: 'Excluir', perigo: true }))) return;
     try {
       await excluirMandato(id, m.id);
       setAviso('Mandato excluído.');

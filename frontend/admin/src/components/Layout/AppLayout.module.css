@@ -61,3 +61,8 @@
   font-size: 11px;
   color: var(--text-secondary);
 }
+
+/* Atalho de teclado: só aparece com o foco. */
+.pular { position: absolute; left: 8px; top: -64px; z-index: 2000; background: #fff; color: #000; padding: 10px 14px; border-radius: 8px; font-weight: 700; text-decoration: none; }
+.pular:focus { top: 8px; }
+.main:focus { outline: none; }

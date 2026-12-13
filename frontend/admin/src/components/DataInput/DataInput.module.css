@@ -114,3 +114,6 @@
   background: var(--badge-bg);
   color: var(--badge-text);
 }
+
+/* Área de toque maior que o ícone (19px), sem mudar o desenho. */
+.btnCalendario::after { content: ''; position: absolute; inset: -13px -10px; }

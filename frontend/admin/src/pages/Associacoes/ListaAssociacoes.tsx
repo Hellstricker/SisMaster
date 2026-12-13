@@ -6,6 +6,7 @@ import {
   criarAssociacao,
   listarAssociacoes,
 } from '../../api/associacoes';
+import PainelHoje from '../Inicio/PainelHoje';
 import styles from './ListaAssociacoes.module.css';
 
 export default function ListaAssociacoes() {
@@ -83,8 +84,12 @@ export default function ListaAssociacoes() {
     return match && status;
   });
 
+  // Com uma associação só (o caso comum), o início abre com "Hoje": o que precisa de ação, antes da lista.
+  const unica = associacoes.length === 1 && associacoes[0].ativa ? associacoes[0] : null;
+
   return (
     <div className={styles.page}>
+      {!loading && unica && <PainelHoje associacaoId={unica.id} nome={unica.sigla || unica.nome} />}
       <div className={styles.topbar}>
         <div className={styles.titulo}>
           Associações

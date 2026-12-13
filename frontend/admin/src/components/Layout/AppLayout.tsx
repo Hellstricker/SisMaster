@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { ROTULO_PERFIL } from '../../auth/sessao';
 import { useThemeContext } from '../../contexts/ThemeContext';
@@ -9,7 +9,21 @@ import styles from './AppLayout.module.css';
 
 const iniciais = (nome: string) => nome.split(/\s+/).filter(Boolean).map(p => p[0]).slice(0, 2).join('').toUpperCase();
 
+/** Título padrão da aba por trecho do endereço; as telas com nome próprio (campeonato, temporada...) refinam com useTitulo. */
+const TITULOS: [RegExp, string][] = [
+  [/\/inscricoes$/, 'Inscrições'], [/\/financeiro$/, 'Financeiro'], [/\/equipes-inscritas$/, 'Equipes inscritas'], [/\/equipes$/, 'Equipes'],
+  [/\/fases$/, 'Fases'], [/\/classificacao$/, 'Classificação'], [/\/jogos$/, 'Jogos'], [/\/sumula/, 'Súmula'], [/^\/jogos\//, 'Jogo'],
+  [/\/categorias$/, 'Categorias'], [/\/locais$/, 'Locais'], [/\/pagina-publica$/, 'Página pública'], [/\/noticias/, 'Notícias'],
+  [/\/textos-legais$/, 'Textos legais'], [/\/pagamento$/, 'Pagamento'], [/\/periodos$/, 'Períodos'], [/\/pedidos-de-correcao$/, 'Pedidos de correção'],
+  [/\/associados$/, 'Associados do período'], [/\/diretoria$/, 'Diretoria'], [/\/balanco$/, 'Balanço do período'],
+  [/^\/temporadas\//, 'Temporada'], [/^\/campeonatos\//, 'Campeonato'], [/^\/associacoes\//, 'Associação'],
+  [/^\/usuarios\/contas-do-site/, 'Contas do site'], [/^\/usuarios/, 'Usuários e perfis'], [/^\/cobranca-sistema/, 'Cobrança do sistema'],
+  [/^\/minha-conta/, 'Minha conta'], [/^\/(associacoes)?$/, 'Associações'],
+];
+
 export default function AppLayout() {
+  const { pathname } = useLocation();
+  const itensDoMenu = useRef<HTMLDivElement>(null);
   const { theme, toggle } = useThemeContext();
   const { usuario, sair } = useAuth();
   const navigate = useNavigate();
@@ -32,6 +46,29 @@ export default function AppLayout() {
     return () => document.removeEventListener('mousedown', fora);
   }, [aberto]);
 
+  // Título da aba pela rota. É efeito de layout para rodar antes dos efeitos das telas, que refinam o título com o nome do campeonato etc.
+  useLayoutEffect(() => {
+    const achado = TITULOS.find(([re]) => re.test(pathname));
+    document.title = `${achado ? achado[1] + ' · ' : ''}SisMaster`;
+  }, [pathname]);
+
+  // Menu do usuário: Esc fecha (devolvendo o foco ao botão); setas percorrem os itens.
+  useEffect(() => {
+    if (!aberto) return;
+    const lista = () => [...(itensDoMenu.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])];
+    lista()[0]?.focus();
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setAberto(false); caixa.current?.querySelector<HTMLElement>('button')?.focus(); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const itens = lista(); if (!itens.length) return;
+      e.preventDefault();
+      const i = itens.indexOf(document.activeElement as HTMLElement);
+      itens[(i + (e.key === 'ArrowDown' ? 1 : -1) + itens.length) % itens.length].focus();
+    };
+    document.addEventListener('keydown', tecla);
+    return () => document.removeEventListener('keydown', tecla);
+  }, [aberto]);
+
   function deslogar() {
     sair();
     navigate('/entrar', { replace: true });
@@ -39,6 +76,7 @@ export default function AppLayout() {
 
   return (
     <div className={styles.shell}>
+      <a className={styles.pular} href="#conteudo" onClick={e => { e.preventDefault(); const m = document.getElementById('conteudo'); m?.focus(); m?.scrollIntoView(); }}>Pular para o conteúdo</a>
       <header className={styles.header}>
         <Link className={styles.logo} to="/" aria-label="Ir para o início">{AREA_ARBITROS ? 'SisMaster · Árbitros' : 'SisMaster'}</Link>
         <div className={acesso.direita}>
@@ -64,22 +102,22 @@ export default function AppLayout() {
 
           {usuario && (
             <div className={acesso.usuario} ref={caixa}>
-              <button className={acesso.usuarioBtn} onClick={() => setAberto(a => !a)} aria-label="Menu do usuário" aria-expanded={aberto}>
+              <button className={acesso.usuarioBtn} onClick={() => setAberto(a => !a)} aria-label="Menu do usuário" aria-haspopup="menu" aria-expanded={aberto}>
                 <span className={acesso.avatar}>{iniciais(usuario.nome)}</span>
                 <span>{usuario.nome}</span> ▾
               </button>
               {aberto && (
-                <div className={acesso.menu} role="menu">
+                <div className={acesso.menu} role="menu" ref={itensDoMenu}>
                   <div className={acesso.menuQuem}>{usuario.nome}<span>{ROTULO_PERFIL[usuario.perfil]}</span></div>
-                  <Link className={acesso.menuItem} to="/" onClick={() => setAberto(false)}>{AREA_ARBITROS ? 'Jogos do dia' : 'Associações (início)'}</Link>
+                  <Link className={acesso.menuItem} role="menuitem" to="/" onClick={() => setAberto(false)}>{AREA_ARBITROS ? 'Jogos do dia' : 'Associações (início)'}</Link>
                   {!AREA_ARBITROS && (
-                    <Link className={acesso.menuItem} to="/usuarios" onClick={() => setAberto(false)}>Usuários e perfis</Link>
+                    <Link className={acesso.menuItem} role="menuitem" to="/usuarios" onClick={() => setAberto(false)}>Usuários e perfis</Link>
                   )}
                   {!AREA_ARBITROS && usuario.perfil === 'Administrador' && (
-                    <Link className={acesso.menuItem} to="/cobranca-sistema" onClick={() => setAberto(false)}>Cobrança do sistema</Link>
+                    <Link className={acesso.menuItem} role="menuitem" to="/cobranca-sistema" onClick={() => setAberto(false)}>Cobrança do sistema</Link>
                   )}
-                  <Link className={acesso.menuItem} to="/minha-conta" onClick={() => setAberto(false)}>Minha conta e senha</Link>
-                  <button className={acesso.menuItem} onClick={deslogar}>Sair</button>
+                  <Link className={acesso.menuItem} role="menuitem" to="/minha-conta" onClick={() => setAberto(false)}>Minha conta e senha</Link>
+                  <button className={acesso.menuItem} role="menuitem" onClick={deslogar}>Sair</button>
                   {versao && <div className={styles.versao} data-testid="versao">SisMaster {versao}</div>}
                 </div>
               )}
@@ -87,7 +125,7 @@ export default function AppLayout() {
           )}
         </div>
       </header>
-      <main className={styles.main}>
+      <main className={styles.main} id="conteudo" tabIndex={-1}>
         <Outlet />
       </main>
     </div>

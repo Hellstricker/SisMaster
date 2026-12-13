@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDialogo } from '../../components/Dialogo/Dialogo';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   type DetalheDoPeriodo, type FormaDePagamentoDoSistema, ROTULO_FORMA, ROTULO_SITUACAO,
@@ -15,6 +16,7 @@ const dec = (v: number) => formatarDecimal(v).replace(/\./g, '');
 
 /** Cobrança de um período: margem e previsão, valor base calculado, valor cobrado (editável), cobranças geradas e pagamentos recebidos. */
 export default function CobrancaDoPeriodo() {
+  const { confirmar, pedirTexto } = useDialogo();
   const { periodoId } = useParams<{ periodoId: string }>();
   const navigate = useNavigate();
   const [d, setD] = useState<DetalheDoPeriodo | null>(null);
@@ -71,9 +73,9 @@ export default function CobrancaDoPeriodo() {
     void acao(() => salvarParametros(periodoId, m, p), 'Parâmetros salvos.');
   };
 
-  const gerar = () => {
+  const gerar = async () => {
     if (Number.isNaN(valorCobrado) || valorCobrado < 0) { setErro('Informe o valor cobrado por associado.'); return; }
-    if (!window.confirm(`Gerar a cobrança de ${d.associadosACobrar} associado(s) a ${formatarMoeda(valorCobrado)} cada (total ${formatarMoeda(valorCobrado * d.associadosACobrar)})?`)) return;
+    if (!(await confirmar({ titulo: 'Gerar cobrança', mensagem: `Gerar a cobrança de ${d.associadosACobrar} associado(s) a ${formatarMoeda(valorCobrado)} cada (total ${formatarMoeda(valorCobrado * d.associadosACobrar)})?`, confirmar: 'Gerar cobrança' }))) return;
     void acao(async () => { await gerarCobranca(periodoId, valorCobrado, obsCobranca.trim() || null); setObsCobranca(''); }, 'Cobrança gerada.');
   };
 
@@ -87,8 +89,8 @@ export default function CobrancaDoPeriodo() {
     }, 'Pagamento registrado.');
   };
 
-  const estornar = (id: string) => {
-    const motivo = window.prompt('Por que estornar este pagamento? (fica registrado)');
+  const estornar = async (id: string) => {
+    const motivo = await pedirTexto({ titulo: 'Estornar pagamento', mensagem: 'Por que estornar este pagamento? O motivo fica registrado.', rotulo: 'Motivo', confirmar: 'Estornar' });
     if (motivo === null) return;
     void acao(() => estornarPagamentoDaCobranca(id, motivo), 'Pagamento estornado.');
   };

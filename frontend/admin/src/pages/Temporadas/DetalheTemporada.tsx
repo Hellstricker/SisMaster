@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import EscolhaDeCobranca from '../../components/EscolhaDeCobranca';
+import Trilha from '../../components/Trilha/Trilha';
+import { useTitulo } from '../../hooks/useTitulo';
+import { useDialogo } from '../../components/Dialogo/Dialogo';
 import { encerrarInscricoes, encerrarTemporada, iniciarTemporada, reabrirInscricoes } from '../../api/campeonatos';
 import { type Categoria, obterCategoriasDaAssociacao } from '../../api/categorias';
 import {
@@ -49,10 +52,12 @@ function textoDeComposicao(ex: { idadeMinima: number; quantidade: number }[] | u
 }
 
 export default function DetalheTemporada() {
+  const { confirmar } = useDialogo();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
   const [temporada, setTemporada] = useState<TemporadaDetalhe | null>(null);
+  useTitulo(temporada?.campeonatoNome, temporada && `Temporada ${temporada.ano}`);
   const [resumo, setResumo] = useState<ResumoTemporada | null>(null);
   /** Torneio aberto: quantas equipes foram inscritas pelo site e quantas esperam a diretoria. */
   const [equipesInscritas, setEquipesInscritas] = useState<{ total: number; pendentes: number } | null>(null);
@@ -214,7 +219,7 @@ export default function DetalheTemporada() {
       } catch (e) {
         const m = e instanceof Error ? e.message : '';
         if (!m.includes('CONFIRMAR:')) throw e;
-        if (!window.confirm(m.replace(/^.*CONFIRMAR:\s*/, ''))) throw new Error('Alteração cancelada.');
+        if (!(await confirmar({ titulo: 'Confirmar alteração', mensagem: m.replace(/^.*CONFIRMAR:\s*/, ''), confirmar: 'Confirmar' }))) throw new Error('Alteração cancelada.');
         await alterarDatas(temporada.id, { ...corpo, confirmar: true });
       }
     }, 'Datas salvas.');
@@ -388,6 +393,12 @@ export default function DetalheTemporada() {
       <div className={styles.topbar}>
         <button className={styles.btnVoltar} onClick={() => navigate(`/campeonatos/${temporada.campeonatoId}`)}>‹ Voltar</button>
       </div>
+      <Trilha passos={[
+        { rotulo: 'Associação', para: `/associacoes/${temporada.associacaoId}` },
+        { rotulo: temporada.campeonatoNome ?? 'Campeonato', para: `/campeonatos/${temporada.campeonatoId}` },
+        { rotulo: `Temporada ${temporada.ano}`, para: `/temporadas/${temporada.id}` },
+        { rotulo: 'Configuração' },
+      ]} />
 
       {aviso && (
         <div className={`${styles.faixa} ${aviso.tipo === 'ok' ? styles.faixaOk : styles.faixaErro}`} role={aviso.tipo === 'ok' ? 'status' : 'alert'}>

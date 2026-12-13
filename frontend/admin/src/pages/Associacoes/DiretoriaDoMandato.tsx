@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDialogo } from '../../components/Dialogo/Dialogo';
 import { useNavigate, useParams } from 'react-router-dom';
 import { type CargoDaDiretoria, modeloDaDiretoria, obterDiretoriaDoMandato, salvarDiretoriaDoMandato } from '../../api/periodos';
 import DataInput, { dataValida, ddmmParaIso } from '../../components/DataInput/DataInput';
@@ -13,6 +14,7 @@ const paraLinha = (c: CargoDaDiretoria): Linha => ({
 
 /** Diretoria do mandato: cargo, pessoa (um associado de um período do mandato ou só o nome) e as datas do cargo (em branco = as do mandato). */
 export default function DiretoriaDoMandato() {
+  const { confirmar } = useDialogo();
   const { id, mandatoId } = useParams<{ id: string; mandatoId: string }>();
   const navigate = useNavigate();
   const [nomeDoMandato, setNomeDoMandato] = useState('');
@@ -63,7 +65,7 @@ export default function DiretoriaDoMandato() {
 
   async function copiarDoAnterior() {
     if (!id || !mandatoId) return;
-    if (linhas.length > 0 && !window.confirm('Isto substitui a lista que está na tela (só grava quando você salvar). Continuar?')) return;
+    if (linhas.length > 0 && !(await confirmar({ titulo: 'Substituir a lista', mensagem: 'Isto substitui a lista que está na tela (só grava quando você salvar). Continuar?', confirmar: 'Substituir' }))) return;
     try {
       const modelo = await modeloDaDiretoria(id, mandatoId);
       if (modelo.length === 0) { setAviso('Nenhum mandato anterior tem diretoria.'); return; }

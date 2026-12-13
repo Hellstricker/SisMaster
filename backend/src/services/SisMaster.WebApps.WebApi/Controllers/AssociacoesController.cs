@@ -63,7 +63,14 @@ public class AssociacoesController : MainController
             a.Sigla,
             a.Uf,
             a.Ativa,
-            Campeonatos = a.Campeonatos.Select(c => new { c.Id, c.Nome })
+            // Ativo = aparece no site público; Situacao = a da temporada mais recente (para a gestão ver o estado sem abrir cada campeonato).
+            Campeonatos = a.Campeonatos.Select(c => new
+            {
+                c.Id,
+                c.Nome,
+                c.Ativo,
+                Situacao = c.Temporadas.OrderByDescending(t => t.DataInicioInscricoes).Select(t => t.Status.ToString()).FirstOrDefault()
+            })
         });
     }
 

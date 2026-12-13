@@ -123,3 +123,8 @@ input, select { font-family: inherit; }
 @media (max-width: 700px) {
   button[class*="btnSm"] { min-height: 40px; }
 }
+
+/* Telas de toque: botões, links e campos com pelo menos 44px de altura (calendário do campo de data inclusive). */
+@media (pointer: coarse) {
+  button, [role="tab"], select, input:not([type="checkbox"]):not([type="radio"]) { min-height: 44px; }
+}

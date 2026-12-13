@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useDialogo } from '../../components/Dialogo/Dialogo';
 import { useNavigate } from 'react-router-dom';
 import {
   type CategoriaDeCusto, type Custo, type PeriodicidadeDoCusto, ROTULO_CATEGORIA, ROTULO_PERIODICIDADE,
@@ -17,6 +18,7 @@ interface Formulario { id: string | null; descricao: string; categoria: Categori
 
 /** Cadastro dos custos do sistema (hospedagem, domínio, e-mail, desenvolvimento...). Mostra quanto cada um pesa no período escolhido. */
 export default function CustosDoSistema() {
+  const { confirmar } = useDialogo();
   const navigate = useNavigate();
   const [periodos, setPeriodos] = useState<{ id: string; nome: string; associacao: string }[]>([]);
   const [periodoId, setPeriodoId] = useState('');
@@ -85,7 +87,7 @@ export default function CustosDoSistema() {
   }
 
   async function excluir(c: Custo) {
-    if (!window.confirm(`Excluir o custo "${c.descricao}"? As cobranças já geradas não mudam.`)) return;
+    if (!(await confirmar({ titulo: 'Excluir custo', mensagem: `Excluir o custo "${c.descricao}"? As cobranças já geradas não mudam.`, confirmar: 'Excluir', perigo: true }))) return;
     try { await excluirCusto(c.id); setAviso('Custo excluído.'); await carregar(periodoId); }
     catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível excluir.'); }
   }

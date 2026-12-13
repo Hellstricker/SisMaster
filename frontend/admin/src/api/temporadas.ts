@@ -36,6 +36,8 @@ export interface DadosDesconto {
 export interface TemporadaDetalhe {
   id: string;
   campeonatoId: string;
+  /** Nome do campeonato (para a trilha de navegação e o título da aba). */
+  campeonatoNome?: string;
   associacaoId: string;
   ano: number;
   /** Nome da temporada: período + edição (se houver). */

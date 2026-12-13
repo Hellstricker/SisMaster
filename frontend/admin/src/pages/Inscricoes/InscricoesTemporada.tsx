@@ -1,6 +1,9 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
+import Trilha from '../../components/Trilha/Trilha';
+import { useTitulo } from '../../hooks/useTitulo';
+import { useDialogo } from '../../components/Dialogo/Dialogo';
 import {
   type CategoriaPedida,
   type Ficha,
@@ -129,6 +132,7 @@ export default function InscricoesTemporada() {
   const [params, setParams] = useSearchParams();
 
   const [temporada, setTemporada] = useState<TemporadaDetalhe | null>(null);
+  useTitulo('Inscrições', temporada?.campeonatoNome, temporada && `Temporada ${temporada.ano}`);
   const [fichas, setFichas] = useState<Ficha[]>([]);
   const [tipos, setTipos] = useState<TipoDeDesconto[]>([]);
   const [loading, setLoading] = useState(true);
@@ -146,6 +150,10 @@ export default function InscricoesTemporada() {
   const { usuario } = useAuth();
   const ehAdministrador = usuario?.perfil === 'Administrador';
   const [aviso, setAviso] = useState<{ texto: string; erro: boolean } | null>(null);
+  const { confirmar } = useDialogo();
+  // Aprovação em lote: ids dos pedidos escolhidos (só pedidos pendentes e sem alerta podem ser escolhidos).
+  const [escolhidos, setEscolhidos] = useState<Set<string>>(new Set());
+  const [aprovandoLote, setAprovandoLote] = useState(false);
 
   // Só no celular (abaixo de 700px): a tabela vira cartões e o topo da tela fica compacto.
   const celular = useCelular();
@@ -260,6 +268,43 @@ export default function InscricoesTemporada() {
       f.categorias.some(casa) &&
       (termo === '' || f.pessoa.nome.toLowerCase().includes(termo) || (f.pessoa.apelido ?? '').toLowerCase().includes(termo) || (digitos !== '' && f.pessoa.cpf.replace(/\D/g, '').includes(digitos))));
   }, [fichas, casa, busca]);
+
+  /** Pedidos que podem ir em lote: pendentes, no filtro atual e sem nenhum alerta (fora do esperado). */
+  const elegiveis = useMemo(() => linhas.flatMap(f => f.categorias
+    .filter(c => c.status === 'Pendente' && casa(c) && c.foraDoEsperado.length === 0)
+    .map(c => ({ ficha: f, pedido: c }))), [linhas, casa]);
+  const idsElegiveis = useMemo(() => new Set(elegiveis.map(e => e.pedido.id)), [elegiveis]);
+  const escolhidosValidos = elegiveis.filter(e => escolhidos.has(e.pedido.id));
+  const alternarEscolha = (id: string) => setEscolhidos(prev => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  async function aprovarEscolhidos() {
+    const alvo = escolhidosValidos;
+    if (alvo.length === 0) return;
+    const n = alvo.length;
+    const ok = await confirmar({
+      titulo: n === 1 ? 'Aprovar 1 pedido?' : `Aprovar ${n} pedidos?`,
+      mensagem: `Os ${n} pedidos escolhidos serão aprovados e passam a aguardar o pagamento da taxa de inscrição. Pedidos com alerta (fora do esperado) não entram aqui: continuam pendentes para análise individual.`,
+      confirmar: n === 1 ? 'Aprovar 1 pedido' : `Aprovar ${n} pedidos`,
+    });
+    if (!ok) return;
+    setAprovandoLote(true);
+    let aprovados = 0;
+    const falhas: string[] = [];
+    for (const { ficha, pedido } of alvo) {
+      try {
+        await (pedido.ehAssociacao ? aprovarAssociacao(ficha.id, false) : aprovarInscricao(pedido.id));
+        aprovados++;
+      } catch (e) {
+        falhas.push(`${ficha.pessoa.nome} (${pedido.nome}): ${e instanceof Error ? e.message : 'erro'}`);
+      }
+    }
+    setEscolhidos(new Set());
+    setAprovandoLote(false);
+    setAviso(falhas.length === 0
+      ? { texto: aprovados === 1 ? '1 pedido aprovado.' : `${aprovados} pedidos aprovados.`, erro: false }
+      : { texto: `${aprovados} aprovados; ${falhas.length} não puderam ser aprovados: ${falhas.slice(0, 3).join(' · ')}${falhas.length > 3 ? ' …' : ''}`, erro: true });
+    await carregar();
+  }
 
   const ordenadas = useMemo(() => {
     const dir = asc ? 1 : -1;
@@ -510,6 +555,11 @@ export default function InscricoesTemporada() {
             {c.status === 'Pendente' && c.foraDoEsperado.length > 0 && !c.justificativaExcecao && <div className={styles.aviso}>{c.foraDoEsperado.join('; ')}</div>}
             {c.recusadaEm && <div className={styles.catInfo}>em {formatarData(c.recusadaEm)}: {c.motivoRecusa}</div>}
             {c.justificativaExcecao && <div className={styles.catInfo}>{c.justificativaExcecao}</div>}
+            {c.status === 'Pendente' && idsElegiveis.has(c.id) && (
+              <label className={styles.escolha}>
+                <input type="checkbox" checked={escolhidos.has(c.id)} onChange={() => alternarEscolha(c.id)} aria-label={`Incluir ${f.pessoa.nome}${c.ehAssociacao ? "" : ` — ${c.nome}`} na aprovação em lote`} /> Incluir na aprovação em lote
+              </label>
+            )}
             {c.status === 'Pendente' && (
               <div className={styles.decisao}>
                 <button className={`${styles.btnPrimary} ${styles.btnGrande}`} onClick={() => setModal({ tipo: 'aprovar', ficha: f, pedido: c })}>Aprovar</button>
@@ -581,6 +631,12 @@ export default function InscricoesTemporada() {
       <div className={styles.topbar}>
         <button className={styles.btnVoltar} onClick={() => navigate(`/temporadas/${temporada.id}`)}>‹ Voltar</button>
       </div>
+      <Trilha passos={[
+        { rotulo: 'Associação', para: `/associacoes/${temporada.associacaoId}` },
+        { rotulo: temporada.campeonatoNome ?? 'Campeonato', para: `/campeonatos/${temporada.campeonatoId}` },
+        { rotulo: `Temporada ${temporada.ano}`, para: `/temporadas/${temporada.id}` },
+        { rotulo: 'Inscrições' },
+      ]} />
 
       <h1 className={styles.titulo}>Inscrições — Temporada {temporada.ano}</h1>
       {celular ? (
@@ -659,6 +715,7 @@ export default function InscricoesTemporada() {
         </span>
       </div>
 
+      <p className={styles.legendaTiles}>Os números abaixo contam pedidos de categoria; uma ficha pode ter mais de um (a lista conta fichas).</p>
       <div className={styles.tiles}>
         {(['Pendente', 'AguardandoPagamento', 'Efetivada', 'Recusada'] as const).map(st => (
           <button key={st} className={`${styles.tile} ${filtro === st ? styles.tileOn : ''} ${st === 'Pendente' && contagem[st] > 0 ? styles.tileAlerta : ''}`} onClick={() => setFiltro(filtro === st ? 'Todas' : st)}>
@@ -671,6 +728,20 @@ export default function InscricoesTemporada() {
           <span className={styles.tileL}>A receber (fichas com cobrança)</span>
         </div>
       </div>
+
+      {elegiveis.length > 0 && !encerrada && (
+        <div className={styles.barraLote} role="region" aria-label="Aprovação em lote">
+          <span><b>{escolhidosValidos.length}</b> {escolhidosValidos.length === 1 ? 'selecionado' : 'selecionados'}</span>
+          <span className={styles.barraLoteEsp} />
+          <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setEscolhidos(new Set(idsElegiveis))} disabled={escolhidosValidos.length === elegiveis.length}>
+            Selecionar todos sem alerta ({elegiveis.length})
+          </button>
+          {escolhidosValidos.length > 0 && <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setEscolhidos(new Set())}>Limpar seleção</button>}
+          <button className={`${styles.btnPrimary} ${styles.btnSm}`} disabled={escolhidosValidos.length === 0 || aprovandoLote} onClick={() => void aprovarEscolhidos()}>
+            {aprovandoLote ? 'Aprovando…' : escolhidosValidos.length > 0 ? `Aprovar ${escolhidosValidos.length} selecionado${escolhidosValidos.length > 1 ? 's' : ''}` : 'Aprovar selecionados'}
+          </button>
+        </div>
+      )}
 
       {celular ? (
         <>
@@ -830,6 +901,9 @@ export default function InscricoesTemporada() {
                     {c.justificativaExcecao && <div className={styles.catInfo}>{c.justificativaExcecao}</div>}
                     {c.status === 'Pendente' && (
                       <div className={styles.catDecisao}>
+                        {idsElegiveis.has(c.id) && (
+                          <input type="checkbox" className={styles.escolhaCaixa} checked={escolhidos.has(c.id)} onChange={() => alternarEscolha(c.id)} aria-label={`Incluir ${f.pessoa.nome}${c.ehAssociacao ? "" : ` — ${c.nome}`} na aprovação em lote`} />
+                        )}
                         <button className={`${styles.btnPrimary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'aprovar', ficha: f, pedido: c })}>Aprovar</button>
                         <button className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} onClick={() => setModal({ tipo: 'recusar', ficha: f, pedido: c })}>Recusar</button>
                       </div>
