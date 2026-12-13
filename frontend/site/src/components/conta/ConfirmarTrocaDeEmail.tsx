@@ -13,13 +13,13 @@ export default function ConfirmarTrocaDeEmail({ conta, email, token }: { conta: 
   useEffect(() => {
     if (feito.current) return;   // o link é de uso único
     feito.current = true;
-    if (!conta || !email || !token) { setEstado('invalido'); setTexto('Este link é inválido ou já venceu. Faça um novo pedido em Minha conta.'); return; }
-    enviarParaIdentidade<{ mensagem: string }>('trocar-email/confirmar', { id: conta, novoEmail: email, token }).then(r => {
+    if (!conta || !token) { setEstado('invalido'); setTexto('Este link é inválido ou já venceu. Faça um novo pedido em Minha conta.'); return; }
+    enviarParaIdentidade<{ mensagem: string }>('trocar-email/confirmar', { id: conta, novoEmail: email ?? undefined, token }).then(r => {
       if (!r.ok) { setTexto(r.erro); setEstado('invalido'); return; }
       sair();
       setEstado('ok');
     });
-  }, [conta, email, token]);
+  }, [conta, email, token]);   // "email" só existe em links antigos, já enviados
 
   if (estado === 'confirmando') return <div className="card conta centro"><p>Confirmando o novo e-mail…</p></div>;
   if (estado === 'ok') {

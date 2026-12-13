@@ -33,11 +33,13 @@ public class TrocaDeEmailTests
         return (email, cliente);
     }
 
-    private static (string Id, string Email, string Token) LerLink(string corpo)
+    /// <summary>O link novo leva só a conta e o código; o e-mail novo não vai na URL.</summary>
+    private static (string Id, string Token) LerLink(string corpo)
     {
         var linha = corpo.Split('\n').Single(l => l.Contains("/confirmar-troca-de-email?")).Trim();
         var q = System.Web.HttpUtility.ParseQueryString(new Uri(linha).Query);
-        return (q["u"]!, q["email"]!, q["token"]!);
+        q["email"].Should().BeNull("o e-mail não vai na URL do link");
+        return (q["u"]!, q["token"]!);
     }
 
     private string CorpoPara(string para, string assuntoComeca)
@@ -63,14 +65,28 @@ public class TrocaDeEmailTests
         (await anonimo.PostAsJsonAsync("/api/identidade/autenticar", new { email = atual, password = "Senha1234" })).StatusCode.Should().Be(HttpStatusCode.OK);
         (await anonimo.PostAsJsonAsync("/api/identidade/autenticar", new { email = novo, password = "Senha1234" })).StatusCode.Should().NotBe(HttpStatusCode.OK);
 
-        var (id, email, token) = LerLink(CorpoPara(novo, "Confirme o novo"));
-        (await anonimo.PostAsJsonAsync("/api/identidade/trocar-email/confirmar", new { id, novoEmail = email, token })).StatusCode.Should().Be(HttpStatusCode.OK);
+        var (id, token) = LerLink(CorpoPara(novo, "Confirme o novo"));
+        (await anonimo.PostAsJsonAsync("/api/identidade/trocar-email/confirmar", new { id, token })).StatusCode.Should().Be(HttpStatusCode.OK);
         (await cliente.PostAsync("/api/identidade/renovar", null)).StatusCode.Should().Be(HttpStatusCode.Unauthorized, "a sessão aberta antes da troca não renova mais");
-        (await anonimo.PostAsJsonAsync("/api/identidade/trocar-email/confirmar", new { id, novoEmail = email, token })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "o link é de uso único");
+        (await anonimo.PostAsJsonAsync("/api/identidade/trocar-email/confirmar", new { id, token })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "o link é de uso único");
 
         (await anonimo.PostAsJsonAsync("/api/identidade/autenticar", new { email = novo, password = "Senha1234" })).StatusCode.Should().Be(HttpStatusCode.OK);
         (await anonimo.PostAsJsonAsync("/api/identidade/autenticar", new { email = atual, password = "Senha1234" })).StatusCode.Should().NotBe(HttpStatusCode.OK);
         _fabrica.Emails.Quantos(atual, "O e-mail da sua conta foi alterado").Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Link_antigo_com_o_email_na_url_continua_valendo()
+    {
+        if (SemBanco) return;
+        var (_, cliente) = await ContaLogadaAsync();
+        var novo = NovoEmail();
+        (await cliente.PostAsJsonAsync("/api/identidade/trocar-email/solicitar", new { novoEmail = novo, senhaAtual = "Senha1234" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        var (id, token) = LerLink(CorpoPara(novo, "Confirme o novo"));
+
+        // os e-mails já enviados antes desta versão traziam o e-mail novo no link
+        (await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/trocar-email/confirmar", new { id, novoEmail = novo, token })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/autenticar", new { email = novo, password = "Senha1234" })).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -96,9 +112,10 @@ public class TrocaDeEmailTests
         var (atual, cliente) = await ContaLogadaAsync();
         var novo = NovoEmail();
         await cliente.PostAsJsonAsync("/api/identidade/trocar-email/solicitar", new { novoEmail = novo, senhaAtual = "Senha1234" });
-        var (id, _, token) = LerLink(CorpoPara(novo, "Confirme o novo"));
+        var (id, token) = LerLink(CorpoPara(novo, "Confirme o novo"));
         var outro = NovoEmail();   // o token vale para o e-mail pedido, não para outro
         (await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/trocar-email/confirmar", new { id, novoEmail = outro, token })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/trocar-email/confirmar", new { id, token = token + "x" })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "código adulterado");
         (await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/autenticar", new { email = atual, password = "Senha1234" })).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 

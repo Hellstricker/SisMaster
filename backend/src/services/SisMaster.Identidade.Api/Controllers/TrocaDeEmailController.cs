@@ -26,7 +26,7 @@ public class ConfirmacaoDeTrocaDeEmail
     [Required(ErrorMessage = "Link inválido: falta a conta.")]
     public string? Id { get; set; }
 
-    [Required(ErrorMessage = "Link inválido: falta o e-mail.")]
+    /// <summary>Links antigos, já enviados, trazem o e-mail novo; os atuais não (o endereço fica guardado na conta).</summary>
     public string? NovoEmail { get; set; }
 
     [Required(ErrorMessage = "Link inválido: falta o código.")]
@@ -98,7 +98,8 @@ public class TrocaDeEmailController : MainController
         var antigo = user.Email!;
         var token = await _userManager.GenerateChangeEmailTokenAsync(user, novo);
         var saudacao = Saudacao.Para((await _userManager.GetClaimsAsync(user)).FirstOrDefault(c => c.Type == TiposDeClaim.Nome)?.Value);
-        var link = $"{RaizDoSite}/confirmar-troca-de-email?u={Uri.EscapeDataString(user.Id)}&email={Uri.EscapeDataString(novo)}&token={Uri.EscapeDataString(token)}";
+        await GuardarPendenteAsync(user, novo);
+        var link = $"{RaizDoSite}/confirmar-troca-de-email?u={Uri.EscapeDataString(user.Id)}&token={Uri.EscapeDataString(token)}";
         try
         {
             await _email.EnviarAsync(novo, "Confirme o novo e-mail da sua conta",
@@ -123,9 +124,12 @@ public class TrocaDeEmailController : MainController
         if (!ModelState.IsValid) return CustomResponse(ModelState);
 
         var user = await _userManager.FindByIdAsync(model.Id!);
-        var novo = model.NovoEmail!.Trim();
         if (user is null || await Desativado(user) || !await _userManager.IsInRoleAsync(user, Perfis.Participante))
             return Invalido();
+        // Links novos não trazem o e-mail: o endereço pedido fica guardado na conta. Links antigos (já enviados) trazem e seguem valendo.
+        var pendente = (await _userManager.GetClaimsAsync(user)).FirstOrDefault(c => c.Type == TiposDeClaim.TrocaDeEmailPendente)?.Value;
+        var novo = (string.IsNullOrWhiteSpace(model.NovoEmail) ? pendente : model.NovoEmail)?.Trim();
+        if (string.IsNullOrWhiteSpace(novo)) return Invalido();
         var dono = await _userManager.FindByEmailAsync(novo);
         if (dono is not null && dono.Id != user.Id) return Invalido();
 
@@ -134,6 +138,7 @@ public class TrocaDeEmailController : MainController
         var resultado = await _userManager.ChangeEmailAsync(user, novo, model.Token!);
         if (!resultado.Succeeded) return Invalido();
         if (usaOEmailComoLogin) await _userManager.SetUserNameAsync(user, novo);
+        await LimparPendenteAsync(user);
 
         try
         {
@@ -145,6 +150,18 @@ public class TrocaDeEmailController : MainController
             _log.LogError(ex, "Falha ao avisar o e-mail antigo da conta {Conta}", user.Id);
         }
         return CustomResponse(new { mensagem = "E-mail alterado. Entre de novo com o novo e-mail e a mesma senha." });
+    }
+
+    private async Task GuardarPendenteAsync(IdentityUser user, string novo)
+    {
+        await LimparPendenteAsync(user);
+        await _userManager.AddClaimAsync(user, new Claim(TiposDeClaim.TrocaDeEmailPendente, novo));
+    }
+
+    private async Task LimparPendenteAsync(IdentityUser user)
+    {
+        var antigas = (await _userManager.GetClaimsAsync(user)).Where(c => c.Type == TiposDeClaim.TrocaDeEmailPendente).ToList();
+        if (antigas.Count > 0) await _userManager.RemoveClaimsAsync(user, antigas);
     }
 
     private IActionResult Invalido()
