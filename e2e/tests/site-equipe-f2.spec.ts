@@ -148,7 +148,7 @@ test('F2: equipe inscrita pelo responsável, confirmada pelos atletas, aprovada 
     await expect(page.getByRole('heading', { name: 'Revise e envie' })).toBeVisible();
     await expect(page.getByText('Nada é cobrado agora')).toBeVisible();
     await page.getByRole('button', { name: 'Enviar equipe' }).click();
-    await expect(page.getByTestId('protocolo-equipe')).toContainText(`#E${hoje.getFullYear()}-`);
+    await expect(page.getByTestId('protocolo-equipe')).toContainText(new RegExp(`#[A-Z]+${String(hoje.getFullYear()).slice(2)}-E\\d{4}`));
   });
 
   let equipeUrl = '';
@@ -186,7 +186,7 @@ test('F2: equipe inscrita pelo responsável, confirmada pelos atletas, aprovada 
     await page.locator('#c-dados').check();
     await page.locator('#c-imagem').check();
     await page.locator('#c-confirmar').click();
-    await expect(page.getByTestId('protocolo-convite')).toContainText(`#${hoje.getFullYear()}-`);
+    await expect(page.getByTestId('protocolo-convite')).toContainText(new RegExp(`#[A-Z]+${String(hoje.getFullYear()).slice(2)}-\\d{4}`));
   });
 
   await test.step('os outros quatro confirmam pela API e o responsável vê a equipe em análise', async () => {

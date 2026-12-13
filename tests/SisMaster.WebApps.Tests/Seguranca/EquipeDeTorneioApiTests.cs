@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using System.Text.Json;
 using FluentAssertions;
 using SisMaster.WebApps.WebApi.Application.Pagamentos;
+using SisMaster.WebApps.WebApi.Application.Services;
 using Xunit;
 
 namespace SisMaster.WebApps.Tests.Seguranca;
@@ -128,7 +129,7 @@ public class EquipeDeTorneioApiTests
 
         // protocolo próprio da equipe e um e-mail de convite para cada atleta
         var det = await DetalheDiretoriaAsync(c, id);
-        det.GetProperty("protocolo").GetString().Should().Be($"E{DateTime.Now.Year}-0001");
+        det.GetProperty("protocolo").GetString().Should().Be(ProtocoloDeInscricao.GerarDeEquipe("Torneio de Verão", DateTime.Now.Year, 1));
         det.GetProperty("situacao").GetString().Should().Be("EmAnalise", "5 confirmados e nenhum convite em aberto: só falta a diretoria");
         foreach (var (a, _) in atletas) _fabrica.Emails.Quantos(a.Email, "Convite para a equipe").Should().Be(1);
 

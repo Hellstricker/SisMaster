@@ -111,7 +111,7 @@ test('I6: minhas inscrições com situação por categoria, ação necessária, 
     expect(e.ok(), await e.text()).toBe(true);
     await page.goto('/minhas-inscricoes');
     const ficha = page.locator('.ficha', { hasText: `Min ${sufixo}` });
-    await expect(ficha).toContainText(`protocolo #${hoje.getFullYear()}-`);
+    await expect(ficha).toContainText(new RegExp(`protocolo #[A-Z]+${String(hoje.getFullYear()).slice(2)}-`));
     await expect(ficha.locator('.badge').first()).toHaveText('Em análise');
     await expect(ficha.locator('.cats')).toContainText(nomes.master);
     await expect(page.getByText('Ação necessária')).toHaveCount(0);

@@ -113,7 +113,7 @@ test('I9: gestão com protocolo, origem e conta; e-mails de status; união de ca
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page.getByRole('button', { name: '+ Nova associação' })).toBeVisible();
     await page.goto(`/admin/temporadas/${temporadaId}/inscricoes`);
-    await expect(linha(nomeSite)).toContainText(`Site · #${ano}-0001`);
+    await expect(linha(nomeSite)).toContainText(new RegExp(`Site · #[A-Z]+${String(ano).slice(2)}-0001`));
     await expect(linha(nomeSite)).toContainText('conta ligada');
     await expect(linha(nomeSite)).toContainText('autorizações ok');
     await expect(linha(nomePrincipal)).toContainText('Diretoria');

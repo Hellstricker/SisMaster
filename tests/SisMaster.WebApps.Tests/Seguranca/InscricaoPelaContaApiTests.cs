@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
+using SisMaster.WebApps.WebApi.Application.Services;
 using Xunit;
 
 namespace SisMaster.WebApps.Tests.Seguranca;
@@ -31,6 +32,9 @@ public class InscricaoPelaContaApiTests
     }
 
     private sealed record Cenario(HttpClient Admin, Guid TemporadaId, Guid CampeonatoId, Guid CategoriaMaster, Guid CategoriaHiper, string Ano);
+
+    /// <summary>O protocolo esperado da n-ésima inscrição da temporada do cenário (sigla do campeonato + ano + número).</summary>
+    private static string Prot(Cenario c, int n) => ProtocoloDeInscricao.Gerar("Campeonato do Site", int.Parse(c.Ano), n);
 
     /// <summary>Associação com duas categorias (Master 40+ e Hipermaster 60+, masculinas) e uma temporada com inscrições abertas hoje.</summary>
     private async Task<Cenario> NovoAsync(string sigla, int inicioEmDias = -1, int fimEmDias = 20)
@@ -207,7 +211,7 @@ public class InscricaoPelaContaApiTests
         d2.GetProperty("ultimaFicha").GetProperty("alturaCm").GetInt32().Should().Be(182);
         d2.GetProperty("ultimaFicha").GetProperty("posicao").GetString().Should().Be("Ala");
         var master = d2.GetProperty("categorias").EnumerateArray().First(x => x.GetProperty("nome").GetString() == "Master 40+");
-        master.GetProperty("jaPedida").GetString().Should().StartWith(c.Ano + "-");
+        master.GetProperty("jaPedida").GetString().Should().Be(Prot(c, 1));
         d2.GetProperty("categorias").EnumerateArray().First(x => x.GetProperty("nome").GetString() == "Hipermaster 60+").GetProperty("jaPedida").ValueKind.Should().Be(JsonValueKind.Null);
     }
 
@@ -227,14 +231,14 @@ public class InscricaoPelaContaApiTests
         a.Status.Should().Be(HttpStatusCode.OK, a.Corpo);
         var ja = a.Json.TryGetProperty("data", out var da) ? da : a.Json;
         var jb = b.Json.TryGetProperty("data", out var db) ? db : b.Json;
-        ja.GetProperty("protocolo").GetString().Should().Be($"{c.Ano}-0001");
-        jb.GetProperty("protocolo").GetString().Should().Be($"{c.Ano}-0002");
+        ja.GetProperty("protocolo").GetString().Should().Be($"{Prot(c, 1)}");
+        jb.GetProperty("protocolo").GetString().Should().Be($"{Prot(c, 2)}");
         ja.GetProperty("categorias").GetInt32().Should().Be(2);
 
         _fabrica.Emails.Quantos(email1, "Inscrição recebida").Should().Be(1);
         string corpo;
         lock (_fabrica.Emails.Enviados) corpo = _fabrica.Emails.Enviados.Last(e => e.Para == email1).Corpo;
-        corpo.Should().Contain($"#{c.Ano}-0001").And.Contain("Master 40+").And.Contain("Hipermaster 60+");
+        corpo.Should().Contain($"#{Prot(c, 1)}").And.Contain("Master 40+").And.Contain("Hipermaster 60+");
 
         // a diretoria enxerga a ficha na gestão, com a origem do site
         var fichas = await DadosDeTeste.Enviar(c.Admin, HttpMethod.Get, $"/api/temporadas/{c.TemporadaId}/inscricoes");
@@ -254,8 +258,8 @@ public class InscricaoPelaContaApiTests
         var dois = await Chamar(conta, HttpMethod.Post, "/api/participante/inscricoes", Envio(c, codigo, [c.CategoriaMaster]));
 
         dois.Status.Should().Be(HttpStatusCode.OK);
-        dois.Corpo.Should().Contain($"{c.Ano}-0001");
-        um.Corpo.Should().Contain($"{c.Ano}-0001");
+        dois.Corpo.Should().Contain($"{Prot(c, 1)}");
+        um.Corpo.Should().Contain($"{Prot(c, 1)}");
         _fabrica.Emails.Quantos(email, "Inscrição recebida").Should().Be(1, "o reenvio não manda outro e-mail");
         (await DadosDeTeste.Enviar(c.Admin, HttpMethod.Get, $"/api/temporadas/{c.TemporadaId}/inscricoes")).EnumerateArray().Should().HaveCount(1);
 
@@ -352,7 +356,7 @@ public class InscricaoPelaContaApiTests
 
         var lista = Dados((await Chamar(conta, HttpMethod.Get, "/api/participante/inscricoes")).Json);
         var ficha = lista.GetProperty("inscricoes").EnumerateArray().Single();
-        ficha.GetProperty("protocolo").GetString().Should().Be($"{c.Ano}-0001");
+        ficha.GetProperty("protocolo").GetString().Should().Be($"{Prot(c, 1)}");
         ficha.GetProperty("campeonato").GetString().Should().Be("Campeonato do Site");
         ficha.GetProperty("situacao").GetString().Should().Be("EmAnalise");
         ficha.GetProperty("categorias").EnumerateArray().Select(x => x.GetProperty("nome").GetString()).Should().Equal("Hipermaster 60+", "Master 40+");
@@ -371,7 +375,7 @@ public class InscricaoPelaContaApiTests
 
         // a outra conta só enxerga a dela
         var dela = Dados((await Chamar(outra, HttpMethod.Get, "/api/participante/inscricoes")).Json);
-        dela.GetProperty("inscricoes").EnumerateArray().Single().GetProperty("protocolo").GetString().Should().Be($"{c.Ano}-0002");
+        dela.GetProperty("inscricoes").EnumerateArray().Single().GetProperty("protocolo").GetString().Should().Be($"{Prot(c, 2)}");
     }
 
     // ------------------------------------------------------------------ detalhe da inscrição (I7)
@@ -439,7 +443,7 @@ public class InscricaoPelaContaApiTests
         d.GetProperty("pessoa").GetProperty("nome").GetString().Should().Be("José Santana");
         d.GetProperty("pessoa").GetProperty("cpfMascarado").GetString().Should().Be($"***.{cpf[3..6]}.{cpf[6..9]}-**");
         var a = d.GetProperty("autorizacoes").EnumerateArray().Single();
-        a.GetProperty("protocolo").GetString().Should().Be($"{c.Ano}-0001");
+        a.GetProperty("protocolo").GetString().Should().Be($"{Prot(c, 1)}");
         a.GetProperty("versao").GetString().Should().Be("1.0");
         a.GetProperty("imagem").ValueKind.Should().NotBe(JsonValueKind.Null);
 
@@ -466,7 +470,7 @@ public class InscricaoPelaContaApiTests
         // a gestão enxerga protocolo, origem, conta ligada e as duas autorizações
         var fichas = Dados((await Chamar(c.Admin, HttpMethod.Get, $"/api/temporadas/{c.TemporadaId}/inscricoes")).Json);
         var f = fichas.EnumerateArray().Single();
-        f.GetProperty("protocolo").GetString().Should().Be($"{c.Ano}-0001");
+        f.GetProperty("protocolo").GetString().Should().Be($"{Prot(c, 1)}");
         f.GetProperty("origem").GetString().Should().Be("Site");
         f.GetProperty("contaLigada").GetBoolean().Should().BeTrue();
         f.GetProperty("autorizacoes").GetProperty("imagem").ValueKind.Should().NotBe(JsonValueKind.Null);

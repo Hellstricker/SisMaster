@@ -202,7 +202,7 @@ test('I2/I3/I5: assistente de inscrição pela conta, com vínculo pelo CPF e pr
     await page.screenshot({ path: 'test-results/i3-revisao.png', fullPage: true });
     await page.getByRole('button', { name: 'Enviar inscrição' }).click();
     await expect(page.getByRole('heading', { name: 'Inscrição enviada!' })).toBeVisible();
-    await expect(page.getByTestId('protocolo')).toHaveText(new RegExp(`Protocolo #${hoje.getFullYear()}-0001`));
+    await expect(page.getByTestId('protocolo')).toHaveText(new RegExp(`Protocolo #[A-Z]+${String(hoje.getFullYear()).slice(2)}-0001`));
     await page.screenshot({ path: 'test-results/i3-enviada.png' });
   });
 
@@ -225,7 +225,7 @@ test('I2/I3/I5: assistente de inscrição pela conta, com vínculo pelo CPF e pr
     const cat = page.locator('.cat', { hasText: categorias.master });
     await expect(cat).toContainText('já pedida');
     await expect(cat.getByRole('checkbox')).toBeDisabled();
-    await expect(cat).toContainText(`#${hoje.getFullYear()}-0001`);
+    await expect(cat).toContainText(new RegExp(`#[A-Z]+${String(hoje.getFullYear()).slice(2)}-0001`));
   });
 
   await test.step('quem já se inscreveu antes: dados só para leitura, ficha preenchida e protocolo próprio da temporada', async () => {
@@ -253,7 +253,7 @@ test('I2/I3/I5: assistente de inscrição pela conta, com vínculo pelo CPF e pr
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByText('(71) 97777-6666')).toBeVisible();
     await page.getByRole('button', { name: 'Enviar inscrição' }).click();
-    await expect(page.getByTestId('protocolo')).toHaveText(new RegExp(`Protocolo #${hoje.getFullYear()}-0001`));
+    await expect(page.getByTestId('protocolo')).toHaveText(new RegExp(`Protocolo #[A-Z]+${String(hoje.getFullYear()).slice(2)}-0001`));
   });
 
   await test.step('CPF de outro cadastro (com outro e-mail) é bloqueado sem mostrar dados', async () => {

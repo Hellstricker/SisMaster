@@ -125,7 +125,7 @@ public class ConviteDeAtletaServico
         var inscricao = new Inscricao(pessoa.Id, temporada.Id, ficha.AlturaCm, ficha.PesoKg, ficha.Posicao, ficha.PossuiPlanoSaude, ficha.NomePlanoSaude, aceiteDados);
         var pedido = inscricao.AdicionarCategoria(categoria.Id);
         var numero = await _inscricoes.ContarProtocolosAsync(temporada.Id, ct) + 1;
-        inscricao.RegistrarEnvioPeloSite($"{temporada.Ano}-{numero:D4}", Relogio.UtcAgora, versaoTermos, Guid.NewGuid(), OrigemDaInscricao.Equipe);
+        inscricao.RegistrarEnvioPeloSite(ProtocoloDeInscricao.Gerar(temporada.Campeonato.Nome, temporada.Ano, numero), Relogio.UtcAgora, versaoTermos, Guid.NewGuid(), OrigemDaInscricao.Equipe);
 
         // Equipe já aprovada: o pedido do atleta que chega depois é aprovado junto, salvo se estiver fora do esperado (aí a diretoria decide).
         var aprovadoNaHora = false;

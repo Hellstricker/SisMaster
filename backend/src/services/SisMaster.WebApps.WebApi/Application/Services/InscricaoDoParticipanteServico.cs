@@ -417,7 +417,7 @@ public class InscricaoDoParticipanteServico
         if (temporada.IndicacaoHabilitada) inscricao.InformarIndicacaoPorTexto(ficha.IndicadoPor);
 
         var numero = await _inscricoes.ContarProtocolosAsync(temporada.Id, ct) + 1;
-        inscricao.RegistrarEnvioPeloSite($"{temporada.Ano}-{numero:D4}", Relogio.UtcAgora, versaoTermos, codigoDeEnvio);
+        inscricao.RegistrarEnvioPeloSite(ProtocoloDeInscricao.Gerar(temporada.Campeonato.Nome, temporada.Ano, numero), Relogio.UtcAgora, versaoTermos, codigoDeEnvio);
 
         _inscricoes.Adicionar(inscricao);
         try

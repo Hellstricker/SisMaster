@@ -93,7 +93,7 @@ public class InscricaoDeEquipeServico
 
         var numero = await _equipes.ContarProtocolosAsync(temporada.Id, ct) + 1;
         var inscricao = new InscricaoDeEquipe(temporada.Id, categoria.Id, contaId, d.ResponsavelNome, contaEmail, d.ResponsavelTelefone, nome,
-            $"E{temporada.Ano}-{numero:D4}", d.CodigoDeEnvio, Relogio.UtcAgora, temporada.Regras.MinimoAtletasPorEquipe, temporada.Regras.MaximoAtletasPorEquipe);
+            ProtocoloDeInscricao.GerarDeEquipe(temporada.Campeonato.Nome, temporada.Ano, numero), d.CodigoDeEnvio, Relogio.UtcAgora, temporada.Regras.MinimoAtletasPorEquipe, temporada.Regras.MaximoAtletasPorEquipe);
 
         var envios = new List<(AtletaConvidado Atleta, string Codigo)>();
         for (var i = 0; i < atletas.Count; i++)
