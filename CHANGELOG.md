@@ -3,6 +3,16 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.1.0 — Razão da ficha completo e código mais organizado
+
+Migration: `RazaoComPagamentos` (uma coluna e um índice em `LancamentosDaFicha`; preenche o razão com os pagamentos que já existem). Faça o backup antes. Ensaiada em cópia do banco de produção (0,9 s; jogos, súmulas, equipes, atletas, inscrições e pessoas idênticos antes e depois).
+
+- **Razão da ficha com o dinheiro que entra e sai:** cada pagamento recebido vira linhas de crédito (taxa ou saldo, e anuidade quando houver) e cada estorno, linhas de débito que o desfazem, sempre ligadas ao pagamento de origem; os lançamentos originais continuam no histórico. O total pago, a anuidade paga e o saldo agora saem do razão, e dão o mesmo que a conta feita pelos pagamentos (conferido em todos os cenários de teste e, na migração, ficha a ficha). O comprovante, o excedente do provedor e os dados do estorno continuam no pagamento. Na API, o campo `razao` da ficha passa a listar só as linhas do razão, com o estorno como uma linha própria. Valores e telas não mudam.
+- **Regras da temporada agrupadas:** a data de referência da idade, as regras de jogo (quarto, prorrogação, elenco, coringa) e a bonificação do rodízio viram um grupo (`RegrasDaTemporada`) dentro da temporada. Mesmas colunas e mesma API; só o código fica mais claro.
+- **Estado da mesa separado da súmula:** cronômetro, shot clock e posse de bola viram o `EstadoDaMesa`, separado do registro oficial do jogo (placar, faltas, eventos e trocas). Mesmas colunas e mesmo comportamento da mesa; prepara a mesa offline.
+
+**Depois de publicar:** nada a configurar. Abra uma ficha com pagamento e confira o extrato, o total pago e o saldo, e o balanço do período.
+
 ## 2.0.0 — Domínio 2.0: períodos, mandatos, vínculo de associado, razão da ficha e LGPD
 
 **Versão maior: exige ação manual depois de publicar** (ver "Depois de publicar"). Migrations (7, na ordem): `PeriodoObrigatorioEDataDeReferenciaDaIdade`, `MandatoEDiretoriaDoMandato`, `CustoComCompetencia`, `RemoverPerfilDaPessoa`, `AdesaoEVinculoDoPeriodo`, `RazaoDaFicha`, `SegurancaELgpd`. Mudam e movem dados existentes: **faça o backup antes**. Ensaiada em cópia do banco de produção (1,7 s; jogos, súmulas, equipes, atletas, inscrições e pessoas idênticos antes e depois).
