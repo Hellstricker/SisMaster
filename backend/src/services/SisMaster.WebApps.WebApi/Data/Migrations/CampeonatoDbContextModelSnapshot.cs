@@ -469,9 +469,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<Guid>("CampeonatoId")
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<DateOnly>("DataDeReferenciaDaIdade")
-                        .HasColumnType("date");
-
                     b.Property<DateTime?>("DataFimCompeticao")
                         .HasColumnType("datetime2");
 
@@ -487,16 +484,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<DateOnly?>("DataLimiteDaTaxa")
                         .HasColumnType("date");
 
-                    b.Property<int>("DuracaoDaProrrogacaoMinutos")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(5);
-
-                    b.Property<int>("DuracaoDoQuartoMinutos")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(10);
-
                     b.Property<string>("Edicao")
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
@@ -511,16 +498,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
                     b.Property<bool>("InscricoesHabilitadas")
                         .HasColumnType("bit");
-
-                    b.Property<int>("MaximoAtletasPorEquipe")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(15);
-
-                    b.Property<int>("MinimoAtletasPorEquipe")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(5);
 
                     b.Property<Guid>("PeriodoId")
                         .HasColumnType("uniqueidentifier");
@@ -548,15 +525,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<decimal?>("TaxaInscricao")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
-
-                    b.Property<bool>("UsaCoringa")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(false);
-
-                    b.Property<decimal>("ValorBonificacaoPorAtleta")
-                        .HasPrecision(6, 2)
-                        .HasColumnType("decimal(6,2)");
 
                     b.HasKey("Id");
 
@@ -1755,11 +1723,16 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<Guid?>("PagamentoId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<decimal>("Valor")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PagamentoId");
 
                     b.HasIndex("InscricaoId", "Geracao");
 
@@ -2144,18 +2117,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
-                    b.Property<bool>("CronometroAtivo")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTime?>("CronometroIniciadoEm")
-                        .HasColumnType("datetime2");
-
-                    b.Property<double>("CronometroSegundosAoIniciar")
-                        .HasColumnType("float");
-
-                    b.Property<double>("CronometroSegundosRestantes")
-                        .HasColumnType("float");
-
                     b.Property<int>("DuracaoDaProrrogacaoSegundos")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -2188,21 +2149,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
                     b.Property<int>("PlacarVisitante")
                         .HasColumnType("int");
-
-                    b.Property<bool>("PosseCasa")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("ShotClockAtivo")
-                        .HasColumnType("bit");
-
-                    b.Property<DateTime?>("ShotClockIniciadoEm")
-                        .HasColumnType("datetime2");
-
-                    b.Property<double>("ShotClockSegundosAoIniciar")
-                        .HasColumnType("float");
-
-                    b.Property<double>("ShotClockSegundosRestantes")
-                        .HasColumnType("float");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -2559,9 +2505,64 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.OwnsOne("SisMaster.WebApps.WebApi.Domain.Associacao.RegrasDaTemporada", "Regras", b1 =>
+                        {
+                            b1.Property<Guid>("TemporadaId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<DateOnly>("DataDeReferenciaDaIdade")
+                                .HasColumnType("date")
+                                .HasColumnName("DataDeReferenciaDaIdade");
+
+                            b1.Property<int>("DuracaoDaProrrogacaoMinutos")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("int")
+                                .HasDefaultValue(5)
+                                .HasColumnName("DuracaoDaProrrogacaoMinutos");
+
+                            b1.Property<int>("DuracaoDoQuartoMinutos")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("int")
+                                .HasDefaultValue(10)
+                                .HasColumnName("DuracaoDoQuartoMinutos");
+
+                            b1.Property<int>("MaximoAtletasPorEquipe")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("int")
+                                .HasDefaultValue(15)
+                                .HasColumnName("MaximoAtletasPorEquipe");
+
+                            b1.Property<int>("MinimoAtletasPorEquipe")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("int")
+                                .HasDefaultValue(5)
+                                .HasColumnName("MinimoAtletasPorEquipe");
+
+                            b1.Property<bool>("UsaCoringa")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("bit")
+                                .HasDefaultValue(false)
+                                .HasColumnName("UsaCoringa");
+
+                            b1.Property<decimal>("ValorBonificacaoPorAtleta")
+                                .HasPrecision(6, 2)
+                                .HasColumnType("decimal(6,2)")
+                                .HasColumnName("ValorBonificacaoPorAtleta");
+
+                            b1.HasKey("TemporadaId");
+
+                            b1.ToTable("Temporadas");
+
+                            b1.WithOwner()
+                                .HasForeignKey("TemporadaId");
+                        });
+
                     b.Navigation("Campeonato");
 
                     b.Navigation("Periodo");
+
+                    b.Navigation("Regras")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.TemporadaCategoria", b =>
@@ -3087,6 +3088,61 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .WithMany("Substituicoes")
                         .HasForeignKey("SumulaId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Sumula.Sumula", b =>
+                {
+                    b.OwnsOne("SisMaster.WebApps.WebApi.Domain.Sumula.EstadoDaMesa", "Mesa", b1 =>
+                        {
+                            b1.Property<Guid>("SumulaId")
+                                .HasColumnType("uniqueidentifier");
+
+                            b1.Property<bool>("CronometroAtivo")
+                                .HasColumnType("bit")
+                                .HasColumnName("CronometroAtivo");
+
+                            b1.Property<DateTime?>("CronometroIniciadoEm")
+                                .HasColumnType("datetime2")
+                                .HasColumnName("CronometroIniciadoEm");
+
+                            b1.Property<double>("CronometroSegundosAoIniciar")
+                                .HasColumnType("float")
+                                .HasColumnName("CronometroSegundosAoIniciar");
+
+                            b1.Property<double>("CronometroSegundosRestantes")
+                                .HasColumnType("float")
+                                .HasColumnName("CronometroSegundosRestantes");
+
+                            b1.Property<bool>("PosseCasa")
+                                .HasColumnType("bit")
+                                .HasColumnName("PosseCasa");
+
+                            b1.Property<bool>("ShotClockAtivo")
+                                .HasColumnType("bit")
+                                .HasColumnName("ShotClockAtivo");
+
+                            b1.Property<DateTime?>("ShotClockIniciadoEm")
+                                .HasColumnType("datetime2")
+                                .HasColumnName("ShotClockIniciadoEm");
+
+                            b1.Property<double>("ShotClockSegundosAoIniciar")
+                                .HasColumnType("float")
+                                .HasColumnName("ShotClockSegundosAoIniciar");
+
+                            b1.Property<double>("ShotClockSegundosRestantes")
+                                .HasColumnType("float")
+                                .HasColumnName("ShotClockSegundosRestantes");
+
+                            b1.HasKey("SumulaId");
+
+                            b1.ToTable("Sumulas");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SumulaId");
+                        });
+
+                    b.Navigation("Mesa")
                         .IsRequired();
                 });
 

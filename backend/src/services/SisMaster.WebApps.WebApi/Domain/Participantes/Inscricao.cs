@@ -45,10 +45,15 @@ public class Inscricao : Entity, IAggregateRoot
     // Cobrança final: não é guardada na ficha, é lida do razão (LancamentosDaFicha); fica nula até a diretoria gerar as cobranças da temporada.
     private readonly List<LancamentoDaFicha> _lancamentos = [];
 
-    /// <summary>Razão da ficha: débitos e descontos de cada geração da cobrança final (histórico completo).</summary>
+    /// <summary>Razão da ficha: débitos e descontos de cada geração da cobrança final, mais os pagamentos e estornos (histórico completo).</summary>
     public IReadOnlyCollection<LancamentoDaFicha> Lancamentos => _lancamentos.AsReadOnly();
 
+    // Geração 0 = movimento de dinheiro (pagamento/estorno); da 1 em diante = cobrança final.
+    private IEnumerable<LancamentoDaFicha> LancamentosDaCobranca => _lancamentos.Where(l => l.Geracao > 0);
+
     private int GeracaoAtual => _lancamentos.Count == 0 ? 0 : _lancamentos.Max(l => l.Geracao);
+
+    private decimal Somar(params NaturezaDoLancamento[] naturezas) => _lancamentos.Where(l => naturezas.Contains(l.Natureza)).Sum(l => l.Valor);
 
     private decimal SomaDaCobranca(NaturezaDoLancamento natureza)
     {
@@ -56,7 +61,7 @@ public class Inscricao : Entity, IAggregateRoot
         return _lancamentos.Where(l => l.Geracao == g && l.Natureza == natureza).Sum(l => l.Valor);
     }
 
-    public DateTime? CobrancaGeradaEm => _lancamentos.Count == 0 ? null : _lancamentos.Max(l => l.LancadoEm);
+    public DateTime? CobrancaGeradaEm => LancamentosDaCobranca.Any() ? LancamentosDaCobranca.Max(l => l.LancadoEm) : null;
 
     /// <summary>Total dos pedidos de categoria da cobrança vigente.</summary>
     public decimal? ValorTotal => CobrancaGerada ? SomaDaCobranca(NaturezaDoLancamento.Categorias) : null;
@@ -158,9 +163,10 @@ public class Inscricao : Entity, IAggregateRoot
     // Pagamentos estornados continuam no histórico, mas não contam.
     public bool TaxaPaga => _pagamentos.Any(p => p.Ativo && p.Tipo == TipoPagamento.Taxa);
     /// <summary>O que foi pago pela inscrição no torneio (taxa e saldo). A anuidade do período fica de fora: ela não abate o valor final.</summary>
-    public decimal TotalPago => _pagamentos.Where(p => p.Ativo).Sum(p => p.Valor - p.ValorAnuidade);
-    public decimal TotalAnuidadePaga => _pagamentos.Where(p => p.Ativo).Sum(p => p.ValorAnuidade);
-    public bool CobrancaGerada => _lancamentos.Count > 0;
+    public decimal TotalPago => Somar(NaturezaDoLancamento.PagamentoDaTaxa, NaturezaDoLancamento.PagamentoDoSaldo)
+        - Somar(NaturezaDoLancamento.EstornoDaTaxa, NaturezaDoLancamento.EstornoDoSaldo);
+    public decimal TotalAnuidadePaga => Somar(NaturezaDoLancamento.PagamentoDaAnuidade) - Somar(NaturezaDoLancamento.EstornoDaAnuidade);
+    public bool CobrancaGerada => LancamentosDaCobranca.Any();
 
     /// <summary>Total das categorias menos o desconto. Nulo até a cobrança ser gerada.</summary>
     public decimal? ValorFinal => CobrancaGerada ? ValorTotal - ValorDesconto : null;
@@ -305,6 +311,7 @@ public class Inscricao : Entity, IAggregateRoot
         var pagamento = _pagamentos.FirstOrDefault(p => p.Id == pagamentoId)
             ?? throw new DomainException("Pagamento não encontrado nesta ficha");
         pagamento.Estornar(motivo, usuario);
+        LancarEstorno(pagamento);
 
         if (pagamento.Tipo == TipoPagamento.Taxa && !TaxaPaga)
         {
@@ -345,6 +352,7 @@ public class Inscricao : Entity, IAggregateRoot
 
         var pagamento = new PagamentoInscricao(Id, TipoPagamento.Taxa, valorDevido.Value, data, anuidadeNoValor);
         _pagamentos.Add(pagamento);
+        LancarPagamento(pagamento);
         foreach (var ic in aguardando) ic.Efetivar();
         if (SoAssociacao) Adesao!.Efetivar();
         return pagamento;
@@ -379,7 +387,28 @@ public class Inscricao : Entity, IAggregateRoot
 
         var pagamento = new PagamentoInscricao(Id, TipoPagamento.Saldo, valor, data);
         _pagamentos.Add(pagamento);
+        LancarPagamento(pagamento);
         return pagamento;
+    }
+
+    /// <summary>Grava no razão o que o pagamento trouxe: crédito da taxa (ou do saldo) e, se houver, da anuidade.</summary>
+    private void LancarPagamento(PagamentoInscricao p)
+    {
+        var agora = Relogio.UtcAgora;
+        var natureza = p.Tipo == TipoPagamento.Taxa ? NaturezaDoLancamento.PagamentoDaTaxa : NaturezaDoLancamento.PagamentoDoSaldo;
+        var daInscricao = p.Valor - p.ValorAnuidade;
+        if (daInscricao > 0m) _lancamentos.Add(LancamentoDaFicha.DoPagamento(Id, p.Id, LadoDoLancamento.Credito, natureza, daInscricao, agora));
+        if (p.ValorAnuidade > 0m) _lancamentos.Add(LancamentoDaFicha.DoPagamento(Id, p.Id, LadoDoLancamento.Credito, NaturezaDoLancamento.PagamentoDaAnuidade, p.ValorAnuidade, agora));
+    }
+
+    /// <summary>O estorno é um débito que desfaz o crédito de cada linha do pagamento; as linhas originais continuam no histórico.</summary>
+    private void LancarEstorno(PagamentoInscricao p)
+    {
+        var agora = Relogio.UtcAgora;
+        var natureza = p.Tipo == TipoPagamento.Taxa ? NaturezaDoLancamento.EstornoDaTaxa : NaturezaDoLancamento.EstornoDoSaldo;
+        var daInscricao = p.Valor - p.ValorAnuidade;
+        if (daInscricao > 0m) _lancamentos.Add(LancamentoDaFicha.DoPagamento(Id, p.Id, LadoDoLancamento.Debito, natureza, daInscricao, agora));
+        if (p.ValorAnuidade > 0m) _lancamentos.Add(LancamentoDaFicha.DoPagamento(Id, p.Id, LadoDoLancamento.Debito, NaturezaDoLancamento.EstornoDaAnuidade, p.ValorAnuidade, agora));
     }
 
     // ---- Cobrança final

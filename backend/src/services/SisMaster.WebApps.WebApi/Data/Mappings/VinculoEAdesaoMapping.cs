@@ -46,6 +46,7 @@ public class LancamentoDaFichaMapping : IEntityTypeConfiguration<LancamentoDaFic
         builder.Property(l => l.Natureza).HasConversion<string>().HasMaxLength(30).IsRequired();
         builder.Property(l => l.Valor).HasPrecision(10, 2);
         builder.HasIndex(l => new { l.InscricaoId, l.Geracao });
+        builder.HasIndex(l => l.PagamentoId);
         builder.Ignore(l => l.Notificacoes);
     }
 }

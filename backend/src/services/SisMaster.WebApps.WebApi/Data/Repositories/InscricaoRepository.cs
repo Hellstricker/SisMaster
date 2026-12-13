@@ -116,7 +116,7 @@ public class InscricaoRepository : IInscricaoRepository
             && c.Status != StatusInscricaoCategoria.Recusada, ct);
 
     public async Task<bool> ExisteCobrancaGeradaAsync(Guid temporadaId, CancellationToken ct = default) =>
-        await _context.Inscricoes.AnyAsync(i => i.TemporadaId == temporadaId && i.Lancamentos.Any(), ct);
+        await _context.Inscricoes.AnyAsync(i => i.TemporadaId == temporadaId && i.Lancamentos.Any(l => l.Geracao > 0), ct);
 
     public void Adicionar(Inscricao inscricao) => _context.Inscricoes.Add(inscricao);
 

@@ -332,7 +332,7 @@ public class RazaoDaFichaCenariosTests
 
         c.Cobrar(ficha);
 
-        ficha.Lancamentos.Should().ContainSingle().Which.Natureza.Should().Be(NaturezaDoLancamento.Categorias);
+        ficha.Lancamentos.Where(l => l.Geracao > 0).Should().ContainSingle().Which.Natureza.Should().Be(NaturezaDoLancamento.Categorias);
         ficha.ValorDesconto.Should().Be(0m);
     }
 
@@ -368,9 +368,9 @@ public class RazaoDaFichaCenariosTests
         ficha.ValorFinal.Should().Be(270m);
         ficha.TotalPago.Should().Be(250m, "o que já foi pago continua");
         ficha.Saldo.Should().Be(20m);
-        ficha.Lancamentos.Select(l => l.Geracao).Distinct().Should().Equal(1, 2);
+        ficha.Lancamentos.Where(l => l.Geracao > 0).Select(l => l.Geracao).Distinct().Should().Equal(1, 2);
         ficha.Lancamentos.Where(l => l.Geracao == 1).Sum(l => l.Valor).Should().Be(500m, "a geração antiga fica intacta no histórico");
-        ficha.Lancamentos.Should().HaveCount(3);
+        ficha.Lancamentos.Where(l => l.Geracao > 0).Should().HaveCount(3);
     }
 
     [Fact]
@@ -396,7 +396,7 @@ public class RazaoDaFichaCenariosTests
         ((Action)(() => ficha.GerarCobranca(100m, -1m))).Should().Throw<DomainException>();
         ((Action)(() => ficha.GerarCobranca(100m, 0m, -5m))).Should().Throw<DomainException>();
         ((Action)(() => ficha.GerarCobranca(100m, 0m, 0m, -5m))).Should().Throw<DomainException>();
-        ficha.Lancamentos.Should().BeEmpty();
+        ficha.Lancamentos.Where(l => l.Geracao > 0).Should().BeEmpty();
         ficha.CobrancaGerada.Should().BeFalse();
     }
 

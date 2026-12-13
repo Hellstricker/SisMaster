@@ -95,6 +95,17 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
         }
     }
 
+    /// <summary>
+    /// Linhas do razão criadas pela ficha (pagamento, estorno) quando ela já estava carregada: como a chave é um Guid gerado pelo código, o EF as
+    /// trataria como linhas existentes alteradas. Aqui elas são marcadas como novas, para o INSERT acontecer.
+    /// </summary>
+    private void MarcarLancamentosNovos()
+    {
+        ChangeTracker.DetectChanges();
+        foreach (var e in ChangeTracker.Entries<LancamentoDaFicha>().Where(e => e.State == EntityState.Modified && e.Entity.NaoGravada).ToList())
+            e.State = EntityState.Added;
+    }
+
     private bool _sincronizandoVinculos;
 
     /// <summary>
@@ -105,6 +116,7 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         if (_sincronizandoVinculos) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        MarcarLancamentosNovos();
         await PrepararFichasNovasAsync(cancellationToken);
         var afetados = SincronizacaoDeVinculos.Coletar(this);
         if (afetados.Vazio) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);

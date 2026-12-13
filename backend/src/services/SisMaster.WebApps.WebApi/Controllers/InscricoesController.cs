@@ -70,10 +70,9 @@ public class InscricoesController : MainController
         i.ValorDescontoIndividual,
         i.ValorFinal,
         i.Saldo,
-        // Razão da ficha, do mais antigo ao mais novo: o que se cobra, os descontos e o que foi pago (estornos aparecem marcados).
-        Razao = i.Lancamentos.Select(l => new { Data = l.LancadoEm, Lado = l.Lado.ToString(), Natureza = l.Natureza.ToString(), l.Valor, Geracao = (int?)l.Geracao, Estornado = false })
-            .Concat(i.Pagamentos.Select(p => new { Data = p.Data.ToDateTime(TimeOnly.MinValue), Lado = "Credito", Natureza = p.Tipo == TipoPagamento.Taxa ? "PagamentoDaTaxa" : "PagamentoDoSaldo", p.Valor, Geracao = (int?)null, Estornado = !p.Ativo }))
-            .OrderBy(x => x.Data).ToList(),
+        // Razão da ficha, do mais antigo ao mais novo: o que se cobra, os descontos, os pagamentos recebidos e os estornos (cada um com a sua linha).
+        Razao = i.Lancamentos.OrderBy(l => l.LancadoEm).ThenBy(l => l.Geracao)
+            .Select(l => new { Data = l.LancadoEm, Lado = l.Lado.ToString(), Natureza = l.Natureza.ToString(), l.Valor, Geracao = l.Geracao > 0 ? (int?)l.Geracao : null, l.PagamentoId }).ToList(),
         Parcelas = temporada is null ? null : ParcelasDaFicha.Calcular(temporada, i, Relogio.Hoje).Select(p => new
         {
             p.Numero, Vencimento = p.Vencimento.ToString("yyyy-MM-dd"), p.Valor, p.Pago, Situacao = p.Situacao.ToString(), p.DiasEmAtraso,

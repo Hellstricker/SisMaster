@@ -185,7 +185,7 @@ public class IndicacaoDeInscritoTests
         // recálculo (ex.: desconto individual novo): uma geração nova; a anterior fica no histórico
         ficha.GerarCobranca(1000m, 100m, 180m, 50m);
 
-        ficha.Lancamentos.Select(l => l.Geracao).Distinct().Should().BeEquivalentTo(new[] { 1, 2 });
+        ficha.Lancamentos.Where(l => l.Geracao > 0).Select(l => l.Geracao).Distinct().Should().BeEquivalentTo(new[] { 1, 2 });
         ficha.ValorTotal.Should().Be(1000m);
         ficha.ValorDescontoIndividual.Should().Be(50m);
         ficha.ValorDesconto.Should().Be(330m);
@@ -198,7 +198,7 @@ public class IndicacaoDeInscritoTests
         var ficha = FichaEfetivada();
 
         ficha.CobrancaGerada.Should().BeFalse();
-        ficha.Lancamentos.Should().BeEmpty();
+        ficha.Lancamentos.Where(l => l.Geracao > 0).Should().BeEmpty();
         ficha.ValorTotal.Should().BeNull();
         ficha.ValorFinal.Should().BeNull();
         ficha.Saldo.Should().BeNull();
