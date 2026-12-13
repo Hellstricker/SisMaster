@@ -47,6 +47,17 @@ export default function MinhaConta() {
     if (ABAS.some(a => a.id === doEndereco)) setAba(doEndereco);
   }, [carregar]);
 
+  // Estando na página, o menu da conta só troca o "#" do endereço: a aba acompanha (sem "#" = Dados pessoais).
+  useEffect(() => {
+    const seguir = () => {
+      const id = window.location.hash.slice(1) as Aba;
+      setAba(ABAS.some(a => a.id === id) ? id : 'dados');
+      setMsgSenha(null);
+    };
+    window.addEventListener('hashchange', seguir);
+    return () => window.removeEventListener('hashchange', seguir);
+  }, []);
+
   if (sessao === undefined) return <div className="card conta centro"><p>Carregando…</p></div>;
   if (!sessao) {
     return (

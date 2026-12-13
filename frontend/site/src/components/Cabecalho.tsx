@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { aoMudarSessao, chamarApi, lerSessao, sair, type SessaoDoSite } from '@/lib/sessao';
 
@@ -13,9 +13,34 @@ const LINKS_DO_SITE: [string, string][] = [
   ['/contato', 'Contato'],
 ];
 
+/** Páginas que só fazem sentido com a pessoa conectada: ao sair da conta (aqui ou em outra aba), voltam para o início. */
+const PAGINAS_DA_CONTA = ['/minha-conta', '/minhas-inscricoes', '/inscricao', '/convites'];
+const ehDaConta = (caminho: string) => PAGINAS_DA_CONTA.some(p => caminho === p || caminho.startsWith(p + '/'));
+
+/**
+ * Item do menu da conta. Estando já na página de destino, o Next só troca o "#" sem avisar a página; então navega na mão
+ * (history + "hashchange") e fecha o menu. Em qualquer outro caso é um link comum.
+ */
+function ItemDoMenu({ href, caminho, aoEscolher, children }: { href: string; caminho: string; aoEscolher: () => void; children: React.ReactNode }) {
+  const destino = href.split('#')[0];
+  function clicar(e: React.MouseEvent<HTMLAnchorElement>) {
+    aoEscolher();
+    if (destino === caminho && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+      e.preventDefault();
+      if (window.location.pathname + window.location.hash !== href) {
+        window.history.pushState(null, '', href);
+        window.dispatchEvent(new Event('hashchange'));
+      }
+    }
+  }
+  return <Link href={href} onClick={clicar}>{children}</Link>;
+}
+
 /** O cabeçalho do site: navegação do site, menu da pessoa ("Olá, Fulano") e, no celular, um botão "Menu" com tudo numa lista só. */
 export default function Cabecalho({ sigla }: { sigla: string }) {
   const caminho = usePathname() ?? '/';
+  const router = useRouter();
+  const estavaConectada = useRef(false);
   const [sessao, setSessao] = useState<SessaoDoSite | null>(null);
   const [pronto, setPronto] = useState(false);
   const [pendencias, setPendencias] = useState(0);
@@ -30,6 +55,14 @@ export default function Cabecalho({ sigla }: { sigla: string }) {
     setPronto(true);
     return aoMudarSessao(atualizar);
   }, []);
+
+  // Saiu da conta numa página que depende dela: não deixa os dados dela na tela.
+  useEffect(() => {
+    if (!pronto) return;
+    if (sessao) { estavaConectada.current = true; return; }
+    if (estavaConectada.current && ehDaConta(caminho)) router.replace('/');
+    estavaConectada.current = false;
+  }, [sessao, pronto, caminho, router]);
 
   // Fecha os menus ao trocar de página.
   useEffect(() => { setMenuDaPessoa(false); setMenuDoCelular(false); }, [caminho]);
@@ -89,9 +122,9 @@ export default function Cabecalho({ sigla }: { sigla: string }) {
                 {menuDaPessoa && (
                   <div className="pop" id="menu-da-pessoa">
                     <div className="qm"><b>{sessao.usuario.nome}</b></div>
-                    <Link href="/minhas-inscricoes">Minhas inscrições {aviso}</Link>
-                    <Link href="/minha-conta#parcelas">Parcelas e pagamentos</Link>
-                    <Link href="/minha-conta">Minha conta</Link>
+                    <ItemDoMenu href="/minhas-inscricoes" caminho={caminho} aoEscolher={() => setMenuDaPessoa(false)}>Minhas inscrições {aviso}</ItemDoMenu>
+                    <ItemDoMenu href="/minha-conta#parcelas" caminho={caminho} aoEscolher={() => setMenuDaPessoa(false)}>Parcelas e pagamentos</ItemDoMenu>
+                    <ItemDoMenu href="/minha-conta" caminho={caminho} aoEscolher={() => setMenuDaPessoa(false)}>Minha conta</ItemDoMenu>
                     <hr />
                     <button type="button" className="sair" onClick={() => sair()}>Sair da conta</button>
                   </div>
@@ -110,9 +143,9 @@ export default function Cabecalho({ sigla }: { sigla: string }) {
             {pronto && sessao && (
               <>
                 <p className="grupo">Minha área</p>
-                <Link href="/minhas-inscricoes">Minhas inscrições {aviso}</Link>
-                <Link href="/minha-conta#parcelas">Parcelas e pagamentos</Link>
-                <Link href="/minha-conta">Minha conta</Link>
+                <ItemDoMenu href="/minhas-inscricoes" caminho={caminho} aoEscolher={() => setMenuDoCelular(false)}>Minhas inscrições {aviso}</ItemDoMenu>
+                <ItemDoMenu href="/minha-conta#parcelas" caminho={caminho} aoEscolher={() => setMenuDoCelular(false)}>Parcelas e pagamentos</ItemDoMenu>
+                <ItemDoMenu href="/minha-conta" caminho={caminho} aoEscolher={() => setMenuDoCelular(false)}>Minha conta</ItemDoMenu>
               </>
             )}
             <p className="grupo">O site</p>

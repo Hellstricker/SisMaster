@@ -138,6 +138,13 @@ test('UX: menu da pessoa, atalho de teclado, campeonatos agrupados e campeonato 
     await irPeloMenu(page, 'José', 'Parcelas e pagamentos');
     await expect(page).toHaveURL(/\/minha-conta#parcelas$/);
     await expect(page.getByRole('tab', { name: /Parcelas/ })).toHaveAttribute('aria-selected', 'true');
+    // já na página: os itens do menu trocam a aba (com e sem "#") e fecham o menu
+    await expect(page.locator('#menu-da-pessoa')).toHaveCount(0);
+    await irPeloMenu(page, 'José', 'Minha conta');
+    await expect(page.getByRole('tab', { name: 'Dados pessoais' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#menu-da-pessoa')).toHaveCount(0);
+    await irPeloMenu(page, 'José', 'Parcelas e pagamentos');
+    await expect(page.getByRole('tab', { name: /Parcelas/ })).toHaveAttribute('aria-selected', 'true');
   });
 
   await test.step('celular: um botão "Menu" reúne a área da pessoa e o site, com alvos de toque de 44px ou mais', async () => {
@@ -158,5 +165,19 @@ test('UX: menu da pessoa, atalho de teclado, campeonatos agrupados e campeonato 
     await expect(page.locator('#painel-menu')).toHaveCount(0);   // fecha ao navegar
     await sairPeloMenu(page, 'José');
     await page.setViewportSize({ width: 1280, height: 800 });
+  });
+
+  await test.step('sair da conta numa página da conta leva ao início, sem deixar os dados na tela', async () => {
+    await conectar(page, sessao);
+    await page.goto('/minhas-inscricoes');
+    await expect(page.getByRole('heading', { name: 'Minhas inscrições', exact: true })).toBeVisible();
+    await sairPeloMenu(page, 'José');
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { name: 'Minhas inscrições', exact: true })).toHaveCount(0);
+    // numa página pública, sair não tira a pessoa de onde está
+    await conectar(page, sessao);
+    await page.goto('/campeonatos');
+    await sairPeloMenu(page, 'José');
+    await expect(page).toHaveURL(/\/campeonatos$/);
   });
 });
