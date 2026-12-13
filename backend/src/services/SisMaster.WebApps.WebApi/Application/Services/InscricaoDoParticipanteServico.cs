@@ -30,10 +30,12 @@ public class InscricaoDoParticipanteServico
     private readonly IEnviadorDeEmail _email;
     private readonly ILogger<InscricaoDoParticipanteServico> _log;
     private readonly DevidoDaFichaServico _devido;
+    private readonly IConfiguration _config;
 
     public InscricaoDoParticipanteServico(IPessoaRepository pessoas, IInscricaoRepository inscricoes, ITemporadaRepository temporadas,
-        IEnviadorDeEmail email, ILogger<InscricaoDoParticipanteServico> log, DevidoDaFichaServico devido)
+        IEnviadorDeEmail email, ILogger<InscricaoDoParticipanteServico> log, DevidoDaFichaServico devido, IConfiguration config)
     {
+        _config = config;
         _devido = devido;
         _pessoas = pessoas;
         _inscricoes = inscricoes;
@@ -439,11 +441,10 @@ public class InscricaoDoParticipanteServico
         try
         {
             await _email.EnviarAsync(pessoa.Email, $"Inscrição recebida — #{inscricao.Protocolo}",
-                $"Olá, {pessoa.Nome.Split(' ')[0]}!\n\nRecebemos o seu pedido de inscrição no {temporada.Campeonato?.Nome} {temporada.Rotulo} " +
-                $"{(categorias.Count > 0 ? $"({string.Join(", ", categorias.Select(c => c.Nome))})" : "(só associação, sem categoria)")}.\n\n" +
-                (temporada.Campeonato?.Associacao is { } assoc ? $"Associação: {assoc.Nome}\n" : string.Empty) +
-                $"Protocolo: #{inscricao.Protocolo}\n\n" +
-                "A diretoria vai analisar o pedido e você será avisado a cada mudança de situação. Nada é cobrado agora: se for aprovado, a associação envia as instruções de pagamento.",
+                $"Olá, {pessoa.Nome.Split(' ')[0]}!\n\n" + TextosDeEmail.InscricaoRecebida(
+                    $"{temporada.Campeonato?.Nome} {temporada.Rotulo} {(categorias.Count > 0 ? $"({string.Join(", ", categorias.Select(c => c.Nome))})" : "(só associação, sem categoria)")}",
+                    temporada.Campeonato?.Associacao?.Nome, inscricao.Protocolo) +
+                TextosDeEmail.RodapeDaFicha((_config["App:UrlPublica"] ?? "http://localhost:3000").TrimEnd('/')),
                 ct);
         }
         catch (Exception ex)

@@ -93,7 +93,7 @@ export function ModalRecusar({ nome, avisoDaDiretoria = false, onConfirmar, onFe
         {nome}. A recusa é definitiva e fica no histórico; a pessoa poderá enviar uma nova inscrição.
       </p>
       <div className={styles.field}>
-        <label htmlFor="motivo">Motivo da recusa</label>
+        <label htmlFor="motivo">Motivo da recusa <small>(a pessoa lê este texto no e-mail: escreva de forma clara e respeitosa)</small></label>
         <textarea id="motivo" className={styles.textarea} rows={3} maxLength={500} value={motivo}
           onChange={e => { setMotivo(e.target.value); setErro(''); }} />
       </div>

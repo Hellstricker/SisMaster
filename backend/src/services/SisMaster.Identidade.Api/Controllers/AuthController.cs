@@ -180,8 +180,8 @@ public class AuthController : MainController
 
         try
         {
-            await _email.EnviarAsync(user.Email!, "Recuperação de senha do SisMaster",
-                $"Recebemos um pedido para redefinir a senha de {user.Email}.\n\nPara definir uma nova senha, abra o link abaixo (vale por 1 hora e só pode ser usado uma vez):\n\n{link}\n\n" +
+            await _email.EnviarAsync(user.Email!, "Recuperação de senha",
+                $"{Saudacao.Para(claims.FirstOrDefault(c => c.Type == TiposDeClaim.Nome)?.Value)}\n\nRecebemos um pedido para redefinir a senha de {user.Email}.\n\nPara definir uma nova senha, abra o link abaixo (vale por 1 hora e só pode ser usado uma vez):\n\n{link}\n\n" +
                 "Se não foi você quem pediu, ignore este e-mail: a sua senha atual continua valendo e nada foi alterado.");
         }
         catch (Exception ex)

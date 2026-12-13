@@ -16,7 +16,7 @@ public sealed record MeusDadosRequest(string? Telefone, bool? TelefoneWhatsapp, 
 /// A pessoa altera os próprios dados. Contato, endereço, apelido, emergência e saúde mudam na hora (com auditoria). Nome, nascimento e sexo
 /// viram pedido de correção que a diretoria aprova ou recusa (a pessoa é avisada por e-mail). CPF nunca muda por aqui.
 /// </summary>
-public class CorrecaoDeDadosDaPessoaServico(CampeonatoDbContext contexto, IAuditoria auditoria, IEnviadorDeEmail email, ILogger<CorrecaoDeDadosDaPessoaServico> log)
+public class CorrecaoDeDadosDaPessoaServico(CampeonatoDbContext contexto, IAuditoria auditoria, IEnviadorDeEmail email, ILogger<CorrecaoDeDadosDaPessoaServico> log, IConfiguration config)
 {
     private static readonly CultureInfo Pt = new("pt-BR");
 
@@ -218,12 +218,12 @@ public class CorrecaoDeDadosDaPessoaServico(CampeonatoDbContext contexto, IAudit
         auditoria.Registrar("PedidoDeCorrecaoRecusado", "Pessoa", pessoa.Id, $"Pedido de correção de {Rotulo(pedido.Campo)} recusado: {pedido.MotivoDaDecisao}");
         await contexto.Commit();
         await AvisarAsync(pessoa, $"Correção de {Rotulo(pedido.Campo)} recusada",
-            $"O seu pedido de correção de {Rotulo(pedido.Campo)} foi recusado.\n\nMotivo: {pedido.MotivoDaDecisao}\n\nSe precisar, faça um novo pedido explicando melhor ou fale com a diretoria.");
+            $"O seu pedido de correção de {Rotulo(pedido.Campo)} foi recusado.\n\nMotivo: {pedido.MotivoDaDecisao}\n\nSe precisar, faça um novo pedido explicando melhor ou fale com a diretoria da associação.");
     }
 
     private async Task AvisarAsync(Pessoa pessoa, string assunto, string texto)
     {
-        try { await email.EnviarAsync(pessoa.Email, assunto, $"Olá, {pessoa.Nome.Split(' ')[0]}!\n\n{texto}\n\nVocê acompanha tudo em Minha conta, no site da associação.", CancellationToken.None); }
+        try { await email.EnviarAsync(pessoa.Email, assunto, $"Olá, {pessoa.Nome.Split(' ')[0]}!\n\n{texto}\n\nVocê acompanha tudo em Minha conta: {(config["App:UrlPublica"] ?? "http://localhost:3000").TrimEnd('/')}/minha-conta", CancellationToken.None); }
         catch (Exception ex) { log.LogError(ex, "Falha ao avisar a pessoa {Pessoa} sobre o pedido de correção", pessoa.Id); }
     }
 

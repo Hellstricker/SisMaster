@@ -22,8 +22,10 @@ public sealed record AvisoMontado(TipoDeAviso Tipo, string Assunto, string Texto
 /// Monta as mensagens de pagamento num lugar só (e-mail e WhatsApp usam o mesmo texto): valor, chave Pix da associação, link de pagamento
 /// da ficha e o pedido para enviar o comprovante à diretoria. A baixa do pagamento continua manual.
 /// </summary>
-public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRepository associacoes, CobrancasOnlineServico cobrancas, DevidoDaFichaServico devidoDaFicha)
+public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRepository associacoes, CobrancasOnlineServico cobrancas, DevidoDaFichaServico devidoDaFicha, IConfiguration config)
 {
+    private string Site => (config["App:UrlPublica"] ?? "http://localhost:3000").TrimEnd('/');
+
     /// <summary>"R$ 500,00 (anuidade R$ 300,00 + taxa do torneio R$ 200,00)": o total, e de onde ele vem quando há anuidade.</summary>
     private static string? DescreverDevido(DevidoDaFicha d)
     {
@@ -108,6 +110,10 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
                         .Select(c => c.TemporadaCategoria.Nome).ToList();
                 if (aprovados.Count == 0) throw new DomainException("Esta inscrição ainda não foi aprovada");
                 var o = ficha.SoAssociacao ? "O seu pedido de associação foi aprovado." : $"O seu pedido em {string.Join(", ", aprovados)} foi aprovado.";
+                if (!ficha.SoAssociacao)
+                    o += TextosDeEmail.OutrosPedidos(
+                        ficha.Categorias.Where(c => c.Status == StatusInscricaoCategoria.Pendente).Select(c => c.TemporadaCategoria.Nome).ToList(),
+                        ficha.Categorias.Where(c => c.Status == StatusInscricaoCategoria.Recusada).Select(c => (c.TemporadaCategoria.Nome, c.MotivoRecusa)).ToList());
                 if (ficha.TaxaPaga) return new(tipo, $"Inscrição aprovada — {referencia}", $"{o} A taxa já estava paga: está efetivado.");
                 if (devido.NadaADever) return new(tipo, $"Inscrição aprovada — {referencia}", $"{o} Não há nada a pagar: já está efetivado.");
                 return new(tipo, $"Inscrição aprovada — {referencia}",
@@ -132,21 +138,13 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
             {
                 if (!ficha.TaxaPaga) throw new DomainException("A taxa desta inscrição ainda não foi paga");
                 var efetivadas = ficha.Categorias.Where(c => c.Status == StatusInscricaoCategoria.Efetivada).Select(c => c.TemporadaCategoria.Nome).ToList();
-                var texto = efetivadas.Count > 0
-                    ? $"Recebemos o pagamento da taxa de inscrição. Estão efetivados: {string.Join(", ", efetivadas)}."
-                    : ficha.AssociacaoEfetivada
-                        ? "Recebemos o pagamento da taxa de inscrição. A sua associação nesta temporada está efetivada."
-                        : "Recebemos o pagamento da taxa de inscrição.";
-                return new(tipo, $"Pagamento confirmado — {referencia}", texto);
+                return new(tipo, $"Pagamento confirmado — {referencia}", TextosDeEmail.TaxaConfirmada(efetivadas, ficha.AssociacaoEfetivada, Site));
             }
             case TipoDeAviso.InscricaoRecebida:
             {
                 var categorias = ficha.Categorias.Select(c => c.TemporadaCategoria.Nome).ToList();
                 var onde = $"{temporada.Campeonato?.Nome} {temporada.Rotulo} {(categorias.Count > 0 ? $"({string.Join(", ", categorias)})" : "(só associação, sem categoria)")}";
-                var texto = $"Recebemos o seu pedido de inscrição no {onde}.\n\n" + (a is not null ? $"Associação: {a.Nome}\n" : string.Empty) +
-                    (ficha.Protocolo is not null ? $"Protocolo: #{ficha.Protocolo}\n\n" : "\n") +
-                    "A diretoria vai analisar o pedido e você será avisado a cada mudança de situação. Nada é cobrado agora: se for aprovado, a associação envia as instruções de pagamento.";
-                return new(tipo, $"Inscrição recebida — {referencia}", texto);
+                return new(tipo, $"Inscrição recebida — {referencia}", TextosDeEmail.InscricaoRecebida(onde, a?.Nome, ficha.Protocolo));
             }
             default:
             {
@@ -154,13 +152,12 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
                 {
                     if (ficha.StatusAssociacao != StatusInscricaoCategoria.Recusada) throw new DomainException("Esta inscrição não foi recusada");
                     return new(tipo, $"Associação recusada — {referencia}",
-                        $"O seu pedido de associação foi recusado.\n\nMotivo: {ficha.MotivoRecusaAssociacao}\n\nNenhum valor foi cobrado.");
+                        TextosDeEmail.AssociacaoRecusada(ficha.MotivoRecusaAssociacao));
                 }
                 var recusadas = ficha.Categorias.Where(c => c.Status == StatusInscricaoCategoria.Recusada).ToList();
                 if (recusadas.Count == 0) throw new DomainException("Esta inscrição não tem pedido recusado");
-                var linhas = string.Join("\n", recusadas.Select(c => $"- {c.TemporadaCategoria.Nome}: {c.MotivoRecusa}"));
                 return new(tipo, $"Inscrição recusada — {referencia}",
-                    $"Pedidos recusados:\n{linhas}\n\nSe quiser, faça uma nova inscrição escolhendo outra categoria. Nenhum valor foi cobrado.");
+                    TextosDeEmail.Recusada(recusadas.Select(c => (c.TemporadaCategoria.Nome, c.MotivoRecusa)).ToList(), Site));
             }
         }
     }

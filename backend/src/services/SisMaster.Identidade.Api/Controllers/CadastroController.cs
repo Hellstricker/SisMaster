@@ -239,7 +239,7 @@ public class CadastroController : MainController
         try
         {
             await _email.EnviarAsync(existente.Email!, "Você já tem uma conta",
-                $"Recebemos um pedido para criar uma conta com este e-mail, mas ele já está cadastrado.\n\nPara entrar: {RaizDoSite}/entrar\nSe esqueceu a senha: {RaizDoSite}/esqueci-senha\n\n" +
+                $"{Saudacao.Para((await _userManager.GetClaimsAsync(existente)).FirstOrDefault(c => c.Type == TiposDeClaim.Nome)?.Value)}\n\nRecebemos um pedido para criar uma conta com este e-mail, mas ele já está cadastrado.\n\nPara entrar: {RaizDoSite}/entrar\nSe esqueceu a senha: {RaizDoSite}/esqueci-senha\n\n" +
                 "Se não foi você quem pediu, ignore este e-mail: nada foi alterado.");
         }
         catch (Exception ex)

@@ -8,9 +8,10 @@ namespace SisMaster.WebApps.WebApi.Application.Services;
 /// fichas feitas pela diretoria só se a diretoria marcar "avisar por e-mail" (o e-mail do cadastro pode estar desatualizado). Falha de
 /// envio nunca desfaz a decisão da diretoria: fica no log.
 /// </summary>
-public class AvisosDeInscricao(IEnviadorDeEmail email, ILogger<AvisosDeInscricao> log, MensagensDePagamento pagamento)
+public class AvisosDeInscricao(IEnviadorDeEmail email, ILogger<AvisosDeInscricao> log, MensagensDePagamento pagamento, IConfiguration config)
 {
-    private const string Rodape = "\n\nVocê pode acompanhar tudo em Minhas inscrições, no site da associação.";
+    private string Site => (config["App:UrlPublica"] ?? "http://localhost:3000").TrimEnd('/');
+    private string Rodape => TextosDeEmail.RodapeDaFicha(Site);
 
     /// <summary>A mensagem de aprovação é a mesma do reenvio (valor da taxa, Pix e links): montada dentro do envio, para uma falha ao montá-la não desfazer nem derrubar a aprovação.</summary>
     public Task AprovadaAsync(Inscricao ficha, InscricaoCategoria pedido, bool taxaJaPaga, bool avisar, CancellationToken ct) =>
@@ -18,7 +19,7 @@ public class AvisosDeInscricao(IEnviadorDeEmail email, ILogger<AvisosDeInscricao
 
     public Task RecusadaAsync(Inscricao ficha, InscricaoCategoria pedido, bool avisar, CancellationToken ct) =>
         Enviar(ficha, avisar, $"Inscrição recusada — {Referencia(ficha)}",
-            $"O seu pedido em {pedido.TemporadaCategoria.Nome} foi recusado.\n\nMotivo: {pedido.MotivoRecusa}\n\nSe quiser, faça uma nova inscrição escolhendo outra categoria. Nenhum valor foi cobrado.",
+            TextosDeEmail.Recusada([(pedido.TemporadaCategoria.Nome, pedido.MotivoRecusa)], Site),
             ct);
 
     public Task AssociacaoAprovadaAsync(Inscricao ficha, bool avisar, CancellationToken ct) =>
@@ -55,18 +56,14 @@ public class AvisosDeInscricao(IEnviadorDeEmail email, ILogger<AvisosDeInscricao
 
     public Task AssociacaoRecusadaAsync(Inscricao ficha, bool avisar, CancellationToken ct) =>
         Enviar(ficha, avisar, $"Associação recusada — {Referencia(ficha)}",
-            $"O seu pedido de associação foi recusado.\n\nMotivo: {ficha.MotivoRecusaAssociacao}\n\nNenhum valor foi cobrado.",
+            TextosDeEmail.AssociacaoRecusada(ficha.MotivoRecusaAssociacao),
             ct);
 
     public Task TaxaConfirmadaAsync(Inscricao ficha, bool avisar, CancellationToken ct)
     {
         var efetivadas = ficha.Categorias.Where(c => c.Status == StatusInscricaoCategoria.Efetivada).Select(c => c.TemporadaCategoria.Nome).ToList();
         return Enviar(ficha, avisar, $"Pagamento confirmado — {Referencia(ficha)}",
-            efetivadas.Count > 0
-                ? $"Recebemos o pagamento da taxa de inscrição. Estão efetivados: {string.Join(", ", efetivadas)}."
-                : ficha.AssociacaoEfetivada
-                    ? "Recebemos o pagamento da taxa de inscrição. A sua associação nesta temporada está efetivada."
-                    : "Recebemos o pagamento da taxa de inscrição.",
+            TextosDeEmail.TaxaConfirmada(efetivadas, ficha.AssociacaoEfetivada, Site),
             ct);
     }
 

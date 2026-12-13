@@ -403,7 +403,7 @@ public class InscricaoDeEquipeServico
     // ------------------------------------------------------------------ e-mails
 
     private async Task EnviarConviteAsync(InscricaoDeEquipe i, Temporada t, string nome, string email, string codigo, CancellationToken ct) =>
-        await TentarAvisarAtletaAsync(email, nome, $"Convite para a equipe {i.Nome}",
+        await TentarAvisarAtletaAsync(email, nome, $"Convite para a equipe {i.Nome} — {t.Campeonato?.Nome} {t.Rotulo}",
             $"{i.ResponsavelNome} convidou você para jogar na equipe {i.Nome} no {t.Campeonato?.Nome} {t.Rotulo}.\n\n" +
             $"Para confirmar a sua participação (e aceitar os termos), acesse:\n{LinkDoConvite(codigo)}\n\n" +
             $"O link é pessoal e vale por {InscricaoDeEquipe.DiasParaConfirmar} dias. Se você não conhece esta equipe, ignore este e-mail.", ct);

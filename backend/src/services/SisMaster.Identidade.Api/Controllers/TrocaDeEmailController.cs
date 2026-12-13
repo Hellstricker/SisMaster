@@ -97,14 +97,15 @@ public class TrocaDeEmailController : MainController
 
         var antigo = user.Email!;
         var token = await _userManager.GenerateChangeEmailTokenAsync(user, novo);
+        var saudacao = Saudacao.Para((await _userManager.GetClaimsAsync(user)).FirstOrDefault(c => c.Type == TiposDeClaim.Nome)?.Value);
         var link = $"{RaizDoSite}/confirmar-troca-de-email?u={Uri.EscapeDataString(user.Id)}&email={Uri.EscapeDataString(novo)}&token={Uri.EscapeDataString(token)}";
         try
         {
             await _email.EnviarAsync(novo, "Confirme o novo e-mail da sua conta",
-                $"Recebemos um pedido para trocar o e-mail de entrada da conta {antigo} por este endereço.\n\nPara confirmar, abra o link abaixo (vale por 1 hora e só pode ser usado uma vez):\n\n{link}\n\n" +
+                $"{saudacao}\n\nRecebemos um pedido para trocar o e-mail de entrada da conta {antigo} por este endereço.\n\nPara confirmar, abra o link abaixo (vale por 1 hora e só pode ser usado uma vez):\n\n{link}\n\n" +
                 "Se não foi você quem pediu, ignore este e-mail: nada será alterado sem a confirmação.");
             await _email.EnviarAsync(antigo, "Pediram para trocar o e-mail da sua conta",
-                $"Recebemos um pedido para trocar o e-mail de entrada da sua conta para {novo}. A troca só vale se o link enviado para o novo endereço for aberto.\n\n" +
+                $"{saudacao}\n\nRecebemos um pedido para trocar o e-mail de entrada da sua conta para {novo}. A troca só vale se o link enviado para o novo endereço for aberto.\n\n" +
                 $"Se não foi você, troque a sua senha agora: {RaizDoSite}/esqueci-senha");
         }
         catch (Exception ex)
@@ -137,7 +138,7 @@ public class TrocaDeEmailController : MainController
         try
         {
             await _email.EnviarAsync(antigo, "O e-mail da sua conta foi alterado",
-                $"O e-mail de entrada da sua conta foi trocado para {novo}. Se não foi você, fale com a diretoria da associação.");
+                $"{Saudacao.Para((await _userManager.GetClaimsAsync(user)).FirstOrDefault(c => c.Type == TiposDeClaim.Nome)?.Value)}\n\nO e-mail de entrada da sua conta foi trocado para {novo}.\n\nSe não foi você, troque a sua senha agora ({RaizDoSite}/esqueci-senha) e fale com a diretoria da associação.");
         }
         catch (Exception ex)
         {
