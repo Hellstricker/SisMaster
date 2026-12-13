@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.2.1 — Correções no menu da conta do site
+
+Sem migration. Nada a configurar depois de publicar.
+
+- **Sair da conta:** numa página da conta (Minha conta, Minhas inscrições, inscrição, convites) a pessoa volta para o início, sem deixar os dados na tela; numa página pública continua onde está. Vale também quando a sessão termina em outra aba.
+- **Menu da conta:** estando em Minha conta, "Parcelas e pagamentos" e "Minha conta" passam a trocar a aba, e o menu fecha ao escolher um item.
+
 ## 2.2.0 — Site público mais fácil de usar e protocolo com a sigla do campeonato
 
 Sem migration. Nada a configurar depois de publicar.
