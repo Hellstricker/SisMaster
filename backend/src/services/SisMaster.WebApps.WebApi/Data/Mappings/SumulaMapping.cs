@@ -12,21 +12,26 @@ public class SumulaMapping : IEntityTypeConfiguration<Sumula>
 
         builder.HasKey(p => p.Id);
 
+        // Estado da mesa (relógio e posse): mesmas colunas da tabela Sumulas, vistas como um grupo.
+        builder.OwnsOne(p => p.Mesa, m =>
+        {
+            m.Property(x => x.CronometroAtivo).HasColumnName("CronometroAtivo").IsRequired();
+            m.Property(x => x.CronometroSegundosRestantes).HasColumnName("CronometroSegundosRestantes").IsRequired();
+            m.Property(x => x.CronometroIniciadoEm).HasColumnName("CronometroIniciadoEm");
+            m.Property(x => x.CronometroSegundosAoIniciar).HasColumnName("CronometroSegundosAoIniciar").IsRequired();
+            m.Property(x => x.ShotClockAtivo).HasColumnName("ShotClockAtivo").IsRequired();
+            m.Property(x => x.ShotClockSegundosRestantes).HasColumnName("ShotClockSegundosRestantes").IsRequired();
+            m.Property(x => x.ShotClockIniciadoEm).HasColumnName("ShotClockIniciadoEm");
+            m.Property(x => x.ShotClockSegundosAoIniciar).HasColumnName("ShotClockSegundosAoIniciar").IsRequired();
+            m.Property(x => x.PosseCasa).HasColumnName("PosseCasa").IsRequired();
+        });
+        builder.Navigation(p => p.Mesa).IsRequired();
         builder.Property(p => p.Status).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(p => p.PeriodoAtual).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(p => p.PlacarCasa).IsRequired();
         builder.Property(p => p.PlacarVisitante).IsRequired();
         builder.Property(p => p.FaltasCasa).IsRequired();
         builder.Property(p => p.FaltasVisitante).IsRequired();
-        builder.Property(p => p.CronometroAtivo).IsRequired();
-        builder.Property(p => p.CronometroSegundosRestantes).IsRequired();
-        builder.Property(p => p.CronometroIniciadoEm);
-        builder.Property(p => p.CronometroSegundosAoIniciar).IsRequired();
-        builder.Property(p => p.ShotClockAtivo).IsRequired();
-        builder.Property(p => p.ShotClockSegundosRestantes).IsRequired();
-        builder.Property(p => p.ShotClockIniciadoEm);
-        builder.Property(p => p.ShotClockSegundosAoIniciar).IsRequired();
-        builder.Property(p => p.PosseCasa).IsRequired();
         builder.Property(p => p.DuracaoDoQuartoSegundos).IsRequired().HasDefaultValue(600);
         builder.Property(p => p.DuracaoDaProrrogacaoSegundos).IsRequired().HasDefaultValue(300);
         builder.Property(p => p.CodigoExterno).HasMaxLength(50);

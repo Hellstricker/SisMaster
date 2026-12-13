@@ -137,8 +137,8 @@ public class SumulaHub : Hub
         var partida = await _partidaRepository.ObterPorIdAsync(partidaId);
         if (partida is null) return;
 
-        var antesJogo = partida.CronometroSegundosRestantes;
-        var antesShot = partida.ShotClockSegundosRestantes;
+        var antesJogo = partida.Mesa.CronometroSegundosRestantes;
+        var antesShot = partida.Mesa.ShotClockSegundosRestantes;
         try { partida.AjustarRelogio(segundosJogo, segundosShotClock); }
         catch (SisMaster.Core.DomainObjects.DomainException ex) { throw new HubException(ex.Message); }
 
@@ -196,15 +196,15 @@ public class SumulaHub : Hub
     public static CronometroDto MapCronometroDto(Sumula partida) => new()
     {
         PartidaId = partida.Id,
-        Ativo = partida.CronometroAtivo,
-        SegundosRestantes = partida.CronometroSegundosRestantes,
-        IniciadoEmMs = EmMs(partida.CronometroIniciadoEm),
-        SegundosAoIniciar = partida.CronometroSegundosAoIniciar,
-        ShotClockAtivo = partida.ShotClockAtivo,
-        ShotClockSegundos = partida.ShotClockSegundosRestantes,
-        ShotClockIniciadoEmMs = EmMs(partida.ShotClockIniciadoEm),
-        ShotClockSegundosAoIniciar = partida.ShotClockSegundosAoIniciar,
-        PosseCasa = partida.PosseCasa,
+        Ativo = partida.Mesa.CronometroAtivo,
+        SegundosRestantes = partida.Mesa.CronometroSegundosRestantes,
+        IniciadoEmMs = EmMs(partida.Mesa.CronometroIniciadoEm),
+        SegundosAoIniciar = partida.Mesa.CronometroSegundosAoIniciar,
+        ShotClockAtivo = partida.Mesa.ShotClockAtivo,
+        ShotClockSegundos = partida.Mesa.ShotClockSegundosRestantes,
+        ShotClockIniciadoEmMs = EmMs(partida.Mesa.ShotClockIniciadoEm),
+        ShotClockSegundosAoIniciar = partida.Mesa.ShotClockSegundosAoIniciar,
+        PosseCasa = partida.Mesa.PosseCasa,
         PeriodoAtual = (int)partida.PeriodoAtual,
         DuracaoDoPeriodoSegundos = partida.DuracaoDoPeriodoAtualSegundos,
         FaltasCasa =partida.FaltasDeEquipeParaExibir(LadoTime.Casa),

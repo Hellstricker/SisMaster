@@ -21,24 +21,12 @@ public class Sumula : Entity, IAggregateRoot
     public int FaltasCasa { get; private set; }
     public int FaltasVisitante { get; private set; }
 
-    // Cronômetro: armazenados para reconstrução do estado
-    public bool CronometroAtivo { get; private set; }
-    public double CronometroSegundosRestantes { get; private set; }
-    public DateTime? CronometroIniciadoEm { get; private set; }
-    public double CronometroSegundosAoIniciar { get; private set; }
-
-    // Shot clock
-    public bool ShotClockAtivo { get; private set; }
-    public double ShotClockSegundosRestantes { get; private set; }
-    public DateTime? ShotClockIniciadoEm { get; private set; }
-    public double ShotClockSegundosAoIniciar { get; private set; }
+    /// <summary>Cronômetro, shot clock e posse: o que a mesa opera ao vivo, separado do registro oficial do jogo.</summary>
+    public EstadoDaMesa Mesa { get; private set; } = new EstadoDaMesa();
 
     // Duração dos períodos, copiada da temporada ao criar a súmula (mudar a regra depois não altera súmulas existentes)
     public int DuracaoDoQuartoSegundos { get; private set; } = 600;
     public int DuracaoDaProrrogacaoSegundos { get; private set; } = 300;
-
-    // Posse
-    public bool PosseCasa { get; private set; }
 
     private readonly List<EventoSumula> _eventos = [];
     public IReadOnlyCollection<EventoSumula> Eventos => _eventos.AsReadOnly();
@@ -73,9 +61,7 @@ public class Sumula : Entity, IAggregateRoot
 
         Status = StatusSumula.EmPreparacao;
         PeriodoAtual = Periodo.Primeiro;
-        CronometroSegundosRestantes = DuracaoDoQuartoSegundos;
-        ShotClockSegundosRestantes = 24;
-        PosseCasa = true;
+        Mesa = new EstadoDaMesa(DuracaoDoQuartoSegundos);
     }
 
     public Time TimeDoLado(LadoTime lado) => _times.First(t => t.Lado == lado);
@@ -124,53 +110,16 @@ public class Sumula : Entity, IAggregateRoot
             throw new DomainException("Súmula já encerrada");
 
         Status = StatusSumula.EmAndamento;
-        CronometroAtivo = true;
-        CronometroIniciadoEm = Relogio.UtcAgora;
-        CronometroSegundosAoIniciar = CronometroSegundosRestantes;
-
-        // Se o período acaba antes que o shot clock pudesse estourar, ele não liga: só o cronômetro de jogo importa daqui pra frente.
-        if (!ShotClockAtivo && CronometroSegundosRestantes >= ShotClockSegundosRestantes)
-        {
-            ShotClockAtivo = true;
-            ShotClockIniciadoEm = Relogio.UtcAgora;
-            ShotClockSegundosAoIniciar = ShotClockSegundosRestantes;
-        }
+        Mesa.IniciarCronometro();
     }
 
-    public void PausarCronometro()
-    {
-        if (!CronometroAtivo) return;
-
-        CronometroSegundosRestantes = CalcularSegundosRestantesCronometro();
-        CronometroAtivo = false;
-        CronometroIniciadoEm = null;
-
-        ShotClockSegundosRestantes = CalcularSegundosRestantesShotClock();
-        ShotClockAtivo = false;
-        ShotClockIniciadoEm = null;
-    }
+    public void PausarCronometro() => Mesa.PausarCronometro();
 
     /// <summary>
     /// Reinicia o shot clock para o início de uma posse. Se o tempo restante do período for menor que <paramref name="segundos"/>,
     /// o período acaba antes que o shot clock pudesse estourar: ele não liga (fica "—" nas telas) e só o cronômetro de jogo vale.
     /// </summary>
-    public void ResetarShotClock(int segundos = 24)
-    {
-        Validacoes.ValidarMinimoMaximo(segundos, 1, 24, "Shot clock deve estar entre 1 e 24 segundos");
-
-        ShotClockSegundosRestantes = segundos;
-        if (CronometroAtivo && CalcularSegundosRestantesCronometro() >= segundos)
-        {
-            ShotClockAtivo = true;
-            ShotClockIniciadoEm = Relogio.UtcAgora;
-            ShotClockSegundosAoIniciar = segundos;
-        }
-        else
-        {
-            ShotClockAtivo = false;
-            ShotClockIniciadoEm = null;
-        }
-    }
+    public void ResetarShotClock(int segundos = 24) => Mesa.ResetarShotClock(segundos);
 
     /// <summary>Duração do período atual, em segundos (exposta para as telas da mesa).</summary>
     public int DuracaoDoPeriodoAtualSegundos => DuracaoDoPeriodo;
@@ -183,7 +132,7 @@ public class Sumula : Entity, IAggregateRoot
     {
         if (Status is StatusSumula.EmPreparacao or StatusSumula.Encerrada)
             throw new DomainException("O relógio só pode ser ajustado com a súmula em andamento");
-        if (CronometroAtivo)
+        if (Mesa.CronometroAtivo)
             throw new DomainException("Pause o relógio para ajustar");
         if (segundosJogo < 0 || segundosJogo > DuracaoDoPeriodo)
             throw new DomainException($"O tempo de jogo deve ficar entre 0:00 e {DuracaoDoPeriodo / 60}:{DuracaoDoPeriodo % 60:00}");
@@ -199,19 +148,14 @@ public class Sumula : Entity, IAggregateRoot
                 throw new DomainException($"Existe uma ação registrada aos {limite / 60}:{limite % 60:00}. O relógio não pode ficar com mais tempo que isso; desfaça a ação para voltar mais");
         }
 
-        CronometroSegundosRestantes = segundosJogo;
-        ShotClockSegundosRestantes = segundosShotClock;
+        Mesa.Ajustar(segundosJogo, segundosShotClock);
     }
 
-    public void AlternarPosse()
-    {
-        // Só troca a posse: o shot clock continua como está (o mesário reinicia pelos botões 24/14 quando a regra mandar).
-        PosseCasa = !PosseCasa;
-    }
+    public void AlternarPosse() => Mesa.AlternarPosse();
 
     public void AvancarPeriodo()
     {
-        PausarCronometro();
+        Mesa.PausarCronometro();
         PeriodoAtual = PeriodoAtual switch
         {
             Periodo.Primeiro => Periodo.Segundo,
@@ -220,16 +164,15 @@ public class Sumula : Entity, IAggregateRoot
             Periodo.Quarto => Periodo.Prorrogacao,
             _ => throw new DomainException("Não é possível avançar além da prorrogação")
         };
-        CronometroSegundosRestantes = DuracaoDoPeriodo;
-        ShotClockSegundosRestantes = 24;
+        Mesa.PrepararNovoPeriodo(DuracaoDoPeriodo);
         Status = StatusSumula.Intervalo;
     }
 
     /// <summary>Segundos que o relógio do período mostra agora (descontado o que já correu, se estiver rodando).</summary>
-    public int CronometroSegundosRestantesAgora => (int)Math.Ceiling(CalcularSegundosRestantesCronometro());
+    public int CronometroSegundosRestantesAgora => (int)Math.Ceiling(Mesa.SegundosRestantesDoCronometro());
 
     /// <summary>O jogo ainda não chegou ao fim: antes do 4º período ou com tempo no relógio.</summary>
-    public bool AntesDoTempo => PeriodoAtual < Periodo.Quarto || CalcularSegundosRestantesCronometro() > 0;
+    public bool AntesDoTempo => PeriodoAtual < Periodo.Quarto || Mesa.SegundosRestantesDoCronometro() > 0;
 
     /// <summary>
     /// Encerra a súmula. No basquete não há empate (jogue a prorrogação) e encerrar antes do fim do tempo só vale com a confirmação
@@ -333,7 +276,7 @@ public class Sumula : Entity, IAggregateRoot
     private int DuracaoDoPeriodo => PeriodoAtual == Periodo.Prorrogacao ? DuracaoDaProrrogacaoSegundos : DuracaoDoQuartoSegundos;
 
     /// <summary>O relógio do período atual ainda não correu: trocas feitas agora valem como início do período.</summary>
-    public bool RelogioNoInicio => !CronometroAtivo && CronometroSegundosRestantes >= DuracaoDoPeriodo;
+    public bool RelogioNoInicio => !Mesa.CronometroAtivo && Mesa.CronometroSegundosRestantes >= DuracaoDoPeriodo;
 
     /// <summary>
     /// Quantos dos 4 períodos normais já terminaram. Em andamento ou no intervalo, o período atual (ou o que acabou de
@@ -507,10 +450,7 @@ public class Sumula : Entity, IAggregateRoot
 
         var teveProrrogacao = eventos.Any(e => e.Periodo == Periodo.Prorrogacao) || trocas.Any(t => t.Periodo == Periodo.Prorrogacao);
         PeriodoAtual = teveProrrogacao ? Periodo.Prorrogacao : Periodo.Quarto;
-        CronometroAtivo = ShotClockAtivo = false;
-        CronometroIniciadoEm = ShotClockIniciadoEm = null;
-        CronometroSegundosRestantes = 0;
-        ShotClockSegundosRestantes = 0;
+        Mesa.Zerar();
         Status = StatusSumula.Encerrada;
         CodigoExterno = codigoExterno.Trim();
         ImportadaEm = Relogio.UtcAgora;
@@ -543,17 +483,4 @@ public class Sumula : Entity, IAggregateRoot
         FaltasVisitante = Math.Max(0, FaltasVisitante);
     }
 
-    private double CalcularSegundosRestantesCronometro()
-    {
-        if (!CronometroAtivo || CronometroIniciadoEm is null) return CronometroSegundosRestantes;
-        var decorrido = (Relogio.UtcAgora - CronometroIniciadoEm.Value).TotalSeconds;
-        return Math.Max(0, CronometroSegundosAoIniciar - decorrido);
-    }
-
-    private double CalcularSegundosRestantesShotClock()
-    {
-        if (!ShotClockAtivo || ShotClockIniciadoEm is null) return ShotClockSegundosRestantes;
-        var decorrido = (Relogio.UtcAgora - ShotClockIniciadoEm.Value).TotalSeconds;
-        return Math.Max(0, ShotClockSegundosAoIniciar - decorrido);
-    }
 }

@@ -57,23 +57,23 @@ public class SumulasController : MainController
             partida.FaltasVisitante,
             Cronometro = new
             {
-                partida.CronometroAtivo,
-                partida.CronometroSegundosRestantes,
-                IniciadoEmMs = partida.CronometroIniciadoEm.HasValue
-                    ? new DateTimeOffset(partida.CronometroIniciadoEm.Value).ToUnixTimeMilliseconds()
+                partida.Mesa.CronometroAtivo,
+                partida.Mesa.CronometroSegundosRestantes,
+                IniciadoEmMs = partida.Mesa.CronometroIniciadoEm.HasValue
+                    ? new DateTimeOffset(partida.Mesa.CronometroIniciadoEm.Value).ToUnixTimeMilliseconds()
                     : (long?)null,
-                partida.CronometroSegundosAoIniciar
+                partida.Mesa.CronometroSegundosAoIniciar
             },
             ShotClock = new
             {
-                partida.ShotClockAtivo,
-                partida.ShotClockSegundosRestantes,
-                IniciadoEmMs = partida.ShotClockIniciadoEm.HasValue
-                    ? new DateTimeOffset(partida.ShotClockIniciadoEm.Value).ToUnixTimeMilliseconds()
+                partida.Mesa.ShotClockAtivo,
+                partida.Mesa.ShotClockSegundosRestantes,
+                IniciadoEmMs = partida.Mesa.ShotClockIniciadoEm.HasValue
+                    ? new DateTimeOffset(partida.Mesa.ShotClockIniciadoEm.Value).ToUnixTimeMilliseconds()
                     : (long?)null,
-                partida.ShotClockSegundosAoIniciar
+                partida.Mesa.ShotClockSegundosAoIniciar
             },
-            partida.PosseCasa
+            partida.Mesa.PosseCasa
         });
     }
 
@@ -133,7 +133,7 @@ public class SumulasController : MainController
             SegundosRestantes = s.CronometroSegundosRestantesAgora,
             Empatado = s.PlacarCasa == s.PlacarVisitante,
             AntesDoTempo = s.AntesDoTempo,
-            CronometroAtivo = s.CronometroAtivo
+            CronometroAtivo = s.Mesa.CronometroAtivo
         });
     }
 

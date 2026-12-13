@@ -575,8 +575,8 @@ public class SumulaTests
     /// <summary>Recua "CronometroIniciadoEm" para simular que já correu um tempo real, sem esperar de verdade.</summary>
     private static void SimularTempoDecorrido(Sumula s, int segundos)
     {
-        typeof(Sumula).GetProperty(nameof(Sumula.CronometroIniciadoEm))!
-            .SetValue(s, DateTime.UtcNow.AddSeconds(-segundos));
+        typeof(EstadoDaMesa).GetProperty(nameof(EstadoDaMesa.CronometroIniciadoEm))!
+            .SetValue(s.Mesa, DateTime.UtcNow.AddSeconds(-segundos));
     }
 
     [Fact]
@@ -584,13 +584,13 @@ public class SumulaTests
     {
         var s = Iniciada();
         s.IniciarCronometro(); // 600s no relógio, shot clock liga normalmente (600 >= 24)
-        s.ShotClockAtivo.Should().BeTrue();
+        s.Mesa.ShotClockAtivo.Should().BeTrue();
 
         SimularTempoDecorrido(s, 598); // sobram ~2s de jogo
         s.ResetarShotClock(24);
 
-        s.ShotClockAtivo.Should().BeFalse("o período acaba antes dos 24s: o shot clock não vale mais");
-        s.ShotClockSegundosRestantes.Should().Be(24, "o valor fica guardado, só não conta regressivamente");
+        s.Mesa.ShotClockAtivo.Should().BeFalse("o período acaba antes dos 24s: o shot clock não vale mais");
+        s.Mesa.ShotClockSegundosRestantes.Should().Be(24, "o valor fica guardado, só não conta regressivamente");
     }
 
     [Fact]
@@ -602,7 +602,7 @@ public class SumulaTests
         SimularTempoDecorrido(s, 60); // sobram 540s: muito mais que 24
         s.ResetarShotClock(24);
 
-        s.ShotClockAtivo.Should().BeTrue();
+        s.Mesa.ShotClockAtivo.Should().BeTrue();
     }
 
     [Fact]
@@ -615,14 +615,14 @@ public class SumulaTests
 
         s.IniciarCronometro(); // retoma com ~3s restantes; o shot clock guardado é 24
 
-        s.ShotClockAtivo.Should().BeFalse("3s de jogo não comportam um shot clock de 24s");
+        s.Mesa.ShotClockAtivo.Should().BeFalse("3s de jogo não comportam um shot clock de 24s");
     }
 
     [Fact]
     public void Sumula_nasce_com_a_duracao_do_quarto_da_temporada()
     {
         var s = new Sumula(Guid.NewGuid(), Guid.NewGuid(), "A", null, Guid.NewGuid(), "B", null, duracaoDoQuartoMinutos: 7, duracaoDaProrrogacaoMinutos: 3);
-        s.CronometroSegundosRestantes.Should().Be(420);
+        s.Mesa.CronometroSegundosRestantes.Should().Be(420);
         s.DuracaoDoPeriodoAtualSegundos.Should().Be(420);
     }
 
@@ -636,8 +636,8 @@ public class SumulaTests
         s.Invoking(x => x.AjustarRelogio(601, 24)).Should().Throw<DomainException>();
         s.Invoking(x => x.AjustarRelogio(300, 25)).Should().Throw<DomainException>();
         s.AjustarRelogio(351.4, 12);
-        s.CronometroSegundosRestantes.Should().Be(351.4);
-        s.ShotClockSegundosRestantes.Should().Be(12);
+        s.Mesa.CronometroSegundosRestantes.Should().Be(351.4);
+        s.Mesa.ShotClockSegundosRestantes.Should().Be(12);
     }
 
     [Fact]
@@ -651,7 +651,7 @@ public class SumulaTests
         s.Invoking(x => x.AjustarRelogio(351.4, 24)).Should().Throw<DomainException>();
         s.AjustarRelogio(351, 24);
         s.AjustarRelogio(340, 24);
-        s.CronometroSegundosRestantes.Should().Be(340);
+        s.Mesa.CronometroSegundosRestantes.Should().Be(340);
     }
 
     private static Sumula IniciadaComCoringaNaCasa(out Jogador coringa)
@@ -722,14 +722,14 @@ public class SumulaTests
         var s = Iniciada();
         s.IniciarCronometro();
         var ini = DateTime.UtcNow.AddSeconds(-10);
-        typeof(Sumula).GetProperty(nameof(Sumula.ShotClockIniciadoEm))!.SetValue(s, ini);
-        var posseAntes = s.PosseCasa;
+        typeof(EstadoDaMesa).GetProperty(nameof(EstadoDaMesa.ShotClockIniciadoEm))!.SetValue(s.Mesa, ini);
+        var posseAntes = s.Mesa.PosseCasa;
 
         s.AlternarPosse();
 
-        s.PosseCasa.Should().Be(!posseAntes);
-        s.ShotClockIniciadoEm.Should().Be(ini, "trocar a posse não reinicia o shot clock");
-        s.ShotClockAtivo.Should().BeTrue();
+        s.Mesa.PosseCasa.Should().Be(!posseAntes);
+        s.Mesa.ShotClockIniciadoEm.Should().Be(ini, "trocar a posse não reinicia o shot clock");
+        s.Mesa.ShotClockAtivo.Should().BeTrue();
     }
 
     [Fact]
@@ -738,12 +738,12 @@ public class SumulaTests
         var s = Iniciada();
         s.IniciarCronometro();
         var ini = DateTime.UtcNow.AddSeconds(-20.6);
-        typeof(Sumula).GetProperty(nameof(Sumula.CronometroIniciadoEm))!.SetValue(s, ini);
-        typeof(Sumula).GetProperty(nameof(Sumula.ShotClockIniciadoEm))!.SetValue(s, ini);
+        typeof(EstadoDaMesa).GetProperty(nameof(EstadoDaMesa.CronometroIniciadoEm))!.SetValue(s.Mesa, ini);
+        typeof(EstadoDaMesa).GetProperty(nameof(EstadoDaMesa.ShotClockIniciadoEm))!.SetValue(s.Mesa, ini);
 
         s.PausarCronometro();
 
-        s.CronometroSegundosRestantes.Should().BeApproximately(579.4, 0.2, "a pausa não arredonda para cima");
-        s.ShotClockSegundosRestantes.Should().BeApproximately(3.4, 0.2, "o shot clock parado mostra o mesmo décimo que mostrava rodando");
+        s.Mesa.CronometroSegundosRestantes.Should().BeApproximately(579.4, 0.2, "a pausa não arredonda para cima");
+        s.Mesa.ShotClockSegundosRestantes.Should().BeApproximately(3.4, 0.2, "o shot clock parado mostra o mesmo décimo que mostrava rodando");
     }
 }

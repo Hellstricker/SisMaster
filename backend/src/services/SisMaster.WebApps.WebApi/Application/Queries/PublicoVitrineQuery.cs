@@ -300,7 +300,7 @@ public class PublicoVitrineQuery
                 var confronto = j.ConfrontoId is null ? null : confrontoDe.GetValueOrDefault(j.ConfrontoId.Value);
                 AoVivo? vivo = null;
                 if (aoVivoLigado && j.Status == StatusJogo.EmAndamento && vivas.TryGetValue(j.Id, out var s) && s.Status != StatusSumula.EmPreparacao)
-                    vivo = new AoVivo(s.Id, (int)s.PeriodoAtual, s.PlacarCasa, s.PlacarVisitante, s.CronometroSegundosRestantesAgora, s.CronometroAtivo);
+                    vivo = new AoVivo(s.Id, (int)s.PeriodoAtual, s.PlacarCasa, s.PlacarVisitante, s.CronometroSegundosRestantesAgora, s.Mesa.CronometroAtivo);
 
                 resultado.Add(new CartaoDeJogo(
                     j.Id, j.Numero, j.Data?.ToString("yyyy-MM-dd"), j.Hora?.ToString("HH:mm"),
