@@ -3,6 +3,12 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.3.1 — Troca de e-mail sem o endereço na URL
+
+Sem migration. Nada a configurar depois de publicar.
+
+- **Troca de e-mail da conta:** o link enviado ao e-mail novo leva só a conta e o código; o endereço pedido fica guardado na conta e sai de lá depois da troca. Os links antigos, já enviados, continuam valendo. Publique site e identidade juntos.
+
 ## 2.3.0 — Admin mais seguro e rápido, e-mails revisados, acesso por link
 
 Sem migration. Nada a configurar depois de publicar. Publique tudo junto (site, admin e API de identidade): os links novos usam `u=` no lugar do e-mail, e os antigos, já enviados, continuam valendo.
