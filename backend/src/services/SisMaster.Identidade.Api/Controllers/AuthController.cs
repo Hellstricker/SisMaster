@@ -134,14 +134,33 @@ public class AuthController : MainController
         if (!ModelState.IsValid) return CustomResponse(ModelState);
 
         const string linkInvalido = "Este link é inválido ou já venceu. Peça um novo em \"Esqueci minha senha\".";
-        var user = await _userManager.FindByEmailAsync(model.Email!.Trim());
+        if (string.IsNullOrWhiteSpace(model.Usuario) && string.IsNullOrWhiteSpace(model.Email))
+        {
+            AdicionarErro(linkInvalido);
+            return CustomResponse();
+        }
+        var user = !string.IsNullOrWhiteSpace(model.Usuario)
+            ? await _userManager.FindByIdAsync(model.Usuario.Trim())
+            : await _userManager.FindByEmailAsync(model.Email!.Trim());
         if (user is null || await Desativado(user))
         {
             AdicionarErro(linkInvalido);
             return CustomResponse();
         }
 
-        var resultado = await _userManager.ResetPasswordAsync(user, model.Token!, model.NovaSenha!);
+        var tokenDeRedefinicao = model.Token!;
+        if (model.Primeiro)
+        {
+            // Link do primeiro acesso (gestão cadastrou a conta): valida o código de 3 dias e troca por um código interno de redefinição.
+            if (!await _userManager.VerifyUserTokenAsync(user, ProvedorDoTokenDePrimeiroAcesso.Nome, ProvedorDoTokenDePrimeiroAcesso.Nome, model.Token!))
+            {
+                AdicionarErro(linkInvalido);
+                return CustomResponse();
+            }
+            tokenDeRedefinicao = await _userManager.GeneratePasswordResetTokenAsync(user);
+        }
+
+        var resultado = await _userManager.ResetPasswordAsync(user, tokenDeRedefinicao, model.NovaSenha!);
         if (!resultado.Succeeded)
         {
             // Erros da regra de senha (tamanho, letra e número) a pessoa precisa ler; os de token viram a mensagem única.
@@ -176,7 +195,7 @@ public class AuthController : MainController
 
         var raiz = (_configuracao["App:UrlPublica"] ?? "http://localhost:3000").TrimEnd('/');
         var area = await _userManager.IsInRoleAsync(user, Perfis.Participante) ? "" : "/admin";   // participante usa o site; a equipe, a gestão
-        var link = $"{raiz}{area}/redefinir-senha?email={Uri.EscapeDataString(user.Email!)}&token={Uri.EscapeDataString(ficha)}";
+        var link = $"{raiz}{area}/redefinir-senha?u={Uri.EscapeDataString(user.Id)}&token={Uri.EscapeDataString(ficha)}";
 
         try
         {

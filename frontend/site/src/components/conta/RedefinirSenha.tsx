@@ -5,14 +5,14 @@ import { useState, type FormEvent } from 'react';
 import { enviarParaIdentidade } from '@/lib/sessao';
 import CampoSenha, { senhaValida } from './CampoSenha';
 
-export default function RedefinirSenha({ email, token }: { email: string | null; token: string | null }) {
+export default function RedefinirSenha({ usuario, email, token }: { usuario: string | null; email: string | null; token: string | null }) {
   const [senha, setSenha] = useState('');
   const [repete, setRepete] = useState('');
   const [erro, setErro] = useState('');
   const [pronto, setPronto] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
-  if (!email || !token) {
+  if ((!usuario && !email) || !token) {
     return (
       <div className="card conta centro">
         <h1>Link inválido</h1>
@@ -28,7 +28,7 @@ export default function RedefinirSenha({ email, token }: { email: string | null;
     if (!senhaValida(senha)) return setErro('A senha precisa de 8 caracteres, com letra e número.');
     if (senha !== repete) return setErro('As duas senhas não são iguais.');
     setOcupado(true);
-    const r = await enviarParaIdentidade('redefinir-senha', { email, token, novaSenha: senha });
+    const r = await enviarParaIdentidade('redefinir-senha', { usuario, email, token, novaSenha: senha });
     setOcupado(false);
     if (r.ok) setPronto(true); else setErro(r.erro);
   }
@@ -47,7 +47,7 @@ export default function RedefinirSenha({ email, token }: { email: string | null;
   return (
     <div className="card conta">
       <h1>Nova senha</h1>
-      <p className="muted">Conta: <b>{email}</b></p>
+      {email && <p className="muted">Conta: <b>{email}</b></p>}
       {erro && <p className="aviso bad" role="alert">{erro} {erro.includes('link') && <Link href="/esqueci-senha">Pedir novo link</Link>}</p>}
       <form onSubmit={enviar} noValidate>
         <CampoSenha id="r-senha" rotulo="Nova senha" valor={senha} aoMudar={setSenha} nova />

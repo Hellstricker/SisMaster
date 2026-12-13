@@ -11,8 +11,14 @@ public class EsqueciSenha
 
 public class RedefinirSenha
 {
-    [Required(ErrorMessage = "Link inválido: falta o e-mail.")]
+    /// <summary>Id da conta (é o que os links novos levam: o e-mail não vai mais na URL).</summary>
+    public string? Usuario { get; set; }
+
+    /// <summary>Links antigos, já enviados, ainda trazem o e-mail: seguem valendo.</summary>
     public string? Email { get; set; }
+
+    /// <summary>Link do primeiro acesso (conta criada pela gestão): vale 3 dias, não 1 hora.</summary>
+    public bool Primeiro { get; set; }
 
     [Required(ErrorMessage = "Link inválido: falta o código.")]
     public string? Token { get; set; }

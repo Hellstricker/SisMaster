@@ -55,7 +55,7 @@ async function contaConfirmada(request: APIRequestContext, email: string, nome: 
     if (!corpo) await new Promise(r => setTimeout(r, 400));
   }
   const link = new URL(corpo.split('\n').map(l => l.trim()).find(l => l.includes('/confirmar-email?'))!);
-  const r = await request.post('/api/identidade/confirmar-email', { data: { email: link.searchParams.get('email'), token: link.searchParams.get('token') } });
+  const r = await request.post('/api/identidade/confirmar-email', { data: { usuario: link.searchParams.get('u'), token: link.searchParams.get('token') } });
   expect(r.status(), await r.text()).toBe(200);
   return (await r.json()).accessToken as string;
 }

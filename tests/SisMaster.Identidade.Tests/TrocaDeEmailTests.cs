@@ -24,7 +24,7 @@ public class TrocaDeEmailTests
         var anonimo = _fabrica.CreateClient();
         (await anonimo.PostAsJsonAsync("/api/identidade/cadastrar", new { nome = "José Santana", email, senha = "Senha1234", aceiteTermos = true, versaoTermos = "1.0" })).EnsureSuccessStatusCode();
         var (e, token, _) = _fabrica.Emails.ConfirmacaoEnviadaPara(email);
-        (await anonimo.PostAsJsonAsync("/api/identidade/confirmar-email", new { email = e, token })).EnsureSuccessStatusCode();
+        (await anonimo.PostAsJsonAsync("/api/identidade/confirmar-email", new { usuario = e, token })).EnsureSuccessStatusCode();
         var r = await anonimo.PostAsJsonAsync("/api/identidade/autenticar", new { email, password = "Senha1234" });
         var corpo = JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement;
         corpo = corpo.TryGetProperty("data", out var d) ? d : corpo;

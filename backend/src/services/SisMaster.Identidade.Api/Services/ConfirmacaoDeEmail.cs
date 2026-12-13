@@ -14,6 +14,24 @@ public class OpcoesDoTokenDeConfirmacao : DataProtectionTokenProviderOptions
     }
 }
 
+/// <summary>Validade do link de primeiro acesso de quem a gestão cadastra (3 dias): ninguém abre o convite no mesmo minuto.</summary>
+public class OpcoesDoTokenDePrimeiroAcesso : DataProtectionTokenProviderOptions
+{
+    public OpcoesDoTokenDePrimeiroAcesso()
+    {
+        Name = "PrimeiroAcesso";
+        TokenLifespan = TimeSpan.FromDays(3);
+    }
+}
+
+public class ProvedorDoTokenDePrimeiroAcesso : DataProtectorTokenProvider<IdentityUser>
+{
+    public const string Nome = "PrimeiroAcesso";
+
+    public ProvedorDoTokenDePrimeiroAcesso(IDataProtectionProvider protecao, IOptions<OpcoesDoTokenDePrimeiroAcesso> opcoes,
+        ILogger<DataProtectorTokenProvider<IdentityUser>> log) : base(protecao, opcoes, log) { }
+}
+
 public class ProvedorDoTokenDeConfirmacao : DataProtectorTokenProvider<IdentityUser>
 {
     public ProvedorDoTokenDeConfirmacao(IDataProtectionProvider protecao, IOptions<OpcoesDoTokenDeConfirmacao> opcoes,

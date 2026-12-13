@@ -43,7 +43,7 @@ public class UsuariosTests
     private static string NovoEmail() => $"novo.{Guid.NewGuid():N}@teste.local";
 
     [Fact]
-    public async Task Administrador_cria_usuario_e_a_senha_vai_so_por_email()
+    public async Task Administrador_cria_usuario_e_o_acesso_vai_por_link_sem_senha_no_email()
     {
         if (SemBanco) return;
         var admin = await ComoAdministrador();
@@ -52,15 +52,20 @@ public class UsuariosTests
         var resp = await admin.PostAsJsonAsync("/api/identidade/usuarios", new { nome = "Maria Souza", email, perfil = "Arbitro", associacoes = new[] { Guid.NewGuid() } });
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var senha = _fabrica.Emails.SenhaEnviadaPara(email);
-        (await resp.Content.ReadAsStringAsync()).Should().NotContain(senha, "nem o administrador vê a senha temporária");
-        senha.Length.Should().BeGreaterThanOrEqualTo(12);
+        var (conta, codigo) = _fabrica.Emails.ConviteDeAcessoEnviadoPara(email);
+        (await resp.Content.ReadAsStringAsync()).Should().NotContain(codigo, "nem o administrador vê o link de acesso");
 
-        // A pessoa entra com a senha do e-mail e é obrigada a trocá-la.
-        var login = await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/autenticar", new { email, password = senha });
+        // Sem definir a senha pelo link, ninguém entra; com o link, a pessoa escolhe a própria senha.
+        var cliente = _fabrica.CreateClient();
+        (await cliente.PostAsJsonAsync("/api/identidade/redefinir-senha", new { usuario = conta, token = codigo + "x", novaSenha = "MinhaSenha99", primeiro = true })).StatusCode
+            .Should().Be(HttpStatusCode.BadRequest, "código adulterado");
+        (await cliente.PostAsJsonAsync("/api/identidade/redefinir-senha", new { usuario = conta, token = codigo, novaSenha = "MinhaSenha99", primeiro = true })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await cliente.PostAsJsonAsync("/api/identidade/redefinir-senha", new { usuario = conta, token = codigo, novaSenha = "OutraSenha99", primeiro = true })).StatusCode
+            .Should().Be(HttpStatusCode.BadRequest, "link de uso único");
+        var login = await cliente.PostAsJsonAsync("/api/identidade/autenticar", new { email, password = "MinhaSenha99" });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         var usuario = (await Corpo(login)).GetProperty("userToken");
-        usuario.GetProperty("trocarSenha").GetBoolean().Should().BeTrue();
+        usuario.GetProperty("trocarSenha").GetBoolean().Should().BeFalse("a pessoa já definiu a própria senha");
         usuario.GetProperty("perfil").GetString().Should().Be("Arbitro");
     }
 
@@ -173,12 +178,12 @@ public class UsuariosTests
         var resp = await admin.PostAsync($"/api/identidade/usuarios/{id}/redefinir-senha", null);
 
         resp.StatusCode.Should().Be(HttpStatusCode.OK);
-        var nova = _fabrica.Emails.SenhaEnviadaPara(email);
-        (await resp.Content.ReadAsStringAsync()).Should().NotContain(nova);
-        (await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/autenticar", new { email, password = "Antiga1234" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var login = await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/autenticar", new { email, password = nova });
+        var (conta, codigo) = _fabrica.Emails.ConviteDeAcessoEnviadoPara(email);
+        (await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/autenticar", new { email, password = "Antiga1234" })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "a senha antiga foi anulada");
+        (await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/redefinir-senha", new { usuario = conta, token = codigo, novaSenha = "NovaSenha99", primeiro = true })).StatusCode.Should().Be(HttpStatusCode.OK);
+        var login = await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/autenticar", new { email, password = "NovaSenha99" });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await Corpo(login)).GetProperty("userToken").GetProperty("trocarSenha").GetBoolean().Should().BeTrue();
+        (await Corpo(login)).GetProperty("userToken").GetProperty("trocarSenha").GetBoolean().Should().BeFalse();
     }
 
     [Fact]
@@ -216,9 +221,10 @@ public class UsuariosTests
         var (adminAssoc, a) = await ComoAdminDeAssociacao();
         (await adminAssoc.PostAsJsonAsync("/api/identidade/usuarios", new { nome = "Outro Operador", email = NovoEmail(), perfil = "Transmissao", associacoes = new[] { a } })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
-        // a senha temporária chega por e-mail; no login o token leva o perfil e dura como o do árbitro
-        var senha = _fabrica.Emails.SenhaEnviadaPara(email);
-        var login = await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/autenticar", new { email, password = senha });
+        // o acesso chega por link no e-mail; no login o token leva o perfil e dura como o do árbitro
+        var (conta, codigo) = _fabrica.Emails.ConviteDeAcessoEnviadoPara(email);
+        (await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/redefinir-senha", new { usuario = conta, token = codigo, novaSenha = "SenhaDoOperador9", primeiro = true })).StatusCode.Should().Be(HttpStatusCode.OK);
+        var login = await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/autenticar", new { email, password = "SenhaDoOperador9" });
         login.StatusCode.Should().Be(HttpStatusCode.OK);
         var corpo = await Corpo(login);
         var token = IdentidadeFactory.Ler(corpo.GetProperty("accessToken").GetString()!);

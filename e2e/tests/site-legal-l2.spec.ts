@@ -44,7 +44,7 @@ async function contaComTermos(request: APIRequestContext, email: string, versaoT
     if (!corpo) await new Promise(r => setTimeout(r, 400));
   }
   const link = new URL(corpo.split('\n').map(l => l.trim()).find(l => l.includes('/confirmar-email?'))!);
-  const r = await request.post('/api/identidade/confirmar-email', { data: { email: link.searchParams.get('email'), token: link.searchParams.get('token') } });
+  const r = await request.post('/api/identidade/confirmar-email', { data: { usuario: link.searchParams.get('u'), token: link.searchParams.get('token') } });
   expect(r.status(), await r.text()).toBe(200);
   const j = await r.json();
   return { accessToken: j.accessToken, expiraEm: Date.now() + j.expiresIn * 1000, usuario: { id: j.userToken.id, email: j.userToken.email, nome: j.userToken.nome, perfil: j.userToken.perfil, termosVersao: j.userToken.termosVersao } };

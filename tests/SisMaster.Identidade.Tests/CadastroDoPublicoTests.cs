@@ -34,8 +34,11 @@ public class CadastroDoPublicoTests
     private Task<HttpResponseMessage> Entrar(string email, string senha = "Senha1234") =>
         _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/autenticar", new { email, password = senha });
 
-    private Task<HttpResponseMessage> Confirmar(string email, string token) =>
-        _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/confirmar-email", new { email, token });
+    /// <summary>"usuarioOuEmail": o id da conta (links novos) ou o e-mail (links antigos, já enviados, que seguem valendo).</summary>
+    private Task<HttpResponseMessage> Confirmar(string usuarioOuEmail, string token) =>
+        usuarioOuEmail.Contains('@')
+            ? _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/confirmar-email", new { email = usuarioOuEmail, token })
+            : _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/confirmar-email", new { usuario = usuarioOuEmail, token });
 
     private static async Task<string> Mensagem(HttpResponseMessage r) =>
         JsonDocument.Parse(await r.Content.ReadAsStringAsync()).RootElement.GetProperty("errors").GetProperty("messages")[0].GetString()!;
@@ -161,6 +164,8 @@ public class CadastroDoPublicoTests
         (await repetido.Content.ReadAsStringAsync()).Should().Be(await novo.Content.ReadAsStringAsync(), "ninguém descobre quem já tem conta");
         _fabrica.Emails.Quantos(email, "Confirme").Should().Be(confirmacoesAntes, "não manda link de confirmação para quem já tem conta");
         _fabrica.Emails.Quantos(email, "Você já tem uma conta").Should().Be(1);
+        string aviso; lock (_fabrica.Emails.Enviados) aviso = _fabrica.Emails.Enviados.Last(x => x.Para == email && x.Assunto.StartsWith("Você já tem uma conta")).Corpo;
+        aviso.Should().Contain("/entrar?aba=entrar").And.Contain("/esqueci-senha");
         (await Entrar(email)).StatusCode.Should().Be(HttpStatusCode.OK, "a senha original continua valendo");
         (await Entrar(email, "OutraSenha99")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -255,7 +260,7 @@ public class CadastroDoPublicoTests
         lock (_fabrica.Emails.Enviados) corpo = _fabrica.Emails.Enviados.Last(x => x.Para == email && x.Assunto.StartsWith("Recuperação")).Corpo;
         corpo.Should().Contain("/redefinir-senha?").And.NotContain("/admin/redefinir-senha", "o participante usa as telas do site");
 
-        var r = await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/redefinir-senha", new { email = e, token, novaSenha = "NovaSenha99" });
+        var r = await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/redefinir-senha", new { usuario = e, token, novaSenha = "NovaSenha99" });
         r.StatusCode.Should().Be(HttpStatusCode.OK);
         (await Entrar(email, "NovaSenha99")).StatusCode.Should().Be(HttpStatusCode.OK, "quem abriu o link do e-mail provou que controla o e-mail");
     }

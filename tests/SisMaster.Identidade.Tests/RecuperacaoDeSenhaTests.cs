@@ -21,8 +21,11 @@ public class RecuperacaoDeSenhaTests
     private Task<HttpResponseMessage> Pedir(string email) =>
         _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/esqueci-senha", new { email });
 
-    private Task<HttpResponseMessage> Redefinir(string email, string token, string novaSenha) =>
-        _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/redefinir-senha", new { email, token, novaSenha });
+    /// <summary>"usuarioOuEmail": o id da conta (links novos) ou o e-mail (links antigos, já enviados, que seguem valendo).</summary>
+    private Task<HttpResponseMessage> Redefinir(string usuarioOuEmail, string token, string novaSenha) =>
+        usuarioOuEmail.Contains('@')
+            ? _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/redefinir-senha", new { email = usuarioOuEmail, token, novaSenha })
+            : _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/redefinir-senha", new { usuario = usuarioOuEmail, token, novaSenha });
 
     private async Task<HttpResponseMessage> Entrar(string email, string senha) =>
         await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/autenticar", new { email, password = senha });
@@ -39,6 +42,18 @@ public class RecuperacaoDeSenhaTests
         (await Pedir(email)).StatusCode.Should().Be(HttpStatusCode.OK);
 
         (await Entrar(email, "Antiga1234")).StatusCode.Should().Be(HttpStatusCode.OK, "quem só sabe o e-mail não pode tirar a pessoa do sistema");
+    }
+
+    [Fact]
+    public async Task Link_antigo_com_o_email_na_url_continua_valendo()
+    {
+        if (SemBanco) return;
+        var email = await _fabrica.CriarUsuarioAsync("Arbitro", associacoes: [Guid.NewGuid()], senha: "Antiga1234");
+        await Pedir(email);
+        var (_, token) = _fabrica.Emails.LinkEnviadoPara(email);
+
+        (await Redefinir(email, token, "NovaSenha99")).StatusCode.Should().Be(HttpStatusCode.OK, "os e-mails já enviados trazem o e-mail no link");
+        (await Entrar(email, "NovaSenha99")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

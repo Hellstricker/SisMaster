@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using SisMaster.Core.Enums;
 using SisMaster.Identidade.Api.Email;
 using SisMaster.Identidade.Api.Models;
+using SisMaster.Identidade.Api.Services;
 using SisMaster.WebApi.Core.Autorizacao;
 using SisMaster.WebApi.Core.Controllers;
 using SisMaster.WebApi.Core.Email;
@@ -24,6 +25,7 @@ public class UsuariosController(
     UserManager<IdentityUser> usuarios,
     IAcessoDoUsuario acesso,
     IEnviadorDeEmail email,
+    IConfiguration configuracao,
     ILogger<UsuariosController> log) : MainController
 {
     [HttpGet]
@@ -66,10 +68,10 @@ public class UsuariosController(
         claims.AddRange(model.Associacoes.Distinct().Select(a => new Claim(TiposDeClaim.Associacao, a.ToString())));
         await usuarios.AddClaimsAsync(usuario, claims);
 
-        if (!await EnviarSenha(usuario, senha, "Seu acesso ao SisMaster", "Seu acesso foi criado."))
+        if (!await EnviarConviteDeAcesso(usuario, "Seu acesso ao SisMaster", "Seu acesso foi criado."))
         {
             await usuarios.DeleteAsync(usuario);
-            AdicionarErro("Não foi possível enviar o e-mail com a senha temporária. O usuário não foi criado; confira o endereço e tente de novo.");
+            AdicionarErro("Não foi possível enviar o e-mail com o link de acesso. O usuário não foi criado; confira o endereço e tente de novo.");
             return CustomResponse();
         }
         return CustomResponse(await Resumir(usuario));
@@ -157,9 +159,9 @@ public class UsuariosController(
         await usuarios.SetLockoutEndDateAsync(usuario, null);
         await usuarios.ResetAccessFailedCountAsync(usuario);
 
-        if (!await EnviarSenha(usuario, senha, "Nova senha temporária do SisMaster", "Uma nova senha temporária foi gerada para você."))
+        if (!await EnviarConviteDeAcesso(usuario, "Defina uma nova senha no SisMaster", "A gestão pediu uma nova senha para o seu acesso."))
         {
-            AdicionarErro("A senha foi redefinida, mas o e-mail não pôde ser enviado. Use Redefinir senha de novo para tentar outra vez.");
+            AdicionarErro("A senha antiga foi anulada, mas o e-mail não pôde ser enviado. Use Redefinir senha de novo para tentar outra vez.");
             return CustomResponse();
         }
         return CustomResponse(await Resumir(usuario));
@@ -238,10 +240,18 @@ public class UsuariosController(
         if (antigas.Count > 0) await usuarios.RemoveClaimsAsync(u, antigas);
     }
 
-    private async Task<bool> EnviarSenha(IdentityUser u, string senha, string assunto, string abertura)
+    /// <summary>
+    /// A senha nunca viaja por e-mail: a pessoa recebe um link (vale 3 dias, uso único) para definir a própria senha.
+    /// A senha provisória gravada na conta é aleatória e ninguém a conhece.
+    /// </summary>
+    private async Task<bool> EnviarConviteDeAcesso(IdentityUser u, string assunto, string abertura)
     {
-        var corpo = $"{abertura}\n\nE-mail de acesso: {u.Email}\nSenha temporária: {senha}\n\n" +
-                    "No primeiro acesso o sistema pede para você definir a sua própria senha. Não repasse esta mensagem a ninguém.";
+        var codigo = await usuarios.GenerateUserTokenAsync(u, ProvedorDoTokenDePrimeiroAcesso.Nome, ProvedorDoTokenDePrimeiroAcesso.Nome);
+        var raiz = (configuracao["App:UrlPublica"] ?? "http://localhost:3000").TrimEnd('/');
+        var link = $"{raiz}/admin/redefinir-senha?u={Uri.EscapeDataString(u.Id)}&token={Uri.EscapeDataString(codigo)}&primeiro=1";
+        var nome = (await usuarios.GetClaimsAsync(u)).FirstOrDefault(c => c.Type == TiposDeClaim.Nome)?.Value;
+        var corpo = $"{Saudacao.Para(nome)}\n\n{abertura}\n\nPara entrar, defina a sua senha abrindo o link abaixo (vale por 3 dias e só pode ser usado uma vez):\n\n{link}\n\n" +
+                    $"Depois use o seu e-mail de acesso ({u.Email}) e a senha que você definiu. Não repasse esta mensagem a ninguém.";
         try
         {
             await email.EnviarAsync(u.Email!, assunto, corpo);

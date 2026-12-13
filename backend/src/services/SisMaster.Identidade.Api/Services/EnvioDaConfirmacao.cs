@@ -22,7 +22,7 @@ public class EnvioDaConfirmacao(UserManager<IdentityUser> usuarios, IEnviadorDeE
     public async Task<bool> EnviarAsync(IdentityUser user, string? nome, string? voltar)
     {
         var ficha = await usuarios.GenerateEmailConfirmationTokenAsync(user);
-        var link = $"{RaizDoSite}/confirmar-email?email={Uri.EscapeDataString(user.Email!)}&token={Uri.EscapeDataString(ficha)}" +
+        var link = $"{RaizDoSite}/confirmar-email?u={Uri.EscapeDataString(user.Id)}&token={Uri.EscapeDataString(ficha)}" +
                    (voltar is null ? "" : $"&voltar={Uri.EscapeDataString(voltar)}");
         var saudacao = string.IsNullOrWhiteSpace(nome) ? "Olá!" : $"Olá, {nome.Split(' ')[0]}!";
         try

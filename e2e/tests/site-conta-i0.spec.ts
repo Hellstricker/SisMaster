@@ -128,6 +128,7 @@ test('I0/I4: conta do público dentro do fluxo da inscrição', async ({ page, r
     await page.screenshot({ path: 'test-results/i0-confirme-seu-email.png' });
     const e = await ultimoEmail(request, EMAIL_PARTICIPANTE, 'Confirme');
     expect(e.corpo).toContain('/confirmar-email?');
+    expect(e.corpo).not.toContain('email=');   // o e-mail não vai na URL do link
     expect(e.corpo).toContain(`voltar=${encodeURIComponent(`/inscricao/${temporadaId}`)}`);
   });
 
@@ -196,6 +197,7 @@ test('I0/I4: conta do público dentro do fluxo da inscrição', async ({ page, r
     await expect(page.getByText('Se o e-mail estiver cadastrado, enviamos um link')).toBeVisible();
     const e = await ultimoEmail(request, EMAIL_PARTICIPANTE, 'Recuperação');
     expect(e.corpo).toContain('/redefinir-senha?');
+    expect(e.corpo).not.toContain('email=');
     expect(e.corpo).not.toContain('/admin/redefinir-senha');
     await page.goto(linkDoEmail(e.corpo, '/redefinir-senha?'));
     await page.getByLabel('Nova senha', { exact: true }).fill('novaSenha2027');

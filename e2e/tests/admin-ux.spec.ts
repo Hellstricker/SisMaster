@@ -182,3 +182,38 @@ test('ADMIN-UX: aprovação em lote só inclui pedidos sem alerta', async ({ pag
     await expect(page.getByRole('checkbox', { name: /na aprovação em lote/ })).toHaveCount(0);
   });
 });
+
+test('ADMIN-UX: usuário criado pela gestão define a própria senha por link (a senha nunca vai no e-mail)', async ({ page, request }) => {
+  const token = await tokenDoAdministrador(request);
+  const email = `operador.${sufixo}@teste.local`;
+  const senha = 'MinhaSenha#2026';
+
+  await test.step('a gestão cria o usuário e o e-mail traz só o link', async () => {
+    await chamar(request, token, 'POST', '/api/identidade/usuarios', {
+      nome: 'Operador Teste', email, perfil: 'Arbitro', associacoes: [crypto.randomUUID()],
+    });
+  });
+
+  let link = '';
+  await test.step('lê o e-mail: link de primeiro acesso, sem senha e sem o e-mail na URL', async () => {
+    const lista = (await (await request.get(`/api/identidade/teste/emails?para=${encodeURIComponent(email)}`)).json()) as { assunto: string; corpo: string }[];
+    const corpo = lista.at(-1)!.corpo;
+    expect(corpo.toLowerCase()).not.toContain('senha temporária');
+    link = corpo.split('\n').map(l => l.trim()).find(l => l.includes('/admin/redefinir-senha?'))!.replace(/^https?:\/\/[^/]+/, '');
+    expect(link).toContain('primeiro=1');
+    expect(link).not.toContain('email=');
+  });
+
+  await test.step('abre o link, define a senha e entra', async () => {
+    await page.goto(link);
+    await expect(page.getByRole('heading', { name: 'Defina a sua senha' })).toBeVisible();
+    await page.getByLabel('Nova senha', { exact: true }).fill(senha);
+    await page.getByLabel('Repita a nova senha').fill(senha);
+    await page.getByRole('button', { name: 'Salvar nova senha' }).click();
+    await expect(page.getByText('Senha definida. Entre com o seu e-mail e a nova senha.')).toBeVisible();
+
+    const login = await request.post('/api/identidade/autenticar', { data: { email, password: senha } });
+    expect(login.ok()).toBe(true);
+    expect((await login.json()).userToken.trocarSenha).toBe(false);
+  });
+});

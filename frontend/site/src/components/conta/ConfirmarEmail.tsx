@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { caminhoSeguro, enviarParaIdentidade, iniciarSessao } from '@/lib/sessao';
 
 /** Abre o link do e-mail: confirma, já conecta a pessoa e a leva de volta à inscrição. Link vencido ou usado: pede um novo. */
-export default function ConfirmarEmail({ email, token, voltar }: { email: string | null; token: string | null; voltar: string | null }) {
+export default function ConfirmarEmail({ usuario, email, token, voltar }: { usuario: string | null; email: string | null; token: string | null; voltar: string | null }) {
   const destino = caminhoSeguro(voltar);
   const [estado, setEstado] = useState<'confirmando' | 'ok' | 'invalido'>('confirmando');
   const [erro, setErro] = useState('');
@@ -16,14 +16,14 @@ export default function ConfirmarEmail({ email, token, voltar }: { email: string
   useEffect(() => {
     if (feito.current) return;   // o link é de uso único: não confirmar duas vezes (em desenvolvimento o React roda o efeito 2x)
     feito.current = true;
-    if (!email || !token) { setEstado('invalido'); return; }
-    enviarParaIdentidade<Parameters<typeof iniciarSessao>[0]>('confirmar-email', { email, token }).then(r => {
+    if ((!usuario && !email) || !token) { setEstado('invalido'); return; }
+    enviarParaIdentidade<Parameters<typeof iniciarSessao>[0]>('confirmar-email', { usuario, email, token }).then(r => {
       if (!r.ok) { setErro(r.erro); setEstado('invalido'); return; }
       const s = iniciarSessao(r.dados);
       if (!s.ok) { setErro(s.erro); setEstado('invalido'); return; }
       setEstado('ok');
     });
-  }, [email, token]);
+  }, [usuario, email, token]);
 
   async function pedirNovo() {
     setAviso(''); setErro('');

@@ -90,7 +90,7 @@ public class ContasDoSiteTests
         _fabrica.Emails.Quantos(certo, "Confirme").Should().Be(1);
         _fabrica.Emails.Quantos(errado, "Confirme").Should().Be(1, "o endereço antigo só recebeu o link do cadastro");
         var (e, token, _) = _fabrica.Emails.ConfirmacaoEnviadaPara(certo);
-        (await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/confirmar-email", new { email = e, token })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/confirmar-email", new { usuario = e, token })).StatusCode.Should().Be(HttpStatusCode.OK);
         (await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/autenticar", new { email = certo, password = "Senha1234" })).StatusCode.Should().Be(HttpStatusCode.OK);
 
         // conta confirmada não pode mais ser corrigida por aqui; e-mail de outra conta é recusado
@@ -151,7 +151,7 @@ public class ContasDoSiteTests
         var email = NovoEmail();
         var id = await CadastrarAsync(email);
         var (e, token, _) = _fabrica.Emails.ConfirmacaoEnviadaPara(email);
-        (await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/confirmar-email", new { email = e, token })).EnsureSuccessStatusCode();
+        (await _fabrica.CreateClient().PostAsJsonAsync("/api/identidade/confirmar-email", new { usuario = e, token })).EnsureSuccessStatusCode();
         var lista = Dados(JsonDocument.Parse(await (await admin.GetAsync("/api/identidade/contas-do-site")).Content.ReadAsStringAsync()).RootElement);
         var conta = lista.GetProperty("contas").EnumerateArray().Single(c => c.GetProperty("id").GetString() == id);
         conta.GetProperty("confirmada").GetBoolean().Should().BeTrue();

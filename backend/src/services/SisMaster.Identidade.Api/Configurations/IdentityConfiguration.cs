@@ -44,7 +44,8 @@ namespace SisMaster.Identidade.Api.Configurations
             .AddErrorDescriber<IdentityPortugueseMessages>()
             .AddPasswordValidator<SenhaComLetraValidator>()
             .AddDefaultTokenProviders()
-            .AddTokenProvider<ProvedorDoTokenDeConfirmacao>("ConfirmacaoDeEmail");
+            .AddTokenProvider<ProvedorDoTokenDeConfirmacao>("ConfirmacaoDeEmail")
+            .AddTokenProvider<ProvedorDoTokenDePrimeiroAcesso>(ProvedorDoTokenDePrimeiroAcesso.Nome);
             services.AddScoped<EmissorDeToken>();
             services.AddScoped<EnvioDaConfirmacao>();
             services.AddHostedService<LimpezaDeContasNaoConfirmadas>();

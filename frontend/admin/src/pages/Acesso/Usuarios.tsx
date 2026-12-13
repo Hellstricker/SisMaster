@@ -25,7 +25,7 @@ const TEXTO_CONFIRMA: Record<AcaoUsuario, (u: UsuarioResumo) => string> = {
   desativar: u => `Desativar ${u.nome}? A pessoa deixa de conseguir entrar; nada é apagado e dá para reativar depois.`,
   reativar: u => `Reativar ${u.nome}? A pessoa volta a poder entrar com a senha dela.`,
   desbloquear: u => `Liberar o acesso de ${u.nome}, bloqueado por tentativas de senha erradas?`,
-  'redefinir-senha': u => `Gerar uma nova senha temporária para ${u.nome} e enviar por e-mail para ${u.email}? A senha atual deixa de valer.`,
+  'redefinir-senha': u => `Anular a senha atual de ${u.nome} e enviar para ${u.email} um link para definir uma nova? A senha atual deixa de valer agora.`,
 };
 
 export default function Usuarios() {
@@ -99,7 +99,7 @@ export default function Usuarios() {
         setAviso('Alterações salvas.');
       } else {
         await criarUsuario({ ...dados, email: form.email.trim() });
-        setAviso(`Usuário criado. A senha temporária foi enviada para ${form.email.trim()}; no primeiro acesso a pessoa define a própria senha.`);
+        setAviso(`Usuário criado. Enviamos para ${form.email.trim()} um link (vale 3 dias) para a pessoa definir a própria senha.`);
       }
       setForm(null);
       await carregar();
@@ -116,7 +116,7 @@ export default function Usuarios() {
     setSalvando(true);
     try {
       await acaoNoUsuario(usuario.id, acao);
-      setAviso(acao === 'redefinir-senha' ? `Nova senha temporária enviada para ${usuario.email}.` : 'Feito.');
+      setAviso(acao === 'redefinir-senha' ? `Link para definir uma nova senha enviado para ${usuario.email}.` : 'Feito.');
       setConfirma(null);
       await carregar();
     } catch (e) {
@@ -225,7 +225,7 @@ export default function Usuarios() {
               </div>
             )}
             {!form.id && (
-              <p className={styles.info}>Ao salvar, o sistema gera uma senha temporária e a envia por e-mail para a pessoa. Ninguém, nem você, vê a senha. No primeiro acesso a pessoa define a própria senha.</p>
+              <p className={styles.info}>Ao salvar, o sistema envia por e-mail um link para a pessoa definir a própria senha (vale 3 dias). Ninguém, nem você, vê a senha.</p>
             )}
             {erroForm && <span className={styles.fieldErro}>{erroForm}</span>}
 

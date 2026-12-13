@@ -70,6 +70,8 @@ test('nova temporada: o período é escolhido na criação, com aviso de que nã
     await page.getByLabel('Fim das inscrições').fill(`30/06/${ano}`);
     await page.getByRole('button', { name: /Criar temporada no período/ }).click();
     await expect(page.getByRole('button', { name: /Criar temporada no período/ })).toHaveCount(0);
+    // a tela fecha o formulário antes de a API terminar de gravar: espera a temporada aparecer
+    await expect.poll(async () => dados(await chamar(request, token, 'GET', `/api/campeonatos/${campeonato}`)).temporadas.length, { timeout: 10_000 }).toBe(1);
     const temporada = dados(await chamar(request, token, 'GET', `/api/campeonatos/${campeonato}`)).temporadas[0];
     expect(temporada.id).toBeTruthy();
     const detalhe = dados(await chamar(request, token, 'GET', `/api/temporadas/${temporada.id}`));

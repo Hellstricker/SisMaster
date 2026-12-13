@@ -7,8 +7,10 @@ import styles from './Acesso.module.css';
 /** Destino do link do e-mail "Esqueci minha senha": a pessoa define a nova senha (o e-mail e o código vêm na URL). */
 export default function RedefinirSenha() {
   const [busca] = useSearchParams();
+  const usuario = busca.get('u') ?? '';       // links novos levam o id da conta; os antigos, já enviados, o e-mail
   const email = busca.get('email') ?? '';
   const token = busca.get('token') ?? '';
+  const primeiro = busca.get('primeiro') === '1';   // convite de primeiro acesso (conta criada pela gestão)
 
   const [nova, setNova] = useState('');
   const [repetida, setRepetida] = useState('');
@@ -30,7 +32,7 @@ export default function RedefinirSenha() {
     setErro('');
     setEnviando(true);
     try {
-      await redefinirSenha(email, token, nova);
+      await redefinirSenha({ usuario, email }, token, nova, primeiro);
       setFeito(true);
     } catch (ex) {
       setErro(ex instanceof Error ? ex.message : 'Não foi possível definir a nova senha.');
@@ -39,7 +41,7 @@ export default function RedefinirSenha() {
     }
   }
 
-  const linkQuebrado = !email || !token;
+  const linkQuebrado = (!usuario && !email) || !token;
 
   return (
     <div className={styles.centro}>
@@ -50,11 +52,11 @@ export default function RedefinirSenha() {
         </div>
 
         <div className={styles.card}>
-          <h2>Definir nova senha</h2>
+          <h2>{primeiro ? 'Defina a sua senha' : 'Definir nova senha'}</h2>
 
           {feito ? (
             <>
-              <div className={`${styles.aviso} ${styles.info}`} role="status">Senha alterada. Entre com a nova senha.</div>
+              <div className={`${styles.aviso} ${styles.info}`} role="status">{primeiro ? 'Senha definida. Entre com o seu e-mail e a nova senha.' : 'Senha alterada. Entre com a nova senha.'}</div>
               <Link className={styles.botao} to="/entrar" style={{ display: 'block', textAlign: 'center', textDecoration: 'none' }}>Entrar</Link>
             </>
           ) : linkQuebrado ? (
@@ -65,10 +67,12 @@ export default function RedefinirSenha() {
           ) : (
             <form onSubmit={enviar} noValidate>
               {erro && <div className={`${styles.aviso} ${styles.erro}`} role="alert">{erro}</div>}
-              <div className={styles.campo}>
-                <label htmlFor="email">E-mail</label>
-                <input id="email" type="email" value={email} readOnly />
-              </div>
+              {email && (
+                <div className={styles.campo}>
+                  <label htmlFor="email">E-mail</label>
+                  <input id="email" type="email" value={email} readOnly />
+                </div>
+              )}
               <div className={styles.campo}>
                 <label htmlFor="nova">Nova senha</label>
                 <div className={styles.senha}>

@@ -94,9 +94,9 @@ export async function entrar(email: string, senha: string): Promise<Sessao> {
 }
 
 /** Define a nova senha com o link recebido por e-mail (e-mail + código). Não inicia sessão: a pessoa entra em seguida. */
-export async function redefinirSenha(email: string, token: string, novaSenha: string): Promise<void> {
+export async function redefinirSenha(link: { usuario: string; email: string }, token: string, novaSenha: string, primeiro = false): Promise<void> {
   const res = await fetch(`${BASE}/api/identidade/redefinir-senha`, {
-    method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ email, token, novaSenha }),
+    method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ usuario: link.usuario || undefined, email: link.email || undefined, token, novaSenha, primeiro }),
   });
   if (!res.ok) throw await lerErro(res, 'Não foi possível definir a nova senha. Tente de novo.');
 }

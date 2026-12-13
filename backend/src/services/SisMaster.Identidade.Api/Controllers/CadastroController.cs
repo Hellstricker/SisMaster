@@ -36,7 +36,10 @@ public class NovoCadastro
 
 public class ConfirmacaoDeEmailPedido
 {
-    [Required(ErrorMessage = "Link inválido: falta o e-mail.")]
+    /// <summary>Id da conta: o que os links novos levam (o e-mail não vai mais na URL).</summary>
+    public string? Usuario { get; set; }
+
+    /// <summary>Links antigos, já enviados, ainda trazem o e-mail: seguem valendo.</summary>
     public string? Email { get; set; }
 
     [Required(ErrorMessage = "Link inválido: falta o código.")]
@@ -195,7 +198,14 @@ public class CadastroController : MainController
     {
         if (!ModelState.IsValid) return CustomResponse(ModelState);
 
-        var user = await _userManager.FindByEmailAsync(model.Email!.Trim());
+        if (string.IsNullOrWhiteSpace(model.Usuario) && string.IsNullOrWhiteSpace(model.Email))
+        {
+            AdicionarErro(LinkInvalido);
+            return CustomResponse();
+        }
+        var user = !string.IsNullOrWhiteSpace(model.Usuario)
+            ? await _userManager.FindByIdAsync(model.Usuario.Trim())
+            : await _userManager.FindByEmailAsync(model.Email!.Trim());
         if (user is null || user.EmailConfirmed || !await _userManager.IsInRoleAsync(user, Perfis.Participante) || await Desativado(user))
         {
             AdicionarErro(LinkInvalido);
@@ -239,7 +249,7 @@ public class CadastroController : MainController
         try
         {
             await _email.EnviarAsync(existente.Email!, "Você já tem uma conta",
-                $"{Saudacao.Para((await _userManager.GetClaimsAsync(existente)).FirstOrDefault(c => c.Type == TiposDeClaim.Nome)?.Value)}\n\nRecebemos um pedido para criar uma conta com este e-mail, mas ele já está cadastrado.\n\nPara entrar: {RaizDoSite}/entrar\nSe esqueceu a senha: {RaizDoSite}/esqueci-senha\n\n" +
+                $"{Saudacao.Para((await _userManager.GetClaimsAsync(existente)).FirstOrDefault(c => c.Type == TiposDeClaim.Nome)?.Value)}\n\nRecebemos um pedido para criar uma conta com este e-mail, mas ele já está cadastrado.\n\nPara entrar: {RaizDoSite}/entrar?aba=entrar\nSe esqueceu a senha: {RaizDoSite}/esqueci-senha\n\n" +
                 "Se não foi você quem pediu, ignore este e-mail: nada foi alterado.");
         }
         catch (Exception ex)
