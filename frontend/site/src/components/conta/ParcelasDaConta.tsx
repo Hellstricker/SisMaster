@@ -79,7 +79,10 @@ function FichaDeCobranca({ ficha: f, aoEnviar }: { ficha: Ficha; aoEnviar: () =>
   return (
     <section className="card" aria-label={`Parcelas de ${f.campeonato} ${f.ano}`}>
       <h2>{f.campeonato} · {f.ano}</h2>
-      <p className="muted">Total {moeda(f.valorFinal)} · pago {moeda(f.pago)} · <b>saldo {moeda(f.saldo)}</b></p>
+      <p className="muted">
+        Total {moeda(f.valorFinal)} · pago {moeda(f.pago)} ·{' '}
+        {(f.saldo ?? 0) < 0 ? <b className="pago-a-mais">pago a mais {moeda(-(f.saldo ?? 0))}</b> : <b>saldo {moeda(f.saldo)}</b>}
+      </p>
 
       {f.parcelas.length > 0 ? (
         <div className="tabela-rolavel">

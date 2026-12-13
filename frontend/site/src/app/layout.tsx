@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import './globals.css';
-import ContaDoUsuario from '@/components/conta/ContaDoUsuario';
+import Cabecalho from '@/components/Cabecalho';
 import GuardaDeAceite from '@/components/conta/GuardaDeAceite';
 import { obterAssociacao, obterLegal } from '@/lib/api';
 
@@ -21,19 +21,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="pt-BR">
       <body>
-        <header className="top">
-          <div className="wrap">
-            <Link className="logo" href="/"><i />{sigla}</Link>
-            <nav aria-label="Principal">
-              <Link href="/">Início</Link>
-              <Link href="/campeonatos">Campeonatos</Link>
-              <Link href="/noticias">Notícias</Link>
-              <Link href="/a-associacao">A associação</Link>
-              <Link href="/contato">Contato</Link>
-            </nav>
-            <ContaDoUsuario />
-          </div>
-        </header>
+        <Cabecalho sigla={sigla} />
         <GuardaDeAceite versao={legal.versao} resumo={legal.resumo} />
         {children}
         <footer className="rodape">

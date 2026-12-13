@@ -15,11 +15,12 @@ type Pedido = Dados['categorias'][number];
  */
 function Acompanhamento({ c, enviadaEm, taxa, associacao }: { c: Pedido; enviadaEm: string; taxa: number | null; associacao: boolean }) {
   const recusada = c.status === 'Recusada';
-  const etapa = c.status === 'Pendente' ? 1 : c.status === 'AguardandoPagamento' ? 2 : c.status === 'Efetivada' ? 3 : 1;
+  const etapa = c.status === 'Pendente' ? 1 : c.status === 'AguardandoPagamento' ? 2 : c.status === 'Efetivada' ? 4 : 1;
   const passos = [
     { n: 1, titulo: 'Pedido enviado', detalhe: dataCurta(enviadaEm) },
     { n: 2, titulo: recusada ? 'Pedido recusado' : 'Aprovado pela diretoria', detalhe: recusada && c.recusadaEm ? dataCurta(c.recusadaEm) : '' },
-    { n: 3, titulo: associacao ? 'Associação confirmada' : 'Inscrição confirmada', detalhe: '' },
+    { n: 3, titulo: 'Pagar a taxa', detalhe: '' },
+    { n: 4, titulo: associacao ? 'Associação confirmada' : 'Inscrição confirmada', detalhe: '' },
   ];
   const estado = (n: number) => (recusada ? (n === 1 ? 'feito' : n === 2 ? 'recusado' : 'espera') : n <= etapa ? 'feito' : n === etapa + 1 ? 'agora' : 'espera');
 

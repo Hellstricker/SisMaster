@@ -37,6 +37,8 @@ export default function MinhasInscricoes() {
   if (erro) return <div className="card conta"><p className="aviso bad" role="alert">{erro}</p></div>;
   if (!dados) return <div className="card conta centro"><p>Carregando…</p></div>;
 
+  const aguardando = dados.inscricoes.filter(i => i.situacao === 'AguardandoPagamento');
+
   return (
     <>
       <div className="linha entre">
@@ -44,10 +46,17 @@ export default function MinhasInscricoes() {
         <Link className="btn primary" href="/#ins">Nova inscrição</Link>
       </div>
 
-      {dados.acaoNecessaria && (
-        <p className="aviso warn" role="status"><b>Ação necessária:</b> uma inscrição foi aprovada e aguarda o pagamento da taxa. A associação envia as instruções de pagamento.</p>
+      {aguardando.length > 0 && (
+        <p className="aviso warn" role="status">
+          <b>Falta pagar a taxa</b> {aguardando.length === 1 ? 'da inscrição em ' : 'das inscrições em '}
+          {aguardando.map((i, n) => (
+            <span key={i.id}>{n > 0 && (n === aguardando.length - 1 ? ' e ' : ', ')}<Link href={`/minhas-inscricoes/${i.id}`}><b>{i.campeonato} · {i.ano}</b></Link></span>
+          ))}
+          . Abra a inscrição para ver como pagar.
+        </p>
       )}
 
+      {equipes.length === 0 && dados.inscricoes.length > 0 && <h2 className="sr">Inscrições individuais</h2>}
       {equipes.length > 0 && (
         <>
           <h2>Minhas equipes</h2>
@@ -60,7 +69,7 @@ export default function MinhasInscricoes() {
                 </div>
                 <span className={`badge ${CLASSE_EQUIPE[e.situacao]}`}>{ROTULO_EQUIPE[e.situacao]}</span>
               </div>
-              <div className="muted small">{e.confirmados} de {e.convidados} atletas confirmaram</div>
+              <div className="linha entre"><span className="muted small">{e.confirmados} de {e.convidados} atletas confirmaram</span><span className="ir small">Ver detalhes ›</span></div>
             </Link>
           ))}
           {dados.inscricoes.length > 0 && <h2>Minhas inscrições individuais</h2>}
@@ -74,7 +83,7 @@ export default function MinhasInscricoes() {
           <Link className="btn primary" href="/#ins">Ver inscrições abertas</Link>
         </div>
       ) : dados.inscricoes.map(i => (
-        <Link className="card ficha" key={i.id} href={`/minhas-inscricoes/${i.id}`} data-protocolo={i.protocolo ?? ''}>
+        <Link className={`card ficha${i.situacao === 'AguardandoPagamento' ? ' acao' : ''}`} key={i.id} href={`/minhas-inscricoes/${i.id}`} data-protocolo={i.protocolo ?? ''}>
           <div className="linha entre">
             <div>
               <h3>{i.campeonato} · {i.ano}</h3>
@@ -82,7 +91,10 @@ export default function MinhasInscricoes() {
                 {i.protocolo ? `protocolo #${i.protocolo} · ` : ''}enviada em {dataCurta(i.enviadaEm)}{i.origem === 'Diretoria' ? ' · feita pela diretoria' : ''}
               </div>
             </div>
-            <span className={`badge st-${i.situacao}`}>{ROTULO_FICHA[i.situacao]}</span>
+            <div style={{ textAlign: 'right' }}>
+              <span className={`badge st-${i.situacao}`}>{ROTULO_FICHA[i.situacao]}</span>
+              <div className="ir small">{i.situacao === 'AguardandoPagamento' ? 'Pagar a taxa ›' : 'Ver detalhes ›'}</div>
+            </div>
           </div>
           <div className="cats">
             {i.soAssociacao && <span>Só associação (sem categoria)</span>}

@@ -33,6 +33,7 @@ public class CampeonatosController : MainController
             c.Id,
             c.Nome,
             c.AssociacaoId,
+            c.Ativo,
             Temporadas = c.Temporadas
                 .OrderByDescending(t => t.Periodo.Inicio)
                 .Select(t => new
@@ -58,6 +59,19 @@ public class CampeonatosController : MainController
         var result = await _mediator.EnviarComando(command);
         return CustomResponse(result);
     }
+
+    /// <summary>Mostra ou oculta o campeonato no site público. Oculto, ele some das listas e das páginas do site; a gestão segue vendo e operando tudo.</summary>
+    [HttpPatch("{id:guid}/ativo")]
+    public async Task<ActionResult> AlterarVisibilidadeNoSite(Guid id, [FromBody] AlterarVisibilidadeRequest body, CancellationToken ct)
+    {
+        var c = await _repository.ObterPorIdAsync(id, ct);
+        if (c is null) return NotFound();
+        if (body.Ativo) c.Reativar(); else c.Desativar();
+        await _repository.UnitOfWork.Commit();
+        return CustomResponse(new { c.Ativo });
+    }
+
+    public sealed record AlterarVisibilidadeRequest(bool Ativo);
 
     [HttpPost("{id:guid}/temporadas")]
     public async Task<ActionResult> CriarTemporada(Guid id, [FromBody] CriarTemporadaCommand command, CancellationToken ct)

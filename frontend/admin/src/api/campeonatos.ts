@@ -23,6 +23,8 @@ export interface CampeonatoDetalhe {
   id: string;
   nome: string;
   associacaoId: string;
+  /** Falso = campeonato oculto do site público (a gestão continua vendo). */
+  ativo: boolean;
   temporadas: Temporada[];
 }
 
@@ -42,6 +44,19 @@ export async function editarCampeonato(campeonatoId: string, body: { nome: strin
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err?.errors?.[0] ?? err?.errors?.messages?.[0] ?? 'Erro ao editar o campeonato');
+  }
+}
+
+/** Mostra ou oculta o campeonato no site público. */
+export async function alterarVisibilidadeNoSite(campeonatoId: string, ativo: boolean): Promise<void> {
+  const res = await fetch(`${BASE}/api/campeonatos/${campeonatoId}/ativo`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ativo }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.errors?.[0] ?? err?.errors?.messages?.[0] ?? 'Erro ao alterar a visibilidade no site');
   }
 }
 

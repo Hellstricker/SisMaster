@@ -31,6 +31,12 @@ public class Campeonato : Entity
         Nome = nome.Trim();
     }
 
+    /// <summary>Tira o campeonato do site público (torneio de teste, por exemplo); a gestão continua vendo tudo. Nada é apagado.</summary>
+    public void Desativar() => Ativo = false;
+
+    /// <summary>Volta a mostrar o campeonato no site público.</summary>
+    public void Reativar() => Ativo = true;
+
     public Temporada AdicionarTemporada(Guid periodoId, DateOnly dataDeReferenciaDaIdade, DateTime dataInicioInscricoes, DateTime dataFimInscricoes,
         DateTime? dataInicioCompeticao = null, DateTime? dataFimCompeticao = null)
     {

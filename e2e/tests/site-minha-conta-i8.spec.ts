@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { irPeloMenu } from './menu-da-conta';
 
 /**
  * I8 — Minha conta: dados do cadastro (CPF mascarado, só o telefone muda), troca de senha (a senha antiga deixa de valer) e as
@@ -207,7 +208,7 @@ test('I8: minha conta com dados, troca de senha e autorizações', async ({ page
 
   await test.step('o nome no cabeçalho leva à conta; sair encerra a sessão; sem conta leva a entrar', async () => {
     await page.goto('/');
-    await page.locator('.conta-topo').getByRole('link', { name: 'José' }).click();
+    await irPeloMenu(page, 'José', 'Minha conta');
     await expect(page).toHaveURL(/\/minha-conta$/);
     await page.setViewportSize({ width: 393, height: 851 });
     await page.getByRole('tab', { name: 'Autorizações' }).click();

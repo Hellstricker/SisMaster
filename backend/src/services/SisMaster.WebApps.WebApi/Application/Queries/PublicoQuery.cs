@@ -45,7 +45,8 @@ public class PublicoQuery
             Associacao = new { a.Nome, a.Sigla, a.Uf },
             Missao = p?.Missao,
             QuemSomos = p?.QuemSomos,
-            Gestao = string.IsNullOrWhiteSpace(p?.GestaoDaDiretoria) && mandatoDaDiretoria is not null ? mandatoDaDiretoria.Nome : p?.GestaoDaDiretoria,
+            // O nome da gestão vem do mandato (uma fonte só); o texto digitado na página pública só vale quando não há mandato com diretoria.
+            Gestao = mandatoDaDiretoria is not null ? mandatoDaDiretoria.Nome : p?.GestaoDaDiretoria,
             Diretoria = (cargos ?? []).Select(c => new { c.Cargo, c.Nome }).ToList(),
             Contato = new { p?.Whatsapp, p?.Instagram, p?.Email, p?.OndeJogamos },
             // Dados da controladora para a política de privacidade e os termos (são públicos por natureza).

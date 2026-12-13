@@ -125,13 +125,25 @@ public class PublicoVitrineQuery
         var associacao = await AssociacaoAtivaAsync(sigla, ct);
         if (associacao is null) return null;
 
-        var temporadas = await _context.Temporadas.AsNoTracking().Include(t => t.Campeonato)
+        var temporadas = await _context.Temporadas.AsNoTracking().Include(t => t.Campeonato).Include(t => t.Categorias)
             .Where(t => t.Campeonato.AssociacaoId == associacao.Id && t.Campeonato.Ativo)
             .OrderByDescending(t => t.Periodo.Inicio).ThenBy(t => t.Campeonato.Nome).ToListAsync(ct);
 
         return new
         {
-            Temporadas = temporadas.Select(t => new { t.Id, Campeonato = t.Campeonato.Nome, t.Ano, Status = t.Status.ToString(), InscricoesAbertasAgora = InscricoesAbertasAgora(t) }).ToList()
+            Temporadas = temporadas.Select(t => new
+            {
+                t.Id,
+                Campeonato = t.Campeonato.Nome,
+                t.Ano,
+                Status = t.Status.ToString(),
+                InscricoesAbertasAgora = InscricoesAbertasAgora(t),
+                Categorias = t.Categorias.Count,
+                // Datas para o site mostrar o prazo ("inscrições até…", "termina em…") sem outra consulta.
+                FimInscricoes = t.DataFimInscricoes.ToString("yyyy-MM-dd"),
+                FimCompeticao = t.DataFimCompeticao?.ToString("yyyy-MM-dd"),
+                InicioInscricoes = t.DataInicioInscricoes.ToString("yyyy-MM-dd")
+            }).ToList()
         };
     }
 

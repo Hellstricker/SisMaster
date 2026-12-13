@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { sairPeloMenu } from './menu-da-conta';
 
 /**
  * I0 + I4 — conta do público dentro da inscrição: "Quero me inscrever" leva a criar a conta, o e-mail é confirmado pelo link, a
@@ -174,7 +175,7 @@ test('I0/I4: conta do público dentro do fluxo da inscrição', async ({ page, r
 
   await test.step('sair e entrar de novo com a senha', async () => {
     await page.goto('/');
-    await page.getByRole('button', { name: 'Sair' }).click();
+    await sairPeloMenu(page, 'José');
     await expect(page.getByRole('banner').getByRole('link', { name: 'Entrar' })).toBeVisible();
     await page.goto('/entrar?aba=entrar');
     await page.getByLabel('E-mail').fill(EMAIL_PARTICIPANTE);
@@ -188,7 +189,7 @@ test('I0/I4: conta do público dentro do fluxo da inscrição', async ({ page, r
   });
 
   await test.step('esqueci a senha: o link leva ao site e a nova senha entra', async () => {
-    await page.getByRole('button', { name: 'Sair' }).click();
+    await sairPeloMenu(page, 'José');
     await page.goto('/esqueci-senha');
     await page.getByLabel('E-mail').fill(EMAIL_PARTICIPANTE);
     await page.getByRole('button', { name: 'Enviar link' }).click();
@@ -229,7 +230,7 @@ test('I0/I4: conta do público dentro do fluxo da inscrição', async ({ page, r
   });
 
   await test.step('no celular as telas de conta cabem na tela', async () => {
-    await page.getByRole('button', { name: 'Sair' }).click();
+    await sairPeloMenu(page, 'José');
     await page.setViewportSize({ width: 393, height: 851 });
     for (const rota of ['/entrar', '/entrar?aba=entrar', '/esqueci-senha']) {
       await page.goto(rota);

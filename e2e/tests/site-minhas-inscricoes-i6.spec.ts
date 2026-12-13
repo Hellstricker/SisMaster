@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { irPeloMenu } from './menu-da-conta';
 
 /**
  * I6 — Minhas inscrições: lista das fichas da conta com a situação de cada categoria, aviso de "ação necessária" quando algum pedido
@@ -97,7 +98,7 @@ test('I6: minhas inscrições com situação por categoria, ação necessária, 
     await page.goto('/minhas-inscricoes');
     await expect(page.getByText('Você ainda não fez nenhuma inscrição.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Ver inscrições abertas' })).toBeVisible();
-    await expect(page.getByText('Ação necessária')).toHaveCount(0);
+    await expect(page.getByText('Falta pagar a taxa')).toHaveCount(0);
   });
 
   await test.step('depois de se inscrever, a ficha aparece em análise, com o protocolo', async () => {
@@ -114,7 +115,7 @@ test('I6: minhas inscrições com situação por categoria, ação necessária, 
     await expect(ficha).toContainText(new RegExp(`protocolo #[A-Z]+${String(hoje.getFullYear()).slice(2)}-`));
     await expect(ficha.locator('.badge').first()).toHaveText('Em análise');
     await expect(ficha.locator('.cats')).toContainText(nomes.master);
-    await expect(page.getByText('Ação necessária')).toHaveCount(0);
+    await expect(page.getByText('Falta pagar a taxa')).toHaveCount(0);
   });
 
   await test.step('antes da aprovação não aparece o cartão de pagamento e o acompanhamento diz que não precisa fazer nada', async () => {
@@ -133,7 +134,11 @@ test('I6: minhas inscrições com situação por categoria, ação necessária, 
     await chamar(request, token, 'PATCH', `/api/inscricoes-categorias/${pedido(nomes.master)}/aprovar`, { justificativaExcecao: 'Exceção E2E' });
     await chamar(request, token, 'PATCH', `/api/inscricoes-categorias/${pedido(nomes.hiper)}/recusar`, { motivo: 'Fora da idade' });
     await page.goto('/minhas-inscricoes');
-    await expect(page.getByText('Ação necessária')).toBeVisible();
+    await expect(page.getByText('Falta pagar a taxa')).toBeVisible();
+    // o aviso diz qual inscrição e leva até ela; o menu do cabeçalho mostra a pendência
+    await expect(page.locator('.aviso.warn').getByRole('link', { name: new RegExp(`Min ${sufixo}`) })).toHaveAttribute('href', /\/minhas-inscricoes\/[0-9a-f-]{36}$/);
+    await expect(page.locator('header.top .av .ponto')).toHaveText('1');
+    await expect(page.locator('.card.ficha.acao', { hasText: 'Pagar a taxa' })).toHaveCount(1);
     const ficha = page.locator('.ficha', { hasText: `Min ${sufixo}` });
     await expect(ficha.locator('.badge').first()).toHaveText('Aguardando pagamento');
     await expect(ficha.locator('.cats span', { hasText: nomes.master })).toContainText('Aprovada');
@@ -149,7 +154,8 @@ test('I6: minhas inscrições com situação por categoria, ação necessária, 
     const master = page.locator('.card', { hasText: nomes.master }).filter({ has: page.locator('.passos') });
     await expect(master).toContainText('Aprovado pela diretoria');
     await expect(master.locator('.passos li.feito')).toHaveCount(2);        // enviado e aprovado
-    await expect(master.locator('.passos li.agora')).toContainText('Inscrição confirmada');
+    await expect(master.locator('.passos li.agora')).toContainText('Pagar a taxa');
+    await expect(master.locator('.passos li')).toHaveCount(4);
     await expect(master.locator('.o-que-agora')).toContainText('falta pagar a taxa');
     const hiper = page.locator('[data-categoria]', { hasText: nomes.hiper });
     await expect(hiper).toContainText('Recusada');
@@ -172,7 +178,7 @@ test('I6: minhas inscrições com situação por categoria, ação necessária, 
 
   await test.step('o cabeçalho tem o atalho e, no celular, a página cabe na tela', async () => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Minhas inscrições' }).click();
+    await irPeloMenu(page, 'José', 'Minhas inscrições');
     await expect(page).toHaveURL(/\/minhas-inscricoes$/);
     await page.setViewportSize({ width: 393, height: 851 });
     await page.goto('/minhas-inscricoes');

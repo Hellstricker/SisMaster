@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  alterarVisibilidadeNoSite,
   type CampeonatoDetalhe,
   type StatusTemporada,
   type Temporada,
@@ -179,6 +180,16 @@ export default function DetalheCampeonato() {
     }
   }
 
+  async function alternarVisibilidade() {
+    if (!camp) return;
+    try {
+      await alterarVisibilidadeNoSite(camp.id, !camp.ativo);
+      await carregar();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Erro ao alterar a visibilidade no site.');
+    }
+  }
+
   async function acao(t: Temporada) {
     if (!camp) return;
     try {
@@ -211,9 +222,15 @@ export default function DetalheCampeonato() {
 
       <div className={styles.card}>
         <h1 className={styles.nome}>{camp.nome}</h1>
-        <button className={styles.btnSecondary} style={{ marginTop: 8 }} onClick={() => { setErroNome(''); setEditandoNome(camp.nome); }}>
-          Editar nome
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 8 }}>
+          <button className={styles.btnSecondary} onClick={() => { setErroNome(''); setEditandoNome(camp.nome); }}>
+            Editar nome
+          </button>
+          <button className={styles.btnSecondary} onClick={() => void alternarVisibilidade()} data-testid="alternar-visibilidade">
+            {camp.ativo ? 'Ocultar do site' : 'Mostrar no site'}
+          </button>
+          {!camp.ativo && <span className={styles.badge} data-testid="oculto-no-site">Oculto no site público</span>}
+        </div>
       </div>
 
       <div className={styles.sectionHeader}>

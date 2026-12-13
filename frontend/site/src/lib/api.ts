@@ -66,7 +66,11 @@ export interface Inicio {
   resultados: CartaoDeJogo[];
 }
 
-export interface TemporadaItem { id: string; campeonato: string; ano: number; status: string; inscricoesAbertasAgora?: boolean }
+export interface TemporadaItem {
+  id: string; campeonato: string; ano: number; status: string; inscricoesAbertasAgora?: boolean;
+  /** Para o resumo de cada cartão da lista: quantas categorias e os prazos (datas ISO, aaaa-mm-dd). */
+  categorias?: number; inicioInscricoes?: string; fimInscricoes?: string; fimCompeticao?: string | null;
+}
 
 /** Rótulo da situação: "Inscrições abertas" só vale com inscrições habilitadas e hoje dentro do período (como na página inicial). */
 export function rotuloDaSituacao(status: string, inscricoesAbertasAgora?: boolean): string {
