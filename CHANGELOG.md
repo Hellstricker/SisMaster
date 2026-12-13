@@ -3,6 +3,18 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.3.0 — Admin mais seguro e rápido, e-mails revisados, acesso por link
+
+Sem migration. Nada a configurar depois de publicar. Publique tudo junto (site, admin e API de identidade): os links novos usam `u=` no lugar do e-mail, e os antigos, já enviados, continuam valendo.
+
+- **Início "Hoje" (admin):** com uma associação só, o início mostra o que precisa de ação: pedidos para analisar, comprovantes a conferir, correções de dados e parcelas atrasadas, cada um com o atalho para a tela certa.
+- **Aprovação em lote:** nas inscrições, marque os pedidos sem alerta e aprove de uma vez, com confirmação. Pedidos "fora do esperado" nunca entram: seguem para análise individual.
+- **Diálogos próprios no lugar de confirmar/perguntar do navegador:** confirmação ao encerrar inscrições, iniciar ou encerrar temporada e desativar associação; Esc cancela; janelas com foco e leitura por leitor de tela.
+- **Navegação:** trilha (Associação › Campeonato › Temporada), título da aba por página, "Pular para o conteúdo", menu da conta por teclado, alvos de toque maiores no celular, campeonatos com situação e "Oculto no site" na associação.
+- **E-mails revisados:** links para Minhas inscrições / Minha conta, recusa com caminho de volta, aprovação que informa os outros pedidos da ficha, textos num lugar só, saudação padrão nos e-mails de conta e linguagem sem gênero. "Você já tem uma conta" leva direto à entrada.
+- **Acesso da equipe sem senha no e-mail:** usuário criado ou redefinido pela gestão recebe um link de uso único (3 dias) para definir a própria senha. A senha antiga é anulada na hora.
+- **Links sem o e-mail na URL:** confirmar e-mail e redefinir senha passam a levar o id da conta.
+
 ## 2.2.1 — Correções no menu da conta do site
 
 Sem migration. Nada a configurar depois de publicar.
