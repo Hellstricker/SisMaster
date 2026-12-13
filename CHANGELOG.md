@@ -3,6 +3,18 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.2.0 — Site público mais fácil de usar e protocolo com a sigla do campeonato
+
+Sem migration. Nada a configurar depois de publicar.
+
+- **Menu da pessoa no cabeçalho:** "Olá, Fulano ▾" reúne Minhas inscrições, Parcelas e pagamentos, Minha conta e Sair da conta; o ponto laranja avisa quando há taxa a pagar. No celular, um botão "Menu" abre uma lista com a área da pessoa e o site (nada mais fica escondido, como o Contato). Alvos de toque de 44 px ou mais, link "Pular para o conteúdo" e marcação da página atual.
+- **Minhas inscrições:** o aviso diz qual inscrição falta pagar e leva até ela; os cartões mostram "Pagar a taxa ›" ou "Ver detalhes ›"; o detalhe ganhou o passo "Pagar a taxa". A mensagem fala só em e-mail.
+- **Parcelas:** saldo negativo aparece como "pago a mais R$ X".
+- **Campeonatos agrupados:** Inscrições abertas, Em andamento, Próximos e Anteriores (por ano, recolhíveis), com categorias e prazos em cada cartão.
+- **Ocultar do site:** botão na tela do campeonato, na gestão, tira o campeonato das páginas públicas (útil para torneios de teste) sem apagar nada; a gestão continua vendo tudo. Usa o campo que já existia.
+- **Gestão da diretoria:** o texto "Gestão" da página pública vem do mandato, não mais de um texto digitado à parte.
+- **Protocolo com a sigla:** as inscrições novas recebem protocolos como `CBM27-0001` (individual) e `CBM27-E0001` (equipe); os antigos (`2027-0001`) continuam valendo como estão.
+
 ## 2.1.0 — Razão da ficha completo e código mais organizado
 
 Migration: `RazaoComPagamentos` (uma coluna e um índice em `LancamentosDaFicha`; preenche o razão com os pagamentos que já existem). Faça o backup antes. Ensaiada em cópia do banco de produção (0,9 s; jogos, súmulas, equipes, atletas, inscrições e pessoas idênticos antes e depois).
