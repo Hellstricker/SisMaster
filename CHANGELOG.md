@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.4.0 — Adaptador da Stone para o pagamento online (desligado até homologar)
+
+Sem migration. Nada muda em produção enquanto `PAGAMENTOS_PROVEDOR` não for `Stone`.
+
+- **Stone (API Pagar.me v5):** novo provedor de link de pagamento ao lado da Rede: cria, consulta e cancela o link (uso único, cartão parcelado sem juros e Pix, validade até 23h59 do dia pedido). Para ligar: `PAGAMENTOS_PROVEDOR=Stone` e `STONE_CHAVE_SECRETA` no `.env` (`STONE_BASE_URL` e `STONE_DESCRITOR` são opcionais).
+- **Ainda a validar no simulador antes de usar de verdade:** se o link aceita Pix na conta, a leitura do status depois do pagamento e a detecção de estorno (hoje um estorno feito no painel da Stone não chega ao sistema). Sem webhook: a baixa segue pelo verificador (a cada 30 segundos).
+
 ## 2.3.1 — Troca de e-mail sem o endereço na URL
 
 Sem migration. Nada a configurar depois de publicar.
