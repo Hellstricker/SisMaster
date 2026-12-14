@@ -75,6 +75,8 @@ public static class DependenciesConfiguration
         // Pagamento online por link: provedor escolhido pela configuração (Pagamentos:Provedor); a Rede lê Pagamentos:Rede:*.
         services.Configure<Application.Pagamentos.OpcoesDaRede>(configuration.GetSection(Application.Pagamentos.OpcoesDaRede.Secao));
         services.AddHttpClient(Application.Pagamentos.ProvedorRede.ClienteHttp, c => c.Timeout = TimeSpan.FromSeconds(20));
+        services.Configure<Application.Pagamentos.OpcoesDaStone>(configuration.GetSection(Application.Pagamentos.OpcoesDaStone.Secao));
+        services.AddHttpClient(Application.Pagamentos.ProvedorStone.ClienteHttp, c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddScoped<Application.Pagamentos.ProvedoresDePagamento>();
         services.AddScoped<Application.Services.CobrancasOnlineServico>();
         services.AddScoped<Application.Services.PeriodosServico>();

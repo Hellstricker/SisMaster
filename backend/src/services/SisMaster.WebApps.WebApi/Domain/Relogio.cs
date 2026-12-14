@@ -57,6 +57,9 @@ public static class Relogio
 
     public static DateTime? DeUtc(DateTime? utc) => utc is null ? null : DeUtc(utc.Value);
 
+    /// <summary>Converte uma hora local da associação para UTC (por exemplo, o fim do dia de validade de um link).</summary>
+    public static DateTime ParaUtc(DateTime local) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), Fuso);
+
     /// <summary>Troca a fonte da hora até o fim do bloco <c>using</c> (vale só para o fluxo de execução atual).</summary>
     public static IDisposable Usar(IRelogio relogio)
     {
