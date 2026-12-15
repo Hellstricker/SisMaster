@@ -131,8 +131,11 @@ test('Comprovante de pagamento: anexar, arquivo repetido pede motivo e arquivo i
   });
 
   await test.step('o motivo do reuso fica na auditoria da ficha', async () => {
-    const fichas = dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadaId}/inscricoes`)) as any[];
-    const b = fichas.find(f => f.pessoa.nome === nomeB);
-    expect(b.financeiro.pagamentos.some((p: any) => p.comprovanteNome === 'copia-do-pix.png')).toBe(true);
+    // A mensagem "Pagamento registrado." da ficha anterior pode ainda estar na tela; por isso espera a gravação aparecer na API.
+    await expect.poll(async () => {
+      const fichas = dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadaId}/inscricoes`)) as any[];
+      const b = fichas.find(f => f.pessoa.nome === nomeB);
+      return b.financeiro.pagamentos.some((p: any) => p.comprovanteNome === 'copia-do-pix.png');
+    }, { timeout: 15_000 }).toBe(true);
   });
 });
