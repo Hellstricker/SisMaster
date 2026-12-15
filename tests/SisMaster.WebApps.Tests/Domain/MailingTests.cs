@@ -141,7 +141,7 @@ public class MailingTests
 
         url.Should().Be("https://site.com.br/campeonatos?utm_source=mailchimp&utm_medium=email&utm_campaign=11111111");
         html.Should().Contain("Olá!<br>Linha 2").And.Contain("&lt;b&gt;parágrafo&lt;/b&gt;").And.NotContain("<b>parágrafo</b>");
-        html.Should().Contain("Quero &amp; participar").And.Contain("*|UNSUB|*").And.Contain("*|LIST:ADDRESSREQUIRED|*");
+        html.Should().Contain("Quero &amp; participar").And.Contain("*|UNSUB|*").And.Contain("*|HTML:LIST_ADDRESS_HTML|*");
         html.Should().Contain("utm_campaign=11111111");
     }
 

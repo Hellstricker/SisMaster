@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.5.1 — Convite do mailing no padrão dos e-mails do sistema
+
+Sem migration. Nada a configurar. Quem ainda não publicou a 2.5.0 pode publicar direto esta (`SEGREDOS_CHAVE` continua necessária, ver 2.5.0).
+
+- **Rodapé corrigido:** o convite saía com a marca do endereço aparecendo como texto (`LIST_ADDRESSREQUIRED`). Passou a usar a marca padrão do Mailchimp para o endereço da audiência, que precisa estar cadastrado em Audience, Settings, Audience name and defaults.
+- **Visual igual ao dos e-mails transacionais:** faixa azul com o nome da associação, título, botão laranja e fundo creme. O rodapé obrigatório (endereço e "Cancelar inscrição") continua.
+- **Campanhas já criadas** com o rodapé antigo: abra a campanha na tela de Mailing, salve de novo e reenvie o teste.
+
 ## 2.5.0 — Mailing da associação integrado ao Mailchimp
 
 **Com migration** (`MailingDaAssociacao`: três tabelas novas, sem mexer nas existentes). Faça o backup antes, como de costume.
