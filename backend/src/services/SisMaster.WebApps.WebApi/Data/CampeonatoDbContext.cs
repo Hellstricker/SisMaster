@@ -48,6 +48,9 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
     public DbSet<Domain.Auditoria.RegistroDeAuditoria> RegistrosDeAuditoria { get; set; }
     public DbSet<PaginaPublica> PaginasPublicas { get; set; }
     public DbSet<Domain.Noticias.Noticia> Noticias { get; set; }
+    public DbSet<Domain.Mailing.ConfiguracaoDeMailing> ConfiguracoesDeMailing { get; set; }
+    public DbSet<Domain.Mailing.CampanhaDeMailing> CampanhasDeMailing { get; set; }
+    public DbSet<Domain.Mailing.SaidaDoMailing> SaidasDoMailing { get; set; }
     public DbSet<TipoDeDescontoIndividual> TiposDeDescontoIndividual { get; set; }
     public DbSet<Domain.Participantes.DescontoIndividual> DescontosIndividuais { get; set; }
     public DbSet<VersaoLegal> VersoesLegais { get; set; }
@@ -154,6 +157,9 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
         modelBuilder.Entity<Categoria>().HasQueryFilter(c => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(c.AssociacaoId));
         modelBuilder.Entity<Domain.Jogos.Local>().HasQueryFilter(l => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(l.AssociacaoId));
         modelBuilder.Entity<Domain.Noticias.Noticia>().HasQueryFilter(n => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(n.AssociacaoId));
+        modelBuilder.Entity<Domain.Mailing.ConfiguracaoDeMailing>().HasQueryFilter(c => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(c.AssociacaoId));
+        modelBuilder.Entity<Domain.Mailing.CampanhaDeMailing>().HasQueryFilter(c => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(c.AssociacaoId));
+        modelBuilder.Entity<Domain.Mailing.SaidaDoMailing>().HasQueryFilter(s => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(s.AssociacaoId));
         // Abaixo do campeonato: a associação vem do campeonato da temporada.
         modelBuilder.Entity<Temporada>().HasQueryFilter(t => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(t.Campeonato.AssociacaoId));
         modelBuilder.Entity<TemporadaCategoria>().HasQueryFilter(tc => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(tc.Temporada.Campeonato.AssociacaoId));

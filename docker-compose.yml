@@ -83,6 +83,8 @@ services:
       Pagamentos__Stone__ChaveSecreta: "${STONE_CHAVE_SECRETA:-}"
       Pagamentos__Stone__BaseUrl: "${STONE_BASE_URL:-https://sdx-api.pagar.me/core/v5}"
       Pagamentos__Stone__DescritorNaFatura: "${STONE_DESCRITOR:-}"
+      # Chave que criptografa segredos de terceiros no banco (a chave do Mailchimp de cada associação): 32 bytes em Base64. Vazio = a tela de Mailing não consegue guardar chaves.
+      Seguranca__ChaveDeSegredos: "${SEGREDOS_CHAVE:-}"
       App__UrlPublica: "${APP_URL:-http://localhost:3000}"
       ConnectionStrings__CampeonatoConnection: "Server=sqlserver,1433;Database=${DB_NAME:-SisMaster};User Id=${DB_USUARIO:-sa};Password=${DB_SENHA:-${SA_PASSWORD:?Defina SA_PASSWORD no arquivo .env}};MultipleActiveResultSets=true;TrustServerCertificate=True"
     depends_on:

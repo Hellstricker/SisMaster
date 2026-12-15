@@ -23,6 +23,7 @@ import LocaisAssociacao from './pages/Locais/LocaisAssociacao';
 import PaginaPublica from './pages/Associacoes/PaginaPublica';
 import NoticiasAssociacao from './pages/Associacoes/NoticiasAssociacao';
 import EditarNoticia from './pages/Associacoes/EditarNoticia';
+import MailingAssociacao from './pages/Associacoes/MailingAssociacao';
 import TextosLegais from './pages/Associacoes/TextosLegais';
 import PagamentoDaAssociacao from './pages/Associacoes/PagamentoDaAssociacao';
 import PeriodosDaAssociacao from './pages/Associacoes/PeriodosDaAssociacao';
@@ -101,6 +102,7 @@ export default function App() {
                     <Route path="/associacoes/:id/locais" element={<LocaisAssociacao />} />
                     <Route path="/associacoes/:id/pagina-publica" element={<PaginaPublica />} />
                     <Route path="/associacoes/:id/noticias" element={<NoticiasAssociacao />} />
+                    <Route path="/associacoes/:id/mailing" element={<MailingAssociacao />} />
                     <Route path="/associacoes/:id/noticias/:noticiaId" element={<EditarNoticia />} />
                     <Route path="/associacoes/:id/textos-legais" element={<TextosLegais />} />
                     <Route path="/associacoes/:id/pagamento" element={<PagamentoDaAssociacao />} />

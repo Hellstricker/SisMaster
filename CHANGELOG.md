@@ -3,6 +3,18 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.5.0 — Mailing da associação integrado ao Mailchimp
+
+**Com migration** (`MailingDaAssociacao`: três tabelas novas, sem mexer nas existentes). Faça o backup antes, como de costume.
+
+**Antes de usar:** coloque `SEGREDOS_CHAVE` no `.env` do servidor (32 bytes em Base64, 44 caracteres; guarde uma cópia fora do servidor). Sem ela a tela abre, mas recusa guardar a chave do Mailchimp. Se a chave se perder, as chaves do Mailchimp guardadas deixam de abrir e basta digitá-las de novo; campanhas e histórico não se perdem. `APP_URL` deve ser o endereço público do site, pois os links dos convites partem dele.
+
+- **Tela "Mailing" na associação (administrador e administrador da associação):** cada associação conecta a própria conta do Mailchimp; a chave fica no banco, criptografada (AES-256-GCM).
+- **Base externa por CSV:** análise do arquivo (duplicados, inválidos, quem já saiu), declaração da base legal registrada na auditoria e envio ao público do Mailchimp.
+- **Campanhas pelo sistema:** cria o convite (botão para campeonatos, entrada ou endereço livre, com marcação de origem), envia e-mail de teste e dispara com confirmação digitada. O disparo só é liberado depois do teste. Totais (enviados, abertura, cliques, descadastros) vêm do Mailchimp.
+- **Atualizar situação dos e-mails:** botão que lê do Mailchimp quem se descadastrou ou teve o e-mail barrado e guarda numa lista local; esses endereços ficam fora dos próximos envios. Sem webhook.
+- **Ainda não validado contra o Mailchimp real:** a primeira campanha de verdade pode pedir ajustes (mensagens de recusa, rodapé, permissões do plano gratuito).
+
 ## 2.4.0 — Adaptador da Stone para o pagamento online (desligado até homologar)
 
 Sem migration. Nada muda em produção enquanto `PAGAMENTOS_PROVEDOR` não for `Stone`.

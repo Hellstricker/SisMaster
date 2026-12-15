@@ -13,7 +13,7 @@ const iniciais = (nome: string) => nome.split(/\s+/).filter(Boolean).map(p => p[
 const TITULOS: [RegExp, string][] = [
   [/\/inscricoes$/, 'Inscrições'], [/\/financeiro$/, 'Financeiro'], [/\/equipes-inscritas$/, 'Equipes inscritas'], [/\/equipes$/, 'Equipes'],
   [/\/fases$/, 'Fases'], [/\/classificacao$/, 'Classificação'], [/\/jogos$/, 'Jogos'], [/\/sumula/, 'Súmula'], [/^\/jogos\//, 'Jogo'],
-  [/\/categorias$/, 'Categorias'], [/\/locais$/, 'Locais'], [/\/pagina-publica$/, 'Página pública'], [/\/noticias/, 'Notícias'],
+  [/\/categorias$/, 'Categorias'], [/\/locais$/, 'Locais'], [/\/pagina-publica$/, 'Página pública'], [/\/noticias/, 'Notícias'], [/\/mailing$/, 'Mailing'],
   [/\/textos-legais$/, 'Textos legais'], [/\/pagamento$/, 'Pagamento'], [/\/periodos$/, 'Períodos'], [/\/pedidos-de-correcao$/, 'Pedidos de correção'],
   [/\/associados$/, 'Associados do período'], [/\/diretoria$/, 'Diretoria'], [/\/balanco$/, 'Balanço do período'],
   [/^\/temporadas\//, 'Temporada'], [/^\/campeonatos\//, 'Campeonato'], [/^\/associacoes\//, 'Associação'],

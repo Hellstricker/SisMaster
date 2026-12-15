@@ -77,6 +77,10 @@ public static class DependenciesConfiguration
         services.AddHttpClient(Application.Pagamentos.ProvedorRede.ClienteHttp, c => c.Timeout = TimeSpan.FromSeconds(20));
         services.Configure<Application.Pagamentos.OpcoesDaStone>(configuration.GetSection(Application.Pagamentos.OpcoesDaStone.Secao));
         services.AddHttpClient(Application.Pagamentos.ProvedorStone.ClienteHttp, c => c.Timeout = TimeSpan.FromSeconds(20));
+        services.AddSingleton<Application.Mailing.ProtetorDeSegredos>();
+        services.AddHttpClient(Application.Mailing.ClienteMailchimp.ClienteHttp, c => c.Timeout = TimeSpan.FromSeconds(60));
+        services.AddScoped<Application.Mailing.ClienteMailchimp>();
+        services.AddScoped<Application.Mailing.MailingServico>();
         services.AddScoped<Application.Pagamentos.ProvedoresDePagamento>();
         services.AddScoped<Application.Services.CobrancasOnlineServico>();
         services.AddScoped<Application.Services.PeriodosServico>();
