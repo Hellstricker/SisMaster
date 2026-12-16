@@ -80,7 +80,7 @@ test('aviso de pagamento: Pix da associação, link da ficha e mensagem do Whats
     await page.getByLabel('Tipo da chave').selectOption('Email');
     await page.getByLabel('Chave Pix').fill('diretoria@aviso.org');
     await page.getByLabel(/Favorecido/).fill('Associação Aviso');
-    await page.getByRole('button', { name: 'Salvar' }).click();
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByRole('status')).toContainText('Dados de pagamento salvos');
   });
 
@@ -113,7 +113,7 @@ test('aviso de pagamento: Pix da associação, link da ficha e mensagem do Whats
     await page.getByRole('menuitem', { name: 'Corrigir dados da ficha' }).click();
     await expect(page.getByLabel('Este telefone é WhatsApp')).toBeChecked();
     await page.getByLabel('Este telefone é WhatsApp').uncheck();
-    await page.getByRole('button', { name: 'Salvar' }).click();
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByText('Dados da ficha salvos.')).toBeVisible();
     await linha.getByRole('button', { name: /Ações/ }).click();
     const item = page.getByRole('menuitem', { name: /Avisar por WhatsApp/ });
