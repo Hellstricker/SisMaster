@@ -3,6 +3,17 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.6.0 — Pagamento por link com a conta de cada associação
+
+Migration: `ProvedorDePagamentoPorAssociacao` (tabela das contas de pagamento, o provedor em uso na associação e a associação dona de cada cobrança, preenchida nas que já existem). Faça o backup antes.
+
+- **Conta própria:** cada associação guarda a conta dela na Rede ou na Stone e escolhe qual gera os novos links. O dinheiro cai direto na conta da associação. As chaves ficam criptografadas no banco (com `SEGREDOS_CHAVE`) e nunca voltam para a tela.
+- **Tela Pagamento da associação:** provedor em uso, chaves de cada provedor, ambiente (simulador ou produção) e "Testar conexão". A Stone confere se a chave combina com o ambiente (`sk_test_` só no simulador).
+- **Trocar de provedor sem perder pagamento:** cada cobrança guarda o provedor e a associação de origem e continua sendo acompanhada com as credenciais dela. Ao trocar, se houver links abertos, a diretoria escolhe deixá-los vencer sozinhos (recomendado) ou cancelá-los no provedor antigo. As chaves do provedor anterior não são apagadas.
+- **Token da Rede por conta:** antes havia um só para o servidor todo, o que misturaria associações com contas diferentes.
+- **Configuração do servidor:** `PAGAMENTOS_PROVEDOR`, `REDE_*` e `STONE_*` saíram do `.env` e do compose, porque a Rede e a Stone agora são configuradas por associação na tela. Fica só `PAGAMENTOS_PROVEDOR=Falso` para dev e testes; em produção, vazio. Quem usava a Rede pelo `.env` precisa informar as chaves na tela.
+- **Ainda não validado contra o provedor real:** o "Testar conexão" da Stone (consulta `GET /paymentlinks`).
+
 ## 2.5.2 — Prévia fiel e lista de destinatários no mailing
 
 Sem migration. Nada a configurar.

@@ -26,6 +26,7 @@ public class CobrancaOnlineMapping : IEntityTypeConfiguration<CobrancaOnline>
         builder.Navigation(c => c.Itens).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.HasIndex(c => new { c.Provedor, c.IdExterno });
+        builder.HasIndex(c => new { c.AssociacaoId, c.Provedor, c.Status });
         builder.HasIndex(c => new { c.Status, c.ProximaConsultaEm });
 
         builder.Ignore(c => c.Notificacoes);
@@ -42,5 +43,20 @@ public class ItemDaCobrancaMapping : IEntityTypeConfiguration<ItemDaCobranca>
         builder.Property(i => i.Valor).HasPrecision(10, 2);
         builder.HasIndex(i => i.InscricaoId);
         builder.Ignore(i => i.Notificacoes);
+    }
+}
+
+public class ContaDePagamentoMapping : IEntityTypeConfiguration<ContaDePagamento>
+{
+    public void Configure(EntityTypeBuilder<ContaDePagamento> builder)
+    {
+        builder.ToTable("ContasDePagamento");
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Provedor).HasMaxLength(30).IsRequired();
+        builder.Property(c => c.CredenciaisProtegidas).HasMaxLength(2000).IsRequired();
+        builder.Property(c => c.UltimoTesteErro).HasMaxLength(300);
+        builder.HasIndex(c => new { c.AssociacaoId, c.Provedor }).IsUnique();
+        builder.HasOne<SisMaster.WebApps.WebApi.Domain.Associacao.Associacao>().WithMany().HasForeignKey(c => c.AssociacaoId).OnDelete(DeleteBehavior.Cascade);
+        builder.Ignore(c => c.Notificacoes);
     }
 }

@@ -23,7 +23,7 @@ public sealed record PedidoDeCobranca(IReadOnlyList<ItemPedido> Itens, int Parce
 
 /// <summary>
 /// Cria, consulta e cancela cobranças por link de pagamento e dá baixa quando o provedor confirma. Fala só com o contrato
-/// <see cref="IProvedorDePagamento"/>: nada aqui conhece a Rede.
+/// <see cref="IProvedorDePagamento"/>: nada aqui conhece a Rede nem a Stone. O provedor e a conta são sempre os da associação dona da cobrança.
 /// </summary>
 public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePagamento provedores, IMediatorHandler mediator,
     IAuditoria auditoria, IPessoaRepository pessoas, ILogger<CobrancasOnlineServico> log, DevidoDaFichaServico devidoDaFicha)
@@ -44,7 +44,6 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
     public async Task<CobrancaOnline> CriarAsync(PedidoDeCobranca pedido, CancellationToken ct)
     {
         if (pedido.Itens.Count == 0) throw new DomainException("Escolha o que cobrar");
-        var provedor = provedores.Ativo() ?? throw new DomainException("O pagamento online não está configurado neste ambiente");
         var hoje = RelogioLocal.Hoje;
 
         var ids = pedido.Itens.Select(i => i.InscricaoId).Distinct().ToList();
@@ -56,6 +55,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
 
         var associacao = fichas.Select(f => f.Temporada!.Campeonato.Associacao).DistinctBy(a => a.Id).Single_();
         if (!associacao.PagamentoOnlineHabilitado) throw new DomainException("O pagamento online não está habilitado nesta associação");
+        var provedor = await provedores.AtivoAsync(associacao.Id, ct) ?? throw new DomainException("Esta associação ainda não configurou o provedor de pagamento (menu Pagamentos da associação)");
         if (!pedido.PorDiretoria && !associacao.PagamentoOnlinePessoaPodeGerar) throw new DomainException("Nesta associação, o link de pagamento é gerado pela diretoria");
 
         // ---- formas e parcelas
@@ -110,7 +110,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         var expiraEm = ValidadeDoLink(hoje, dias, provedor.ValidadeMaximaEmDias,
             pedido.Itens.Any(i => i.Tipo == TipoPagamento.Taxa) ? fichas.Select(LimiteDaTaxa).Min() : null);
 
-        var cobranca = new CobrancaOnline(provedor.Nome, itens, pedido.Parcelas, formas, pedido.Descricao ?? DescricaoPadrao(pedido, fichas),
+        var cobranca = new CobrancaOnline(associacao.Id, provedor.Nome, itens, pedido.Parcelas, formas, pedido.Descricao ?? DescricaoPadrao(pedido, fichas),
             expiraEm, pedido.CriadaPor, pedido.AvisarPorEmail, Relogio.UtcAgora);
 
         LinkCriado link;
@@ -142,10 +142,10 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         try
         {
             var ficha = await contexto.Inscricoes.AsNoTracking().Where(i => i.Id == inscricaoId)
-                .Select(i => new { i.LinkDePagamento, Habilitado = i.Temporada!.Campeonato.Associacao.PagamentoOnlineHabilitado,
+                .Select(i => new { i.LinkDePagamento, AssociacaoId = i.Temporada!.Campeonato.AssociacaoId, Habilitado = i.Temporada!.Campeonato.Associacao.PagamentoOnlineHabilitado,
                     Cartao = i.Temporada!.Campeonato.Associacao.PagamentoOnlineAceitaCartao, Pix = i.Temporada!.Campeonato.Associacao.PagamentoOnlineAceitaPix })
                 .FirstOrDefaultAsync(ct);
-            if (ficha is null || !ficha.Habilitado || ficha.LinkDePagamento is not null || provedores.Ativo() is null) return null;
+            if (ficha is null || !ficha.Habilitado || ficha.LinkDePagamento is not null || await provedores.AtivoAsync(ficha.AssociacaoId, ct) is null) return null;
 
             return await CriarAsync(new PedidoDeCobranca([new ItemPedido(inscricaoId, TipoPagamento.Taxa, null)], 1,
                 LinksDePagamentoAjudaFormas(ficha.Cartao, ficha.Pix), null, AvisarPorEmail: false, Descricao: null, CriadaPor: "sistema", PorDiretoria: true), ct);
@@ -252,13 +252,13 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
     /// <summary>O que a tela precisa para oferecer o link: se está ligado e disponível, os limites e a data limite da taxa.</summary>
     public async Task<object> ConfiguracaoDaFichaAsync(Guid inscricaoId, CancellationToken ct)
     {
-        var provedor = provedores.Ativo();
         var d = await contexto.Inscricoes.AsNoTracking().Where(i => i.Id == inscricaoId).Select(i => new
         {
             a = i.Temporada!.Campeonato.Associacao, limite = i.Adesao != null && i.Adesao.SemCategoria ? null : i.Temporada!.DataLimiteDaTaxa
         }).FirstOrDefaultAsync(ct);
         if (d is null) return new { Disponivel = false };
         var a = d.a;
+        var provedor = await provedores.AtivoAsync(a.Id, ct);
         return new
         {
             Disponivel = provedor is not null && a.PagamentoOnlineHabilitado,
@@ -296,7 +296,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         if (c.Status == StatusDaCobranca.Paga) throw new DomainException("Este link já foi pago e não pode ser cancelado");
         if (c.Status == StatusDaCobranca.Criada && c.IdExterno is not null)
         {
-            try { await provedores.Obter(c.Provedor).CancelarAsync(c.IdExterno, ct); }
+            try { await (await provedores.ObterAsync(c.AssociacaoId, c.Provedor, ct)).CancelarAsync(c.IdExterno, ct); }
             catch (ProvedorDePagamentoException ex) { throw new DomainException(ex.Message); }
         }
         c.MarcarCancelada();
@@ -356,7 +356,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         if (c.IdExterno is null) { c.AgendarProximaConsulta(null); await contexto.SaveChangesAsync(ct); return; }
 
         SituacaoDoLink situacao;
-        try { situacao = await provedores.Obter(c.Provedor).ConsultarAsync(c.IdExterno, ct); }
+        try { situacao = await (await provedores.ObterAsync(c.AssociacaoId, c.Provedor, ct)).ConsultarAsync(c.IdExterno, ct); }
         catch (ProvedorDePagamentoException ex)
         {
             log.LogWarning("Consulta da cobrança {Id} falhou: {Mensagem}", c.Id, ex.Message);

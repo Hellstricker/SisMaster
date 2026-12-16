@@ -72,16 +72,16 @@ public static class DependenciesConfiguration
         services.AddScoped<Application.Services.ComprovantesServico>();
         services.AddScoped<Application.Services.ParcelasDaMinhaContaServico>();
 
-        // Pagamento online por link: provedor escolhido pela configuração (Pagamentos:Provedor); a Rede lê Pagamentos:Rede:*.
-        services.Configure<Application.Pagamentos.OpcoesDaRede>(configuration.GetSection(Application.Pagamentos.OpcoesDaRede.Secao));
+        // Pagamento online por link: cada associação tem a conta dela na Rede ou na Stone (credenciais criptografadas no banco).
+        // Só o ambiente de dev/teste liga o provedor de mentira, por Pagamentos:Provedor=Falso.
         services.AddHttpClient(Application.Pagamentos.ProvedorRede.ClienteHttp, c => c.Timeout = TimeSpan.FromSeconds(20));
-        services.Configure<Application.Pagamentos.OpcoesDaStone>(configuration.GetSection(Application.Pagamentos.OpcoesDaStone.Secao));
         services.AddHttpClient(Application.Pagamentos.ProvedorStone.ClienteHttp, c => c.Timeout = TimeSpan.FromSeconds(20));
         services.AddSingleton<Application.Mailing.ProtetorDeSegredos>();
         services.AddHttpClient(Application.Mailing.ClienteMailchimp.ClienteHttp, c => c.Timeout = TimeSpan.FromSeconds(60));
         services.AddScoped<Application.Mailing.ClienteMailchimp>();
         services.AddScoped<Application.Mailing.MailingServico>();
         services.AddScoped<Application.Pagamentos.ProvedoresDePagamento>();
+        services.AddScoped<Application.Pagamentos.PagamentosDaAssociacaoServico>();
         services.AddScoped<Application.Services.CobrancasOnlineServico>();
         services.AddScoped<Application.Services.PeriodosServico>();
         services.AddScoped<Application.Services.CobrancaDoSistemaServico>();

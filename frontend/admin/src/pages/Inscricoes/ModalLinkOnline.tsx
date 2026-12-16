@@ -14,7 +14,7 @@ const ROTULO: Record<StatusDoLink, string> = {
 const dataBr = (iso: string) => iso.split('-').reverse().join('/');
 
 /**
- * Links de pagamento online da ficha (provedor do ambiente). Convive com o Pix e o link manual: a diretoria gera, copia, consulta e cancela.
+ * Links de pagamento online da ficha (provedor e conta da associação). Convive com o Pix e o link manual: a diretoria gera, copia, consulta e cancela.
  * Pago pelo link, o sistema dá baixa sozinho (se a associação deixar), sem precisar de comprovante.
  */
 export function ModalLinkOnline({ ficha, taxa, onMudou, onFechar }: { ficha: Ficha; taxa: number | null; onMudou: () => void; onFechar: () => void }) {

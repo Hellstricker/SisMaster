@@ -131,7 +131,7 @@ public class AssociacoesController : MainController
     {
         var a = await _repository.ObterPorIdAsync(id, ct);
         if (a is null) return NotFound();
-        var p = provedores.Ativo();
+        var p = await provedores.AtivoAsync(id, ct);
         return CustomResponse(new
         {
             Disponivel = p is not null,
@@ -156,8 +156,8 @@ public class AssociacoesController : MainController
         if (a is null) return NotFound();
         try
         {
-            if (corpo.Habilitado && provedores.Ativo() is null)
-                throw new SisMaster.Core.DomainObjects.DomainException("Este ambiente ainda não tem provedor de pagamento configurado");
+            if (corpo.Habilitado && await provedores.AtivoAsync(id, ct) is null)
+                throw new SisMaster.Core.DomainObjects.DomainException("Esta associação ainda não tem provedor de pagamento configurado. Salve as credenciais e escolha o provedor em uso acima");
             a.DefinirPagamentoOnline(corpo.Habilitado, corpo.MaximoDeParcelas, corpo.ValidadePadraoEmDias, corpo.PessoaPodeGerar, corpo.BaixaAutomatica, corpo.AceitaCartao, corpo.AceitaPix);
             await _repository.UnitOfWork.Commit();
             return NoContent();

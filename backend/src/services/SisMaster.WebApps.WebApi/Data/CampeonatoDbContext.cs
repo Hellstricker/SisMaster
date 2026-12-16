@@ -57,6 +57,7 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
     public DbSet<Domain.Torneio.InscricaoDeEquipe> InscricoesDeEquipe { get; set; }
     public DbSet<Domain.Torneio.ConviteDeAtleta> ConvitesDeAtleta { get; set; }
     public DbSet<Domain.Pagamentos.CobrancaOnline> CobrancasOnline { get; set; }
+    public DbSet<Domain.Pagamentos.ContaDePagamento> ContasDePagamento { get; set; }
     public DbSet<Domain.Pagamentos.ItemDaCobranca> ItensDeCobrancaOnline { get; set; }
     public DbSet<Domain.Faturamento.CustoDoSistema> CustosDoSistema { get; set; }
     public DbSet<Domain.Faturamento.ParametrosDeCobranca> ParametrosDeCobranca { get; set; }
@@ -158,6 +159,7 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
         modelBuilder.Entity<Domain.Jogos.Local>().HasQueryFilter(l => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(l.AssociacaoId));
         modelBuilder.Entity<Domain.Noticias.Noticia>().HasQueryFilter(n => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(n.AssociacaoId));
         modelBuilder.Entity<Domain.Mailing.ConfiguracaoDeMailing>().HasQueryFilter(c => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(c.AssociacaoId));
+        modelBuilder.Entity<Domain.Pagamentos.ContaDePagamento>().HasQueryFilter(c => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(c.AssociacaoId));
         modelBuilder.Entity<Domain.Mailing.CampanhaDeMailing>().HasQueryFilter(c => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(c.AssociacaoId));
         modelBuilder.Entity<Domain.Mailing.SaidaDoMailing>().HasQueryFilter(s => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(s.AssociacaoId));
         // Abaixo do campeonato: a associação vem do campeonato da temporada.

@@ -1,0 +1,170 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using FluentAssertions;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using SisMaster.Core.DomainObjects;
+using SisMaster.WebApps.WebApi.Application.Mailing;
+using SisMaster.WebApps.WebApi.Application.Pagamentos;
+using SisMaster.WebApps.WebApi.Domain.Participantes;
+using SisMaster.WebApps.WebApi.Domain.Pagamentos;
+using Xunit;
+
+namespace SisMaster.WebApps.Tests.Domain;
+
+/// <summary>Credenciais de pagamento por associação: o adaptador certo com o ambiente certo, o teste de conexão e o token da Rede de cada conta.</summary>
+public class ProvedorPorAssociacaoTests
+{
+    private sealed class Dublê(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler, IHttpClientFactory
+    {
+        public List<(HttpMethod Metodo, string Url)> Pedidos { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+        {
+            lock (Pedidos) Pedidos.Add((req.Method, req.RequestUri!.ToString()));
+            return Task.FromResult(responder(req));
+        }
+
+        public HttpClient CreateClient(string name) => new(this);
+    }
+
+    private static HttpResponseMessage Json(HttpStatusCode status, string corpo) =>
+        new(status) { Content = new StringContent(corpo, Encoding.UTF8, "application/json") };
+
+    // O banco não entra em Montar: só a configuração, o cliente HTTP e o log.
+    private static ProvedoresDePagamento Provedores(Dublê d, string? provedorDoAmbiente = null) =>
+        new(new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["Pagamentos:Provedor"] = provedorDoAmbiente }).Build(),
+            d, NullLoggerFactory.Instance, null!, new ProtetorDeSegredos(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))));
+
+    private static string Rede(string? clientId = null) => ProvedoresDePagamento.Serializar(new CredenciaisDaRede(clientId ?? $"cliente-{Guid.NewGuid():N}", "segredo", "123"));
+    private static string Stone(string chave) => ProvedoresDePagamento.Serializar(new CredenciaisDaStone(chave, "ABABAS"));
+
+    [Theory]
+    [InlineData(false, "https://sdx-api.pagar.me/")]
+    [InlineData(true, "https://api.pagar.me/")]
+    public async Task Stone_usa_o_simulador_ou_a_producao_conforme_a_conta(bool producao, string inicioDaUrl)
+    {
+        var d = new Dublê(_ => Json(HttpStatusCode.OK, "{}"));
+        var p = Provedores(d).Montar("Stone", Stone(producao ? "sk_abc123456789" : "sk_test_abc123456789"), producao);
+
+        await p.TestarConexaoAsync(CancellationToken.None);
+
+        d.Pedidos.Should().ContainSingle(x => x.Metodo == HttpMethod.Get && x.Url.StartsWith(inicioDaUrl) && x.Url.Contains("/paymentlinks"));
+    }
+
+    [Fact]
+    public async Task Stone_com_chave_recusada_diz_que_a_conta_nao_foi_aceita()
+    {
+        var p = Provedores(new Dublê(_ => Json(HttpStatusCode.Unauthorized, "{}"))).Montar("Stone", Stone("sk_test_errada1234"), false);
+
+        var teste = () => p.TestarConexaoAsync(CancellationToken.None);
+
+        (await teste.Should().ThrowAsync<ProvedorDePagamentoException>()).WithMessage("*credenciais desta conta*");
+    }
+
+    [Theory]
+    [InlineData(false, "rl7-sandbox-api.useredecloud.com.br")]
+    [InlineData(true, "api.userede.com.br")]
+    public async Task Rede_pede_o_token_no_ambiente_da_conta(bool producao, string host)
+    {
+        var d = new Dublê(_ => Json(HttpStatusCode.OK, """{"access_token":"t","expires_in":1440}"""));
+        var p = Provedores(d).Montar("Rede", Rede(), producao);
+
+        await p.TestarConexaoAsync(CancellationToken.None);
+
+        d.Pedidos.Should().ContainSingle().Which.Url.Should().Contain(host);
+    }
+
+    [Fact]
+    public async Task Rede_guarda_um_token_por_conta_e_nao_mistura_associacoes()
+    {
+        var d = new Dublê(_ => Json(HttpStatusCode.OK, """{"access_token":"t","expires_in":1440,"paymentLinkId":"x","url":"https://r/x","Order":{"status":"CREATED"}}"""));
+        var provedores = Provedores(d);
+        var contaA = Rede(); var contaB = Rede();
+        var tokens = () => d.Pedidos.Count(x => x.Url.Contains("oauth2/token"));
+
+        await provedores.Montar("Rede", contaA, false).ConsultarAsync("link-1", CancellationToken.None);
+        await provedores.Montar("Rede", contaA, false).ConsultarAsync("link-2", CancellationToken.None);
+        tokens().Should().Be(1, "a mesma conta reaproveita o token");
+
+        await provedores.Montar("Rede", contaB, false).ConsultarAsync("link-3", CancellationToken.None);
+        tokens().Should().Be(2, "outra conta pede o próprio token, em vez de usar o da primeira");
+    }
+
+    [Fact]
+    public async Task Rede_com_credenciais_recusadas_falha_no_teste_de_conexao()
+    {
+        var p = Provedores(new Dublê(_ => Json(HttpStatusCode.Unauthorized, "{}"))).Montar("Rede", Rede(), false);
+
+        var teste = () => p.TestarConexaoAsync(CancellationToken.None);
+
+        (await teste.Should().ThrowAsync<ProvedorDePagamentoException>()).WithMessage("*credenciais desta conta*");
+    }
+
+    [Fact]
+    public async Task Rede_incompleta_nao_esta_configurada_e_nao_chega_a_chamar_o_provedor()
+    {
+        var d = new Dublê(_ => Json(HttpStatusCode.OK, "{}"));
+        var p = Provedores(d).Montar("Rede", ProvedoresDePagamento.Serializar(new CredenciaisDaRede("id", null, "123")), false);
+
+        p.Configurado.Should().BeFalse();
+        var teste = () => p.TestarConexaoAsync(CancellationToken.None);
+        await teste.Should().ThrowAsync<ProvedorDePagamentoException>();
+        d.Pedidos.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Provedor_desconhecido_e_recusado()
+    {
+        var montar = () => Provedores(new Dublê(_ => Json(HttpStatusCode.OK, "{}"))).Montar("MercadoPago", "{}", false);
+        montar.Should().Throw<DomainException>();
+    }
+
+    [Theory]
+    [InlineData("Falso", true)]
+    [InlineData("falso", true)]
+    [InlineData("Rede", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Provedor_de_mentira_so_liga_quando_o_ambiente_pede(string? valor, bool ligado) =>
+        Provedores(new Dublê(_ => Json(HttpStatusCode.OK, "{}")), valor).FalsoDoAmbiente.Should().Be(ligado);
+
+    [Theory]
+    [InlineData("rede", "Rede")]
+    [InlineData(" STONE ", "Stone")]
+    [InlineData("Falso", null)]   // o provedor de mentira não é uma escolha da associação
+    [InlineData("MercadoPago", null)]
+    [InlineData(null, null)]
+    public void So_rede_e_stone_sao_escolhas_da_associacao(string? nome, string? esperado) =>
+        ProvedoresDePagamento.NomeCanonico(nome).Should().Be(esperado);
+
+    [Theory]
+    [InlineData("sk_test_abcdefgh12345678", "••••5678")]
+    [InlineData("curto", "••••")]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Dica_mostra_so_os_ultimos_caracteres(string? segredo, string? esperado) => PagamentosDaAssociacaoServico.Dica(segredo).Should().Be(esperado);
+
+    [Fact]
+    public void Segredo_de_pagamento_de_uma_associacao_nao_abre_em_outra_nem_em_outro_provedor()
+    {
+        var protetor = new ProtetorDeSegredos(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+        var a = Guid.NewGuid(); var b = Guid.NewGuid();
+        var guardado = protetor.Proteger(Rede(), ProvedoresDePagamento.Contexto(a, "Rede"));
+
+        protetor.Revelar(guardado, ProvedoresDePagamento.Contexto(a, "Rede")).Should().Contain("segredo");
+        var outraAssociacao = () => protetor.Revelar(guardado, ProvedoresDePagamento.Contexto(b, "Rede"));
+        outraAssociacao.Should().Throw<DomainException>();
+        var outroProvedor = () => protetor.Revelar(guardado, ProvedoresDePagamento.Contexto(a, "Stone"));
+        outroProvedor.Should().Throw<DomainException>();
+    }
+
+    [Fact]
+    public void Cobranca_sem_associacao_e_recusada()
+    {
+        var criar = () => new CobrancaOnline(Guid.Empty, "Rede", [(Guid.NewGuid(), TipoPagamento.Taxa, 10m)], 1, FormasDePagamento.Pix, "Taxa",
+            new DateOnly(2027, 1, 20), null, false, new DateTime(2027, 1, 10, 12, 0, 0, DateTimeKind.Utc));
+        criar.Should().Throw<DomainException>().WithMessage("*Associação*");
+    }
+}

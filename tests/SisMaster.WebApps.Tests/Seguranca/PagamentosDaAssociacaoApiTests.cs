@@ -1,0 +1,156 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using FluentAssertions;
+using Xunit;
+
+namespace SisMaster.WebApps.Tests.Seguranca;
+
+/// <summary>Provedor de pagamento por associação: credenciais criptografadas que nunca voltam, validações da Stone e escolha do provedor em uso.</summary>
+[Collection(ColecaoApi.Nome)]
+public class PagamentosDaAssociacaoApiTests
+{
+    private static readonly bool SemBanco = Environment.GetEnvironmentVariable("SISMASTER_TESTE_SEM_BANCO") == "1";
+    private const string SegredoDaRede = "segredo-da-rede-NAO-PODE-VOLTAR-9876";
+    private const string ChaveDaStone = "sk_test_" + "chaveDeTesteDaStoneNaoPodeVoltar1234";
+    private readonly ApiFactory _fabrica;
+
+    public PagamentosDaAssociacaoApiTests(ApiFactory fabrica) => _fabrica = fabrica;
+
+    private static async Task<(HttpStatusCode Status, string Corpo)> Chamar(HttpClient c, HttpMethod m, string url, object? corpo = null)
+    {
+        var req = new HttpRequestMessage(m, url);
+        if (corpo is not null) req.Content = JsonContent.Create(corpo);
+        var resp = await c.SendAsync(req);
+        return (resp.StatusCode, await resp.Content.ReadAsStringAsync());
+    }
+
+    private static object Rede(bool producao = false) => new { producao, clientId = "cliente-da-rede-1234", clientSecret = SegredoDaRede, pv = "12345678" };
+    private static object Stone(string chave = ChaveDaStone, bool producao = false, string? descritor = "ABABAS") => new { producao, chaveSecreta = chave, descritorNaFatura = descritor };
+
+    private async Task<(HttpClient Admin, Guid Assoc)> NovaAssociacaoAsync(string nome)
+    {
+        var admin = _fabrica.ClienteCom(ApiFactory.Token("Administrador"));
+        var e = await DadosDeTeste.CriarAsync(admin, nome);
+        return (admin, e.AssociacaoId);
+    }
+
+    private static async Task<JsonElement> SituacaoAsync(HttpClient c, Guid assoc) =>
+        JsonDocument.Parse((await Chamar(c, HttpMethod.Get, $"/api/associacoes/{assoc}/pagamentos")).Corpo).RootElement.Clone();
+
+    private static JsonElement De(JsonElement situacao, string provedor) =>
+        situacao.GetProperty("provedores").EnumerateArray().Single(p => p.GetProperty("provedor").GetString() == provedor);
+
+    [Fact]
+    public async Task Sem_conta_a_associacao_so_tem_o_provedor_do_ambiente_de_teste()
+    {
+        if (SemBanco) return;
+        var (admin, assoc) = await NovaAssociacaoAsync("PagInicial");
+        var s = await SituacaoAsync(admin, assoc);
+
+        s.GetProperty("protecaoDisponivel").GetBoolean().Should().BeTrue();
+        s.GetProperty("ambienteDeTestes").GetBoolean().Should().BeTrue();
+        s.GetProperty("provedorEscolhido").ValueKind.Should().Be(JsonValueKind.Null);
+        s.GetProperty("provedorEmUso").GetString().Should().Be("Falso");
+        De(s, "Rede").GetProperty("salvo").GetBoolean().Should().BeFalse();
+        De(s, "Stone").GetProperty("salvo").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Credenciais_ficam_guardadas_mas_nunca_voltam_na_resposta()
+    {
+        if (SemBanco) return;
+        var (admin, assoc) = await NovaAssociacaoAsync("PagSegredo");
+        (await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{assoc}/pagamentos/provedores/Rede", Rede())).Status.Should().Be(HttpStatusCode.NoContent);
+        (await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{assoc}/pagamentos/provedores/Stone", Stone())).Status.Should().Be(HttpStatusCode.NoContent);
+
+        var bruto = (await Chamar(admin, HttpMethod.Get, $"/api/associacoes/{assoc}/pagamentos")).Corpo;
+        bruto.Should().NotContain(SegredoDaRede).And.NotContain(ChaveDaStone).And.NotContain("chaveDeTesteDaStone");
+        var s = JsonDocument.Parse(bruto).RootElement;
+        var rede = De(s, "Rede");
+        rede.GetProperty("salvo").GetBoolean().Should().BeTrue();
+        rede.GetProperty("pv").GetString().Should().Be("12345678");
+        rede.GetProperty("clientSecret").GetString().Should().StartWith("••••");
+        rede.GetProperty("testeOk").ValueKind.Should().Be(JsonValueKind.Null, "credenciais novas ainda não foram testadas");
+        De(s, "Stone").GetProperty("descritorNaFatura").GetString().Should().Be("ABABAS");
+    }
+
+    [Fact]
+    public async Task Salvar_sem_repetir_o_segredo_mantem_o_que_ja_estava_guardado()
+    {
+        if (SemBanco) return;
+        var (admin, assoc) = await NovaAssociacaoAsync("PagMantem");
+        (await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{assoc}/pagamentos/provedores/Rede", Rede())).Status.Should().Be(HttpStatusCode.NoContent);
+        // só o PV muda: client id e secret em branco = manter
+        (await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{assoc}/pagamentos/provedores/Rede", new { producao = false, pv = "87654321" })).Status.Should().Be(HttpStatusCode.NoContent);
+        var rede = De(await SituacaoAsync(admin, assoc), "Rede");
+        rede.GetProperty("pv").GetString().Should().Be("87654321");
+        rede.GetProperty("clientSecret").GetString().Should().EndWith("9876");
+
+        // primeira vez sem os segredos: erro claro
+        var (outra, a2) = await NovaAssociacaoAsync("PagVazia");
+        var r = await Chamar(outra, HttpMethod.Put, $"/api/associacoes/{a2}/pagamentos/provedores/Rede", new { producao = false, pv = "1" });
+        r.Status.Should().Be(HttpStatusCode.BadRequest);
+        r.Corpo.Should().Contain("Client ID");
+    }
+
+    [Fact]
+    public async Task Chave_da_stone_precisa_combinar_com_o_ambiente()
+    {
+        if (SemBanco) return;
+        var (admin, assoc) = await NovaAssociacaoAsync("PagStone");
+        var url = $"/api/associacoes/{assoc}/pagamentos/provedores/Stone";
+
+        var testeEmProducao = await Chamar(admin, HttpMethod.Put, url, Stone(producao: true));
+        testeEmProducao.Status.Should().Be(HttpStatusCode.BadRequest);
+        testeEmProducao.Corpo.Should().Contain("chave de teste");
+
+        var producaoNoSimulador = await Chamar(admin, HttpMethod.Put, url, Stone("sk_chaveDeProducao1234567890", producao: false));
+        producaoNoSimulador.Status.Should().Be(HttpStatusCode.BadRequest);
+        producaoNoSimulador.Corpo.Should().Contain("chave de produção");
+
+        (await Chamar(admin, HttpMethod.Put, url, Stone("pk_chavePublica1234567890"))).Status.Should().Be(HttpStatusCode.BadRequest);
+        (await Chamar(admin, HttpMethod.Put, url, Stone(descritor: "TEXTO MUITO LONGO NA FATURA"))).Status.Should().Be(HttpStatusCode.BadRequest);
+        (await Chamar(admin, HttpMethod.Put, url, Stone("sk_chaveDeProducao1234567890", producao: true))).Status.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Provedor_em_uso_exige_conta_salva_e_pode_ser_trocado_ou_desligado()
+    {
+        if (SemBanco) return;
+        var (admin, assoc) = await NovaAssociacaoAsync("PagEmUso");
+        var emUso = $"/api/associacoes/{assoc}/pagamentos/provedor-em-uso";
+
+        (await Chamar(admin, HttpMethod.Put, emUso, new { provedor = "Rede" })).Status.Should().Be(HttpStatusCode.BadRequest);   // sem conta
+        (await Chamar(admin, HttpMethod.Put, emUso, new { provedor = "MercadoPago" })).Status.Should().Be(HttpStatusCode.BadRequest);
+
+        await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{assoc}/pagamentos/provedores/Rede", Rede());
+        await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{assoc}/pagamentos/provedores/Stone", Stone());
+
+        (await Chamar(admin, HttpMethod.Put, emUso, new { provedor = "Rede" })).Status.Should().Be(HttpStatusCode.OK);
+        (await SituacaoAsync(admin, assoc)).GetProperty("provedorEmUso").GetString().Should().Be("Rede");
+        (await Chamar(admin, HttpMethod.Put, emUso, new { provedor = "Stone" })).Status.Should().Be(HttpStatusCode.OK);
+        var s = await SituacaoAsync(admin, assoc);
+        s.GetProperty("provedorEmUso").GetString().Should().Be("Stone");
+        De(s, "Rede").GetProperty("salvo").GetBoolean().Should().BeTrue("trocar o provedor em uso não apaga a conta do anterior");
+
+        // pagamento online desta associação passa a mostrar o provedor dela
+        var cfg = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/associacoes/{assoc}/pagamento-online")).Corpo).RootElement;
+        cfg.GetProperty("provedor").GetString().Should().Be("Stone");
+    }
+
+    [Fact]
+    public async Task Outra_associacao_nao_ve_nem_altera_as_contas()
+    {
+        if (SemBanco) return;
+        var (admin, assoc) = await NovaAssociacaoAsync("PagEscopo");
+        await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{assoc}/pagamentos/provedores/Rede", Rede());
+
+        var alheio = _fabrica.ClienteCom(ApiFactory.Token("AdministradorDeAssociacao", Guid.NewGuid()));
+        (await Chamar(alheio, HttpMethod.Get, $"/api/associacoes/{assoc}/pagamentos")).Status.Should().Be(HttpStatusCode.Forbidden);
+        (await Chamar(alheio, HttpMethod.Put, $"/api/associacoes/{assoc}/pagamentos/provedores/Rede", Rede())).Status.Should().Be(HttpStatusCode.Forbidden);
+
+        var anonimo = _fabrica.ClienteCom(null);
+        (await Chamar(anonimo, HttpMethod.Get, $"/api/associacoes/{assoc}/pagamentos")).Status.Should().Be(HttpStatusCode.Unauthorized);
+    }
+}

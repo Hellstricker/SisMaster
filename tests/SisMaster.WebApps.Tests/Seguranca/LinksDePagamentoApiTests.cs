@@ -112,6 +112,36 @@ public class LinksDePagamentoApiTests
     }
 
     [Fact]
+    public async Task Trocar_de_provedor_deixa_os_links_abertos_vencerem_sozinhos_ou_cancela_no_provedor_de_origem()
+    {
+        if (SemBanco) return;
+        var (admin, e, ficha, _) = await FichaAprovadaAsync("LinkTroca");
+        var emUso = $"/api/associacoes/{e.AssociacaoId}/pagamentos/provedor-em-uso";
+        var link = (await Links(admin, ficha))[0].GetProperty("id").GetGuid();
+
+        // O link saiu pelo provedor de mentira do ambiente. Ele guarda de qual provedor e de qual associação é.
+        (await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{e.AssociacaoId}/pagamentos/provedores/Rede",
+            new { producao = false, clientId = "cliente", clientSecret = "segredo", pv = "1" })).Status.Should().Be(HttpStatusCode.NoContent);
+        (await Chamar(admin, HttpMethod.Put, emUso, new { provedor = "Falso" })).Status.Should().Be(HttpStatusCode.OK);
+
+        // Trocar para a Rede deixando vencer: o link segue aberto e continua sendo consultado no provedor de origem.
+        var deixar = JsonDocument.Parse((await Chamar(admin, HttpMethod.Put, emUso, new { provedor = "Rede", cancelarLinksAbertos = false })).Corpo).RootElement;
+        deixar.GetProperty("linksCancelados").GetInt32().Should().Be(0);
+        var consultado = JsonDocument.Parse((await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/links-de-pagamento/{link}/atualizar")).Corpo).RootElement;
+        consultado.GetProperty("status").GetString().Should().Be("Criada");
+        consultado.GetProperty("provedor").GetString().Should().Be("Falso");
+
+        // A situação mostra os links abertos no provedor antigo; trocar de volta e depois cancelando na troca cancela no provedor de origem.
+        (await Chamar(admin, HttpMethod.Put, emUso, new { provedor = "Falso" })).Status.Should().Be(HttpStatusCode.OK);
+        var antes = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/associacoes/{e.AssociacaoId}/pagamentos")).Corpo).RootElement;
+        antes.GetProperty("provedorEmUso").GetString().Should().Be("Falso");
+
+        var cancelar = JsonDocument.Parse((await Chamar(admin, HttpMethod.Put, emUso, new { provedor = "Rede", cancelarLinksAbertos = true })).Corpo).RootElement;
+        cancelar.GetProperty("linksCancelados").GetInt32().Should().Be(1);
+        (await Links(admin, ficha))[0].GetProperty("status").GetString().Should().Be("Cancelada");
+    }
+
+    [Fact]
     public async Task Data_limite_da_taxa_nao_pode_ser_no_passado()
     {
         if (SemBanco) return;

@@ -5,7 +5,7 @@ namespace SisMaster.WebApps.WebApi.Application.Pagamentos;
 
 /// <summary>
 /// Provedor de mentira para desenvolvimento e testes: guarda os links na memória e deixa o teste "pagar", recusar, estornar ou cancelar.
-/// Nunca é o provedor de produção (a configuração escolhe "Falso" só nos ambientes de dev e de teste).
+/// Nunca é o provedor de produção (só os ambientes de dev e de teste ligam o "Falso", por Pagamentos:Provedor).
 /// </summary>
 public sealed class ProvedorFalso : IProvedorDePagamento
 {
@@ -18,6 +18,8 @@ public sealed class ProvedorFalso : IProvedorDePagamento
     public int ValidadeMaximaEmDias => 15;
     public int ParcelasMaximas => 12;
     public bool Configurado => true;
+
+    public Task TestarConexaoAsync(CancellationToken ct) => Task.CompletedTask;
 
     public Task<LinkCriado> CriarLinkAsync(PedidoDeLink pedido, CancellationToken ct)
     {

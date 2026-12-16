@@ -543,7 +543,7 @@ export function comprovanteDe(c: { comprovanteId?: string; motivoDeReuso?: strin
   return c.comprovanteId ? { comprovanteId: c.comprovanteId, motivoDeReuso: c.motivoDeReuso } : undefined;
 }
 
-// ---- Links de pagamento online (provedor do ambiente)
+// ---- Links de pagamento online (provedor e conta da associação)
 
 export type StatusDoLink = 'Criada' | 'Paga' | 'Cancelada' | 'Rejeitada' | 'Estornada' | 'Expirada';
 

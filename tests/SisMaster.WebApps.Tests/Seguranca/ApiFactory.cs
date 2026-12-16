@@ -53,6 +53,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         Environment.SetEnvironmentVariable("JwtSettings__Emissor", Emissor);
         Environment.SetEnvironmentVariable("JwtSettings__Audiencia", Audiencia);
         Environment.SetEnvironmentVariable("Pagamentos__Provedor", "Falso");   // links de pagamento de mentira (sem rede)
+        Environment.SetEnvironmentVariable("Seguranca__ChaveDeSegredos", Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)));   // criptografa as credenciais de pagamento
         Environment.SetEnvironmentVariable("Pagamentos__VerificadorHabilitado", "false");   // os testes consultam o link na mão
         Environment.SetEnvironmentVariable("Seguranca__LimiteDeVinculosPorHora", "100000");   // o limite por conta só é testado à parte
     }

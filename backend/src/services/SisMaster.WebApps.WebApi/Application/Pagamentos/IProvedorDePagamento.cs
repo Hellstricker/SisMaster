@@ -12,7 +12,7 @@ public sealed record SituacaoDoLink(StatusDaCobranca Status, DateTime? PagaEmUtc
 
 /// <summary>
 /// Contrato único com qualquer provedor de link de pagamento. O restante do sistema só conhece este contrato e os status normalizados:
-/// trocar de provedor é escrever um adaptador novo e escolher o nome na configuração. Tudo o que difere por provedor (validade máxima,
+/// trocar de provedor é escrever um adaptador novo e escolher o nome na configuração da associação. Tudo o que difere por provedor (validade máxima,
 /// parcelas, formas, formato do identificador) fica dentro do adaptador.
 /// </summary>
 public interface IProvedorDePagamento
@@ -28,6 +28,9 @@ public interface IProvedorDePagamento
 
     /// <summary>O provedor está configurado (credenciais presentes) e pode ser usado.</summary>
     bool Configurado { get; }
+
+    /// <summary>Confere se as credenciais são aceitas pelo provedor, sem criar nada. Falha com <see cref="ProvedorDePagamentoException"/>.</summary>
+    Task TestarConexaoAsync(CancellationToken ct);
 
     Task<LinkCriado> CriarLinkAsync(PedidoDeLink pedido, CancellationToken ct);
 

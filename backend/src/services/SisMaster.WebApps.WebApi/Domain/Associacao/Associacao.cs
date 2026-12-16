@@ -14,8 +14,10 @@ public class Associacao : Entity, SisMaster.Core.DomainObjects.IAggregateRoot
     public string? ChavePix { get; private set; }
     public string? FavorecidoPix { get; private set; }
 
-    // Pagamento online por link (provedor configurado no ambiente). Desligado por padrão: a diretoria liga por associação.
+    // Pagamento online por link. Desligado por padrão: a diretoria liga por associação, com a conta dela no provedor.
     public bool PagamentoOnlineHabilitado { get; private set; }
+    /// <summary>Provedor que gera os novos links desta associação ("Rede" ou "Stone"); nulo = nenhum. As credenciais ficam em <c>ContaDePagamento</c>.</summary>
+    public string? PagamentoOnlineProvedor { get; private set; }
     public int PagamentoOnlineMaximoDeParcelas { get; private set; } = 12;
     public int PagamentoOnlineValidadePadraoEmDias { get; private set; } = 7;
     /// <summary>A própria pessoa pode gerar o link (site). Falso: só a diretoria gera.</summary>
@@ -93,6 +95,8 @@ public class Associacao : Entity, SisMaster.Core.DomainObjects.IAggregateRoot
         ChavePix = c;
         FavorecidoPix = fav;
     }
+
+    public void DefinirProvedorDePagamento(string? provedor) => PagamentoOnlineProvedor = string.IsNullOrWhiteSpace(provedor) ? null : provedor.Trim();
 
     public void DefinirPagamentoOnline(bool habilitado, int maximoDeParcelas, int validadePadraoEmDias, bool pessoaPodeGerar, bool baixaAutomatica, bool aceitaCartao, bool aceitaPix)
     {

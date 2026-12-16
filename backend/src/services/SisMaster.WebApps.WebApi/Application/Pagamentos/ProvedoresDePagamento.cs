@@ -1,29 +1,98 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using SisMaster.Core.DomainObjects;
+using SisMaster.WebApps.WebApi.Application.Mailing;
+using SisMaster.WebApps.WebApi.Data;
 
 namespace SisMaster.WebApps.WebApi.Application.Pagamentos;
 
-/// <summary>
-/// Escolhe o provedor de pagamento do ambiente (<c>Pagamentos:Provedor</c>: "Rede", "Stone" ou "Falso"; vazio = nenhum) e devolve o provedor certo
-/// de uma cobrança já criada, pelo nome gravado nela. Trocar de provedor é acrescentar um adaptador aqui e mudar a configuração.
-/// </summary>
-public sealed class ProvedoresDePagamento(IConfiguration configuracao, IHttpClientFactory http, IOptions<OpcoesDaRede> rede, IOptions<OpcoesDaStone> stone, ILoggerFactory logs)
-{
-    public string? NomeAtivo => string.IsNullOrWhiteSpace(configuracao["Pagamentos:Provedor"]) ? null : configuracao["Pagamentos:Provedor"]!.Trim();
+/// <summary>Credenciais da conta da associação na Rede. O PV (número de filiação) não é segredo, mas viaja junto.</summary>
+public sealed record CredenciaisDaRede(string? ClientId, string? ClientSecret, string? Pv);
 
-    /// <summary>O provedor configurado para novas cobranças; nulo se não houver ou se faltarem credenciais.</summary>
-    public IProvedorDePagamento? Ativo()
+/// <summary>Credenciais da conta da associação na Stone. O texto na fatura do cartão (até 13 caracteres) não é segredo.</summary>
+public sealed record CredenciaisDaStone(string? ChaveSecreta, string? DescritorNaFatura);
+
+/// <summary>
+/// Entrega o provedor de pagamento de cada associação. Cada associação tem a própria conta (Rede ou Stone), com credenciais criptografadas
+/// no banco, e escolhe qual provedor gera os novos links. Uma cobrança já criada volta ao provedor que a criou, com as credenciais da conta
+/// dela, mesmo que a associação troque de provedor depois. O provedor "Falso" (links de mentira) só existe quando o ambiente de dev ou de
+/// teste o liga em <c>Pagamentos:Provedor</c>, para as associações que ainda não escolheram um provedor.
+/// </summary>
+public sealed class ProvedoresDePagamento(IConfiguration configuracao, IHttpClientFactory http, ILoggerFactory logs, CampeonatoDbContext db, ProtetorDeSegredos protetor)
+{
+    public const string Rede = "Rede";
+    public const string Stone = "Stone";
+    public const string Falso = "Falso";
+
+    /// <summary>Os provedores que uma associação pode escolher.</summary>
+    public static readonly IReadOnlyList<string> Disponiveis = [Rede, Stone];
+
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    /// <summary>Contexto do segredo: a conta de uma associação num provedor. Um segredo copiado para outra linha não abre.</summary>
+    public static string Contexto(Guid associacaoId, string provedor) => $"pagamento:{associacaoId}:{provedor.ToLowerInvariant()}";
+
+    /// <summary>Ambiente de dev ou de teste com os links de mentira ligados (<c>Pagamentos:Provedor=Falso</c>).</summary>
+    public bool FalsoDoAmbiente => string.Equals(configuracao["Pagamentos:Provedor"]?.Trim(), Falso, StringComparison.OrdinalIgnoreCase);
+
+    public static string? NomeCanonico(string? nome) => Disponiveis.FirstOrDefault(p => string.Equals(p, nome?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>O provedor que gera os novos links da associação; nulo se ela não escolheu um, se faltam credenciais ou se não consegue abri-las.</summary>
+    public async Task<IProvedorDePagamento?> AtivoAsync(Guid associacaoId, CancellationToken ct)
     {
-        var nome = NomeAtivo;
-        if (nome is null) return null;
-        var p = Obter(nome);
-        return p.Configurado ? p : null;
+        var escolhido = await db.Associacoes.AsNoTracking().Where(a => a.Id == associacaoId).Select(a => a.PagamentoOnlineProvedor).FirstOrDefaultAsync(ct);
+        if (escolhido is null || string.Equals(escolhido, Falso, StringComparison.OrdinalIgnoreCase)) return FalsoDoAmbiente ? new ProvedorFalso() : null;
+        try
+        {
+            var p = await MontarDaContaAsync(associacaoId, escolhido, ct);
+            return p is { Configurado: true } ? p : null;
+        }
+        catch (DomainException) { return null; }   // chave de proteção do servidor mudou ou não existe: sem provedor até regravar as credenciais
     }
 
-    public IProvedorDePagamento Obter(string nome) => nome.ToLowerInvariant() switch
+    /// <summary>O provedor com que uma cobrança foi criada, com as credenciais da conta da associação dela.</summary>
+    public async Task<IProvedorDePagamento> ObterAsync(Guid associacaoId, string provedor, CancellationToken ct)
     {
-        "rede" => new ProvedorRede(http, rede, logs.CreateLogger<ProvedorRede>()),
-        "stone" => new ProvedorStone(http, stone, logs.CreateLogger<ProvedorStone>()),
-        "falso" => new ProvedorFalso(),
-        _ => throw new InvalidOperationException($"Provedor de pagamento desconhecido: {nome}")
-    };
+        if (string.Equals(provedor, Falso, StringComparison.OrdinalIgnoreCase)) return new ProvedorFalso();
+        try
+        {
+            return await MontarDaContaAsync(associacaoId, provedor, ct)
+                ?? throw new ProvedorDePagamentoException($"A conta da {provedor} desta associação não está mais configurada: salve as credenciais de novo para continuar acompanhando os links.");
+        }
+        catch (DomainException ex) { throw new ProvedorDePagamentoException(ex.Message); }
+    }
+
+    /// <summary>Monta o provedor com as credenciais guardadas da associação (nulo se ela não tem conta nele).</summary>
+    public async Task<IProvedorDePagamento?> MontarDaContaAsync(Guid associacaoId, string provedor, CancellationToken ct)
+    {
+        var conta = await db.ContasDePagamento.AsNoTracking().FirstOrDefaultAsync(c => c.AssociacaoId == associacaoId && c.Provedor == provedor, ct);
+        if (conta is null) return null;
+        var texto = protetor.Revelar(conta.CredenciaisProtegidas, Contexto(associacaoId, provedor));
+        return Montar(provedor, texto, conta.Producao);
+    }
+
+    /// <summary>Monta o adaptador a partir do JSON das credenciais e do ambiente (simulador ou produção).</summary>
+    public IProvedorDePagamento Montar(string provedor, string credenciaisEmJson, bool producao)
+    {
+        switch (NomeCanonico(provedor))
+        {
+            case Rede:
+                var r = JsonSerializer.Deserialize<CredenciaisDaRede>(credenciaisEmJson, Json) ?? new CredenciaisDaRede(null, null, null);
+                var opcoesDaRede = new OpcoesDaRede { ClientId = r.ClientId, ClientSecret = r.ClientSecret, CompanyNumber = r.Pv };
+                if (producao) { opcoesDaRede.BaseUrl = OpcoesDaRede.BaseUrlDeProducao; opcoesDaRede.TokenUrl = OpcoesDaRede.TokenUrlDeProducao; }
+                return new ProvedorRede(http, Options.Create(opcoesDaRede), logs.CreateLogger<ProvedorRede>());
+            case Stone:
+                var s = JsonSerializer.Deserialize<CredenciaisDaStone>(credenciaisEmJson, Json) ?? new CredenciaisDaStone(null, null);
+                var opcoesDaStone = new OpcoesDaStone { ChaveSecreta = s.ChaveSecreta, DescritorNaFatura = s.DescritorNaFatura, BaseUrl = producao ? OpcoesDaStone.BaseUrlDeProducao : OpcoesDaStone.BaseUrlDoSimulador };
+                return new ProvedorStone(http, Options.Create(opcoesDaStone), logs.CreateLogger<ProvedorStone>());
+            default:
+                throw new DomainException($"Provedor de pagamento desconhecido: {provedor}");
+        }
+    }
+
+    public static string Serializar(CredenciaisDaRede c) => JsonSerializer.Serialize(c, Json);
+    public static string Serializar(CredenciaisDaStone c) => JsonSerializer.Serialize(c, Json);
+    public static CredenciaisDaRede? LerDaRede(string json) => JsonSerializer.Deserialize<CredenciaisDaRede>(json, Json);
+    public static CredenciaisDaStone? LerDaStone(string json) => JsonSerializer.Deserialize<CredenciaisDaStone>(json, Json);
 }

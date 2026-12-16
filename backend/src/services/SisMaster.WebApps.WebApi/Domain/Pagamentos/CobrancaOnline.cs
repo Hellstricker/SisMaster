@@ -54,6 +54,8 @@ public class CobrancaOnline : Entity
 {
     private readonly List<ItemDaCobranca> _itens = [];
 
+    /// <summary>A associação dona do link: é com a conta dela, no provedor abaixo, que o link é consultado e cancelado.</summary>
+    public Guid AssociacaoId { get; private set; }
     public string Provedor { get; private set; } = string.Empty;
     /// <summary>Identificador do link no provedor. Texto, porque cada provedor usa um formato (e a Rede já trocou o dela).</summary>
     public string? IdExterno { get; private set; }
@@ -81,15 +83,17 @@ public class CobrancaOnline : Entity
 
     protected CobrancaOnline() { }
 
-    public CobrancaOnline(string provedor, IEnumerable<(Guid InscricaoId, TipoPagamento Tipo, decimal Valor)> itens, int parcelas,
+    public CobrancaOnline(Guid associacaoId, string provedor, IEnumerable<(Guid InscricaoId, TipoPagamento Tipo, decimal Valor)> itens, int parcelas,
         FormasDePagamento formas, string descricao, DateOnly expiraEm, string? criadaPor, bool avisarPorEmail, DateTime agoraUtc)
     {
+        Validacoes.ValidarSeVerdadeiro(associacaoId == Guid.Empty, "Associação da cobrança não informada");
         Validacoes.ValidarSeVazio(provedor, "Provedor de pagamento não informado");
         Validacoes.ValidarSeVazio(descricao, "Informe a descrição do link");
         Validacoes.ValidarSeVerdadeiro(formas == FormasDePagamento.Nenhuma, "Escolha ao menos uma forma de pagamento");
         Validacoes.ValidarSeVerdadeiro(parcelas is < 1 or > 12, "As parcelas do cartão devem ficar entre 1 e 12");
         Validacoes.ValidarSeVerdadeiro(!formas.HasFlag(FormasDePagamento.Cartao) && parcelas != 1, "Sem cartão, o pagamento é à vista");
 
+        AssociacaoId = associacaoId;
         Provedor = provedor;
         Descricao = descricao.Trim();
         Parcelas = parcelas;

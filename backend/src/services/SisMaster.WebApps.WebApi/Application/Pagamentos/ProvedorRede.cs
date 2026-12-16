@@ -8,7 +8,7 @@ using SisMaster.WebApps.WebApi.Domain.Pagamentos;
 
 namespace SisMaster.WebApps.WebApi.Application.Pagamentos;
 
-/// <summary>Configuração da Rede (Itaú). As credenciais vêm do ambiente (Pagamentos__Rede__ClientSecret), nunca do banco nem do Git.</summary>
+/// <summary>Configuração da Rede (Itaú) de uma associação. As credenciais vêm da conta dela (guardadas criptografadas no banco), nunca do Git.</summary>
 public sealed class OpcoesDaRede
 {
     public const string Secao = "Pagamentos:Rede";
@@ -23,6 +23,9 @@ public sealed class OpcoesDaRede
     public string TokenUrl { get; set; } = "https://rl7-sandbox-api.useredecloud.com.br/oauth2/token";
     /// <summary>Quem aparece como criador do link na Rede (a API pede um e-mail). Não enviamos o e-mail de quem usa o sistema.</summary>
     public string CriadoPor { get; set; } = "sismaster@associacao.local";
+
+    public const string BaseUrlDeProducao = "https://payments-api.useredecloud.com.br/payment-link";
+    public const string TokenUrlDeProducao = "https://api.userede.com.br/redelabs/oauth2/token";
 }
 
 /// <summary>
@@ -33,10 +36,9 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
 {
     public const string ClienteHttp = "rede";
 
-    // O token vale 24 minutos; fica em memória (compartilhado) e é renovado um pouco antes de vencer.
+    // O token vale 24 minutos; fica em memória (compartilhado) e é renovado um pouco antes de vencer. Um por conta (cada associação tem a sua).
     private static readonly SemaphoreSlim Trava = new(1, 1);
-    private static string? _token;
-    private static DateTime _tokenVenceEmUtc = DateTime.MinValue;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Token, DateTime VenceEmUtc)> Tokens = new();
 
     private readonly OpcoesDaRede _o = opcoes.Value;
 
@@ -44,6 +46,13 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
     public int ValidadeMaximaEmDias => 15;
     public int ParcelasMaximas => 12;
     public bool Configurado => !string.IsNullOrWhiteSpace(_o.ClientId) && !string.IsNullOrWhiteSpace(_o.ClientSecret) && !string.IsNullOrWhiteSpace(_o.CompanyNumber);
+
+    /// <summary>Quem pede o token com credenciais erradas recebe a recusa da Rede; é o teste mais barato de que a conta funciona.</summary>
+    public async Task TestarConexaoAsync(CancellationToken ct)
+    {
+        if (!Configurado) throw new ProvedorDePagamentoException("Preencha o Client ID, o Client secret e o PV da Rede");
+        await ObterTokenAsync(true, ct);
+    }
 
     public async Task<LinkCriado> CriarLinkAsync(PedidoDeLink pedido, CancellationToken ct)
     {
@@ -101,7 +110,7 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
 
     private async Task<HttpResponseMessage> EnviarAsync(HttpMethod metodo, string caminho, string? corpoJson, CancellationToken ct)
     {
-        if (!Configurado) throw new ProvedorDePagamentoException("O pagamento online ainda não está configurado neste ambiente");
+        if (!Configurado) throw new ProvedorDePagamentoException("A conta da Rede desta associação ainda não está configurada");
 
         for (var tentativa = 0; ; tentativa++)
         {
@@ -134,7 +143,7 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
             throw new ProvedorDePagamentoException(status switch
             {
                 400 or 422 => "A Rede recusou os dados do link: " + (MensagemDe(texto) ?? "confira o valor, a validade e as formas de pagamento"),
-                401 or 403 => "A Rede recusou as credenciais deste ambiente",
+                401 or 403 => "A Rede recusou as credenciais desta conta",
                 404 => "Link não encontrado na Rede",
                 _ => "A Rede não conseguiu atender agora. Tente de novo em instantes."
             });
@@ -143,11 +152,12 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
 
     private async Task<string> ObterTokenAsync(bool renovar, CancellationToken ct)
     {
-        if (!renovar && _token is not null && DateTime.UtcNow < _tokenVenceEmUtc) return _token;
+        var chaveDoToken = $"{_o.TokenUrl}|{_o.ClientId}|{_o.ClientSecret}";
+        if (!renovar && Tokens.TryGetValue(chaveDoToken, out var guardado) && DateTime.UtcNow < guardado.VenceEmUtc) return guardado.Token;
         await Trava.WaitAsync(ct);
         try
         {
-            if (!renovar && _token is not null && DateTime.UtcNow < _tokenVenceEmUtc) return _token;
+            if (!renovar && Tokens.TryGetValue(chaveDoToken, out guardado) && DateTime.UtcNow < guardado.VenceEmUtc) return guardado.Token;
 
             using var req = new HttpRequestMessage(HttpMethod.Post, _o.TokenUrl);
             var basico = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{_o.ClientId}:{_o.ClientSecret}"));
@@ -166,14 +176,13 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
                 if (!resposta.IsSuccessStatusCode)
                 {
                     log.LogWarning("A Rede recusou o pedido de token ({Status})", (int)resposta.StatusCode);
-                    throw new ProvedorDePagamentoException("A Rede recusou as credenciais deste ambiente");
+                    throw new ProvedorDePagamentoException("A Rede recusou as credenciais desta conta");
                 }
                 using var doc = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync(ct));
                 var token = Texto(doc.RootElement, "access_token") ?? throw new ProvedorDePagamentoException("A Rede não devolveu o token de acesso");
                 var segundos = doc.RootElement.TryGetProperty("expires_in", out var e) && e.TryGetInt32(out var s) ? s : 1440;
                 // expires_in da Rede (1440) está em segundos: 24 minutos. Renova com folga de 1 minuto.
-                _tokenVenceEmUtc = DateTime.UtcNow.AddSeconds(Math.Max(60, segundos - 60));
-                _token = token;
+                Tokens[chaveDoToken] = (token, DateTime.UtcNow.AddSeconds(Math.Max(60, segundos - 60)));
                 return token;
             }
         }

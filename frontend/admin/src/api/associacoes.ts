@@ -178,7 +178,7 @@ export function salvarPagamentoDaAssociacao(associacaoId: string, d: PagamentoDa
   return enviar('PUT', `/api/associacoes/${associacaoId}/pagamento`, d, 'Erro ao salvar os dados de pagamento');
 }
 
-/** Pagamento online por link (provedor configurado no ambiente). */
+/** Pagamento online por link (provedor e conta da associação). */
 export interface PagamentoOnline {
   habilitado: boolean;
   maximoDeParcelas: number;
@@ -190,7 +190,7 @@ export interface PagamentoOnline {
 }
 
 export interface PagamentoOnlineConfig extends PagamentoOnline {
-  /** O ambiente tem provedor com credenciais; sem isso o recurso não pode ser ligado. */
+  /** A associação tem provedor em uso com credenciais; sem isso o recurso não pode ser ligado. */
   disponivel: boolean;
   provedor: string | null;
   validadeMaximaEmDias: number;

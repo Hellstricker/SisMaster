@@ -130,7 +130,7 @@ public class ProvedorStoneTests
     [Theory]
     [InlineData(HttpStatusCode.BadRequest, """{"message":"The request is invalid.","errors":{"payment_settings":["invalido"]}}""", "A Stone recusou os dados do link: The request is invalid.")]
     [InlineData(HttpStatusCode.UnprocessableEntity, """{"errors":{"cart_settings.items[0].amount":["deve ser maior que zero"]}}""", "A Stone recusou os dados do link: cart_settings.items[0].amount: deve ser maior que zero")]
-    [InlineData(HttpStatusCode.Unauthorized, "{}", "A Stone recusou as credenciais deste ambiente")]
+    [InlineData(HttpStatusCode.Unauthorized, "{}", "A Stone recusou as credenciais desta conta")]
     [InlineData(HttpStatusCode.NotFound, "{}", "Link não encontrado na Stone")]
     [InlineData(HttpStatusCode.InternalServerError, "", "A Stone não conseguiu atender agora. Tente de novo em instantes.")]
     public async Task Erros_viram_mensagem_segura_para_a_diretoria(HttpStatusCode status, string corpo, string mensagem)

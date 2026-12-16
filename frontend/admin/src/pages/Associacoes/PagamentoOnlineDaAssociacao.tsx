@@ -3,7 +3,7 @@ import { type PagamentoOnlineConfig, obterPagamentoOnline, salvarPagamentoOnline
 import base from '../Fases/Fases.module.css';
 
 /**
- * Pagamento online por link (provedor do ambiente, hoje a Rede). Convive com o Pix e o link manual: quem prefere continua enviando
+ * Pagamento online por link (provedor e conta da própria associação, configurados acima). Convive com o Pix e o link manual: quem prefere continua enviando
  * o comprovante. Desligado por padrão; só liga se o ambiente tem o provedor configurado.
  */
 export default function PagamentoOnlineDaAssociacao({ associacaoId }: { associacaoId: string }) {
@@ -53,7 +53,7 @@ export default function PagamentoOnlineDaAssociacao({ associacaoId }: { associac
         O Pix manual e o envio de comprovante continuam funcionando.
       </p>
       {!cfg.disponivel && (
-        <p className={base.info}>Este ambiente ainda não tem provedor de pagamento configurado (credenciais da Rede). O recurso só liga depois disso.</p>
+        <p className={base.info}>Esta associação ainda não tem provedor de pagamento em uso. Configure a conta dela na Rede ou na Stone, acima: o recurso só liga depois disso.</p>
       )}
       {erro && <p className={base.erroGlobal} role="alert">{erro}</p>}
       <section className={base.card}>

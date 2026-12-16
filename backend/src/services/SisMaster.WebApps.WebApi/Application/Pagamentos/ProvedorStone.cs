@@ -9,7 +9,7 @@ using SisMaster.WebApps.WebApi.Domain.Pagamentos;
 
 namespace SisMaster.WebApps.WebApi.Application.Pagamentos;
 
-/// <summary>Configuração da Stone (API Pagar.me v5, link de pagamento). A chave vem do ambiente (Pagamentos__Stone__ChaveSecreta), nunca do banco nem do Git.</summary>
+/// <summary>Configuração da Stone (API Pagar.me v5, link de pagamento) de uma associação. A chave vem da conta dela (guardada criptografada no banco), nunca do Git.</summary>
 public sealed class OpcoesDaStone
 {
     public const string Secao = "Pagamentos:Stone";
@@ -18,7 +18,10 @@ public sealed class OpcoesDaStone
     public string? ChaveSecreta { get; set; }
 
     /// <summary>Produção: https://api.pagar.me/core/v5 — Simulador: https://sdx-api.pagar.me/core/v5</summary>
-    public string BaseUrl { get; set; } = "https://sdx-api.pagar.me/core/v5";
+    public string BaseUrl { get; set; } = BaseUrlDoSimulador;
+
+    public const string BaseUrlDoSimulador = "https://sdx-api.pagar.me/core/v5";
+    public const string BaseUrlDeProducao = "https://api.pagar.me/core/v5";
 
     /// <summary>Texto na fatura do cartão (até 13 caracteres). Vazio = o padrão da conta na Stone.</summary>
     public string? DescritorNaFatura { get; set; }
@@ -48,6 +51,13 @@ public sealed class ProvedorStone(IHttpClientFactory fabrica, IOptions<OpcoesDaS
     public int ValidadeMaximaEmDias => _o.ValidadeMaximaEmDias;
     public int ParcelasMaximas => _o.ParcelasMaximas;
     public bool Configurado => !string.IsNullOrWhiteSpace(_o.ChaveSecreta);
+
+    /// <summary>Lista no máximo um link: a Stone responde 401 a uma chave que não vale e aceita a que vale, sem criar nada.</summary>
+    public async Task TestarConexaoAsync(CancellationToken ct)
+    {
+        if (!Configurado) throw new ProvedorDePagamentoException("Preencha a chave secreta da Stone");
+        using var _ = await EnviarAsync(HttpMethod.Get, "/paymentlinks?page=1&size=1", null, ct);
+    }
 
     public async Task<LinkCriado> CriarLinkAsync(PedidoDeLink pedido, CancellationToken ct)
     {
@@ -132,7 +142,7 @@ public sealed class ProvedorStone(IHttpClientFactory fabrica, IOptions<OpcoesDaS
 
     private async Task<HttpResponseMessage> EnviarAsync(HttpMethod metodo, string caminho, string? corpoJson, CancellationToken ct)
     {
-        if (!Configurado) throw new ProvedorDePagamentoException("O pagamento online ainda não está configurado neste ambiente");
+        if (!Configurado) throw new ProvedorDePagamentoException("A conta da Stone desta associação ainda não está configurada");
 
         using var req = new HttpRequestMessage(metodo, _o.BaseUrl.TrimEnd('/') + caminho);
         // Autenticação HTTP Basic: a chave secreta é o usuário e a senha fica vazia.
@@ -161,7 +171,7 @@ public sealed class ProvedorStone(IHttpClientFactory fabrica, IOptions<OpcoesDaS
         throw new ProvedorDePagamentoException(status switch
         {
             400 or 412 or 422 => "A Stone recusou os dados do link: " + (MensagemDe(texto) ?? "confira o valor, a validade e as formas de pagamento"),
-            401 or 403 => "A Stone recusou as credenciais deste ambiente",
+            401 or 403 => "A Stone recusou as credenciais desta conta",
             404 => "Link não encontrado na Stone",
             _ => "A Stone não conseguiu atender agora. Tente de novo em instantes."
         });

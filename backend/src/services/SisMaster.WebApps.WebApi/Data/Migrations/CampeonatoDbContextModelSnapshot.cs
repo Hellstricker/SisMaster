@@ -77,6 +77,10 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
+                    b.Property<string>("PagamentoOnlineProvedor")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
                     b.Property<int>("PagamentoOnlineValidadePadraoEmDias")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -1407,6 +1411,9 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid>("AssociacaoId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Atencao")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
@@ -1479,7 +1486,52 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
                     b.HasIndex("Status", "ProximaConsultaEm");
 
+                    b.HasIndex("AssociacaoId", "Provedor", "Status");
+
                     b.ToTable("CobrancasOnline", (string)null);
+                });
+
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Pagamentos.ContaDePagamento", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssociacaoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AtualizadaEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CredenciaisProtegidas")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<bool>("Producao")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Provedor")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("UltimoTesteEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UltimoTesteErro")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool?>("UltimoTesteOk")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AssociacaoId", "Provedor")
+                        .IsUnique();
+
+                    b.ToTable("ContasDePagamento", (string)null);
                 });
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Pagamentos.ItemDaCobranca", b =>
@@ -3051,6 +3103,15 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                 });
 
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Noticias.Noticia", b =>
+                {
+                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.Associacao", null)
+                        .WithMany()
+                        .HasForeignKey("AssociacaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Pagamentos.ContaDePagamento", b =>
                 {
                     b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.Associacao", null)
                         .WithMany()

@@ -4,6 +4,7 @@ import {
   ROTULOS_CHAVE_PIX, type TipoDeChavePix, obterAssociacao, obterPagamentoDaAssociacao, salvarPagamentoDaAssociacao,
 } from '../../api/associacoes';
 import PagamentoOnlineDaAssociacao from './PagamentoOnlineDaAssociacao';
+import ProvedorDePagamentoDaAssociacao from './ProvedorDePagamentoDaAssociacao';
 import base from '../Fases/Fases.module.css';
 
 const TIPOS = Object.keys(ROTULOS_CHAVE_PIX) as TipoDeChavePix[];
@@ -23,6 +24,7 @@ export default function PagamentoDaAssociacao() {
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const [versaoDoProvedor, setVersaoDoProvedor] = useState(0);
 
   const carregar = useCallback(async () => {
     if (!id) return;
@@ -98,7 +100,8 @@ export default function PagamentoDaAssociacao() {
       </section>
       {aviso && <div className={base.toast} role="status">{aviso}</div>}
 
-      {id && <PagamentoOnlineDaAssociacao associacaoId={id} />}
+      {id && <ProvedorDePagamentoDaAssociacao associacaoId={id} aoMudar={() => setVersaoDoProvedor(v => v + 1)} />}
+      {id && <PagamentoOnlineDaAssociacao key={versaoDoProvedor} associacaoId={id} />}
     </div>
   );
 }
