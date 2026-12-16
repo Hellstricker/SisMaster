@@ -159,7 +159,8 @@ public sealed class ProvedorStone(IHttpClientFactory fabrica, IOptions<OpcoesDaS
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
             log.LogWarning(ex, "Falha de rede ao falar com a Stone ({Metodo} {Caminho})", metodo, caminho);
-            throw new ProvedorDePagamentoException("Não foi possível falar com a Stone agora. Tente de novo em instantes.", ex);
+            await DiagnosticoDeConexao.ExecutarAsync(new Uri(_o.BaseUrl), log);
+            throw new ProvedorDePagamentoException(FalhaDeRede.Mensagem("Stone", ex), ex);
         }
 
         if (resposta.IsSuccessStatusCode) return resposta;

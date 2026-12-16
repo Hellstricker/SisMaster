@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.6.1 — Voltar à página certa depois do login e conexão com os provedores de pagamento
+
+Sem migration.
+
+- **Voltar depois do login:** abrir uma página da gestão sem estar logado levava ao login, mas depois de entrar a pessoa caía no início em vez de voltar à página pedida (o `?voltar=` sem o prefixo `/admin` era descartado). Agora volta para a página certa, também na área dos árbitros.
+- **Conexão com a Rede e a Stone:** tenta os endereços IPv4 antes dos IPv6, com prazo por endereço, usa HTTP/1.1, renova as conexões a cada 2 minutos e dá 30 segundos à chamada. O "Testar conexão" do simulador da Rede ficava parado até o tempo acabar, mesmo com a rede boa.
+- **Falha de rede explicada:** o teste de conexão diz o motivo (não respondeu a tempo, certificado ou TLS, DNS, conexão bloqueada) em vez de só "tente de novo".
+- **Diagnóstico no log:** quando uma chamada ao provedor falha por rede, o servidor grava em que etapa travou (DNS, TCP ou TLS). Não leva credencial nem dado de ninguém.
+
 ## 2.6.0 — Pagamento por link com a conta de cada associação
 
 Migration: `ProvedorDePagamentoPorAssociacao` (tabela das contas de pagamento, o provedor em uso na associação e a associação dona de cada cobrança, preenchida nas que já existem). Faça o backup antes.

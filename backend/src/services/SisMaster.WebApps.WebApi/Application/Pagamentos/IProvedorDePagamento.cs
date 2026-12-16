@@ -40,5 +40,24 @@ public interface IProvedorDePagamento
     Task CancelarAsync(string idExterno, CancellationToken ct);
 }
 
+/// <summary>Traduz uma falha de rede para uma frase que a diretoria entende (o detalhe técnico fica no log).</summary>
+public static class FalhaDeRede
+{
+    public static string Mensagem(string provedor, Exception ex)
+    {
+        var interna = ex;
+        while (interna.InnerException is not null) interna = interna.InnerException;
+        return (ex, interna) switch
+        {
+            (_, System.Security.Authentication.AuthenticationException) => $"Não foi possível abrir uma conexão segura com a {provedor} (certificado ou TLS).",
+            (_, System.Net.Sockets.SocketException s) when s.SocketErrorCode is System.Net.Sockets.SocketError.HostNotFound or System.Net.Sockets.SocketError.TryAgain
+                => $"O servidor não encontrou o endereço da {provedor} (DNS).",
+            (_, System.Net.Sockets.SocketException) => $"Não foi possível conectar à {provedor} (conexão recusada ou bloqueada).",
+            (TaskCanceledException, _) => $"A {provedor} não respondeu a tempo. Tente de novo em instantes.",
+            _ => $"Não foi possível falar com a {provedor} agora. Tente de novo em instantes."
+        };
+    }
+}
+
 /// <summary>O provedor recusou ou falhou: a mensagem é segura para mostrar à diretoria.</summary>
 public sealed class ProvedorDePagamentoException(string mensagem, Exception? interna = null) : Exception(mensagem, interna);

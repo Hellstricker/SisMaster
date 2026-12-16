@@ -130,7 +130,8 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
             {
                 log.LogWarning(ex, "Falha de rede ao falar com a Rede ({Metodo} {Caminho})", metodo, caminho);
-                throw new ProvedorDePagamentoException("Não foi possível falar com a Rede agora. Tente de novo em instantes.", ex);
+                await DiagnosticoDeConexao.ExecutarAsync(new Uri(_o.BaseUrl), log);
+                throw new ProvedorDePagamentoException(FalhaDeRede.Mensagem("Rede", ex), ex);
             }
 
             if (resposta.StatusCode == HttpStatusCode.Unauthorized && tentativa == 0) { resposta.Dispose(); continue; }   // token vencido: renova e repete uma vez
@@ -169,7 +170,8 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
             {
                 log.LogWarning(ex, "Falha de rede ao obter o token da Rede");
-                throw new ProvedorDePagamentoException("Não foi possível falar com a Rede agora. Tente de novo em instantes.", ex);
+                await DiagnosticoDeConexao.ExecutarAsync(new Uri(_o.TokenUrl), log);
+                throw new ProvedorDePagamentoException(FalhaDeRede.Mensagem("Rede", ex), ex);
             }
             using (resposta)
             {

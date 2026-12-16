@@ -96,8 +96,12 @@ export function destinoAposEntrar(usuario: Usuario, voltar: string | null): { ex
   const seguro = voltar && voltar.startsWith('/') && !voltar.startsWith('//') ? voltar : null;
   if (!estouNaAreaCerta) return { externo: true, caminho: area };
   if (seguro) {
+    // O voltar chega de dois jeitos: sem o prefixo da área (o roteador, ao barrar quem não entrou) e com ele (o aviso de sessão vencida,
+    // que usa o endereço do navegador). O destino é sempre o caminho do roteador, sem o prefixo.
     const base = AREA_ARBITROS ? '/arbitros' : '/admin';
-    return { externo: false, caminho: seguro.startsWith(base) ? seguro.slice(base.length) || '/' : '/' };
+    let alvo = seguro === base || seguro.startsWith(base + '/') || seguro.startsWith(base + '?') ? seguro.slice(base.length) : seguro;
+    if (!alvo.startsWith('/')) alvo = '/' + alvo;
+    return { externo: false, caminho: alvo };
   }
   return { externo: false, caminho: '/' };
 }

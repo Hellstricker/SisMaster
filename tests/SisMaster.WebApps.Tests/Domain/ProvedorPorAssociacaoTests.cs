@@ -168,3 +168,56 @@ public class ProvedorPorAssociacaoTests
         criar.Should().Throw<DomainException>().WithMessage("*Associação*");
     }
 }
+
+public class FalhaDeRedeTests
+{
+    [Fact]
+    public void Tempo_esgotado_diz_que_o_provedor_nao_respondeu()
+        => Assert.Contains("não respondeu a tempo", FalhaDeRede.Mensagem("Rede", new TaskCanceledException("x", new TimeoutException())));
+
+    [Fact]
+    public void Certificado_ou_TLS_tem_mensagem_propria()
+        => Assert.Contains("certificado ou TLS", FalhaDeRede.Mensagem("Rede", new HttpRequestException("x", new System.Security.Authentication.AuthenticationException("y"))));
+
+    [Fact]
+    public void Endereco_nao_encontrado_diz_que_e_DNS()
+        => Assert.Contains("DNS", FalhaDeRede.Mensagem("Stone", new HttpRequestException("x", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.HostNotFound))));
+
+    [Fact]
+    public void Conexao_recusada_diz_que_foi_recusada_ou_bloqueada()
+        => Assert.Contains("recusada ou bloqueada", FalhaDeRede.Mensagem("Rede", new HttpRequestException("x", new System.Net.Sockets.SocketException((int)System.Net.Sockets.SocketError.ConnectionRefused))));
+
+    [Fact]
+    public void Outro_erro_mantem_a_mensagem_generica()
+        => Assert.Equal("Não foi possível falar com a Rede agora. Tente de novo em instantes.", FalhaDeRede.Mensagem("Rede", new HttpRequestException("x")));
+}
+
+public class DiagnosticoDeConexaoTests
+{
+    private sealed class Capta : Microsoft.Extensions.Logging.ILogger
+    {
+        public readonly List<string> Linhas = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel nivel) => true;
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel nivel, Microsoft.Extensions.Logging.EventId id, TState estado, Exception? ex, Func<TState, Exception?, string> formatador) => Linhas.Add(formatador(estado, ex));
+    }
+
+    [Fact]
+    public async Task Porta_fechada_grava_as_etapas_e_nao_lanca()
+    {
+        var log = new Capta();
+        await DiagnosticoDeConexao.ExecutarAsync(new Uri("https://localhost:1/x"), log);
+        var linha = Assert.Single(log.Linhas);
+        Assert.Contains("DNS:", linha);
+        Assert.Contains("TCP ", linha);
+        Assert.DoesNotContain("TLS ", linha);   // sem TCP conectado, não chega ao TLS
+    }
+
+    [Fact]
+    public async Task Host_que_nao_existe_para_no_DNS()
+    {
+        var log = new Capta();
+        await DiagnosticoDeConexao.ExecutarAsync(new Uri("https://host-que-nao-existe.invalid/"), log);
+        Assert.Contains("DNS: falhou", Assert.Single(log.Linhas));
+    }
+}

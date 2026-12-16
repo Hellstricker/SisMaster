@@ -73,12 +73,13 @@ test('pagamentos: tela com a conta de cada provedor e API recusando escolhas sem
   });
 
   await test.step('na tela: o provedor em uso e a conta de cada provedor', async () => {
-    await page.goto('/admin/entrar');
+    // Sem estar logado, abrir a página leva ao login e, depois de entrar, volta para ela (o ?voltar=).
+    await page.goto(`/admin/associacoes/${assoc}/pagamento`);
+    await expect(page).toHaveURL(/\/admin\/entrar\?voltar=/);
     await page.getByLabel('E-mail').fill(EMAIL);
     await page.getByLabel('Senha', { exact: true }).fill(SENHA_NOVA);
     await page.getByRole('button', { name: 'Entrar' }).click();
-    await expect(page.getByRole('button', { name: '+ Nova associação' })).toBeVisible();
-    await page.goto(`/admin/associacoes/${assoc}/pagamento`);
+    await expect(page).toHaveURL(new RegExp(`/admin/associacoes/${assoc}/pagamento$`));
 
     await expect(page.getByRole('heading', { name: /Provedor de pagamento/ })).toBeVisible();
     await expect(page.getByLabel('Provedor em uso')).toBeVisible();
