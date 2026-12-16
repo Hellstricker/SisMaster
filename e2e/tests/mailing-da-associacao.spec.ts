@@ -63,6 +63,20 @@ test('mailing: botão na associação, tela pedindo a conexão e API recusando c
     const atualizar = await request.post(`/api/associacoes/${assoc}/mailing/saidas/atualizar`, { headers: auth });
     expect(atualizar.status()).toBe(400);
     expect(await atualizar.text()).toContain('Conecte primeiro');
+
+    const destinatarios = await request.get(`/api/associacoes/${assoc}/mailing/campanhas/00000000-0000-0000-0000-000000000001/destinatarios`, { headers: auth });
+    expect(destinatarios.status()).toBe(400);
+    expect(await destinatarios.text()).toContain('Conecte primeiro');
+
+    // A prévia é o HTML do envio e não precisa de conta conectada.
+    const previa = await request.post(`/api/associacoes/${assoc}/mailing/previa`, {
+      headers: auth, data: { assunto: 'Convite', mensagem: 'Olá!', textoDoBotao: 'Participar', destino: 'Campeonatos', enderecoDoDestino: '' },
+    });
+    expect(previa.status()).toBe(200);
+    const html = dados(await previa.json()).html as string;
+    expect(html).toContain('Participar');
+    expect(html).toContain('utm_source=mailchimp');
+    expect(html).not.toContain('*|');
   });
 
   await test.step('na tela: botão Mailing na associação e formulário de conexão', async () => {

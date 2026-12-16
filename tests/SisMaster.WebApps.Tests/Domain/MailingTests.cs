@@ -134,6 +134,17 @@ public class MailingTests
     // ---- HTML do convite ----
 
     [Fact]
+    public void Previa_e_o_mesmo_html_do_envio_so_sem_as_marcas_do_mailchimp()
+    {
+        var html = EmailDeConvite.Montar("Convite", "Texto", "Participar", "https://site.com.br/campeonatos", "ABABAS");
+        var previa = EmailDeConvite.ParaPrevia(html);
+
+        previa.Should().NotContain("*|").And.Contain("preenchido pelo Mailchimp").And.Contain("href=\"#\"");
+        previa.Replace("<em>[endereço da associação, preenchido pelo Mailchimp]</em>", "*|HTML:LIST_ADDRESS_HTML|*")
+              .Replace("href=\"#\"", "href=\"*|UNSUB|*\"").Should().Be(html);
+    }
+
+    [Fact]
     public void Convite_escapa_o_texto_tem_o_botao_e_o_rodape_do_mailchimp()
     {
         var url = EmailDeConvite.EnderecoDoBotao(DestinoDoConvite.Campeonatos, null, "https://site.com.br/", Guid.Parse("11111111-2222-3333-4444-555555555555"));
@@ -364,6 +375,40 @@ public class MailingTests
         chamadas.Should().Be(2);
         emails.Should().HaveCount(1005).And.Contain("p1004@x.com", "o e-mail volta em minúsculas");
         d.Pedidos[0].Url.Should().Contain("/lists/pub1/members?status=unsubscribed&count=1000&offset=0");
+    }
+
+    [Theory]
+    [InlineData("sent", 3, false, "AbriuOEmail")]
+    [InlineData("sent", 0, false, "NaoAbriu")]
+    [InlineData("hardbounce", 0, false, "EnderecoInexistente")]
+    [InlineData("softbounce", 0, false, "NaoEntregue")]
+    [InlineData("rejected", 0, false, "Recusado")]
+    [InlineData("algo-novo", 0, false, "Recusado")]
+    [InlineData("sent", 2, true, "Cancelou")]
+    public void Situacao_do_destinatario_vem_do_status_do_relatorio(string status, int aberturas, bool cancelou, string esperado) =>
+        ClienteMailchimp.ClassificarDestinatario(status, aberturas, cancelou).Should().Be(esperado);
+
+    [Fact]
+    public async Task Destinatarios_juntam_o_relatorio_de_envio_com_os_cancelamentos_da_campanha()
+    {
+        var d = new Dublê(req => req.RequestUri!.AbsolutePath.EndsWith("/unsubscribed")
+            ? Json(HttpStatusCode.OK, """{"unsubscribes":[{"email_address":"Saiu@x.com"}],"total_items":1}""")
+            : Json(HttpStatusCode.OK, """
+                {"sent_to":[
+                  {"email_address":"Abriu@x.com","status":"sent","open_count":2,"merge_fields":{"FNAME":"Ana"}},
+                  {"email_address":"quieto@x.com","status":"sent","open_count":0,"merge_fields":{"FNAME":""}},
+                  {"email_address":"erro@x.com","status":"hardbounce","open_count":0},
+                  {"email_address":"saiu@x.com","status":"sent","open_count":1}],"total_items":4}
+                """));
+
+        var r = await Cliente(d).ListarDestinatariosAsync(Conta, "camp1", default);
+
+        r.Should().HaveCount(4);
+        r.Single(x => x.Email == "abriu@x.com").Should().Be(new DestinatarioDaCampanha("abriu@x.com", "Ana", "AbriuOEmail", 2));
+        r.Single(x => x.Email == "quieto@x.com").Situacao.Should().Be("NaoAbriu");
+        r.Single(x => x.Email == "erro@x.com").Situacao.Should().Be("EnderecoInexistente");
+        r.Single(x => x.Email == "saiu@x.com").Situacao.Should().Be("Cancelou", "quem cancelou aparece assim mesmo tendo recebido");
+        d.Pedidos.Should().Contain(x => x.Url.Contains("/reports/camp1/sent-to?count=1000&offset=0"));
     }
 
     [Fact]

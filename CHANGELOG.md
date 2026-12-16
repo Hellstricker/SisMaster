@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.5.2 — Prévia fiel e lista de destinatários no mailing
+
+Sem migration. Nada a configurar.
+
+- **Prévia igual ao e-mail enviado:** a prévia da campanha passou a ser o mesmo HTML que vai ao Mailchimp, montado pelo servidor. Só o endereço da associação e o link de cancelar a inscrição, que o Mailchimp preenche, aparecem como texto explicativo.
+- **Destinatários da campanha:** em cada campanha enviada, o botão "Ver destinatários" lista todos a quem ela foi enviada, com a situação de cada um (recebeu e abriu, recebeu e não abriu, endereço não existe, não entregue, recusado, cancelou a inscrição). Tem filtros, busca, paginação, "Atualizar lista" e "Baixar CSV" do que está na tela. A lista é lida do Mailchimp na hora.
+- **Ainda não validado contra o Mailchimp real:** os relatórios de envio e de cancelamento da campanha.
+
 ## 2.5.1 — Convite do mailing no padrão dos e-mails do sistema
 
 Sem migration. Nada a configurar. Quem ainda não publicou a 2.5.0 pode publicar direto esta (`SEGREDOS_CHAVE` continua necessária, ver 2.5.0).

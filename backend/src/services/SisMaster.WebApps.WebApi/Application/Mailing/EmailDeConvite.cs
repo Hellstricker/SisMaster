@@ -28,6 +28,11 @@ public static class EmailDeConvite
     private const string Laranja = "#F2661C";
     private const string Quadra = "#0E2A3D";
 
+    /// <summary>Na prévia, troca as duas marcas que só o Mailchimp preenche por um texto que mostra onde elas ficam.</summary>
+    public static string ParaPrevia(string html) => html
+        .Replace("*|HTML:LIST_ADDRESS_HTML|*", "<em>[endereço da associação, preenchido pelo Mailchimp]</em>")
+        .Replace("*|UNSUB|*", "#");
+
     public static string Montar(string assunto, string mensagem, string textoDoBotao, string enderecoDoBotao, string nomeDaAssociacao)
     {
         var corpo = new StringBuilder();

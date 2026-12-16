@@ -72,6 +72,10 @@ public class MailingController(MailingServico servico, IAssociacaoRepository ass
         return c is null ? NotFound() : CustomResponse(c);
     }
 
+    [HttpPost("previa")]
+    public Task<ActionResult> Previa(Guid associacaoId, [FromBody] CampanhaRequest corpo, CancellationToken ct) =>
+        ExecutarAsync(associacaoId, async () => new { Html = await servico.PreviaAsync(associacaoId, Dados(corpo), ct) });
+
     [HttpPost("campanhas")]
     public Task<ActionResult> CriarCampanha(Guid associacaoId, [FromBody] CampanhaRequest corpo, CancellationToken ct) =>
         ExecutarAsync(associacaoId, async () => new { Id = await servico.SalvarCampanhaAsync(associacaoId, null, Dados(corpo), ct) });
@@ -79,6 +83,10 @@ public class MailingController(MailingServico servico, IAssociacaoRepository ass
     [HttpPut("campanhas/{campanhaId:guid}")]
     public Task<ActionResult> AtualizarCampanha(Guid associacaoId, Guid campanhaId, [FromBody] CampanhaRequest corpo, CancellationToken ct) =>
         ExecutarAsync(associacaoId, async () => new { Id = await servico.SalvarCampanhaAsync(associacaoId, campanhaId, Dados(corpo), ct) });
+
+    [HttpGet("campanhas/{campanhaId:guid}/destinatarios")]
+    public Task<ActionResult> Destinatarios(Guid associacaoId, Guid campanhaId, CancellationToken ct) =>
+        ExecutarAsync(associacaoId, async () => await servico.DestinatariosAsync(associacaoId, campanhaId, ct));
 
     [HttpPost("campanhas/{campanhaId:guid}/teste")]
     public Task<ActionResult> EnviarTeste(Guid associacaoId, Guid campanhaId, [FromBody] TesteRequest corpo, CancellationToken ct) =>

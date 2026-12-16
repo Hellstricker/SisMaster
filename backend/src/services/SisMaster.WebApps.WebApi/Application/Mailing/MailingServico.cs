@@ -204,6 +204,20 @@ public sealed class MailingServico(
         EmailDeConvite.Montar(c.Assunto, c.Mensagem, c.TextoDoBotao,
             EmailDeConvite.EnderecoDoBotao(c.Destino, c.EnderecoDoDestino, UrlPublica, c.Id), await NomeDaAssociacaoAsync(c.AssociacaoId, ct));
 
+    /// <summary>Prévia fiel: o mesmo HTML que vai ao Mailchimp, tolerante a campos ainda vazios; só o endereço da associação e o descadastro (que o Mailchimp preenche) viram texto legível.</summary>
+    public async Task<string> PreviaAsync(Guid associacaoId, DadosDaCampanha d, CancellationToken ct)
+    {
+        var destino = d.Destino is DestinoDoConvite.Campeonatos or DestinoDoConvite.Entrar or DestinoDoConvite.Outro ? d.Destino : DestinoDoConvite.Campeonatos;
+        var outro = Uri.TryCreate(d.EnderecoDoDestino?.Trim(), UriKind.Absolute, out var u) && (u.Scheme == "http" || u.Scheme == "https") ? u.ToString() : null;
+        var html = EmailDeConvite.Montar(
+            string.IsNullOrWhiteSpace(d.Assunto) ? "Assunto do e-mail" : d.Assunto.Trim(),
+            string.IsNullOrWhiteSpace(d.Mensagem) ? "Sua mensagem aparece aqui." : d.Mensagem,
+            string.IsNullOrWhiteSpace(d.TextoDoBotao) ? "Botão" : d.TextoDoBotao.Trim(),
+            EmailDeConvite.EnderecoDoBotao(destino, outro, UrlPublica, Guid.Empty),
+            await NomeDaAssociacaoAsync(associacaoId, ct));
+        return EmailDeConvite.ParaPrevia(html);
+    }
+
     private static string Titulo(CampanhaDeMailing c) => $"{c.Assunto} ({c.CriadaEm:dd/MM/yyyy HH:mm})";
 
     public async Task<Guid> SalvarCampanhaAsync(Guid associacaoId, Guid? campanhaId, DadosDaCampanha d, CancellationToken ct)
@@ -298,6 +312,22 @@ public sealed class MailingServico(
         }
         if (alterou) await db.Commit();
         return lista;
+    }
+
+    /// <summary>Lista de todos a quem a campanha foi enviada, com a situação de cada um, lida do Mailchimp na hora.</summary>
+    public async Task<object> DestinatariosAsync(Guid associacaoId, Guid campanhaId, CancellationToken ct)
+    {
+        var (_, conta, _) = await PronteAsync(associacaoId, ct);
+        var c = await db.CampanhasDeMailing.AsNoTracking().FirstOrDefaultAsync(x => x.Id == campanhaId && x.AssociacaoId == associacaoId, ct)
+            ?? throw new DomainException("Campanha não encontrada");
+        if (c.Situacao == SituacaoDaCampanha.Rascunho) throw new DomainException("Esta campanha ainda não foi disparada");
+        var lista = await mailchimp.ListarDestinatariosAsync(conta, c.IdNoMailchimp, ct);
+        return new
+        {
+            c.Id, c.Assunto, Situacao = c.Situacao.ToString(), c.DisparadaEm, c.DisparadaPor,
+            LidoEm = RelogioLocal.Agora,
+            Destinatarios = lista.Select(d => new { d.Email, d.Nome, d.Situacao, d.Aberturas }).ToList(),
+        };
     }
 
     public async Task<object?> ObterCampanhaAsync(Guid associacaoId, Guid campanhaId, CancellationToken ct)

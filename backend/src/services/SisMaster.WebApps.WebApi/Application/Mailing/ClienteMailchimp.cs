@@ -24,6 +24,9 @@ public sealed record PublicoMailchimp(string Id, string Nome, int Inscritos);
 
 public sealed record ResultadoDaInscricao(int Novos, int JaExistiam, int Descadastrados, int Recusados, IReadOnlyList<string> ExemplosDeRecusa);
 
+/// <summary>Um destinatário do relatório da campanha, já com a situação em português (ver <see cref="ClienteMailchimp.ClassificarDestinatario"/>).</summary>
+public sealed record DestinatarioDaCampanha(string Email, string Nome, string Situacao, int Aberturas);
+
 public sealed record TotaisDaCampanha(string Situacao, int Enviados, double? TaxaDeAbertura, double? TaxaDeCliques, int Descadastros);
 
 public sealed class ErroDoMailchimp(string mensagem, HttpStatusCode? status = null) : Exception(mensagem)
@@ -118,6 +121,57 @@ public sealed class ClienteMailchimp(IHttpClientFactory fabrica, ILogger<Cliente
             if (emails.Count >= Inteiro(raiz, "total_items") || membros.GetArrayLength() < PorPagina) break;
         }
         return emails;
+    }
+
+    public const string AbriuOEmail = "AbriuOEmail", NaoAbriu = "NaoAbriu", EnderecoInexistente = "EnderecoInexistente", NaoEntregue = "NaoEntregue", Recusado = "Recusado", Cancelou = "Cancelou";
+
+    /// <summary>Traduz o status do relatório do Mailchimp (sent, hardbounce, softbounce, rejected...) na situação mostrada na tela. Quem cancelou a inscrição aparece como tal, mesmo tendo recebido.</summary>
+    public static string ClassificarDestinatario(string? status, int aberturas, bool cancelou)
+    {
+        if (cancelou) return Cancelou;
+        return (status ?? "").ToLowerInvariant() switch
+        {
+            "sent" => aberturas > 0 ? AbriuOEmail : NaoAbriu,
+            "hardbounce" => EnderecoInexistente,
+            "softbounce" => NaoEntregue,
+            _ => Recusado,
+        };
+    }
+
+    /// <summary>Todos os endereços a que a campanha foi enviada, com a situação de cada um (relatório "sent-to" + lista de cancelamentos da campanha).</summary>
+    public async Task<IReadOnlyList<DestinatarioDaCampanha>> ListarDestinatariosAsync(ContaMailchimp conta, string idDaCampanha, CancellationToken ct)
+    {
+        const int PorPagina = 1000, MaximoDePaginas = 20;
+        var id = Uri.EscapeDataString(idDaCampanha);
+
+        var cancelaram = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var pagina = 0; pagina < MaximoDePaginas; pagina++)
+        {
+            using var doc = await ChamarAsync(conta, HttpMethod.Get, $"/reports/{id}/unsubscribed?count={PorPagina}&offset={pagina * PorPagina}&fields=unsubscribes.email_address,total_items", null, ct);
+            var n = 0;
+            if (doc.RootElement.TryGetProperty("unsubscribes", out var lista) && lista.ValueKind == JsonValueKind.Array)
+                foreach (var u in lista.EnumerateArray()) { n++; if (Texto(u, "email_address") is { Length: > 0 } e) cancelaram.Add(e.Trim()); }
+            if (n < PorPagina) break;
+        }
+
+        var saida = new List<DestinatarioDaCampanha>();
+        for (var pagina = 0; pagina < MaximoDePaginas; pagina++)
+        {
+            using var doc = await ChamarAsync(conta, HttpMethod.Get, $"/reports/{id}/sent-to?count={PorPagina}&offset={pagina * PorPagina}&fields=sent_to.email_address,sent_to.status,sent_to.open_count,sent_to.merge_fields,total_items", null, ct);
+            var n = 0;
+            if (doc.RootElement.TryGetProperty("sent_to", out var lista) && lista.ValueKind == JsonValueKind.Array)
+                foreach (var d in lista.EnumerateArray())
+                {
+                    n++;
+                    var email = Texto(d, "email_address")?.Trim();
+                    if (string.IsNullOrEmpty(email)) continue;
+                    var nome = d.TryGetProperty("merge_fields", out var mf) && mf.ValueKind == JsonValueKind.Object ? Texto(mf, "FNAME") ?? "" : "";
+                    var aberturas = Inteiro(d, "open_count");
+                    saida.Add(new DestinatarioDaCampanha(email.ToLowerInvariant(), nome.Trim(), ClassificarDestinatario(Texto(d, "status"), aberturas, cancelaram.Contains(email)), aberturas));
+                }
+            if (n < PorPagina) break;
+        }
+        return saida;
     }
 
     /// <summary>Situação do contato no público ("subscribed", "unsubscribed", "cleaned"...). Nulo quando o Mailchimp não o conhece.</summary>

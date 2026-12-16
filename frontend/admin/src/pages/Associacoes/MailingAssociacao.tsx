@@ -3,9 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { obterAssociacao } from '../../api/associacoes';
 import {
   type AnaliseDeContatos, type CampanhaDados, type CampanhaResumo, type DestinoDoConvite, type PublicoMailchimp,
-  type ResultadoEnvioDeContatos, type SituacaoMailing,
+  type Destinatario, type ResultadoEnvioDeContatos, type SituacaoDoDestinatario, type SituacaoMailing,
   analisarContatos, dispararCampanha, enviarContatos, enviarTeste, listarCampanhas, listarPublicos, obterCampanha, obterSituacao,
-  atualizarSaidas, salvarCampanha, salvarConfiguracao,
+  atualizarSaidas, listarDestinatarios, obterPrevia, salvarCampanha, salvarConfiguracao,
 } from '../../api/mailing';
 import { formatarDataHora } from '../../utils/formatacao';
 import base from '../Fases/Fases.module.css';
@@ -26,6 +26,7 @@ export default function MailingAssociacao() {
   const [aviso, setAviso] = useState('');
   const [editandoConta, setEditandoConta] = useState(false);
   const [atualizando, setAtualizando] = useState(false);
+  const [verDestinatarios, setVerDestinatarios] = useState<string | null>(null);
 
   // fluxo da campanha: 0 = fechado, 1 = lista, 2 = campanha, 3 = teste e envio
   const [passo, setPasso] = useState(0);
@@ -150,7 +151,7 @@ export default function MailingAssociacao() {
       )}
       {conectado && id && passo === 2 && (
         <PassoCampanha
-          associacaoId={id} campanhaId={campanhaId} dados={dados} nomeDaAssociacao={nome}
+          associacaoId={id} campanhaId={campanhaId} dados={dados}
           onCancelar={() => { setPasso(0); carregar(); }}
           onSalva={(novoId, d) => { setCampanhaId(novoId); setDados(d); setPasso(3); }}
         />
@@ -190,7 +191,14 @@ export default function MailingAssociacao() {
                 {c.situacao === 'Rascunho' && passo === 0 && conectado && (
                   <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => continuarRascunho(c)}>Continuar</button>
                 )}
+                {c.situacao !== 'Rascunho' && conectado && (
+                  <button className={`${base.btnSecondary} ${base.btnSm}`} aria-expanded={verDestinatarios === c.id}
+                    onClick={() => setVerDestinatarios(verDestinatarios === c.id ? null : c.id)}>
+                    {verDestinatarios === c.id ? 'Ocultar destinatários' : 'Ver destinatários'}
+                  </button>
+                )}
               </div>
+              {verDestinatarios === c.id && id && <DestinatariosDaCampanha associacaoId={id} campanhaId={c.id} />}
             </section>
           ))}
           <p className={base.info}>Os totais vêm do Mailchimp. A abertura é uma estimativa: alguns programas de e-mail bloqueiam a contagem.</p>
@@ -380,15 +388,27 @@ function PassoLista({ associacaoId, onAvancar, onCancelar, onAviso }: {
   );
 }
 
-/** Passo 2: assunto, mensagem, botão e destino; mostra a prévia aproximada do e-mail. */
-function PassoCampanha({ associacaoId, campanhaId, dados, nomeDaAssociacao, onSalva, onCancelar }: {
-  associacaoId: string; campanhaId: string | null; dados: CampanhaDados; nomeDaAssociacao: string;
+/** Passo 2: assunto, mensagem, botão e destino; mostra a prévia do e-mail, montada pelo servidor com o mesmo HTML do envio. */
+function PassoCampanha({ associacaoId, campanhaId, dados, onSalva, onCancelar }: {
+  associacaoId: string; campanhaId: string | null; dados: CampanhaDados;
   onSalva: (id: string, d: CampanhaDados) => void; onCancelar: () => void;
 }) {
   const [d, setD] = useState<CampanhaDados>(dados);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
   const muda = <K extends keyof CampanhaDados>(k: K, v: CampanhaDados[K]) => setD(x => ({ ...x, [k]: v }));
+  const [previa, setPrevia] = useState('');
+  const [previaErro, setPreviaErro] = useState(false);
+  const [alturaDaPrevia, setAlturaDaPrevia] = useState(520);
+
+  // A prévia é o HTML que o servidor monta para o envio; espera o fim da digitação para não chamar a cada tecla.
+  useEffect(() => {
+    let atual = true;
+    const t = setTimeout(() => {
+      obterPrevia(associacaoId, d).then(h => { if (atual) { setPrevia(h); setPreviaErro(false); } }).catch(() => { if (atual) setPreviaErro(true); });
+    }, 400);
+    return () => { atual = false; clearTimeout(t); };
+  }, [associacaoId, d]);
 
   async function salvar() {
     setErro(''); setSalvando(true);
@@ -435,17 +455,15 @@ function PassoCampanha({ associacaoId, campanhaId, dados, nomeDaAssociacao, onSa
       <p className={base.dica}>O sistema acrescenta <code>utm_source=mailchimp</code> ao link, para medir os cadastros que vieram do e-mail.</p>
 
       <h3 style={{ fontSize: 13, margin: '12px 0 6px' }}>Prévia</h3>
-      <div style={{ background: '#fff', color: '#111', border: '1px solid var(--border)', borderRadius: 8, padding: 18, maxWidth: 560 }}>
-        <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: '.5px', color: '#4f46e5', marginBottom: 10 }}>{nomeDaAssociacao}</div>
-        <div style={{ fontWeight: 700, marginBottom: 10 }}>{d.assunto || 'Assunto do e-mail'}</div>
-        {(d.mensagem.trim() ? d.mensagem : 'Sua mensagem aparece aqui.').split(/\n\s*\n/).map((p, i) => (
-          <p key={i} style={{ margin: '0 0 12px', whiteSpace: 'pre-line', color: '#1f2937' }}>{p.trim()}</p>
-        ))}
-        <span style={{ display: 'inline-block', background: '#4f46e5', color: '#fff', borderRadius: 6, padding: '9px 16px', fontWeight: 700 }}>{d.textoDoBotao || 'Botão'}</span>
-        <div style={{ fontSize: 11, color: '#6b7280', borderTop: '1px solid #e5e7eb', marginTop: 16, paddingTop: 8 }}>
-          Você recebeu este e-mail porque seu endereço está na lista de contatos de {nomeDaAssociacao}. O Mailchimp acrescenta o endereço da associação e o link para cancelar a inscrição.
-        </div>
-      </div>
+      {previaErro && <p className={base.dica}>Não foi possível atualizar a prévia agora.</p>}
+      <iframe
+        title="Prévia do e-mail"
+        srcDoc={previa}
+        sandbox="allow-same-origin"
+        onLoad={e => { const h = e.currentTarget.contentDocument?.documentElement.scrollHeight; if (h) setAlturaDaPrevia(h + 4); }}
+        style={{ width: '100%', maxWidth: 640, height: alturaDaPrevia, border: '1px solid var(--border)', borderRadius: 8, background: '#fff', display: 'block' }}
+      />
+      <p className={base.dica}>É o mesmo e-mail que será enviado. O Mailchimp preenche o endereço da associação e o link de cancelar a inscrição.</p>
 
       {erro && <p className={base.fieldErro} role="alert">{erro}</p>}
       <div className={base.modalFooter} style={{ justifyContent: 'flex-start' }}>
@@ -519,5 +537,125 @@ function PassoEnvio({ associacaoId, campanhaId, assunto, inscritos, onVoltar, on
         </div>
       )}
     </section>
+  );
+}
+
+const SITUACOES: Record<SituacaoDoDestinatario, { rotulo: string; grupo: 'receberam' | 'nao' | 'saiu'; cor: string; fundo: string; dica: string }> = {
+  AbriuOEmail: { rotulo: 'Recebeu e abriu', grupo: 'receberam', cor: '#15803d', fundo: '#dcfce7', dica: '—' },
+  NaoAbriu: { rotulo: 'Recebeu, não abriu', grupo: 'receberam', cor: '#475569', fundo: '#e2e8f0', dica: '—' },
+  EnderecoInexistente: { rotulo: 'Endereço não existe', grupo: 'nao', cor: '#b91c1c', fundo: '#fee2e2', dica: 'Corrija o endereço; o Mailchimp não tenta mais' },
+  NaoEntregue: { rotulo: 'Não entregue (temporário)', grupo: 'nao', cor: '#b45309', fundo: '#fef3c7', dica: 'Caixa cheia ou servidor fora do ar; pode tentar de novo' },
+  Recusado: { rotulo: 'Recusado pelo Mailchimp', grupo: 'nao', cor: '#b91c1c', fundo: '#fee2e2', dica: 'Endereço barrado antes do envio' },
+  Cancelou: { rotulo: 'Cancelou a inscrição', grupo: 'saiu', cor: '#4338ca', fundo: '#e0e7ff', dica: 'Não enviar mais (já está na lista de saídas)' },
+};
+type Grupo = 'todos' | 'receberam' | 'nao' | 'saiu';
+const GRUPOS: [Grupo, string][] = [['todos', 'Todos'], ['receberam', 'Receberam'], ['nao', 'Não receberam'], ['saiu', 'Cancelaram a inscrição']];
+const POR_PAGINA = 15;
+
+/** Quem recebeu a campanha e a situação de cada um, lida do Mailchimp na hora (relatório de envio da campanha). */
+function DestinatariosDaCampanha({ associacaoId, campanhaId }: { associacaoId: string; campanhaId: string }) {
+  const [lista, setLista] = useState<Destinatario[] | null>(null);
+  const [lidoEm, setLidoEm] = useState('');
+  const [erro, setErro] = useState('');
+  const [carregando, setCarregando] = useState(false);
+  const [grupo, setGrupo] = useState<Grupo>('todos');
+  const [busca, setBusca] = useState('');
+  const [pagina, setPagina] = useState(0);
+
+  const carregar = useCallback(async () => {
+    setCarregando(true); setErro('');
+    try {
+      const r = await listarDestinatarios(associacaoId, campanhaId);
+      setLista(r.destinatarios); setLidoEm(r.lidoEm);
+    } catch (e) { setErro(msg(e, 'Não foi possível ler os destinatários no Mailchimp.')); }
+    finally { setCarregando(false); }
+  }, [associacaoId, campanhaId]);
+  useEffect(() => { carregar(); }, [carregar]);
+
+  if (erro) return <p className={base.erroGlobal} role="alert">{erro}</p>;
+  if (!lista) return <p className={base.info} style={{ marginTop: 10 }}>Lendo os destinatários no Mailchimp…</p>;
+
+  const q = busca.trim().toLowerCase();
+  const doGrupo = (d: Destinatario, g: Grupo) => g === 'todos' || SITUACOES[d.situacao].grupo === g;
+  const visiveis = lista.filter(d => doGrupo(d, grupo) && (!q || d.email.includes(q) || d.nome.toLowerCase().includes(q)));
+  const ini = pagina * POR_PAGINA;
+  const pagina_ = visiveis.slice(ini, ini + POR_PAGINA);
+  const receberam = lista.filter(d => SITUACOES[d.situacao].grupo === 'receberam');
+  const abriram = lista.filter(d => d.situacao === 'AbriuOEmail').length;
+
+  function baixar() {
+    const linhas = [['email', 'nome', 'situacao', 'aberturas'], ...visiveis.map(d => [d.email, d.nome, SITUACOES[d.situacao].rotulo, String(d.aberturas)])];
+    const csv = '\ufeff' + linhas.map(l => l.map(x => `"${x.replace(/"/g, '""')}"`).join(';')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'destinatarios.csv'; a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  return (
+    <div style={{ marginTop: 12, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+      <div className={base.chips}>
+        <span className={base.chip}>Enviados a <b>{lista.length}</b></span>
+        <span className={base.chip}>Receberam <b>{receberam.length}</b></span>
+        <span className={base.chip}>Não receberam <b>{lista.filter(d => SITUACOES[d.situacao].grupo === 'nao').length}</b></span>
+        <span className={base.chip}>Cancelaram <b>{lista.filter(d => SITUACOES[d.situacao].grupo === 'saiu').length}</b></span>
+        <span className={base.chip}>Abriram <b>{receberam.length ? Math.round((abriram / receberam.length) * 100) : 0}%</b></span>
+      </div>
+      <p className={base.dica} style={{ marginBottom: 10 }}>
+        “Receberam” quer dizer que o Mailchimp entregou ao servidor do destinatário; se caiu no spam, ele não vê. “Não abriu” não prova que a pessoa não leu: muitos programas de e-mail bloqueiam a contagem.
+      </p>
+      <div role="group" aria-label="Filtrar por situação" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+        {GRUPOS.map(([g, rotulo]) => (
+          <button key={g} aria-pressed={grupo === g} className={grupo === g ? base.btnPrimary : base.btnSecondary}
+            style={{ height: 28, padding: '0 12px', fontSize: 13, borderRadius: 999 }}
+            onClick={() => { setGrupo(g); setPagina(0); }}>
+            {rotulo} <small>{lista.filter(d => doGrupo(d, g)).length}</small>
+          </button>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+        <input className={base.input} style={{ maxWidth: 320 }} type="search" placeholder="Buscar por nome ou e-mail" aria-label="Buscar destinatário"
+          value={busca} onChange={e => { setBusca(e.target.value); setPagina(0); }} />
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span className={base.info} style={{ fontSize: 12 }}>Lida do Mailchimp em {formatarDataHora(lidoEm)}</span>
+          <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={carregar} disabled={carregando}>{carregando ? 'Atualizando…' : 'Atualizar lista'}</button>
+          <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={baixar} disabled={visiveis.length === 0}>Baixar CSV (o que está na tela)</button>
+        </div>
+      </div>
+      {visiveis.length === 0 ? (
+        <p className={base.vazio}>Ninguém nesta situação.</p>
+      ) : (
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead>
+              <tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}>
+                <th style={{ padding: '6px 8px' }}>E-mail</th><th style={{ padding: '6px 8px' }}>Nome</th>
+                <th style={{ padding: '6px 8px' }}>Situação</th><th style={{ padding: '6px 8px' }}>Aberturas</th><th style={{ padding: '6px 8px' }}>O que fazer</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pagina_.map(d => {
+                const s = SITUACOES[d.situacao];
+                return (
+                  <tr key={d.email} style={{ borderTop: '1px solid var(--border)' }}>
+                    <td style={{ padding: '7px 8px' }}>{d.email}</td>
+                    <td style={{ padding: '7px 8px' }}>{d.nome || '—'}</td>
+                    <td style={{ padding: '7px 8px' }}>
+                      <span style={{ background: s.fundo, color: s.cor, borderRadius: 999, padding: '2px 10px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>{s.rotulo}</span>
+                    </td>
+                    <td style={{ padding: '7px 8px' }}>{d.aberturas || '—'}</td>
+                    <td style={{ padding: '7px 8px', color: 'var(--text-secondary)' }}>{s.dica}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end', marginTop: 8 }}>
+        <span className={base.info} style={{ fontSize: 13 }}>{visiveis.length ? `${ini + 1}–${ini + pagina_.length} de ${visiveis.length}` : ''}</span>
+        <button className={`${base.btnSecondary} ${base.btnSm}`} aria-label="Página anterior" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>‹</button>
+        <button className={`${base.btnSecondary} ${base.btnSm}`} aria-label="Próxima página" disabled={ini + POR_PAGINA >= visiveis.length} onClick={() => setPagina(pagina + 1)}>›</button>
+      </div>
+    </div>
   );
 }

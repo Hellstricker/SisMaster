@@ -106,3 +106,15 @@ export const enviarTeste = (a: string, id: string, email: string) =>
 
 export const dispararCampanha = (a: string, id: string, confirmacao: string) =>
   enviar('POST', `${raiz(a)}/campanhas/${id}/disparar`, { confirmacao }, 'Erro ao disparar a campanha');
+
+export async function obterPrevia(a: string, d: CampanhaDados): Promise<string> {
+  const r = await enviarComResposta<{ html: string }>('POST', `${raiz(a)}/previa`, d, 'Erro ao montar a prévia');
+  return r.html;
+}
+
+export type SituacaoDoDestinatario = 'AbriuOEmail' | 'NaoAbriu' | 'EnderecoInexistente' | 'NaoEntregue' | 'Recusado' | 'Cancelou';
+export interface Destinatario { email: string; nome: string; situacao: SituacaoDoDestinatario; aberturas: number }
+export interface DestinatariosDaCampanha { id: string; assunto: string; lidoEm: string; destinatarios: Destinatario[] }
+
+export const listarDestinatarios = (a: string, id: string) =>
+  obter<DestinatariosDaCampanha>(`${raiz(a)}/campanhas/${id}/destinatarios`, 'Erro ao ler os destinatários');
