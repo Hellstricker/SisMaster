@@ -63,7 +63,7 @@ test('pagamentos: tela com a conta de cada provedor e API recusando escolhas sem
     expect(semChave.status()).toBe(400);
     expect(await semChave.text()).toContain('chave secreta');
 
-    const testeEmProducao = await request.put(`${base}/provedores/Stone`, { data: { producao: true, chaveSecreta: 'sk_test_abcdefghijkl' }, headers: auth });
+    const testeEmProducao = await request.put(`${base}/provedores/Stone`, { data: { producao: true, chaveSecreta: 'sk_test_' + 'abcdefghijkl' }, headers: auth });
     expect(testeEmProducao.status()).toBe(400);
     expect(await testeEmProducao.text()).toContain('chave de teste');
 

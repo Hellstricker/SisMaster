@@ -1,0 +1,5 @@
+# Achados antigos do gitleaks: textos falsos de teste (chaves de mentira) no commit da 2.6.0, já trocados por texto montado em duas partes.
+df32781ffed2b05d83964f987c3fc6dde847b428:e2e/tests/pagamentos-da-associacao.spec.ts:stripe-access-token:66
+df32781ffed2b05d83964f987c3fc6dde847b428:tests/SisMaster.WebApps.Tests/Domain/ProvedorPorAssociacaoTests.cs:stripe-access-token:49
+df32781ffed2b05d83964f987c3fc6dde847b428:tests/SisMaster.WebApps.Tests/Domain/ProvedorPorAssociacaoTests.cs:stripe-access-token:59
+df32781ffed2b05d83964f987c3fc6dde847b428:tests/SisMaster.WebApps.Tests/Domain/ProvedorPorAssociacaoTests.cs:stripe-access-token:143

@@ -46,7 +46,7 @@ public class ProvedorPorAssociacaoTests
     public async Task Stone_usa_o_simulador_ou_a_producao_conforme_a_conta(bool producao, string inicioDaUrl)
     {
         var d = new Dublê(_ => Json(HttpStatusCode.OK, "{}"));
-        var p = Provedores(d).Montar("Stone", Stone(producao ? "sk_abc123456789" : "sk_test_abc123456789"), producao);
+        var p = Provedores(d).Montar("Stone", Stone(producao ? "sk_abc123456789" : "sk_test_" + "abc123456789"), producao);
 
         await p.TestarConexaoAsync(CancellationToken.None);
 
@@ -56,7 +56,7 @@ public class ProvedorPorAssociacaoTests
     [Fact]
     public async Task Stone_com_chave_recusada_diz_que_a_conta_nao_foi_aceita()
     {
-        var p = Provedores(new Dublê(_ => Json(HttpStatusCode.Unauthorized, "{}"))).Montar("Stone", Stone("sk_test_errada1234"), false);
+        var p = Provedores(new Dublê(_ => Json(HttpStatusCode.Unauthorized, "{}"))).Montar("Stone", Stone("sk_test_" + "errada1234"), false);
 
         var teste = () => p.TestarConexaoAsync(CancellationToken.None);
 
@@ -140,7 +140,7 @@ public class ProvedorPorAssociacaoTests
         ProvedoresDePagamento.NomeCanonico(nome).Should().Be(esperado);
 
     [Theory]
-    [InlineData("sk_test_abcdefgh12345678", "••••5678")]
+    [InlineData("sk_" + "test_abcdefgh12345678", "••••5678")]
     [InlineData("curto", "••••")]
     [InlineData("", null)]
     [InlineData(null, null)]
