@@ -11,6 +11,7 @@ namespace SisMaster.WebApps.Tests.Seguranca;
 public class PagamentosDaAssociacaoApiTests
 {
     private static readonly bool SemBanco = Environment.GetEnvironmentVariable("SISMASTER_TESTE_SEM_BANCO") == "1";
+    private const string SegredoDeProducao = "segredo-de-" + "producao-4321";
     private const string SegredoDaRede = "segredo-da-rede-NAO-PODE-VOLTAR-9876";
     private const string ChaveDaStone = "sk_test_" + "chaveDeTesteDaStoneNaoPodeVoltar1234";
     private readonly ApiFactory _fabrica;
@@ -156,7 +157,7 @@ public class PagamentosDaAssociacaoApiTests
         (await Chamar(admin, HttpMethod.Post, $"{baseUrl}/provedores/Rede/testar?producao=true")).Status.Should().Be(HttpStatusCode.BadRequest);
 
         // Com as duas guardadas, cada ambiente tem as próprias chaves e a troca não apaga nenhuma.
-        await Chamar(admin, HttpMethod.Put, $"{baseUrl}/provedores/Rede", new { producao = true, clientId = "cliente-de-producao-5678", clientSecret = "segredo-de-producao-4321", pv = "99999999" });
+        await Chamar(admin, HttpMethod.Put, $"{baseUrl}/provedores/Rede", new { producao = true, clientId = "cliente-de-producao-5678", clientSecret = SegredoDeProducao, pv = "99999999" });
         var s = await SituacaoAsync(admin, assoc);
         DeAmb(s, "Rede", false).GetProperty("pv").GetString().Should().Be("12345678");
         DeAmb(s, "Rede", true).GetProperty("pv").GetString().Should().Be("99999999");

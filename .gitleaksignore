@@ -3,3 +3,5 @@ df32781ffed2b05d83964f987c3fc6dde847b428:e2e/tests/pagamentos-da-associacao.spec
 df32781ffed2b05d83964f987c3fc6dde847b428:tests/SisMaster.WebApps.Tests/Domain/ProvedorPorAssociacaoTests.cs:stripe-access-token:49
 df32781ffed2b05d83964f987c3fc6dde847b428:tests/SisMaster.WebApps.Tests/Domain/ProvedorPorAssociacaoTests.cs:stripe-access-token:59
 df32781ffed2b05d83964f987c3fc6dde847b428:tests/SisMaster.WebApps.Tests/Domain/ProvedorPorAssociacaoTests.cs:stripe-access-token:143
+# Texto falso de teste (a 2.7.0 guardava uma credencial inventada em texto corrido); já montado em duas partes.
+58a79e31595d40dc7cd8d29ae065abfad013f86c:tests/SisMaster.WebApps.Tests/Seguranca/PagamentosDaAssociacaoApiTests.cs:generic-api-key:159
