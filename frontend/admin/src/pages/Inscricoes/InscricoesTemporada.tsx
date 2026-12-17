@@ -979,7 +979,7 @@ export default function InscricoesTemporada() {
         />
       )}
       {modal?.tipo === 'aprovar' && (
-        <ModalAprovar nome={`${modal.ficha.pessoa.nome} — ${modal.pedido.nome}`} foraDoEsperado={modal.pedido.foraDoEsperado}
+        <ModalAprovar nome={`${modal.ficha.pessoa.nome} — ${modal.pedido.nome}`} fichaId={modal.ficha.id} foraDoEsperado={modal.pedido.foraDoEsperado}
           avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} onFechar={() => setModal(null)}
           linkAtual={modal.ficha.linkDePagamento}
           onConfirmar={({ justificativa, avisar, link }) => executar(() => modal.pedido.ehAssociacao ? aprovarAssociacao(modal.ficha.id, avisar, link) : aprovarInscricao(modal.pedido.id, justificativa, avisar, link),

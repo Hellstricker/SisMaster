@@ -3,6 +3,12 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.7.2 — Aprovar inscrição: sem campo de link quando o pagamento online está ligado
+
+Sem migration.
+
+- **Aprovar inscrição:** com o pagamento online da associação ligado, a janela de aprovação deixa de pedir o link de pagamento (plataforma externa) e avisa que o link online será gerado sozinho na mensagem de pagamento. Antes o campo aparecia mesmo assim, e preenchê-lo impedia o link automático. Com o pagamento online desligado, o campo continua igual; se a ficha já tem um link manual, ele continua aparecendo para poder ser trocado ou apagado.
+
 ## 2.7.1 — Mailing: filtro de quem abriu, contadores com a quantidade e limites do plano
 
 Sem migration.

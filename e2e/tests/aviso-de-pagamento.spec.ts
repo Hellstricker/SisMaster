@@ -88,6 +88,23 @@ test('aviso de pagamento: Pix da associação, link da ficha e mensagem do Whats
 
   await test.step('aprova colando o link de pagamento da ficha', async () => {
     await page.goto(`/admin/temporadas/${temporadaId}/inscricoes`);
+    // O ambiente de teste não tem provedor de pagamento: simula só a resposta "pagamento online disponível" para ver a janela como a associação a veria.
+    // Com o pagamento online ligado o sistema gera o link sozinho: a janela não pede link manual.
+    await page.route('**/api/inscricoes/*/links-de-pagamento', async rota => {
+      const resposta = await rota.fetch();
+      const corpo = await resposta.json();
+      (corpo.data ?? corpo).config.disponivel = true;
+      await rota.fulfill({ response: resposta, json: corpo });
+    });
+    await page.goto(`/admin/temporadas/${temporadaId}/inscricoes`);
+    await linha.getByRole('button', { name: 'Aprovar' }).click();
+    await expect(page.getByText('será gerado sozinho na mensagem de pagamento')).toBeVisible();
+    await expect(page.getByLabel(/Link de pagamento/)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+
+    // Sem pagamento online (o caso real deste ambiente), volta o campo para colar o link de uma plataforma externa.
+    await page.unroute('**/api/inscricoes/*/links-de-pagamento');
+    await page.goto(`/admin/temporadas/${temporadaId}/inscricoes`);
     await linha.getByRole('button', { name: 'Aprovar' }).click();
     await page.getByLabel(/Link de pagamento/).fill('http://inseguro.com');
     await page.getByRole('button', { name: 'Aprovar', exact: true }).last().click();

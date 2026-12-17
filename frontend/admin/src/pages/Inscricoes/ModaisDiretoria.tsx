@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { DadosDesconto, Desconto, TemporadaCategoria, TipoDesconto } from '../../api/temporadas';
 import DataInput, { dataValida, ddmmParaIso, hojeDdmm } from '../../components/DataInput/DataInput';
 import { formatarMoeda, paraNumero } from '../../utils/formatacao';
-import type { ComprovanteAConferir, ComprovanteEnviado, DadosDoTipoDeDesconto, TipoDeDesconto } from '../../api/inscricoes';
+import { listarLinksDePagamento, type ComprovanteAConferir, type ComprovanteEnviado, type DadosDoTipoDeDesconto, type TipoDeDesconto } from '../../api/inscricoes';
 import Modal from './Modal';
 import { SecaoTiposDeDesconto } from './ModaisDescontos';
 import styles from './Inscricoes.module.css';
@@ -28,15 +28,26 @@ function useSalvar<T>(onConfirmar: Confirmar<T>) {
 
 // ---- Aprovar (com justificativa de exceção quando idade/sexo fogem do esperado)
 
-export function ModalAprovar({ nome, foraDoEsperado, avisoDaDiretoria = false, linkAtual = null, onConfirmar, onFechar }: {
-  nome: string; foraDoEsperado: string[]; avisoDaDiretoria?: boolean; linkAtual?: string | null;
+export function ModalAprovar({ nome, fichaId, foraDoEsperado, avisoDaDiretoria = false, linkAtual = null, onConfirmar, onFechar }: {
+  nome: string; fichaId: string; foraDoEsperado: string[]; avisoDaDiretoria?: boolean; linkAtual?: string | null;
   onConfirmar: Confirmar<{ justificativa?: string; avisar: boolean; link: string }>; onFechar: () => void;
 }) {
   const [justificativa, setJustificativa] = useState('');
   const [link, setLink] = useState(linkAtual ?? '');
   const [avisar, setAvisar] = useState(false);
+  // Com o pagamento online da associação ligado, o sistema gera o link da taxa sozinho; um link manual aqui o impediria. null = ainda consultando.
+  const [linkAutomatico, setLinkAutomatico] = useState<boolean | null>(null);
   const { erro, setErro, salvando, salvar } = useSalvar(onConfirmar);
   const excecao = foraDoEsperado.length > 0;
+
+  useEffect(() => {
+    let ativo = true;
+    listarLinksDePagamento(fichaId).then(r => { if (ativo) setLinkAutomatico(r.config.disponivel); }, () => { if (ativo) setLinkAutomatico(false); });
+    return () => { ativo = false; };
+  }, [fichaId]);
+
+  // Se a ficha já tem um link manual, o campo continua aparecendo para ele poder ser trocado ou apagado.
+  const mostrarLink = linkAutomatico === false || (linkAutomatico === true && !!linkAtual);
 
   function confirmar() {
     if (excecao && !justificativa.trim()) { setErro('Informe a justificativa para aprovar mesmo assim.'); return; }
@@ -59,11 +70,16 @@ export function ModalAprovar({ nome, foraDoEsperado, avisoDaDiretoria = false, l
       ) : (
         <p className={styles.modalTexto}>A pessoa seguirá para o pagamento da taxa de inscrição.</p>
       )}
+      {linkAutomatico === true && !linkAtual && (
+        <p className={styles.modalTexto}>O link de pagamento online será gerado sozinho na mensagem de pagamento desta ficha.</p>
+      )}
+      {mostrarLink && (
       <div className={styles.field}>
         <label htmlFor="link-aprovar">Link de pagamento <small>(opcional · plataforma externa, só https:// · vai na mensagem de pagamento desta ficha)</small></label>
         <input id="link-aprovar" className={styles.input} maxLength={500} placeholder="https://" value={link}
           onChange={e => { setLink(e.target.value); setErro(''); }} />
       </div>
+      )}
       {avisoDaDiretoria && (
         <label className={styles.check}>
           <input id="av-aprovar" type="checkbox" checked={avisar} onChange={e => setAvisar(e.target.checked)} /> Avisar a pessoa por e-mail <small>(ficha feita pela diretoria: o e-mail do cadastro pode estar desatualizado)</small>
