@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.7.1 — Mailing: filtro de quem abriu, contadores com a quantidade e limites do plano
+
+Sem migration.
+
+- **Quem abriu:** a lista de destinatários da campanha ganhou o botão "Abriram", ao lado de "Receberam", com a contagem no botão.
+- **Quantidade e percentual:** os contadores mostram "120 (45%)" em vez de só o percentual, no resumo da campanha (Abertos e Cliques) e no chip "Abriram" da lista de destinatários. A quantidade vem do relatório do Mailchimp (pessoas únicas que abriram e que clicaram); enquanto o relatório não existe, é calculada pelo percentual.
+- **Limites do plano grátis do Mailchimp (250 contatos, 500 e-mails por mês, 250 por dia):** o cartão do Mailchimp mostra os contatos, os e-mails do mês e os de hoje contra o limite, e avisa quando a lista passa de 80% dos contatos. No passo de envio aparece "este envio usa N dos 500 e-mails do mês; restam R", com aviso (sem travar) quando o disparo passaria do limite do mês, do dia ou dos contatos. Se o Mailchimp recusar por limite, a mensagem diz que o limite do plano foi atingido. Quem contratar um plano maior ajusta `Mailing:LimiteDeContatos`, `Mailing:LimiteDeEnviosNoMes` e `Mailing:LimiteDeEnviosNoDia` (0 = sem limite). Os e-mails do mês contam só o que foi disparado pelo SisMaster.
+
 ## 2.7.0 — Simulador e produção juntos no pagamento por link
 
 Migration: `SimuladorEProducaoPorProvedor` (a associação guarda o ambiente em uso, cada cobrança guarda o ambiente em que nasceu e cada provedor passa a ter uma conta por ambiente). A conta que já existe vira o conjunto do ambiente em que está; ninguém precisa digitar nada de novo. Faça o backup antes.

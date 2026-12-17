@@ -314,13 +314,23 @@ public class MailingTests
     public async Task Totais_da_campanha_vem_do_mailchimp_e_falha_vira_nulo()
     {
         var d = new Dublê(req => req.RequestUri!.AbsolutePath.Contains("/reports/")
-            ? Json(HttpStatusCode.OK, """{"unsubscribed":3}""")
+            ? Json(HttpStatusCode.OK, """{"unsubscribed":3,"opens":{"unique_opens":117},"clicks":{"unique_subscriber_clicks":34}}""")
             : Json(HttpStatusCode.OK, """{"status":"sent","emails_sent":286,"report_summary":{"open_rate":0.41,"click_rate":0.12}}"""));
         var t = await Cliente(d).ObterTotaisAsync(Conta, "cmp1", default);
-        t.Should().Be(new TotaisDaCampanha("sent", 286, 0.41, 0.12, 3));
+        t.Should().Be(new TotaisDaCampanha("sent", 286, 0.41, 0.12, 3, 117, 34));
 
         var falha = new Dublê(_ => Json(HttpStatusCode.InternalServerError, "{}"));
         (await Cliente(falha).ObterTotaisAsync(Conta, "cmp1", default)).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Sem_o_relatorio_as_quantidades_de_aberturas_e_cliques_ficam_nulas()
+    {
+        var d = new Dublê(req => req.RequestUri!.AbsolutePath.Contains("/reports/")
+            ? Json(HttpStatusCode.NotFound, "{}")
+            : Json(HttpStatusCode.OK, """{"status":"sent","emails_sent":100,"report_summary":{"open_rate":0.5,"click_rate":0.1}}"""));
+        var t = await Cliente(d).ObterTotaisAsync(Conta, "cmp1", default);
+        t.Should().Be(new TotaisDaCampanha("sent", 100, 0.5, 0.1, 0, null, null));
     }
 
     [Theory]
@@ -328,6 +338,8 @@ public class MailingTests
     [InlineData(HttpStatusCode.TooManyRequests, "{}", "esperar")]
     [InlineData(HttpStatusCode.BadRequest, """{"title":"Invalid Resource","detail":"The resource submitted could not be validated."}""", "could not be validated")]
     [InlineData(HttpStatusCode.BadRequest, """{"detail":"x","errors":[{"field":"settings.reply_to","message":"Domain not verified"}]}""", "settings.reply_to: Domain not verified")]
+    [InlineData(HttpStatusCode.BadRequest, """{"title":"Forbidden","detail":"You have reached your monthly sending limit."}""", "limite do plano do Mailchimp foi atingido")]
+    [InlineData(HttpStatusCode.BadRequest, """{"detail":"This account exceeded its contact limit. Upgrade to add more contacts."}""", "250 contatos, 500 e-mails por mês")]
     [InlineData(HttpStatusCode.BadGateway, "<html>erro</html>", "502")]
     public async Task Erros_do_mailchimp_viram_mensagem_para_a_pessoa(HttpStatusCode status, string corpo, string trecho)
     {

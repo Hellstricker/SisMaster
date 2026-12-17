@@ -27,7 +27,9 @@ public sealed record ResultadoDaInscricao(int Novos, int JaExistiam, int Descada
 /// <summary>Um destinatário do relatório da campanha, já com a situação em português (ver <see cref="ClienteMailchimp.ClassificarDestinatario"/>).</summary>
 public sealed record DestinatarioDaCampanha(string Email, string Nome, string Situacao, int Aberturas);
 
-public sealed record TotaisDaCampanha(string Situacao, int Enviados, double? TaxaDeAbertura, double? TaxaDeCliques, int Descadastros);
+/// <param name="Aberturas">Pessoas que abriram (únicas). Nulo enquanto o relatório do Mailchimp ainda não existe.</param>
+/// <param name="Cliques">Pessoas que clicaram (únicas). Nulo enquanto o relatório do Mailchimp ainda não existe.</param>
+public sealed record TotaisDaCampanha(string Situacao, int Enviados, double? TaxaDeAbertura, double? TaxaDeCliques, int Descadastros, int? Aberturas = null, int? Cliques = null);
 
 public sealed class ErroDoMailchimp(string mensagem, HttpStatusCode? status = null) : Exception(mensagem)
 {
@@ -241,16 +243,19 @@ public sealed class ClienteMailchimp(IHttpClientFactory fabrica, ILogger<Cliente
             var raiz = campanha.RootElement;
             var situacao = Texto(raiz, "status") ?? "save";
             var descadastros = 0;
+            int? aberturas = null, cliques = null;
             if (situacao is "sent" or "sending")
             {
                 try
                 {
-                    using var relatorio = await ChamarAsync(conta, HttpMethod.Get, $"/reports/{id}?fields=unsubscribed", null, ct);
+                    using var relatorio = await ChamarAsync(conta, HttpMethod.Get, $"/reports/{id}?fields=unsubscribed,opens.unique_opens,clicks.unique_subscriber_clicks", null, ct);
                     descadastros = Inteiro(relatorio.RootElement, "unsubscribed");
+                    aberturas = InteiroOuNulo(relatorio.RootElement, "opens", "unique_opens");
+                    cliques = InteiroOuNulo(relatorio.RootElement, "clicks", "unique_subscriber_clicks");
                 }
                 catch (ErroDoMailchimp) { /* o relatório aparece depois do envio; sem ele, fica zero */ }
             }
-            return new TotaisDaCampanha(situacao, Inteiro(raiz, "emails_sent"), Decimal(raiz, "report_summary", "open_rate"), Decimal(raiz, "report_summary", "click_rate"), descadastros);
+            return new TotaisDaCampanha(situacao, Inteiro(raiz, "emails_sent"), Decimal(raiz, "report_summary", "open_rate"), Decimal(raiz, "report_summary", "click_rate"), descadastros, aberturas, cliques);
         }
         catch (ErroDoMailchimp ex)
         {
@@ -312,7 +317,16 @@ public sealed class ClienteMailchimp(IHttpClientFactory fabrica, ILogger<Cliente
         }
         catch (JsonException) { /* corpo que não é JSON: segue sem detalhe */ }
         detalhe = detalhe is { Length: > 300 } ? detalhe[..300] + "…" : detalhe;
+        if (detalhe is not null && EhErroDeLimite(detalhe))
+            return $"O limite do plano do Mailchimp foi atingido (no plano grátis: 250 contatos, 500 e-mails por mês e 250 por dia). Mensagem do Mailchimp: {detalhe}";
         return detalhe is null ? $"O Mailchimp recusou o pedido (código {(int)status})." : $"O Mailchimp recusou o pedido: {detalhe}";
+    }
+
+    /// <summary>O Mailchimp não documenta um código para estourar o plano: reconhece pelo texto da mensagem (limite, cota ou excedido).</summary>
+    private static bool EhErroDeLimite(string detalhe)
+    {
+        var t = detalhe.ToLowerInvariant();
+        return t.Contains("limit") || t.Contains("quota") || t.Contains("exceed") || t.Contains("upgrade");
     }
 
     private static string? Texto(JsonElement e, string nome) =>
@@ -325,6 +339,15 @@ public sealed class ClienteMailchimp(IHttpClientFactory fabrica, ILogger<Cliente
             if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(parte, out e)) return 0;
         }
         return e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out var n) ? n : 0;
+    }
+
+    private static int? InteiroOuNulo(JsonElement e, params string[] caminho)
+    {
+        foreach (var parte in caminho)
+        {
+            if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty(parte, out e)) return null;
+        }
+        return e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out var n) ? n : null;
     }
 
     private static double? Decimal(JsonElement e, params string[] caminho)

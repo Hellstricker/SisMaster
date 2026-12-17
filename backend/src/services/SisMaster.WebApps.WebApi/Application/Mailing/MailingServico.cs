@@ -20,6 +20,23 @@ public sealed class MailingServico(
 {
     private static string Contexto(Guid associacaoId) => $"mailing:{associacaoId}";
 
+    /// <summary>
+    /// Limites do plano do Mailchimp da associação. O padrão é o plano grátis (250 contatos, 500 e-mails por mês, 250 por dia); quem contratar
+    /// um plano maior ajusta <c>Mailing:LimiteDeContatos</c>, <c>Mailing:LimiteDeEnviosNoMes</c> e <c>Mailing:LimiteDeEnviosNoDia</c> (0 = sem limite).
+    /// </summary>
+    private int Limite(string chave, int padrao) => int.TryParse(config["Mailing:" + chave], out var v) && v >= 0 ? v : padrao;
+
+    /// <summary>Quantos e-mails de campanha o SisMaster já disparou neste mês e hoje (só o que saiu por aqui: envios feitos direto no Mailchimp não aparecem).</summary>
+    private async Task<(int NoMes, int Hoje)> EnviosAsync(Guid associacaoId, CancellationToken ct)
+    {
+        var agora = RelogioLocal.Agora;
+        var inicioDoMes = new DateTime(agora.Year, agora.Month, 1);
+        var disparos = await db.CampanhasDeMailing.AsNoTracking()
+            .Where(c => c.AssociacaoId == associacaoId && c.DisparadaEm != null && c.DisparadaEm >= inicioDoMes)
+            .Select(c => new { c.DisparadaEm, Quantos = c.DestinatariosNoDisparo ?? 0 }).ToListAsync(ct);
+        return (disparos.Sum(d => d.Quantos), disparos.Where(d => d.DisparadaEm >= agora.Date).Sum(d => d.Quantos));
+    }
+
     private Task<ConfiguracaoDeMailing?> ConfiguracaoAsync(Guid associacaoId, CancellationToken ct) =>
         db.ConfiguracoesDeMailing.FirstOrDefaultAsync(c => c.AssociacaoId == associacaoId, ct);
 
@@ -52,7 +69,15 @@ public sealed class MailingServico(
             ["erro"] = null,
             ["saidas"] = await db.SaidasDoMailing.CountAsync(s => s.AssociacaoId == associacaoId, ct),
             ["saidasAtualizadasEm"] = c?.SaidasAtualizadasEm,
+            ["limiteDeContatos"] = Limite("LimiteDeContatos", 250),
+            ["limiteDeEnviosNoMes"] = Limite("LimiteDeEnviosNoMes", 500),
+            ["limiteDeEnviosNoDia"] = Limite("LimiteDeEnviosNoDia", 250),
+            ["enviosNoMes"] = 0,
+            ["enviosHoje"] = 0,
         };
+        var (noMes, hoje) = await EnviosAsync(associacaoId, ct);
+        basico["enviosNoMes"] = noMes;
+        basico["enviosHoje"] = hoje;
         if (c is null) return basico;
         try
         {
@@ -306,7 +331,7 @@ public sealed class MailingServico(
             {
                 c.Id, c.Assunto, Situacao = situacao.ToString(), c.CriadaEm, c.TesteEnviadoEm, c.DisparadaEm, c.DisparadaPor,
                 Destinatarios = c.DestinatariosNoDisparo,
-                Enviados = t?.Enviados, TaxaDeAbertura = t?.TaxaDeAbertura, TaxaDeCliques = t?.TaxaDeCliques, Descadastros = t?.Descadastros,
+                Enviados = t?.Enviados, TaxaDeAbertura = t?.TaxaDeAbertura, TaxaDeCliques = t?.TaxaDeCliques, Descadastros = t?.Descadastros, Aberturas = t?.Aberturas, Cliques = t?.Cliques,
                 TotaisIndisponiveis = c.Situacao != SituacaoDaCampanha.Rascunho && t is null,
             });
         }

@@ -12,6 +12,27 @@ import base from '../Fases/Fases.module.css';
 
 const CAMPANHA_VAZIA: CampanhaDados = { assunto: '', mensagem: '', textoDoBotao: 'Quero me inscrever', destino: 'Campeonatos', enderecoDoDestino: '' };
 const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`);
+/** "quantidade (percentual%)". Sem a quantidade do Mailchimp, calcula pelo percentual sobre os enviados. */
+const qtdPct = (qtd: number | null, taxa: number | null, enviados: number | null) => {
+  if (taxa === null) return qtd === null ? '—' : String(qtd);
+  const q = qtd ?? (enviados === null ? null : Math.round(taxa * enviados));
+  return q === null ? pct(taxa) : `${q} (${pct(taxa)})`;
+};
+/** Limites do plano do Mailchimp que a tela confere antes do disparo. 0 = sem limite. */
+interface Limites { contatos: number; mes: number; dia: number; enviosNoMes: number; enviosHoje: number }
+const limitesDe = (s: SituacaoMailing | null): Limites => ({
+  contatos: s?.limiteDeContatos ?? 0, mes: s?.limiteDeEnviosNoMes ?? 0, dia: s?.limiteDeEnviosNoDia ?? 0, enviosNoMes: s?.enviosNoMes ?? 0, enviosHoje: s?.enviosHoje ?? 0,
+});
+const deLimite = (n: number) => (n > 0 ? ` de ${n}` : '');
+/** O que o disparo para `inscritos` pessoas faz com os limites. Só avisa: o Mailchimp é quem recusa (os envios feitos direto nele não aparecem aqui). */
+function avisosDoDisparo(l: Limites, inscritos: number): { restamNoMes: number | null; problemas: string[] } {
+  const problemas: string[] = [];
+  const restamNoMes = l.mes > 0 ? l.mes - l.enviosNoMes : null;
+  if (restamNoMes !== null && inscritos > restamNoMes) problemas.push(`Este envio (${inscritos}) passa do que resta dos ${l.mes} e-mails do mês (${Math.max(restamNoMes, 0)}). O Mailchimp pode recusar o disparo ou enviar só uma parte.`);
+  if (l.dia > 0 && l.enviosHoje + inscritos > l.dia) problemas.push(`Passa do limite de ${l.dia} e-mails por dia (hoje já saíram ${l.enviosHoje}). O Mailchimp pode recusar o disparo.`);
+  if (l.contatos > 0 && inscritos > l.contatos) problemas.push(`A lista tem mais contatos (${inscritos}) que o limite do plano (${l.contatos}).`);
+  return { restamNoMes, problemas };
+}
 const msg = (e: unknown, padrao: string) => (e instanceof Error ? e.message : padrao);
 
 /** Mailing da associação: conecta a conta dela no Mailchimp, envia a lista de contatos e cria, testa e dispara campanhas. */
@@ -117,6 +138,21 @@ export default function MailingAssociacao() {
                 {' '}({situacao.inscritos ?? 0} inscritos)
                 <div className={base.info} style={{ marginTop: 2 }}>Remetente: {situacao.nomeDoRemetente} &lt;{situacao.emailDoRemetente}&gt;</div>
                 <div className={base.info} style={{ marginTop: 2 }}>
+                  Plano do Mailchimp · contatos: <b>{situacao.inscritos ?? 0}</b>{deLimite(situacao.limiteDeContatos)}
+                  {' '}· e-mails no mês: <b>{situacao.enviosNoMes}</b>{deLimite(situacao.limiteDeEnviosNoMes)}
+                  {' '}· hoje: <b>{situacao.enviosHoje}</b>{deLimite(situacao.limiteDeEnviosNoDia)}
+                </div>
+                {situacao.limiteDeContatos > 0 && (situacao.inscritos ?? 0) >= situacao.limiteDeContatos * 0.8 && (
+                  <div className={(situacao.inscritos ?? 0) >= situacao.limiteDeContatos ? base.fieldErro : base.dica} style={{ marginTop: 2 }}>
+                    {(situacao.inscritos ?? 0) >= situacao.limiteDeContatos
+                      ? `A lista chegou ao limite de ${situacao.limiteDeContatos} contatos do plano grátis: o Mailchimp não aceita mais contatos nem envia sem mudar de plano.`
+                      : `A lista está perto do limite de ${situacao.limiteDeContatos} contatos do plano grátis.`}
+                  </div>
+                )}
+                <div className={base.info} style={{ marginTop: 2 }}>
+                  Os e-mails do mês contam só o que foi disparado pelo SisMaster; envios feitos direto no Mailchimp não aparecem aqui.
+                </div>
+                <div className={base.info} style={{ marginTop: 2 }}>
                   Já saíram do mailing: <b>{situacao.saidas}</b>
                   {situacao.saidasAtualizadasEm ? ` · atualizado em ${formatarDataHora(situacao.saidasAtualizadasEm)}` : ' · ainda não atualizado'}
                 </div>
@@ -158,7 +194,7 @@ export default function MailingAssociacao() {
       )}
       {conectado && id && passo === 3 && campanhaId && (
         <PassoEnvio
-          associacaoId={id} campanhaId={campanhaId} assunto={dados.assunto} inscritos={situacao?.inscritos ?? 0}
+          associacaoId={id} campanhaId={campanhaId} assunto={dados.assunto} inscritos={situacao?.inscritos ?? 0} limites={limitesDe(situacao)}
           onVoltar={() => setPasso(2)} onCancelar={() => { setPasso(0); carregar(); }}
           onDisparada={async () => { setPasso(0); setAviso('Campanha disparada. O Mailchimp está enviando.'); await carregar(); }}
         />
@@ -183,7 +219,7 @@ export default function MailingAssociacao() {
                   {c.situacao !== 'Rascunho' && (
                     <div className={base.info} style={{ marginTop: 4 }}>
                       {c.totaisIndisponiveis ? 'Totais indisponíveis no momento.' : (
-                        <>Enviados: <b>{c.enviados ?? c.destinatarios ?? '—'}</b> · Abertos: <b>{pct(c.taxaDeAbertura)}</b> · Cliques: <b>{pct(c.taxaDeCliques)}</b> · Saíram: <b>{c.descadastros ?? 0}</b></>
+                        <>Enviados: <b>{c.enviados ?? c.destinatarios ?? '—'}</b> · Abertos: <b>{qtdPct(c.aberturas, c.taxaDeAbertura, c.enviados ?? c.destinatarios)}</b> · Cliques: <b>{qtdPct(c.cliques, c.taxaDeCliques, c.enviados ?? c.destinatarios)}</b> · Saíram: <b>{c.descadastros ?? 0}</b></>
                       )}
                     </div>
                   )}
@@ -475,8 +511,8 @@ function PassoCampanha({ associacaoId, campanhaId, dados, onSalva, onCancelar }:
 }
 
 /** Passo 3: teste para o e-mail de quem está conferindo e, só depois, o disparo (com confirmação digitada). */
-function PassoEnvio({ associacaoId, campanhaId, assunto, inscritos, onVoltar, onCancelar, onDisparada }: {
-  associacaoId: string; campanhaId: string; assunto: string; inscritos: number;
+function PassoEnvio({ associacaoId, campanhaId, assunto, inscritos, limites, onVoltar, onCancelar, onDisparada }: {
+  associacaoId: string; campanhaId: string; assunto: string; inscritos: number; limites: Limites;
   onVoltar: () => void; onCancelar: () => void; onDisparada: () => Promise<void>;
 }) {
   const [email, setEmail] = useState('');
@@ -485,6 +521,7 @@ function PassoEnvio({ associacaoId, campanhaId, assunto, inscritos, onVoltar, on
   const [erro, setErro] = useState('');
   const [confirmar, setConfirmar] = useState(false);
   const [digitado, setDigitado] = useState('');
+  const { restamNoMes, problemas } = avisosDoDisparo(limites, inscritos);
 
   async function testar() {
     setErro(''); setOcupado(true);
@@ -513,6 +550,13 @@ function PassoEnvio({ associacaoId, campanhaId, assunto, inscritos, onVoltar, on
       {erro && <p className={base.fieldErro} role="alert">{erro}</p>}
       <hr style={{ border: 0, borderTop: '1px solid var(--border)', margin: '16px 0' }} />
       <p className={base.dica} style={{ margin: '0 0 10px' }}>O disparo é <b>imediato e não pode ser desfeito</b>. Vai para os <b>{inscritos}</b> inscritos do público.</p>
+      {restamNoMes !== null && (
+        <p className={base.dica} style={{ margin: '0 0 10px' }}>
+          Este envio usa <b>{inscritos}</b> dos <b>{limites.mes}</b> e-mails do mês: já saíram {limites.enviosNoMes} e restam {Math.max(restamNoMes, 0)}
+          {restamNoMes - inscritos >= 0 ? <>; depois dele, <b>{restamNoMes - inscritos}</b>.</> : '.'}
+        </p>
+      )}
+      {problemas.map(p => <p key={p} className={base.fieldErro} role="alert" style={{ margin: '0 0 10px' }}>{p}</p>)}
       <div className={base.modalFooter} style={{ justifyContent: 'flex-start' }}>
         <button className={base.btnPrimary} disabled={!testado || ocupado || inscritos === 0} onClick={() => { setDigitado(''); setConfirmar(true); }}>Disparar campanha…</button>
         <button className={base.btnSecondary} onClick={onVoltar} disabled={ocupado}>Editar a mensagem</button>
@@ -525,6 +569,7 @@ function PassoEnvio({ associacaoId, campanhaId, assunto, inscritos, onVoltar, on
           <div className={base.modal} style={{ maxWidth: 460 }}>
             <h2 className={base.modalTitulo}>Confirmar disparo</h2>
             <p className={base.modalTexto}>Você vai enviar “{assunto}” para <b>{inscritos} pessoas</b>, agora.</p>
+            {problemas.map(p => <p key={p} className={base.fieldErro} style={{ margin: '0 0 10px' }}>{p}</p>)}
             <div className={base.field}>
               <label htmlFor="cp-conf">Digite ENVIAR para confirmar</label>
               <input id="cp-conf" className={base.input} autoComplete="off" value={digitado} onChange={e => setDigitado(e.target.value)} />
@@ -548,8 +593,8 @@ const SITUACOES: Record<SituacaoDoDestinatario, { rotulo: string; grupo: 'recebe
   Recusado: { rotulo: 'Recusado pelo Mailchimp', grupo: 'nao', cor: '#b91c1c', fundo: '#fee2e2', dica: 'Endereço barrado antes do envio' },
   Cancelou: { rotulo: 'Cancelou a inscrição', grupo: 'saiu', cor: '#4338ca', fundo: '#e0e7ff', dica: 'Não enviar mais (já está na lista de saídas)' },
 };
-type Grupo = 'todos' | 'receberam' | 'nao' | 'saiu';
-const GRUPOS: [Grupo, string][] = [['todos', 'Todos'], ['receberam', 'Receberam'], ['nao', 'Não receberam'], ['saiu', 'Cancelaram a inscrição']];
+type Grupo = 'todos' | 'receberam' | 'abriram' | 'nao' | 'saiu';
+const GRUPOS: [Grupo, string][] = [['todos', 'Todos'], ['receberam', 'Receberam'], ['abriram', 'Abriram'], ['nao', 'Não receberam'], ['saiu', 'Cancelaram a inscrição']];
 const POR_PAGINA = 15;
 
 /** Quem recebeu a campanha e a situação de cada um, lida do Mailchimp na hora (relatório de envio da campanha). */
@@ -576,7 +621,7 @@ function DestinatariosDaCampanha({ associacaoId, campanhaId }: { associacaoId: s
   if (!lista) return <p className={base.info} style={{ marginTop: 10 }}>Lendo os destinatários no Mailchimp…</p>;
 
   const q = busca.trim().toLowerCase();
-  const doGrupo = (d: Destinatario, g: Grupo) => g === 'todos' || SITUACOES[d.situacao].grupo === g;
+  const doGrupo = (d: Destinatario, g: Grupo) => g === 'todos' || (g === 'abriram' ? d.situacao === 'AbriuOEmail' : SITUACOES[d.situacao].grupo === g);
   const visiveis = lista.filter(d => doGrupo(d, grupo) && (!q || d.email.includes(q) || d.nome.toLowerCase().includes(q)));
   const ini = pagina * POR_PAGINA;
   const pagina_ = visiveis.slice(ini, ini + POR_PAGINA);
@@ -598,7 +643,7 @@ function DestinatariosDaCampanha({ associacaoId, campanhaId }: { associacaoId: s
         <span className={base.chip}>Receberam <b>{receberam.length}</b></span>
         <span className={base.chip}>Não receberam <b>{lista.filter(d => SITUACOES[d.situacao].grupo === 'nao').length}</b></span>
         <span className={base.chip}>Cancelaram <b>{lista.filter(d => SITUACOES[d.situacao].grupo === 'saiu').length}</b></span>
-        <span className={base.chip}>Abriram <b>{receberam.length ? Math.round((abriram / receberam.length) * 100) : 0}%</b></span>
+        <span className={base.chip}>Abriram <b>{abriram} ({receberam.length ? Math.round((abriram / receberam.length) * 100) : 0}%)</b></span>
       </div>
       <p className={base.dica} style={{ marginBottom: 10 }}>
         “Receberam” quer dizer que o Mailchimp entregou ao servidor do destinatário; se caiu no spam, ele não vê. “Não abriu” não prova que a pessoa não leu: muitos programas de e-mail bloqueiam a contagem.

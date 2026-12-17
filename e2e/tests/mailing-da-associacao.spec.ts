@@ -47,6 +47,12 @@ test('mailing: botão na associação, tela pedindo a conexão e API recusando c
     expect(s.configurado).toBe(false);
     expect(s.conectado).toBe(false);
     expect(s.saidas).toBe(0);
+    // limites do plano grátis do Mailchimp e o que já saiu por aqui
+    expect(s.limiteDeContatos).toBe(250);
+    expect(s.limiteDeEnviosNoMes).toBe(500);
+    expect(s.limiteDeEnviosNoDia).toBe(250);
+    expect(s.enviosNoMes).toBe(0);
+    expect(s.enviosHoje).toBe(0);
 
     const ruim = await request.put(`/api/associacoes/${assoc}/mailing/configuracao`, {
       data: { chaveApi: 'chave-invalida', nomeDoRemetente: 'ABABAS', emailDoRemetente: 'contato@exemplo.com.br' }, headers: auth,

@@ -16,6 +16,13 @@ export interface SituacaoMailing {
   /** Quantos e-mails já saíram do mailing (descadastrados ou barrados) e quando foram atualizados pela última vez. */
   saidas: number;
   saidasAtualizadasEm: string | null;
+  /** Limites do plano do Mailchimp (padrão: plano grátis). 0 = sem limite. */
+  limiteDeContatos: number;
+  limiteDeEnviosNoMes: number;
+  limiteDeEnviosNoDia: number;
+  /** E-mails de campanha que o SisMaster já disparou neste mês e hoje (envios feitos direto no Mailchimp não entram). */
+  enviosNoMes: number;
+  enviosHoje: number;
 }
 
 export interface PublicoMailchimp { id: string; nome: string; inscritos: number }
@@ -61,6 +68,9 @@ export interface CampanhaResumo {
   enviados: number | null;
   taxaDeAbertura: number | null;
   taxaDeCliques: number | null;
+  /** Pessoas que abriram e que clicaram (únicas); nulo enquanto o relatório do Mailchimp não existe. */
+  aberturas: number | null;
+  cliques: number | null;
   descadastros: number | null;
   totaisIndisponiveis: boolean;
 }
