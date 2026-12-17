@@ -163,7 +163,7 @@ public class ProvedorPorAssociacaoTests
     [Fact]
     public void Cobranca_sem_associacao_e_recusada()
     {
-        var criar = () => new CobrancaOnline(Guid.Empty, "Rede", [(Guid.NewGuid(), TipoPagamento.Taxa, 10m)], 1, FormasDePagamento.Pix, "Taxa",
+        var criar = () => new CobrancaOnline(Guid.Empty, "Rede", false, [(Guid.NewGuid(), TipoPagamento.Taxa, 10m)], 1, FormasDePagamento.Pix, "Taxa",
             new DateOnly(2027, 1, 20), null, false, new DateTime(2027, 1, 10, 12, 0, 0, DateTimeKind.Utc));
         criar.Should().Throw<DomainException>().WithMessage("*Associação*");
     }
@@ -219,5 +219,28 @@ public class DiagnosticoDeConexaoTests
         var log = new Capta();
         await DiagnosticoDeConexao.ExecutarAsync(new Uri("https://host-que-nao-existe.invalid/"), log);
         Assert.Contains("DNS: falhou", Assert.Single(log.Linhas));
+    }
+}
+
+public class AmbienteDoPagamentoTests
+{
+    [Fact]
+    public void A_associacao_guarda_o_ambiente_junto_do_provedor_e_sem_provedor_volta_para_o_simulador()
+    {
+        var a = new SisMaster.WebApps.WebApi.Domain.Associacao.Associacao("ABABAS", "ABABAS", "BA");
+        a.DefinirProvedorDePagamento("Rede", true);
+        a.PagamentoOnlineProvedor.Should().Be("Rede");
+        a.PagamentoOnlineProducao.Should().BeTrue();
+        a.DefinirProvedorDePagamento(null, true);
+        a.PagamentoOnlineProvedor.Should().BeNull();
+        a.PagamentoOnlineProducao.Should().BeFalse("sem provedor não há ambiente em uso");
+    }
+
+    [Fact]
+    public void A_cobranca_guarda_o_ambiente_em_que_nasceu()
+    {
+        var item = new[] { (Guid.NewGuid(), TipoPagamento.Taxa, 50m) };
+        new CobrancaOnline(Guid.NewGuid(), "Rede", true, item, 1, FormasDePagamento.Pix, "Taxa", new DateOnly(2027, 1, 20), null, false, DateTime.UtcNow).Producao.Should().BeTrue();
+        new CobrancaOnline(Guid.NewGuid(), "Rede", false, item, 1, FormasDePagamento.Pix, "Taxa", new DateOnly(2027, 1, 20), null, false, DateTime.UtcNow).Producao.Should().BeFalse();
     }
 }

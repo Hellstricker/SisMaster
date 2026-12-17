@@ -30,7 +30,7 @@ public sealed class ProvedoresDePagamento(IConfiguration configuracao, IHttpClie
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    /// <summary>Contexto do segredo: a conta de uma associação num provedor. Um segredo copiado para outra linha não abre.</summary>
+    /// <summary>Contexto do segredo: a conta de uma associação num provedor (o mesmo para simulador e produção, para as contas já guardadas continuarem abrindo). Um segredo copiado para outra associação ou outro provedor não abre.</summary>
     public static string Contexto(Guid associacaoId, string provedor) => $"pagamento:{associacaoId}:{provedor.ToLowerInvariant()}";
 
     /// <summary>Ambiente de dev ou de teste com os links de mentira ligados (<c>Pagamentos:Provedor=Falso</c>).</summary>
@@ -41,32 +41,33 @@ public sealed class ProvedoresDePagamento(IConfiguration configuracao, IHttpClie
     /// <summary>O provedor que gera os novos links da associação; nulo se ela não escolheu um, se faltam credenciais ou se não consegue abri-las.</summary>
     public async Task<IProvedorDePagamento?> AtivoAsync(Guid associacaoId, CancellationToken ct)
     {
-        var escolhido = await db.Associacoes.AsNoTracking().Where(a => a.Id == associacaoId).Select(a => a.PagamentoOnlineProvedor).FirstOrDefaultAsync(ct);
+        var assoc = await db.Associacoes.AsNoTracking().Where(a => a.Id == associacaoId).Select(a => new { a.PagamentoOnlineProvedor, a.PagamentoOnlineProducao }).FirstOrDefaultAsync(ct);
+        var escolhido = assoc?.PagamentoOnlineProvedor;
         if (escolhido is null || string.Equals(escolhido, Falso, StringComparison.OrdinalIgnoreCase)) return FalsoDoAmbiente ? new ProvedorFalso() : null;
         try
         {
-            var p = await MontarDaContaAsync(associacaoId, escolhido, ct);
+            var p = await MontarDaContaAsync(associacaoId, escolhido, assoc!.PagamentoOnlineProducao, ct);
             return p is { Configurado: true } ? p : null;
         }
         catch (DomainException) { return null; }   // chave de proteção do servidor mudou ou não existe: sem provedor até regravar as credenciais
     }
 
     /// <summary>O provedor com que uma cobrança foi criada, com as credenciais da conta da associação dela.</summary>
-    public async Task<IProvedorDePagamento> ObterAsync(Guid associacaoId, string provedor, CancellationToken ct)
+    public async Task<IProvedorDePagamento> ObterAsync(Guid associacaoId, string provedor, bool producao, CancellationToken ct)
     {
         if (string.Equals(provedor, Falso, StringComparison.OrdinalIgnoreCase)) return new ProvedorFalso();
         try
         {
-            return await MontarDaContaAsync(associacaoId, provedor, ct)
-                ?? throw new ProvedorDePagamentoException($"A conta da {provedor} desta associação não está mais configurada: salve as credenciais de novo para continuar acompanhando os links.");
+            return await MontarDaContaAsync(associacaoId, provedor, producao, ct)
+                ?? throw new ProvedorDePagamentoException($"A conta da {provedor} ({(producao ? "produção" : "simulador")}) desta associação não está mais configurada: salve as credenciais de novo para continuar acompanhando os links.");
         }
         catch (DomainException ex) { throw new ProvedorDePagamentoException(ex.Message); }
     }
 
-    /// <summary>Monta o provedor com as credenciais guardadas da associação (nulo se ela não tem conta nele).</summary>
-    public async Task<IProvedorDePagamento?> MontarDaContaAsync(Guid associacaoId, string provedor, CancellationToken ct)
+    /// <summary>Monta o provedor com as credenciais guardadas da associação naquele ambiente (nulo se ela não tem conta nele).</summary>
+    public async Task<IProvedorDePagamento?> MontarDaContaAsync(Guid associacaoId, string provedor, bool producao, CancellationToken ct)
     {
-        var conta = await db.ContasDePagamento.AsNoTracking().FirstOrDefaultAsync(c => c.AssociacaoId == associacaoId && c.Provedor == provedor, ct);
+        var conta = await db.ContasDePagamento.AsNoTracking().FirstOrDefaultAsync(c => c.AssociacaoId == associacaoId && c.Provedor == provedor && c.Producao == producao, ct);
         if (conta is null) return null;
         var texto = protetor.Revelar(conta.CredenciaisProtegidas, Contexto(associacaoId, provedor));
         return Montar(provedor, texto, conta.Producao);

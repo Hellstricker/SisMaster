@@ -29,6 +29,9 @@ public interface IProvedorDePagamento
     /// <summary>O provedor está configurado (credenciais presentes) e pode ser usado.</summary>
     bool Configurado { get; }
 
+    /// <summary>Está no ambiente de produção (dinheiro de verdade). Falso: simulador. Cada cobrança guarda o ambiente em que nasceu.</summary>
+    bool Producao { get; }
+
     /// <summary>Confere se as credenciais são aceitas pelo provedor, sem criar nada. Falha com <see cref="ProvedorDePagamentoException"/>.</summary>
     Task TestarConexaoAsync(CancellationToken ct);
 

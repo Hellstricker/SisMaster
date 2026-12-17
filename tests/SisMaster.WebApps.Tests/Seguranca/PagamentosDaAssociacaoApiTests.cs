@@ -38,8 +38,12 @@ public class PagamentosDaAssociacaoApiTests
     private static async Task<JsonElement> SituacaoAsync(HttpClient c, Guid assoc) =>
         JsonDocument.Parse((await Chamar(c, HttpMethod.Get, $"/api/associacoes/{assoc}/pagamentos")).Corpo).RootElement.Clone();
 
-    private static JsonElement De(JsonElement situacao, string provedor) =>
-        situacao.GetProperty("provedores").EnumerateArray().Single(p => p.GetProperty("provedor").GetString() == provedor);
+    /// <summary>O ambiente de um provedor na situação (cada provedor guarda o simulador e a produção separados).</summary>
+    private static JsonElement DeAmb(JsonElement situacao, string provedor, bool producao) =>
+        situacao.GetProperty("provedores").EnumerateArray().Single(p => p.GetProperty("provedor").GetString() == provedor)
+            .GetProperty("ambientes").EnumerateArray().Single(a => a.GetProperty("producao").GetBoolean() == producao);
+
+    private static JsonElement De(JsonElement situacao, string provedor) => DeAmb(situacao, provedor, false);
 
     [Fact]
     public async Task Sem_conta_a_associacao_so_tem_o_provedor_do_ambiente_de_teste()
@@ -137,6 +141,47 @@ public class PagamentosDaAssociacaoApiTests
         // pagamento online desta associação passa a mostrar o provedor dela
         var cfg = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/associacoes/{assoc}/pagamento-online")).Corpo).RootElement;
         cfg.GetProperty("provedor").GetString().Should().Be("Stone");
+    }
+
+[Fact]
+    public async Task Simulador_e_producao_ficam_guardados_juntos_e_o_ambiente_em_uso_alterna()
+    {
+        if (SemBanco) return;
+        var (admin, assoc) = await NovaAssociacaoAsync("PagAmbientes");
+        var baseUrl = $"/api/associacoes/{assoc}/pagamentos";
+
+        // Sem conta de produção, não dá para usar a produção.
+        await Chamar(admin, HttpMethod.Put, $"{baseUrl}/provedores/Rede", Rede(producao: false));
+        (await Chamar(admin, HttpMethod.Put, $"{baseUrl}/provedor-em-uso", new { provedor = "Rede", producao = true })).Status.Should().Be(HttpStatusCode.BadRequest);
+        (await Chamar(admin, HttpMethod.Post, $"{baseUrl}/provedores/Rede/testar?producao=true")).Status.Should().Be(HttpStatusCode.BadRequest);
+
+        // Com as duas guardadas, cada ambiente tem as próprias chaves e a troca não apaga nenhuma.
+        await Chamar(admin, HttpMethod.Put, $"{baseUrl}/provedores/Rede", new { producao = true, clientId = "cliente-de-producao-5678", clientSecret = "segredo-de-producao-4321", pv = "99999999" });
+        var s = await SituacaoAsync(admin, assoc);
+        DeAmb(s, "Rede", false).GetProperty("pv").GetString().Should().Be("12345678");
+        DeAmb(s, "Rede", true).GetProperty("pv").GetString().Should().Be("99999999");
+        DeAmb(s, "Rede", true).GetProperty("clientSecret").GetString().Should().EndWith("4321");
+
+        (await Chamar(admin, HttpMethod.Put, $"{baseUrl}/provedor-em-uso", new { provedor = "Rede", producao = false })).Status.Should().Be(HttpStatusCode.OK);
+        s = await SituacaoAsync(admin, assoc);
+        s.GetProperty("provedorEmUso").GetString().Should().Be("Rede");
+        s.GetProperty("producaoEmUso").GetBoolean().Should().BeFalse();
+
+        (await Chamar(admin, HttpMethod.Put, $"{baseUrl}/provedor-em-uso", new { provedor = "Rede", producao = true })).Status.Should().Be(HttpStatusCode.OK);
+        s = await SituacaoAsync(admin, assoc);
+        s.GetProperty("producaoEmUso").GetBoolean().Should().BeTrue();
+        s.GetProperty("producaoEscolhida").GetBoolean().Should().BeTrue();
+        DeAmb(s, "Rede", false).GetProperty("salvo").GetBoolean().Should().BeTrue("o simulador continua guardado depois de ligar a produção");
+
+        // Desligar tudo volta o ambiente para o simulador e não apaga nada.
+        (await Chamar(admin, HttpMethod.Put, $"{baseUrl}/provedor-em-uso", new { provedor = (string?)null })).Status.Should().Be(HttpStatusCode.OK);
+        s = await SituacaoAsync(admin, assoc);
+        s.GetProperty("producaoEscolhida").GetBoolean().Should().BeFalse();
+        DeAmb(s, "Rede", true).GetProperty("salvo").GetBoolean().Should().BeTrue();
+
+        // Cancelar os links abertos de um ambiente sem links não falha.
+        var cancelar = JsonDocument.Parse((await Chamar(admin, HttpMethod.Post, $"{baseUrl}/provedores/Rede/cancelar-links?producao=true")).Corpo).RootElement;
+        cancelar.GetProperty("linksCancelados").GetInt32().Should().Be(0);
     }
 
     [Fact]

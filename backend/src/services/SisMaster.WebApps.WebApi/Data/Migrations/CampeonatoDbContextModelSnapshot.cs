@@ -77,6 +77,9 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
+                    b.Property<bool>("PagamentoOnlineProducao")
+                        .HasColumnType("bit");
+
                     b.Property<string>("PagamentoOnlineProvedor")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
@@ -1456,6 +1459,9 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<int>("Parcelas")
                         .HasColumnType("int");
 
+                    b.Property<bool>("Producao")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Provedor")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -1528,7 +1534,7 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("AssociacaoId", "Provedor")
+                    b.HasIndex("AssociacaoId", "Provedor", "Producao")
                         .IsUnique();
 
                     b.ToTable("ContasDePagamento", (string)null);

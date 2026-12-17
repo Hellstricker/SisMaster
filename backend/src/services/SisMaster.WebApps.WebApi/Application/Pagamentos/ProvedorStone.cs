@@ -48,6 +48,7 @@ public sealed class ProvedorStone(IHttpClientFactory fabrica, IOptions<OpcoesDaS
     private readonly OpcoesDaStone _o = opcoes.Value;
 
     public string Nome => "Stone";
+    public bool Producao => string.Equals(_o.BaseUrl?.TrimEnd('/'), OpcoesDaStone.BaseUrlDeProducao, StringComparison.OrdinalIgnoreCase);
     public int ValidadeMaximaEmDias => _o.ValidadeMaximaEmDias;
     public int ParcelasMaximas => _o.ParcelasMaximas;
     public bool Configurado => !string.IsNullOrWhiteSpace(_o.ChaveSecreta);

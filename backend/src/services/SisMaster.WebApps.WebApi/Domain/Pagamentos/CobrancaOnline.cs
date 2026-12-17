@@ -57,6 +57,8 @@ public class CobrancaOnline : Entity
     /// <summary>A associação dona do link: é com a conta dela, no provedor abaixo, que o link é consultado e cancelado.</summary>
     public Guid AssociacaoId { get; private set; }
     public string Provedor { get; private set; } = string.Empty;
+    /// <summary>O ambiente em que o link nasceu (falso: simulador). É nele, e com as chaves dele, que o link é consultado e cancelado, mesmo que a associação mude de ambiente depois.</summary>
+    public bool Producao { get; private set; }
     /// <summary>Identificador do link no provedor. Texto, porque cada provedor usa um formato (e a Rede já trocou o dela).</summary>
     public string? IdExterno { get; private set; }
     public string? Url { get; private set; }
@@ -83,7 +85,7 @@ public class CobrancaOnline : Entity
 
     protected CobrancaOnline() { }
 
-    public CobrancaOnline(Guid associacaoId, string provedor, IEnumerable<(Guid InscricaoId, TipoPagamento Tipo, decimal Valor)> itens, int parcelas,
+    public CobrancaOnline(Guid associacaoId, string provedor, bool producao, IEnumerable<(Guid InscricaoId, TipoPagamento Tipo, decimal Valor)> itens, int parcelas,
         FormasDePagamento formas, string descricao, DateOnly expiraEm, string? criadaPor, bool avisarPorEmail, DateTime agoraUtc)
     {
         Validacoes.ValidarSeVerdadeiro(associacaoId == Guid.Empty, "Associação da cobrança não informada");
@@ -95,6 +97,7 @@ public class CobrancaOnline : Entity
 
         AssociacaoId = associacaoId;
         Provedor = provedor;
+        Producao = producao;
         Descricao = descricao.Trim();
         Parcelas = parcelas;
         Formas = formas;

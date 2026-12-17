@@ -2,14 +2,14 @@ import { enviar, enviarComResposta, obter } from './http';
 
 export type NomeDoProvedor = 'Rede' | 'Stone';
 
-export interface ContaDoProvedor {
-  provedor: NomeDoProvedor;
-  rotulo: string;
+/** As chaves de um provedor em um ambiente. Cada provedor guarda o simulador e a produção separados. */
+export interface AmbienteDoProvedor {
+  /** Falso = simulador (testes); verdadeiro = produção (dinheiro de verdade). */
+  producao: boolean;
   /** Há credenciais guardadas (criptografadas). */
   salvo: boolean;
   /** As credenciais guardadas não abrem (a chave de proteção do servidor mudou): digite de novo. */
   ilegivel: boolean;
-  producao: boolean;
   testeEm: string | null;
   /** Nulo = as credenciais atuais ainda não foram testadas. */
   testeOk: boolean | null;
@@ -20,9 +20,16 @@ export interface ContaDoProvedor {
   pv: string | null;
   chaveSecreta: string | null;
   descritorNaFatura: string | null;
-  /** Links que ainda esperam pagamento neste provedor. */
+  /** Links que ainda esperam pagamento neste provedor e ambiente. */
   linksAbertos: number;
   ultimoVencimento: string | null;
+}
+
+export interface ContaDoProvedor {
+  provedor: NomeDoProvedor;
+  rotulo: string;
+  /** Sempre dois: o simulador e a produção. */
+  ambientes: AmbienteDoProvedor[];
 }
 
 export interface SituacaoDosPagamentos {
@@ -31,7 +38,9 @@ export interface SituacaoDosPagamentos {
   /** Ambiente de desenvolvimento ou de teste com links de mentira ligados. */
   ambienteDeTestes: boolean;
   provedorEscolhido: string | null;
+  producaoEscolhida: boolean;
   provedorEmUso: string | null;
+  producaoEmUso: boolean;
   provedores: ContaDoProvedor[];
 }
 
@@ -57,10 +66,15 @@ export function salvarConta(associacaoId: string, provedor: NomeDoProvedor, d: D
   return enviar('PUT', `${raiz(associacaoId)}/provedores/${provedor}`, d, 'Erro ao salvar as credenciais');
 }
 
-export function testarConta(associacaoId: string, provedor: NomeDoProvedor): Promise<ResultadoDoTeste> {
-  return enviarComResposta<ResultadoDoTeste>('POST', `${raiz(associacaoId)}/provedores/${provedor}/testar`, undefined, 'Erro ao testar a conexão');
+export function testarConta(associacaoId: string, provedor: NomeDoProvedor, producao: boolean): Promise<ResultadoDoTeste> {
+  return enviarComResposta<ResultadoDoTeste>('POST', `${raiz(associacaoId)}/provedores/${provedor}/testar?producao=${producao}`, undefined, 'Erro ao testar a conexão');
 }
 
-export function definirProvedorEmUso(associacaoId: string, provedor: NomeDoProvedor | null, cancelarLinksAbertos: boolean): Promise<ResultadoDaTroca> {
-  return enviarComResposta<ResultadoDaTroca>('PUT', `${raiz(associacaoId)}/provedor-em-uso`, { provedor, cancelarLinksAbertos }, 'Erro ao trocar o provedor');
+export function definirProvedorEmUso(associacaoId: string, provedor: NomeDoProvedor | null, producao: boolean, cancelarLinksAbertos: boolean): Promise<ResultadoDaTroca> {
+  return enviarComResposta<ResultadoDaTroca>('PUT', `${raiz(associacaoId)}/provedor-em-uso`, { provedor, producao, cancelarLinksAbertos }, 'Erro ao trocar o provedor');
+}
+
+/** Cancela, no provedor, os links abertos de um ambiente que não está em uso. */
+export function cancelarLinksAbertos(associacaoId: string, provedor: NomeDoProvedor, producao: boolean): Promise<ResultadoDaTroca> {
+  return enviarComResposta<ResultadoDaTroca>('POST', `${raiz(associacaoId)}/provedores/${provedor}/cancelar-links?producao=${producao}`, undefined, 'Erro ao cancelar os links abertos');
 }

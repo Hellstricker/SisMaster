@@ -16,7 +16,7 @@ public class CobrancaOnlineTests
     private static readonly DateOnly Hoje = new(2027, 1, 10);
 
     private static CobrancaOnline Nova(params (Guid, TipoPagamento, decimal)[] itens) =>
-        new(Guid.NewGuid(), "Falso", itens, 1, FormasDePagamento.Cartao | FormasDePagamento.Pix, "Taxa de inscrição", Hoje.AddDays(7), "u", false, Agora);
+        new(Guid.NewGuid(), "Falso", false, itens, 1, FormasDePagamento.Cartao | FormasDePagamento.Pix, "Taxa de inscrição", Hoje.AddDays(7), "u", false, Agora);
 
     [Theory]
     [InlineData(7, 15, null, "2027-01-17")]                 // validade escolhida
@@ -53,7 +53,7 @@ public class CobrancaOnlineTests
     public void Sem_cartao_o_pagamento_e_a_vista()
     {
         var item = new[] { (Guid.NewGuid(), TipoPagamento.Saldo, 100m) };
-        var criar = () => new CobrancaOnline(Guid.NewGuid(), "Falso", item, 3, FormasDePagamento.Pix, "Saldo", Hoje, null, false, Agora);
+        var criar = () => new CobrancaOnline(Guid.NewGuid(), "Falso", false, item, 3, FormasDePagamento.Pix, "Saldo", Hoje, null, false, Agora);
         criar.Should().Throw<DomainException>();
     }
 

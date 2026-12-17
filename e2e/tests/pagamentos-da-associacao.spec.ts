@@ -46,7 +46,7 @@ test('pagamentos: tela com a conta de cada provedor e API recusando escolhas sem
     expect(r.ok()).toBe(true);
     const s = dados(await r.json());
     expect(s.provedores.map((p: any) => p.provedor)).toEqual(['Rede', 'Stone']);
-    expect(s.provedores.every((p: any) => p.salvo === false)).toBe(true);
+    expect(s.provedores.every((p: any) => p.ambientes.length === 2 && p.ambientes.every((a: any) => a.salvo === false))).toBe(true);
     expect(s.provedorEscolhido).toBeNull();
   });
 
@@ -70,6 +70,10 @@ test('pagamentos: tela com a conta de cada provedor e API recusando escolhas sem
     const testarSemSalvar = await request.post(`${base}/provedores/Rede/testar`, { headers: auth });
     expect(testarSemSalvar.status()).toBe(400);
     expect(await testarSemSalvar.text()).toContain('Salve as credenciais');
+
+    const producaoSemConta = await request.put(`${base}/provedor-em-uso`, { data: { provedor: 'Rede', producao: true, cancelarLinksAbertos: false }, headers: auth });
+    expect(producaoSemConta.status()).toBe(400);
+    expect(await producaoSemConta.text()).toContain('produção');
   });
 
   await test.step('na tela: o provedor em uso e a conta de cada provedor', async () => {
@@ -83,9 +87,13 @@ test('pagamentos: tela com a conta de cada provedor e API recusando escolhas sem
 
     await expect(page.getByRole('heading', { name: /Provedor de pagamento/ })).toBeVisible();
     await expect(page.getByLabel('Provedor em uso')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Rede (Itaú)' }).getByText('Não configurado')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Stone (Pagar.me)' }).getByLabel('Chave secreta')).toHaveAttribute('type', 'password');
+    // cada provedor mostra o simulador e a produção separados
+    for (const ambiente of ['Simulador', 'Produção']) {
+      await expect(page.getByRole('group', { name: `Rede (Itaú) — ${ambiente}` }).getByText('Não configurado')).toBeVisible();
+      await expect(page.getByRole('group', { name: `Stone (Pagar.me) — ${ambiente}` }).getByLabel('Chave secreta')).toHaveAttribute('type', 'password');
+      await expect(page.getByRole('group', { name: `Rede (Itaú) — ${ambiente}` }).getByRole('button', { name: 'Testar conexão' })).toBeDisabled();
+    }
+    await expect(page.getByLabel('Ambiente em uso')).toBeDisabled();   // sem provedor em uso, não há ambiente a escolher
     await expect(page.getByRole('button', { name: 'Usar este provedor' })).toBeDisabled();
-    await expect(page.getByRole('region', { name: 'Rede (Itaú)' }).getByRole('button', { name: 'Testar conexão' })).toBeDisabled();
   });
 });

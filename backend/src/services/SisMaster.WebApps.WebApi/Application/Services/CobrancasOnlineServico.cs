@@ -110,7 +110,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         var expiraEm = ValidadeDoLink(hoje, dias, provedor.ValidadeMaximaEmDias,
             pedido.Itens.Any(i => i.Tipo == TipoPagamento.Taxa) ? fichas.Select(LimiteDaTaxa).Min() : null);
 
-        var cobranca = new CobrancaOnline(associacao.Id, provedor.Nome, itens, pedido.Parcelas, formas, pedido.Descricao ?? DescricaoPadrao(pedido, fichas),
+        var cobranca = new CobrancaOnline(associacao.Id, provedor.Nome, provedor.Producao, itens, pedido.Parcelas, formas, pedido.Descricao ?? DescricaoPadrao(pedido, fichas),
             expiraEm, pedido.CriadaPor, pedido.AvisarPorEmail, Relogio.UtcAgora);
 
         LinkCriado link;
@@ -296,7 +296,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         if (c.Status == StatusDaCobranca.Paga) throw new DomainException("Este link já foi pago e não pode ser cancelado");
         if (c.Status == StatusDaCobranca.Criada && c.IdExterno is not null)
         {
-            try { await (await provedores.ObterAsync(c.AssociacaoId, c.Provedor, ct)).CancelarAsync(c.IdExterno, ct); }
+            try { await (await provedores.ObterAsync(c.AssociacaoId, c.Provedor, c.Producao, ct)).CancelarAsync(c.IdExterno, ct); }
             catch (ProvedorDePagamentoException ex) { throw new DomainException(ex.Message); }
         }
         c.MarcarCancelada();
@@ -356,7 +356,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         if (c.IdExterno is null) { c.AgendarProximaConsulta(null); await contexto.SaveChangesAsync(ct); return; }
 
         SituacaoDoLink situacao;
-        try { situacao = await (await provedores.ObterAsync(c.AssociacaoId, c.Provedor, ct)).ConsultarAsync(c.IdExterno, ct); }
+        try { situacao = await (await provedores.ObterAsync(c.AssociacaoId, c.Provedor, c.Producao, ct)).ConsultarAsync(c.IdExterno, ct); }
         catch (ProvedorDePagamentoException ex)
         {
             log.LogWarning("Consulta da cobrança {Id} falhou: {Mensagem}", c.Id, ex.Message);

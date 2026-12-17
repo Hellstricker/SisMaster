@@ -9,7 +9,7 @@ using SisMaster.WebApps.WebApi.Domain.Associacao;
 namespace SisMaster.WebApps.WebApi.Controllers;
 
 /// <summary>
-/// A conta da associação em cada provedor de link de pagamento (Rede ou Stone) e o provedor que gera os novos links. As credenciais são
+/// A conta da associação em cada provedor de link de pagamento (Rede ou Stone), em cada ambiente (simulador e produção), e o provedor e ambiente que geram os novos links. As credenciais são
 /// guardadas criptografadas e nunca voltam na resposta. O acesso por associação é conferido pelo filtro de escopo a partir de {associacaoId}.
 /// </summary>
 [Route("api/associacoes/{associacaoId:guid}/pagamentos")]
@@ -17,7 +17,7 @@ namespace SisMaster.WebApps.WebApi.Controllers;
 public class PagamentosDaAssociacaoController(PagamentosDaAssociacaoServico servico, IAssociacaoRepository associacoes) : MainController
 {
     public sealed record ContaRequest(bool Producao, string? ClientId, string? ClientSecret, string? Pv, string? ChaveSecreta, string? DescritorNaFatura);
-    public sealed record EmUsoRequest(string? Provedor, bool CancelarLinksAbertos);
+    public sealed record EmUsoRequest(string? Provedor, bool Producao, bool CancelarLinksAbertos);
 
     private async Task<ActionResult> ExecutarAsync(Guid associacaoId, Func<Task<object?>> acao)
     {
@@ -39,10 +39,14 @@ public class PagamentosDaAssociacaoController(PagamentosDaAssociacaoServico serv
         });
 
     [HttpPost("provedores/{provedor}/testar")]
-    public Task<ActionResult> Testar(Guid associacaoId, string provedor, CancellationToken ct) =>
-        ExecutarAsync(associacaoId, async () => await servico.TestarAsync(associacaoId, provedor, ct));
+    public Task<ActionResult> Testar(Guid associacaoId, string provedor, [FromQuery] bool producao, CancellationToken ct) =>
+        ExecutarAsync(associacaoId, async () => await servico.TestarAsync(associacaoId, provedor, producao, ct));
+
+    [HttpPost("provedores/{provedor}/cancelar-links")]
+    public Task<ActionResult> CancelarLinksAbertos(Guid associacaoId, string provedor, [FromQuery] bool producao, CancellationToken ct) =>
+        ExecutarAsync(associacaoId, async () => await servico.CancelarLinksAbertosAsync(associacaoId, provedor, producao, User.FindFirst(TiposDeClaim.Nome)?.Value, ct));
 
     [HttpPut("provedor-em-uso")]
     public Task<ActionResult> DefinirEmUso(Guid associacaoId, [FromBody] EmUsoRequest corpo, CancellationToken ct) =>
-        ExecutarAsync(associacaoId, async () => await servico.DefinirEmUsoAsync(associacaoId, corpo.Provedor, corpo.CancelarLinksAbertos, User.FindFirst(TiposDeClaim.Nome)?.Value, ct));
+        ExecutarAsync(associacaoId, async () => await servico.DefinirEmUsoAsync(associacaoId, corpo.Provedor, corpo.Producao, corpo.CancelarLinksAbertos, User.FindFirst(TiposDeClaim.Nome)?.Value, ct));
 }

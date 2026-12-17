@@ -15,6 +15,7 @@ public sealed class ProvedorFalso : IProvedorDePagamento
     private static readonly ConcurrentDictionary<string, Registro> Links = new();
 
     public string Nome => "Falso";
+    public bool Producao => false;
     public int ValidadeMaximaEmDias => 15;
     public int ParcelasMaximas => 12;
     public bool Configurado => true;

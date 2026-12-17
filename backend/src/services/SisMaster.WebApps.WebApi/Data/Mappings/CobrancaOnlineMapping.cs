@@ -55,7 +55,7 @@ public class ContaDePagamentoMapping : IEntityTypeConfiguration<ContaDePagamento
         builder.Property(c => c.Provedor).HasMaxLength(30).IsRequired();
         builder.Property(c => c.CredenciaisProtegidas).HasMaxLength(2000).IsRequired();
         builder.Property(c => c.UltimoTesteErro).HasMaxLength(300);
-        builder.HasIndex(c => new { c.AssociacaoId, c.Provedor }).IsUnique();
+        builder.HasIndex(c => new { c.AssociacaoId, c.Provedor, c.Producao }).IsUnique();
         builder.HasOne<SisMaster.WebApps.WebApi.Domain.Associacao.Associacao>().WithMany().HasForeignKey(c => c.AssociacaoId).OnDelete(DeleteBehavior.Cascade);
         builder.Ignore(c => c.Notificacoes);
     }

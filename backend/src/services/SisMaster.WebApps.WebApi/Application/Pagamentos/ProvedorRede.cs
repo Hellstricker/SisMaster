@@ -43,6 +43,7 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
     private readonly OpcoesDaRede _o = opcoes.Value;
 
     public string Nome => "Rede";
+    public bool Producao => string.Equals(_o.BaseUrl?.TrimEnd('/'), OpcoesDaRede.BaseUrlDeProducao, StringComparison.OrdinalIgnoreCase);
     public int ValidadeMaximaEmDias => 15;
     public int ParcelasMaximas => 12;
     public bool Configurado => !string.IsNullOrWhiteSpace(_o.ClientId) && !string.IsNullOrWhiteSpace(_o.ClientSecret) && !string.IsNullOrWhiteSpace(_o.CompanyNumber);

@@ -3,6 +3,16 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.7.0 — Simulador e produção juntos no pagamento por link
+
+Migration: `SimuladorEProducaoPorProvedor` (a associação guarda o ambiente em uso, cada cobrança guarda o ambiente em que nasceu e cada provedor passa a ter uma conta por ambiente). A conta que já existe vira o conjunto do ambiente em que está; ninguém precisa digitar nada de novo. Faça o backup antes.
+
+- **Dois conjuntos de chaves por provedor:** a tela Pagamento da associação mostra, em cada provedor, o bloco Simulador e o bloco Produção, cada um com as próprias chaves, o próprio "Salvar chaves" e o próprio "Testar conexão". Trocar de ambiente não apaga o outro.
+- **Ambiente em uso:** ao lado do provedor em uso há o ambiente em uso. Só dá para usar um conjunto salvo e com a conexão testada. Ligar a produção pede a confirmação "Entendi, quero usar a produção", porque os links passam a cobrar de verdade.
+- **Links acompanhados no ambiente de origem:** cada cobrança guarda o ambiente em que nasceu e continua sendo consultada e cancelada com as chaves dele, mesmo depois de a associação mudar de ambiente. Um link criado no simulador não é procurado na produção.
+- **Trocar com links abertos:** a pergunta de antes (deixar vencer ou cancelar) agora vale para o provedor e o ambiente que estavam em uso. A tela ganhou a lista "Links abertos" por provedor e ambiente, com "Cancelar estes links" para os que não estão em uso.
+- A chave da Stone continua conferida com o ambiente (`sk_test_` só no simulador).
+
 ## 2.6.1 — Voltar à página certa depois do login e conexão com os provedores de pagamento
 
 Sem migration.

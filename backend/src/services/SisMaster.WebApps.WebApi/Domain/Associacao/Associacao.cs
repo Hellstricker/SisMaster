@@ -18,6 +18,8 @@ public class Associacao : Entity, SisMaster.Core.DomainObjects.IAggregateRoot
     public bool PagamentoOnlineHabilitado { get; private set; }
     /// <summary>Provedor que gera os novos links desta associação ("Rede" ou "Stone"); nulo = nenhum. As credenciais ficam em <c>ContaDePagamento</c>.</summary>
     public string? PagamentoOnlineProvedor { get; private set; }
+    /// <summary>Ambiente do provedor em uso: falso = simulador (testes); verdadeiro = produção. Cada ambiente tem as próprias chaves em <c>ContaDePagamento</c>.</summary>
+    public bool PagamentoOnlineProducao { get; private set; }
     public int PagamentoOnlineMaximoDeParcelas { get; private set; } = 12;
     public int PagamentoOnlineValidadePadraoEmDias { get; private set; } = 7;
     /// <summary>A própria pessoa pode gerar o link (site). Falso: só a diretoria gera.</summary>
@@ -96,7 +98,11 @@ public class Associacao : Entity, SisMaster.Core.DomainObjects.IAggregateRoot
         FavorecidoPix = fav;
     }
 
-    public void DefinirProvedorDePagamento(string? provedor) => PagamentoOnlineProvedor = string.IsNullOrWhiteSpace(provedor) ? null : provedor.Trim();
+    public void DefinirProvedorDePagamento(string? provedor, bool producao)
+    {
+        PagamentoOnlineProvedor = string.IsNullOrWhiteSpace(provedor) ? null : provedor.Trim();
+        PagamentoOnlineProducao = PagamentoOnlineProvedor is not null && producao;
+    }
 
     public void DefinirPagamentoOnline(bool habilitado, int maximoDeParcelas, int validadePadraoEmDias, bool pessoaPodeGerar, bool baixaAutomatica, bool aceitaCartao, bool aceitaPix)
     {
