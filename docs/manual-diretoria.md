@@ -1,6 +1,11 @@
 # Manual da diretoria
 
-Do cadastro à classificação, na área de **Gestão** (`/admin`). Cada perfil vê só o que pode: o Administrador vê todas as associações; o Administrador de associação, só as dele.
+Guia da **Gestão** (`/admin`) para a diretoria: do cadastro da associação à classificação, passando por inscrições, pagamentos e comunicação com os associados. A operação do jogo pela mesa e pela arbitragem fica em outro manual.
+
+Cada perfil vê só o que pode: o **Administrador** vê todas as associações; o **Administrador de associação**, só as dele. Os nomes e valores das telas deste manual são exemplos fictícios.
+
+![Lista de associações: o ponto de partida da Gestão](manual/telas/01-lista-de-associacoes.png)
+*Lista de associações: o ponto de partida da Gestão*
 
 ## 1. Preparar a temporada
 
@@ -8,10 +13,25 @@ Do cadastro à classificação, na área de **Gestão** (`/admin`). Cada perfil 
 2. **Associação** > **Locais**: os ginásios onde os jogos acontecem.
 3. **Associação** > **Página pública** e **Textos legais**: o que aparece no site (quem somos, diretoria, contato) e os dados da controladora para a política de privacidade. Preencha o CNPJ, o endereço, o encarregado de dados e o foro.
 4. Crie o **campeonato** e a **temporada** (ano e datas das inscrições). Na temporada, escolha as categorias, defina a **taxa de inscrição** e o **valor de cada categoria** (e descontos por combinação, se houver). Veja a seção *Taxa e descontos* abaixo.
-5. **Associação** > (a associação) > **Pagamento**: cadastre a **chave Pix** (tipo da chave, chave e favorecido). Ela entra nas mensagens de aprovação e de cobrança. Sem chave, a mensagem sai sem a parte do Pix.
+5. **Associação** > **Pagamento**: cadastre a **chave Pix** (tipo da chave, chave e favorecido). Ela entra nas mensagens de aprovação e de cobrança. Sem chave, a mensagem sai sem a parte do Pix. O pagamento por link (cartão e Pix) é configurado na mesma tela; veja a seção *Pagamento online por link*.
 6. Abra as inscrições (chave "Inscrições habilitadas"). Elas aparecem no site público dentro das datas.
 
+![Tela da associação, com todos os atalhos de configuração](manual/telas/02-associacao.png)
+*Tela da associação, com todos os atalhos de configuração*
+
+![Categorias da associação](manual/telas/03-categorias.png)
+*Categorias da associação*
+
+![Locais (ginásios) dos jogos](manual/telas/04-locais.png)
+*Locais (ginásios) dos jogos*
+
 ### Taxa e descontos
+
+![Tela da temporada, com as categorias e os atalhos de inscrições, financeiro e jogos](manual/telas/12-temporada.png)
+*Tela da temporada, com as categorias e os atalhos de inscrições, financeiro e jogos*
+
+![Taxa de inscrição e descontos](manual/telas/16-taxa-e-descontos.png)
+*Taxa de inscrição e descontos*
 
 Na tela **Inscrições** da temporada, a faixa colorida no alto ("Inscrições habilitadas/desabilitadas") traz os botões **Taxa e descontos**, **Valores das categorias**, **Gerar cobranças** e **Habilitar/Desabilitar inscrições**. Com a temporada encerrada, os dois primeiros ficam desabilitados.
 
@@ -25,9 +45,18 @@ Os descontos somam, sem passar do total. Para dar um desconto a uma pessoa, use 
 
 ## 2. Inscrições
 
+![Lista de inscrições da temporada](manual/telas/13-inscricoes.png)
+*Lista de inscrições da temporada*
+
 Cada pessoa se inscreve pelo site (ou a diretoria cadastra em **+ Nova inscrição**, ou importa uma planilha). Na tela **Inscrições** da temporada:
 
 - **Aprovar ou recusar por categoria.** Se a idade ou o sexo fogem do esperado, o sistema avisa e pede uma justificativa para aprovar mesmo assim. A recusa exige o motivo, que a pessoa vê no site; quem se inscreveu pelo site recebe e-mail a cada aprovação, recusa e pagamento confirmado. Nas fichas feitas pela diretoria o aviso é opcional: marque **Avisar a pessoa por e-mail** na janela (o e-mail do cadastro pode estar desatualizado).
+
+![Janela de aprovação da inscrição (aqui, sem o pagamento online ligado)](manual/telas/15-aprovar-inscricao.png)
+*Janela de aprovação da inscrição (aqui, sem o pagamento online ligado)*
+
+  Com o **pagamento online ligado**, a janela não pede o link: ela avisa que o link de pagamento será gerado sozinho na mensagem de pagamento da ficha (e-mail de aprovação, aviso por WhatsApp ou lembrete). Sem o pagamento online, a janela traz o campo para colar um link individual.
+
 - **Registrar a taxa.** Com a taxa paga, os pedidos aprovados viram *Efetivada* e a pessoa é **Associada naquela temporada**: a associação vale por temporada, então a lista mostra "Associado na temporada" ou "Não associado na temporada", e a pessoa vê isso em Minha conta > Associação. Estorne um pagamento errado em **Ações > Ver / estornar pagamentos** (com motivo; o lançamento fica no histórico).
 - **Só associação.** Em **+ Nova inscrição** (e no site, "Quero apenas me associar") dá para registrar quem quer ser associado sem jogar: não tem categoria nem dados de atleta, passa por aprovação e taxa e termina aí, sem equipe e sem cobrança final. Para que a pessoa passe a jogar, use **Ações > Incluir em categoria…** (só a diretoria; a taxa já paga é aproveitada).
 - **Apelido** (opcional): aparece na lista no formato Nome “Apelido” e entra na busca. Não vai para súmula, placar nem páginas públicas.
@@ -38,6 +67,10 @@ Cada pessoa se inscreve pelo site (ou a diretoria cadastra em **+ Nova inscriç�
 - A coluna da pessoa mostra se a inscrição veio do **Site** (com o protocolo, por exemplo 2027-0142) ou da **Diretoria**, e se a conta do site está ligada.
 - **Exportar** gera a lista em planilha (CPF e contato só saem se você marcar; cada exportação fica registrada).
 - **Avisar a pessoa sobre o pagamento.** O menu **Ações** da ficha é dividido em *Cadastro*, *Campeonato*, *Financeiro*, *Avisar* e *Pedidos*. Em **Financeiro > Link de pagamento…** informe o link individual da ficha (plataforma externa, só https://); também dá para colocá-lo na janela de aprovação. Em **Avisar**:
+
+![Menu Ações da ficha, dividido em Cadastro, Campeonato, Financeiro, Avisar e Pedidos](manual/telas/14-inscricoes-menu-acoes.png)
+*Menu Ações da ficha, dividido em Cadastro, Campeonato, Financeiro, Avisar e Pedidos*
+
   - **Avisar por WhatsApp…** abre o WhatsApp com a mensagem pronta (inscrição recebida, aprovação, lembrete de taxa, cobrança ou recusa) para você enviar; exige telefone na ficha. O envio é manual, feito por você, e fica registrado na auditoria.
   - **Enviar aviso por e-mail…** envia a mesma mensagem por e-mail. A opção **Inscrição recebida (protocolo)** reenvia o e-mail de confirmação da inscrição (com o número do protocolo), útil quando o primeiro voltou ou não chegou. Confirme antes se o e-mail da ficha está certo (**Corrigir dados**).
 
@@ -45,6 +78,9 @@ Cada pessoa se inscreve pelo site (ou a diretoria cadastra em **+ Nova inscriç�
 - Depois de encerrar as inscrições, **Gerar cobranças** calcula o total por pessoa (categorias menos descontos) e o saldo em aberto; registre os pagamentos do saldo na ficha.
 
 ### Financeiro da temporada
+
+![Financeiro da temporada: resumo, fichas e extrato](manual/telas/17-financeiro.png)
+*Financeiro da temporada: resumo, fichas e extrato*
 
 Na temporada, **Financeiro da temporada** mostra o dinheiro em um só lugar:
 
@@ -55,18 +91,30 @@ Na temporada, **Financeiro da temporada** mostra o dinheiro em um só lugar:
 
 **Plano de parcelas.** Na temporada, defina o mês da 1ª parcela, o número de parcelas e o dia do vencimento. A taxa de inscrição é paga à vista; o que sobra do valor final é dividido em parcelas mensais. Cada pagamento do saldo quita as parcelas mais antigas em aberto (pagar adiantado quita as seguintes). A ABABAS não cobra multa nem juros. Em **Regras de atraso** dá para ligar o **aviso nos jogos**: quando um atleta com parcela vencida há mais de N dias é relacionado, a diretoria vê um aviso. O aviso é só para a diretoria e **nunca impede de jogar**.
 
+![Parcelas de uma ficha: paga, atrasada e a vencer](manual/telas/18-financeiro-parcelas.png)
+*Parcelas de uma ficha: paga, atrasada e a vencer*
+
 **Comprovante de pagamento.** Ao registrar a taxa ou o saldo, anexe o comprovante (JPG, PNG ou PDF, até 5 MB; só a diretoria vê). Se o mesmo arquivo já foi usado em outro pagamento, o sistema avisa e só registra com um **motivo** (fica na auditoria), por exemplo um Pix que cobre duas pessoas.
 
 **Comprovante enviado pela pessoa.** Em **Minha conta > Parcelas** no site, a pessoa vê as parcelas e envia o comprovante de um pagamento. Ele **não dá baixa**: aparece na ficha como **📎 a conferir**. Para registrar, abra o pagamento da ficha e escolha o arquivo em *Enviado pela pessoa pelo site, a conferir*. Depois disso o site mostra "Pagamento registrado".
 
 ### Pagamento online por link (cartão ou Pix)
 
-Convive com o Pix e o comprovante. Fica **desligado** até a associação ligar em **Pagamento da associação › Pagamento online** (só liga se o ambiente tem a Rede configurada).
+Convive com o Pix e o comprovante e fica **desligado** até a associação ligar. Cada associação tem a **própria conta** em um provedor (**Rede** ou **Stone**): as chaves são digitadas na tela da associação, guardadas criptografadas e nunca aparecem de novo.
 
-- **Configurar**: formas (cartão/Pix), máximo de parcelas, validade padrão do link (1 a 15 dias), se a própria pessoa pode gerar no site e se a baixa é automática.
+![Pagamento da associação: chave Pix e contas nos provedores (Rede e Stone, simulador e produção)](manual/telas/07-pagamento-da-associacao.png)
+*Pagamento da associação: chave Pix e contas nos provedores (Rede e Stone, simulador e produção)*
+
+![Configuração do pagamento online (link)](manual/telas/07b-pagamento-online.png)
+*Configuração do pagamento online (link)*
+
+- **Provedor de pagamento (conta da associação)**: informe as credenciais do provedor (na Rede: Client ID, Client secret e PV; na Stone: chave secreta). Cada provedor tem dois ambientes guardados lado a lado: **Simulador (testes)** e **Produção (dinheiro de verdade)**. Use **Testar conexão** para conferir as credenciais.
+- **Provedor em uso e ambiente em uso**: escolha quem gera os novos links. Ao passar para **Produção** o sistema pede uma confirmação, porque os links cobram de verdade. No simulador a página de pagamento pode não abrir (é limitação do ambiente de testes do provedor); a página real só se confere em produção, com um link de valor pequeno.
+- **Trocar de provedor** não apaga as chaves do anterior. Se há links abertos, escolha entre **deixar vencerem sozinhos** (recomendado: quem recebeu o link ainda paga e o sistema segue acompanhando) e **cancelar agora**.
+- **Pagamento online (link)**: ligue o recurso e defina as formas (cartão/Pix), o máximo de parcelas, a validade padrão do link (1 a 15 dias), se a própria pessoa pode gerar o link no site e se a baixa é automática.
 - **Gerar na ficha**: ⋯ › **Cobrança online (cartão/Pix)…**; escolha taxa ou saldo, parcelas e validade, e copie o link para enviar. Dá para consultar o pagamento na hora ou cancelar o link.
-- **Taxa de inscrição**: o link vai no e-mail de aprovação. Em **Taxa e descontos** há a **data limite para pagar a taxa**: o link nunca passa dela e, depois dela, não sai link novo (você ainda registra o pagamento à mão).
-- **Baixa**: paga pelo link, o sistema lança o pagamento sozinho (se a baixa automática estiver ligada) e o extrato mostra a origem. Se algo não couber (taxa já paga, por exemplo), o link mostra um aviso em vermelho para você conferir.
+- **Taxa de inscrição**: o link da taxa é gerado quando a mensagem de pagamento é montada (e-mail de aprovação, aviso por WhatsApp, lembrete). Há **um link ativo por ficha**, reaproveitado até vencer; para gerar outro, cancele o anterior. Em **Taxa e descontos** há a **data limite para pagar a taxa**: o link nunca passa dela e, depois dela, não sai link novo (você ainda registra o pagamento à mão).
+- **Baixa**: paga pelo link, o sistema lança o pagamento sozinho (se a baixa automática estiver ligada) e o extrato mostra a origem. A situação do link é atualizada pelo sistema de tempos em tempos ou pelo botão de atualizar. Se algo não couber (taxa já paga, por exemplo), o link mostra um aviso em vermelho para você conferir.
 - A pessoa paga na página da operadora; os dados do cartão nunca passam pelo sistema.
 
 ## 2B. Torneio aberto e equipes inscritas
@@ -74,6 +122,9 @@ Convive com o Pix e o comprovante. Fica **desligado** até a associação ligar 
 Na temporada, o campo **Público do campeonato** pode ser **Aberto (qualquer pessoa)**: participar **não cria vínculo de associado** (a pessoa aparece como *Participante*). Em campeonato aberto, o site pergunta se a pessoa é **responsável por uma equipe** ou quer jogar **sem equipe** (inscrição individual, como sempre).
 
 Fluxo da equipe, na tela **Equipes inscritas** (cartão na temporada):
+
+![Equipes inscritas: aprovar, recusar e registrar a taxa dos atletas](manual/telas/19-equipes-inscritas.png)
+*Equipes inscritas: aprovar, recusar e registrar a taxa dos atletas*
 
 1. O responsável inscreve a equipe pelo site (de 5 a 15 atletas) e cada atleta recebe um e-mail com um link pessoal, válido por 14 dias, para confirmar os dados e as autorizações. Menores de 18 anos não entram por aqui: a diretoria os inscreve, com a autorização do responsável legal.
 2. Com pelo menos 5 atletas confirmados, **Aprovar** a equipe (ou **Recusar**, com o motivo, que o responsável vê). Aprovar não cobra nada e cria a equipe, ainda sem elenco. Se algum atleta estiver fora da idade ou do sexo da categoria, o sistema pede uma justificativa.
@@ -91,7 +142,7 @@ Enquanto as inscrições estão abertas, a equipe criada na aprovação só muda
 
 ## 4. Durante e depois do jogo
 
-A mesa opera o jogo pelo celular (veja o *Manual da mesa*). A diretoria:
+O jogo em si é operado pela mesa (veja o manual da mesa e da arbitragem). A diretoria cuida do que vem antes e depois:
 
 - **Importa a súmula do FIBA LiveStats** (Tela de importação, por código do jogo), quando for o caso. A conferência bloqueia a importação se algo não bate.
 - **Reabre uma súmula encerrada** por engano, com motivo.
@@ -99,16 +150,63 @@ A mesa opera o jogo pelo celular (veja o *Manual da mesa*). A diretoria:
 
 ## 5. Contas e acessos
 
-- **Usuários**: o Administrador cria as contas da equipe (Administrador de associação, Árbitro/mesário) e define os acessos. A pessoa recebe uma senha temporária e troca no primeiro acesso.
-- **Transmissão no YouTube/OBS**: o Administrador cria uma conta com o perfil **Transmissão** (em Usuários › Novo usuário, com a associação). Quem opera a transmissão entra em `/arbitros`, vê só a lista **Em andamento** e **Agendados para hoje** da associação e usa **Copiar link da faixa**. O link vai na fonte *Navegador* do OBS: mostra, centralizada na parte de baixo e com fundo transparente, a faixa com placar, tempo, shot clock e total de faltas de cada equipe. O link não pede login (o placar é público) e traz o identificador longo da súmula do jogo, que não dá para adivinhar. O perfil não acessa súmula, inscrições, financeiro nem nenhuma outra tela. A faixa só existe depois que a mesa prepara a súmula do jogo. Veja a faixa na prática com um jogo de teste antes da primeira transmissão.
+![Usuários da equipe](manual/telas/23-usuarios.png)
+*Usuários da equipe*
+
+- **Usuários**: o Administrador cria as contas da equipe de gestão (Administrador de associação) e define os acessos. A pessoa recebe uma senha temporária e troca no primeiro acesso.
 - **Último acesso**: a lista da equipe mostra, em cada pessoa, quando ela entrou pela última vez (atualiza a cada login ou renovação de sessão, no máximo a cada 5 minutos). Contas que ainda não entraram mostram "—".
 - **Contas do site** (só o Administrador; aba ao lado de *Equipe* em **Usuários**): lista as contas criadas pelo público, com o e-mail escondido no meio (m***@dominio), se confirmou o e-mail, quando foi criada, quando saiu o último link, **último acesso**, se já tem ficha (cadastro) ligada e, para as que não confirmaram, o dia em que serão apagadas sozinhas (7 dias). O filtro *Só sem confirmar* e os contadores (sem confirmar, há mais de 1 dia, vencem em até 2 dias) mostram o que está parado; a etiqueta *domínio suspeito* indica e-mail com erro provável de digitação (ex.: gmial.com). Só nas contas sem confirmar há duas ações: **Reenviar link** (respeita o intervalo de 10 minutos) e **Corrigir e-mail** (troca o endereço digitado errado e manda o link só para o novo). Não é possível excluir contas nem mexer em senha ou nome por aqui.
+
+  ![Contas criadas pelo público no site](manual/telas/24-contas-do-site.png)
+*Contas criadas pelo público no site*
+
 - **O público** cria a própria conta no site e só enxerga as próprias inscrições. Contas do público não entram na Gestão.
 - **A pessoa altera os próprios dados** em **Minha conta > Dados pessoais** (site). Valem na hora, sem aprovação, e ficam na auditoria como "feita pela própria pessoa": telefone (e se é WhatsApp), apelido, RG, Instagram, endereço (com busca por CEP), tipo sanguíneo e contato de emergência. Tipo sanguíneo e emergência só a gestão vê.
 - **Pedidos de correção** (menu da associação, botão **Pedidos de correção**): nome, data de nascimento e sexo definem a categoria, por isso a pessoa só **pede** (informando o motivo) e a diretoria da associação decide. A tela tem as abas *Em análise*, *Aprovados* e *Recusados*. Cada pedido mostra pessoa, CPF mascarado, de → para, motivo e o **impacto**: se a nova data ou o novo sexo tira a pessoa de uma categoria em que ela está inscrita, o sistema avisa em vermelho e pede confirmação ao aprovar; no caso do nome, avisa que ele muda também no histórico e nas súmulas. A inscrição **não é desfeita sozinha**: se for o caso, use **Desfazer aprovação** na ficha. **Recusar** exige o motivo, que a pessoa lê. A pessoa recebe e-mail com a decisão. O pedido não tem anexo de documento: se precisar, peça por e-mail. O CPF não entra aqui: só o Administrador corrige.
+
+  ![Pedidos de correção de nome, nascimento e sexo](manual/telas/10-pedidos-de-correcao.png)
+*Pedidos de correção de nome, nascimento e sexo*
+
 - **Troca de e-mail da conta**: a própria pessoa faz em **Minha conta > Alterar e-mail**, informando o novo e-mail e a senha atual. O link vai para o e-mail **novo** (vale 1 hora) e o e-mail antigo recebe um aviso; só vale depois de abrir o link. O cadastro acompanha o e-mail novo no próximo acesso. Se alguém disser que não consegue entrar após a troca, é o e-mail novo que passa a valer.
 - **Sessões e senha**: trocar a senha (pela pessoa, por recuperação ou pelo Administrador) ou o e-mail impede que as sessões abertas antes se renovem; elas caem em até 30 minutos (árbitro: até o fim do token). O aparelho que trocou a senha continua conectado.
 - **Auditoria**: pedidos de correção (criação, aprovação, recusa), alterações feitas pela própria pessoa, correções de identificação, estornos, uniões de cadastro e exportações ficam registradas com quem fez e quando.
+
+## 5B. Comunicação, períodos e diretoria
+
+### Mailing (convites e comunicados)
+
+Em **Associação > Mailing**, a associação envia convites e comunicados para a própria lista de e-mails pelo **Mailchimp da associação** (conta e chave dela, criptografada). A conexão é feita uma vez; depois é só criar campanhas.
+
+![Mailing: conexão com o Mailchimp e campanhas](manual/telas/08-mailing.png)
+*Mailing: conexão com o Mailchimp e campanhas*
+
+1. **Conectar o Mailchimp**: nome e e-mail do remetente (o domínio precisa estar autenticado no Mailchimp) e a chave. A chave é digitada na tela e não é exibida de novo.
+2. **Nova campanha**: escolha a lista de contatos (a diretoria declara que a lista tem base legal para receber convites; fica registrado quem declarou e quando), escreva o assunto e o texto (texto simples, parágrafos separados por linha em branco), o texto do botão e para onde ele leva. A prévia mostra o mesmo e-mail que será enviado.
+3. **Teste e envio**: envie um teste para você primeiro (confira também o spam). Só então o disparo é liberado, e ele pede que você digite **ENVIAR**. O disparo é imediato e não pode ser desfeito.
+4. **Resultados**: totais de entregues, aberturas (estimativa, porque alguns programas de e-mail bloqueiam a contagem), cliques e saídas, com o botão **Abriram** e **Não receberam**, e a exportação em CSV do que está na tela. Quem saiu da lista no Mailchimp nunca é reinscrito.
+
+**Limites do plano grátis do Mailchimp:** 250 contatos, 500 e-mails por mês e 250 por dia. A tela mostra o resumo do plano, avisa ao chegar a 80% dos contatos e informa, antes do disparo, quantos dos 500 e-mails do mês aquele envio vai usar. Os avisos não bloqueiam; se o Mailchimp recusar por limite, a mensagem do erro é traduzida.
+
+### Períodos e diretoria
+
+Em **Associação > Períodos**, cada **período** é o ano da associação: tem datas (padrão 1º de janeiro a 31 de dezembro), **anuidade** (taxa de associação, paga uma vez por pessoa; vazio = sem anuidade) e as temporadas dos campeonatos realizados nele. Os períodos não se sobrepõem. O período é criado sozinho com a primeira temporada, ou em **+ Novo período**. Cada período tem os botões **Associados**, **Balanço** e **Editar**.
+
+O **mandato** é a gestão eleita (duração livre): a **diretoria** é cadastrada dentro dele (**+ Novo mandato**) e os períodos de um mandato são seguidos, sem lacuna. Um período pode ser planejado antes da eleição e ficar com a gestão não definida.
+
+![Períodos e mandatos da associação](manual/telas/09-periodos.png)
+*Períodos e mandatos da associação*
+
+### Painel "Hoje"
+
+Ao entrar na associação, o painel **Hoje** resume o que precisa de você: pedidos de inscrição para analisar, comprovantes a conferir, correções de cadastro e parcelas atrasadas. Quando não há nada pendente, o painel diz isso.
+
+## 5C. Página pública e textos legais
+
+![Página pública da associação (quem somos, diretoria, contato)](manual/telas/05-pagina-publica.png)
+*Página pública da associação (quem somos, diretoria, contato)*
+
+![Textos legais: política de privacidade e termos, com versões](manual/telas/06-textos-legais.png)
+*Textos legais: política de privacidade e termos, com versões*
 
 ## 6. Dados pessoais (LGPD)
 

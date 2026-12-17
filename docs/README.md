@@ -6,6 +6,8 @@
 
 Gestão da associação, em `/admin`.
 
+Também existe em **PDF com telas** ([manual-diretoria.pdf](manual-diretoria.pdf)), só da Gestão. Para regerar depois de mudar telas ou texto: `scripts/verificar.ps1 -SoManual` (sobe um ambiente descartável com dados fictícios e refaz as capturas em `docs/manual/telas`) e, em seguida, `cd e2e; node manual/gerar-pdf.mjs`.
+
 - [1. Preparar a temporada](manual-diretoria.md#1-preparar-a-temporada) — categorias, locais, página pública, textos legais, campeonato e temporada, abertura das inscrições.
 - [Taxa e descontos](manual-diretoria.md#taxa-e-descontos) — tipos de desconto (combinação, indicação, individual), Pix da associação.
 - [2. Inscrições](manual-diretoria.md#2-inscrições) — aprovar/recusar, taxa, só associação, apelido, correções, cadastro duplicado, ligação de conta, aviso de pagamento (e-mail/WhatsApp), exportar, gerar cobranças.
@@ -13,6 +15,8 @@ Gestão da associação, em `/admin`.
 - [3. Equipes, fases e jogos](manual-diretoria.md#3-equipes-fases-e-jogos) — formar equipes, montar fases, gerar e acompanhar a agenda, W.O.
 - [4. Durante e depois do jogo](manual-diretoria.md#4-durante-e-depois-do-jogo) — importação FIBA LiveStats, reabrir súmula, classificação.
 - [5. Contas e acessos](manual-diretoria.md#5-contas-e-acessos) — usuários da equipe, contas do público, auditoria.
+- [5B. Comunicação, períodos e diretoria](manual-diretoria.md#5b-comunicação-períodos-e-diretoria) — mailing (Mailchimp e limites do plano grátis), períodos e mandatos, painel Hoje.
+- [5C. Página pública e textos legais](manual-diretoria.md#5c-página-pública-e-textos-legais)
 - [6. Dados pessoais (LGPD)](manual-diretoria.md#6-dados-pessoais-lgpd) — pedidos de titular, textos legais e versionamento.
 
 ## [Manual da mesa e da arbitragem](manual-mesa.md)

@@ -10,8 +10,11 @@
   Nao sobe o Docker. Os testes com banco usam o SQL Server do .env (se SA_PASSWORD existir) ou sao dispensados.
 .PARAMETER SemE2E
   Pula o teste ponta a ponta no navegador.
+.PARAMETER SoManual
+  Nao verifica nada: sobe o mesmo ambiente isolado, gera as capturas de tela do manual da diretoria (docs/manual/telas, com dados ficticios)
+  e apaga o ambiente. Ignora build, testes, front e o teste ponta a ponta.
 #>
-param([switch]$SemDocker, [switch]$SemE2E)
+param([switch]$SemDocker, [switch]$SemE2E, [switch]$SoManual)
 
 $ErrorActionPreference = 'Stop'
 # Com NO_COLOR e FORCE_COLOR juntos (alguns terminais; o Playwright define FORCE_COLOR), o Node avisa no stderr e o script tomaria o aviso por erro.
@@ -21,8 +24,10 @@ $inicio = Get-Date
 $stackNoAr = $false
 Push-Location $script:Raiz
 try {
+    if (-not $SoManual) {
     Passo '1/6 dotnet build'
     Executar 'dotnet' @('build', 'backend/SisMaster.slnx', '--nologo', '-v', 'q')
+    }
 
     if ($SemDocker) {
         Importar-DotEnv
@@ -41,6 +46,7 @@ try {
         $env:SISMASTER_TESTE_SQLSERVER = 'Server=localhost,1634;User Id=sa;Password=Teste#Verif2026x;TrustServerCertificate=True'
     }
 
+    if (-not $SoManual) {
     Passo '3/6 dotnet test'
     Executar 'dotnet' @('test', 'backend/SisMaster.slnx', '--nologo')
 
@@ -51,8 +57,19 @@ try {
         Executar 'npm' @('run', 'build')
         Executar 'npm' @('run', 'lint')
     } finally { Pop-Location }
+    }
 
-    if ($stackNoAr) {
+    if ($stackNoAr -and $SoManual) {
+        Passo 'Manual: capturas de tela com dados ficticios'
+        $env:E2E_BASE_URL = 'http://localhost:3300'
+        $env:E2E_ADMIN_EMAIL = $env:ADMIN_EMAIL; $env:E2E_ADMIN_SENHA_INICIAL = $env:ADMIN_SENHA_INICIAL
+        Push-Location 'e2e'
+        try {
+            if (-not (Test-Path 'node_modules')) { Executar 'npm' @('ci') }
+            Executar 'npx' @('playwright', 'install', 'chromium')
+            Executar 'npx' @('playwright', 'test', '-c', 'manual/playwright.config.ts')
+        } finally { Pop-Location }
+    } elseif ($stackNoAr) {
         Passo '5/6 API e front no ar (banco vazio, migrations aplicadas)'
         # sem login a API recusa (401); com o login do administrador de teste responde
         $semToken = try { (Invoke-WebRequest -Uri 'http://localhost:3300/api/associacoes' -UseBasicParsing).StatusCode } catch { [int]$_.Exception.Response.StatusCode }
