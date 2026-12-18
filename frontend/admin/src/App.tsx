@@ -30,6 +30,7 @@ import PeriodosDaAssociacao from './pages/Associacoes/PeriodosDaAssociacao';
 import PedidosDeCorrecao from './pages/Associacoes/PedidosDeCorrecao';
 import ContasDoSite from './pages/Acesso/ContasDoSite';
 import VisaoGeralDaCobranca from './pages/Cobranca/VisaoGeralDaCobranca';
+import Logs from './pages/Logs/Logs';
 import CustosDoSistema from './pages/Cobranca/CustosDoSistema';
 import CobrancaDoPeriodo from './pages/Cobranca/CobrancaDoPeriodo';
 import AssociadosDoPeriodo from './pages/Associacoes/AssociadosDoPeriodo';
@@ -91,6 +92,7 @@ export default function App() {
                     <Route path="/" element={<ListaAssociacoes />} />
                     <Route path="/associacoes" element={<ListaAssociacoes />} />
                     <Route path="/usuarios" element={<Usuarios />} />
+                    <Route path="/logs" element={<Logs />} />
                     <Route element={<RequerAdministrador />}>
                       <Route path="/usuarios/contas-do-site" element={<ContasDoSite />} />
                       <Route path="/cobranca-sistema" element={<VisaoGeralDaCobranca />} />

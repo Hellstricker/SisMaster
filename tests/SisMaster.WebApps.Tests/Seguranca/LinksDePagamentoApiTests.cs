@@ -215,6 +215,44 @@ public class LinksDePagamentoApiTests
     }
 
     [Fact]
+    public async Task Falha_do_link_vai_para_a_tela_de_logs_so_da_associacao_dona_e_a_auditoria_e_so_do_administrador()
+    {
+        if (SemBanco) return;
+        var (admin, e, ficha, _) = await FichaPendenteComProvedorFalhandoAsync("LogsDeErro");
+        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/associacao/aprovar", new { avisarPorEmail = true })).Status.Should().Be(HttpStatusCode.BadRequest);
+
+        // A gravação é em segundo plano: espera o registro aparecer.
+        JsonElement? grupo = null;
+        for (var i = 0; i < 50 && grupo is null; i++)
+        {
+            var lista = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/logs/erros?busca={Uri.EscapeDataString("Falha simulada")}&associacaoId={e.AssociacaoId}")).Corpo).RootElement;
+            grupo = lista.GetProperty("grupos").EnumerateArray().Select(g => (JsonElement?)g).FirstOrDefault();
+            if (grupo is null) await Task.Delay(200);
+        }
+        grupo.Should().NotBeNull("o aviso do link não gerado deve ser gravado com a associação da ficha");
+        grupo!.Value.GetProperty("origem").GetString().Should().Be("Link da taxa");
+        grupo.Value.GetProperty("gravidade").GetString().Should().Be("Aviso");
+        grupo.Value.GetProperty("associacaoId").GetGuid().Should().Be(e.AssociacaoId);
+        grupo.Value.GetProperty("mensagem").GetString().Should().Contain("Falha simulada pelo provedor de teste");
+
+        // O Administrador da própria associação vê; o de outra associação não vê nada disso nem pode pedir o filtro dela.
+        var dono = _fabrica.ClienteCom(ApiFactory.Token("AdministradorDeAssociacao", e.AssociacaoId));
+        var doDono = JsonDocument.Parse((await Chamar(dono, HttpMethod.Get, $"/api/logs/erros?busca={Uri.EscapeDataString("Falha simulada")}")).Corpo).RootElement;
+        doDono.GetProperty("grupos").GetArrayLength().Should().BeGreaterThan(0);
+
+        var outro = _fabrica.ClienteCom(ApiFactory.Token("AdministradorDeAssociacao", Guid.NewGuid()));
+        var doOutro = JsonDocument.Parse((await Chamar(outro, HttpMethod.Get, $"/api/logs/erros?busca={Uri.EscapeDataString("Falha simulada")}")).Corpo).RootElement;
+        doOutro.GetProperty("grupos").GetArrayLength().Should().Be(0);
+        (await Chamar(outro, HttpMethod.Get, $"/api/logs/erros?associacaoId={e.AssociacaoId}")).Status.Should().Be(HttpStatusCode.Forbidden);
+
+        // Auditoria: só o Administrador; árbitro e participante nem entram.
+        (await Chamar(admin, HttpMethod.Get, "/api/logs/auditoria")).Status.Should().Be(HttpStatusCode.OK);
+        (await Chamar(dono, HttpMethod.Get, "/api/logs/auditoria")).Status.Should().Be(HttpStatusCode.Forbidden);
+        (await Chamar(_fabrica.ClienteCom(ApiFactory.Token("Arbitro")), HttpMethod.Get, "/api/logs/erros")).Status.Should().Be(HttpStatusCode.Forbidden);
+        (await Chamar(_fabrica.ClienteCom(null), HttpMethod.Get, "/api/logs/erros")).Status.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task Data_limite_da_taxa_nao_pode_ser_no_passado()
     {
         if (SemBanco) return;

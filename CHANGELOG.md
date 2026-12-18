@@ -3,6 +3,17 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.8.0 — Tela de logs: erros do sistema e auditoria
+
+**Com migration** (tabela `RegistrosDeErro`; faça o backup antes, como sempre).
+
+- **Logs > Erros do sistema:** os avisos e erros que antes só apareciam no console do Docker (`docker compose logs ... | grep`) agora são gravados no banco e mostrados numa tela, com filtros por período, gravidade, origem (Rede, Stone, link da taxa, e-mail, Mailchimp...), associação e busca no texto. Erros iguais viram uma linha, com a contagem em "Vezes". Clicar numa linha mostra o detalhe técnico e, para os erros conhecidos (como a negação de permissão da Rede), **o que fazer**. Quando o log cita uma ficha, a associação dela é descoberta sozinha.
+- **Quem vê:** o Administrador vê tudo; o Administrador de associação vê só os erros da sua associação (erros gerais do servidor, sem associação, são só do Administrador). Menu da conta > **Logs**.
+- **Sem dado pessoal nem segredo:** antes de gravar, o texto passa por uma limpeza que troca e-mail, CPF, telefone, chaves (`sk_...`), tokens, `Bearer` e valores de `senha`/`secret`/`token` por marcadores. Só o motivo da falha fica.
+- **Guarda de 90 dias:** o que passou do prazo é apagado sozinho, uma vez por dia (`Logs__RetencaoDeErrosEmDias` muda o prazo; `Logs__ErrosHabilitado=false` desliga a gravação). O console do Docker continua igual.
+- **Logs > Auditoria (só o Administrador):** lista, com filtros e páginas, o histórico de "quem fez o quê" nas ações sensíveis (estorno, exportação, importação, desfazer aprovação, troca de provedor...), que já existia no banco e só aparecia dentro de cada ficha. O registro não guarda a associação, por isso esta aba não é aberta ao Administrador de associação.
+- **Só leitura:** nada na tela altera ou apaga registros.
+
 ## 2.7.3 — Link de pagamento online: falhas visíveis e nada segue sem o link
 
 Sem migration.

@@ -93,6 +93,11 @@ public static class DependenciesConfiguration
         services.AddScoped<Application.Services.MandatosServico>();
         services.AddScoped<Application.Services.BalancoDoPeriodoServico>();
         services.AddHostedService<Application.Pagamentos.VerificadorDeCobrancasOnline>();
+
+        // Logs de erro para a tela de logs: provedor de log -> fila -> gravador em segundo plano
+        services.AddSingleton<Application.Logs.FilaDeErros>();
+        services.AddSingleton<ILoggerProvider, Application.Logs.ProvedorDeLogDeErros>();
+        services.AddHostedService<Application.Logs.GravadorDeErros>();
         services.AddScoped<ResumoDaTemporadaQuery>();
         services.AddScoped<ExportacaoDeInscricoesQuery>();
         services.AddScoped<Application.Services.ConsentimentosServico>();

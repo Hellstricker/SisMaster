@@ -46,6 +46,7 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
     public DbSet<Domain.Sumula.Time> SumulaTimes { get; set; }
     public DbSet<Domain.Sumula.Jogador> SumulaJogadores { get; set; }
     public DbSet<Domain.Auditoria.RegistroDeAuditoria> RegistrosDeAuditoria { get; set; }
+    public DbSet<Domain.Logs.RegistroDeErro> RegistrosDeErro { get; set; }
     public DbSet<PaginaPublica> PaginasPublicas { get; set; }
     public DbSet<Domain.Noticias.Noticia> Noticias { get; set; }
     public DbSet<Domain.Mailing.ConfiguracaoDeMailing> ConfiguracoesDeMailing { get; set; }
