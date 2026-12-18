@@ -7,7 +7,7 @@ export default defineConfig({
   base: '/admin/',
   plugins: [react()],
   // O app inteiro vai num pacote só (uso interno, poucos usuários); 500 kB é só o limite do aviso do Vite.
-  build: { chunkSizeWarningLimit: 900 },
+  build: { chunkSizeWarningLimit: 1000 },
   server: {
     proxy: {
       '/api': 'http://localhost:5200',

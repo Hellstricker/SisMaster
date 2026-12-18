@@ -76,8 +76,13 @@ public static class DependenciesConfiguration
         // Só o ambiente de dev/teste liga o provedor de mentira, por Pagamentos:Provedor=Falso.
         // IPv4 primeiro, HTTP/1.1 (sem negociar HTTP/2), prazo próprio para abrir a conexão e conexões renovadas a cada 2 minutos: uma conexão presa
         // a um endereço antigo do provedor (a Rede usa CloudFront) não pode travar a chamada até o limite total.
-        foreach (var cliente in new[] { Application.Pagamentos.ProvedorRede.ClienteHttp, Application.Pagamentos.ProvedorStone.ClienteHttp })
+        // O registrador guarda cada chamada (endereço, requisição e resposta, sem segredos) para a aba "Chamadas de pagamento" dos logs.
+        services.AddSingleton<Application.Logs.FilaDeChamadas>();
+        services.AddHostedService<Application.Logs.GravadorDeChamadas>();
+        var registrarChamadas = configuration.GetValue("Logs:ChamadasHabilitado", true);
+        foreach (var (cliente, nome) in new[] { (Application.Pagamentos.ProvedorRede.ClienteHttp, "Rede"), (Application.Pagamentos.ProvedorStone.ClienteHttp, "Stone") })
             services.AddHttpClient(cliente, c => { c.Timeout = TimeSpan.FromSeconds(30); c.DefaultRequestVersion = System.Net.HttpVersion.Version11; c.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower; })
+                .AddHttpMessageHandler(sp => new Application.Logs.RegistradorDeChamadas(nome, sp.GetRequiredService<Application.Logs.FilaDeChamadas>(), registrarChamadas))
                 .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(10), PooledConnectionLifetime = TimeSpan.FromMinutes(2), ConnectCallback = Application.Pagamentos.ConexaoIPv4Primeiro.ConectarAsync });
         services.AddSingleton<Application.Mailing.ProtetorDeSegredos>();
         services.AddHttpClient(Application.Mailing.ClienteMailchimp.ClienteHttp, c => c.Timeout = TimeSpan.FromSeconds(60));

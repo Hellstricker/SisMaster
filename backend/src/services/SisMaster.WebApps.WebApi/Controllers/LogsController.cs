@@ -20,6 +20,7 @@ public class LogsController(CampeonatoDbContext contexto, IAcessoDoUsuario acess
     private const int LimiteDeGrupos = 200;
     private const int LinhasLidas = 5000;
     private const int TamanhoDaPagina = 100;
+    private const int LimiteDeChamadas = 300;
 
     [HttpGet("erros")]
     [Authorize(Policy = Politicas.Gestao)]
@@ -88,6 +89,75 @@ public class LogsController(CampeonatoDbContext contexto, IAcessoDoUsuario acess
             Origens = OrigemDoErro.Todas,
             Retencao = 90,
         });
+    }
+
+    /// <summary>Chamadas à Rede e à Stone (uma linha por chamada, sem os textos). O Administrador de associação só vê as da sua associação.</summary>
+    [HttpGet("chamadas")]
+    [Authorize(Policy = Politicas.Gestao)]
+    public async Task<ActionResult> Chamadas(
+        [FromQuery] DateTime? de, [FromQuery] DateTime? ate, [FromQuery] string? provedor, [FromQuery] string? resultado, [FromQuery] string? operacao,
+        [FromQuery] Guid? associacaoId, [FromQuery] string? busca, CancellationToken ct)
+    {
+        var consulta = contexto.RegistrosDeChamada.AsNoTracking().AsQueryable();
+
+        var permitidas = acesso.AssociacoesPermitidas;
+        if (permitidas is not null)
+        {
+            var lista = permitidas.ToList();
+            consulta = consulta.Where(r => r.AssociacaoId != null && lista.Contains(r.AssociacaoId.Value));
+        }
+        if (associacaoId is Guid a)
+        {
+            if (!acesso.PodeAcessar(a)) return Forbid();
+            consulta = consulta.Where(r => r.AssociacaoId == a);
+        }
+
+        if (de is not null) consulta = consulta.Where(r => r.Em >= de.Value.ToUniversalTime());
+        if (ate is not null) consulta = consulta.Where(r => r.Em <= ate.Value.ToUniversalTime());
+        if (!string.IsNullOrWhiteSpace(provedor)) consulta = consulta.Where(r => r.Provedor == provedor);
+        if (!string.IsNullOrWhiteSpace(operacao)) consulta = consulta.Where(r => r.Operacao == operacao);
+        if (string.Equals(resultado, "sucesso", StringComparison.OrdinalIgnoreCase)) consulta = consulta.Where(r => r.Sucesso);
+        else if (string.Equals(resultado, "falha", StringComparison.OrdinalIgnoreCase)) consulta = consulta.Where(r => !r.Sucesso);
+        if (!string.IsNullOrWhiteSpace(busca))
+        {
+            var b = busca.Trim();
+            consulta = consulta.Where(r => r.Url.Contains(b) || r.Resposta.Contains(b) || r.Requisicao.Contains(b));
+        }
+
+        var total = await consulta.CountAsync(ct);
+        var itens = await consulta.OrderByDescending(r => r.Em).Take(LimiteDeChamadas)
+            .Select(r => new { r.Id, r.Em, r.Provedor, r.Operacao, r.Metodo, r.Url, r.StatusHttp, r.DuracaoEmMs, r.Sucesso, r.AssociacaoId })
+            .ToListAsync(ct);
+        var nomes = await contexto.Associacoes.AsNoTracking().ToDictionaryAsync(x => x.Id, x => x.Nome, ct);
+
+        return CustomResponse(new
+        {
+            Itens = itens.Select(r => new
+            {
+                r.Id, Em = DateTime.SpecifyKind(r.Em, DateTimeKind.Utc), r.Provedor, r.Operacao, r.Metodo, r.Url, r.StatusHttp, r.DuracaoEmMs, r.Sucesso,
+                r.AssociacaoId, Associacao = r.AssociacaoId is Guid id && nomes.TryGetValue(id, out var n) ? n : null,
+            }),
+            Total = total,
+            Mostrando = itens.Count,
+            Provedores = new[] { "Rede", "Stone" },
+            Operacoes = new[] { "Pedir token", "Criar link", "Consultar link", "Cancelar link", "Testar conexão" },
+            Retencao = 30,
+            RetencaoDasFalhas = 90,
+        });
+    }
+
+    /// <summary>O que foi enviado e o que o provedor respondeu numa chamada (já sem segredos).</summary>
+    [HttpGet("chamadas/{chamadaId:guid}")]
+    [Authorize(Policy = Politicas.Gestao)]
+    public async Task<ActionResult> Chamada(Guid chamadaId, CancellationToken ct)
+    {
+        // O parâmetro não se chama "id" de propósito: a conferência de associação do filtro automático não conhece este recurso,
+        // e esta ação faz a própria conferência logo abaixo (chamada de outra associação ou sem associação conhecida dá 404).
+        var r = await contexto.RegistrosDeChamada.AsNoTracking().FirstOrDefaultAsync(x => x.Id == chamadaId, ct);
+        if (r is null) return NotFound();
+        // Quem não é Administrador só abre chamadas da própria associação; as sem associação conhecida são só do Administrador.
+        if (acesso.AssociacoesPermitidas is not null && (r.AssociacaoId is not Guid dona || !acesso.PodeAcessar(dona))) return NotFound();
+        return CustomResponse(new { r.Id, Em = DateTime.SpecifyKind(r.Em, DateTimeKind.Utc), r.Provedor, r.Operacao, r.Metodo, r.Url, r.StatusHttp, r.DuracaoEmMs, r.Sucesso, r.Requisicao, r.Resposta });
     }
 
     [HttpGet("auditoria")]

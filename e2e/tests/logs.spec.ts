@@ -41,6 +41,13 @@ test('o Administrador abre os logs pelo menu e navega entre erros e auditoria', 
   await expect(page.getByLabel('Gravidade')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
 
+  // Chamadas de pagamento: carrega sem erro (lista ou "nenhuma chamada"), com os filtros de provedor e resultado à vista.
+  await page.getByRole('tab', { name: 'Chamadas de pagamento' }).click();
+  await expect(page.getByLabel('Provedor')).toBeVisible();
+  await expect(page.getByLabel('Resultado')).toBeVisible();
+  await expect(page.getByTestId('tabela-chamadas').or(page.getByTestId('sem-chamadas'))).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
   // Auditoria: o Administrador vê; a tela só lê (sem botões de alterar ou apagar).
   await page.getByRole('tab', { name: 'Auditoria' }).click();
   await expect(page.getByLabel('Quem fez')).toBeVisible();

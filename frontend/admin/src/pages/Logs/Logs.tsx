@@ -3,8 +3,8 @@ import { useAuth } from '../../auth/AuthContext';
 import { listarAssociacoes, type Associacao } from '../../api/associacoes';
 import { listarUsuarios, type UsuarioResumo } from '../../api/usuarios';
 import {
-  listarAuditoria, listarErros, rotuloDaAcao,
-  type GrupoDeErro, type ListaDeAuditoria, type ListaDeErros, type RegistroDeAuditoria,
+  listarAuditoria, listarChamadas, listarErros, obterChamada, rotuloDaAcao,
+  type ChamadaDePagamento, type DetalheDaChamada, type GrupoDeErro, type ListaDeAuditoria, type ListaDeChamadas, type ListaDeErros, type RegistroDeAuditoria,
 } from '../../api/logs';
 import base from '../Fases/Fases.module.css';
 
@@ -25,7 +25,7 @@ const quandoComAno = (iso: string) => new Date(iso).toLocaleString('pt-BR', { da
 export default function Logs() {
   const { usuario } = useAuth();
   const ehAdmin = usuario?.perfil === 'Administrador';
-  const [aba, setAba] = useState<'erros' | 'auditoria'>('erros');
+  const [aba, setAba] = useState<'erros' | 'chamadas' | 'auditoria'>('erros');
   const [contErros, setContErros] = useState<number | null>(null);
 
   return (
@@ -44,6 +44,9 @@ export default function Logs() {
         <button role="tab" aria-selected={aba === 'erros'} className={`${base.tab} ${aba === 'erros' ? base.tabAtiva : ''}`} onClick={() => setAba('erros')}>
           Erros do sistema{contErros ? <span className={base.chip} style={{ marginLeft: 6, background: 'var(--pill-inactive-bg, #fee2e2)', color: 'var(--pill-inactive-text, #b91c1c)' }}>{contErros}</span> : null}
         </button>
+        <button role="tab" aria-selected={aba === 'chamadas'} className={`${base.tab} ${aba === 'chamadas' ? base.tabAtiva : ''}`} onClick={() => setAba('chamadas')}>
+          Chamadas de pagamento
+        </button>
         {ehAdmin && (
           <button role="tab" aria-selected={aba === 'auditoria'} className={`${base.tab} ${aba === 'auditoria' ? base.tabAtiva : ''}`} onClick={() => setAba('auditoria')}>
             Auditoria
@@ -51,8 +54,129 @@ export default function Logs() {
         )}
       </div>
       <div hidden={aba !== 'erros'}><ErrosDoSistema ehAdmin={ehAdmin} aoContar={setContErros} /></div>
+      {aba === 'chamadas' && <ChamadasDePagamento ehAdmin={ehAdmin} />}
       {ehAdmin && aba === 'auditoria' && <Auditoria />}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- chamadas de pagamento
+
+const duracao = (ms: number) => (ms >= 1000 ? `${(ms / 1000).toFixed(1).replace('.', ',')} s` : `${ms} ms`);
+const estiloDoStatus = (c: Pick<ChamadaDePagamento, 'statusHttp' | 'sucesso'>): React.CSSProperties =>
+  c.sucesso ? { background: '#dcfce7', color: '#15803d' }
+    : c.statusHttp && c.statusHttp < 500 ? { background: '#fef3c7', color: '#b45309' }
+    : { background: '#fee2e2', color: '#b91c1c' };
+const rotuloDoStatus = (c: Pick<ChamadaDePagamento, 'statusHttp'>) => (c.statusHttp ? String(c.statusHttp) : 'Sem resposta');
+const bloco: React.CSSProperties = { background: '#0b1220', color: '#e2e8f0', borderRadius: 8, padding: '10px 12px', fontSize: 12, whiteSpace: 'pre-wrap', wordBreak: 'break-word', margin: '6px 0 12px' };
+
+/** Cada conversa do sistema com a Rede ou a Stone: endereço, o que foi enviado e o que o provedor respondeu (sem segredos). */
+function ChamadasDePagamento({ ehAdmin }: { ehAdmin: boolean }) {
+  const inicial = { periodo: '24h', provedor: '', resultado: '', operacao: '', associacaoId: '', busca: '' };
+  const [campos, setCampos] = useState(inicial);
+  const [aplicado, setAplicado] = useState(inicial);
+  const [dados, setDados] = useState<ListaDeChamadas | null>(null);
+  const [erro, setErro] = useState('');
+  const [associacoes, setAssociacoes] = useState<Associacao[]>([]);
+  const [aberto, setAberto] = useState<ChamadaDePagamento | null>(null);
+  const [detalhe, setDetalhe] = useState<DetalheDaChamada | null>(null);
+  const [erroDoDetalhe, setErroDoDetalhe] = useState('');
+
+  useEffect(() => { listarAssociacoes().then(setAssociacoes).catch(() => setAssociacoes([])); }, []);
+  useEffect(() => {
+    const horas = PERIODOS.find(p => p.valor === aplicado.periodo)?.horas ?? 24;
+    setErro('');
+    listarChamadas({ de: desde(horas), provedor: aplicado.provedor, resultado: aplicado.resultado, operacao: aplicado.operacao, associacaoId: aplicado.associacaoId, busca: aplicado.busca })
+      .then(setDados).catch(e => setErro(e instanceof Error ? e.message : 'Não foi possível carregar.'));
+  }, [aplicado]);
+
+  const abrir = (c: ChamadaDePagamento) => {
+    setAberto(c); setDetalhe(null); setErroDoDetalhe('');
+    obterChamada(c.id).then(setDetalhe).catch(e => setErroDoDetalhe(e instanceof Error ? e.message : 'Não foi possível carregar.'));
+  };
+  const muda = (k: keyof typeof inicial) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setCampos(c => ({ ...c, [k]: e.target.value }));
+
+  return (
+    <section aria-label="Chamadas de pagamento">
+      <p className={base.info} style={{ marginBottom: 10 }}>
+        Cada conversa do sistema com a Rede ou a Stone (pedir token, criar, consultar e cancelar link) fica gravada com o endereço, o que foi enviado e o que o provedor respondeu.
+        Client Secret, token, Authorization e dados pessoais são trocados por *** antes de gravar.
+        {!ehAdmin && ' Você vê apenas as chamadas da sua associação.'}
+      </p>
+      <form style={filtros} onSubmit={e => { e.preventDefault(); setAplicado(campos); }}>
+        <div className={base.field} style={{ marginBottom: 0 }}><label htmlFor="c-per">Período</label>
+          <select id="c-per" className={base.select} value={campos.periodo} onChange={muda('periodo')}>{PERIODOS.map(p => <option key={p.valor} value={p.valor}>{p.rotulo}</option>)}</select></div>
+        <div className={base.field} style={{ marginBottom: 0 }}><label htmlFor="c-prov">Provedor</label>
+          <select id="c-prov" className={base.select} value={campos.provedor} onChange={muda('provedor')}><option value="">Todos</option>{(dados?.provedores ?? []).map(p => <option key={p}>{p}</option>)}</select></div>
+        <div className={base.field} style={{ marginBottom: 0 }}><label htmlFor="c-res">Resultado</label>
+          <select id="c-res" className={base.select} value={campos.resultado} onChange={muda('resultado')}><option value="">Todos</option><option value="sucesso">Sucesso (2xx)</option><option value="falha">Falha (4xx, 5xx ou sem resposta)</option></select></div>
+        <div className={base.field} style={{ marginBottom: 0 }}><label htmlFor="c-op">Operação</label>
+          <select id="c-op" className={base.select} value={campos.operacao} onChange={muda('operacao')}><option value="">Todas</option>{(dados?.operacoes ?? []).map(o => <option key={o}>{o}</option>)}</select></div>
+        {(ehAdmin || associacoes.length > 1) && (
+          <div className={base.field} style={{ marginBottom: 0 }}><label htmlFor="c-assoc">Associação</label>
+            <select id="c-assoc" className={base.select} value={campos.associacaoId} onChange={muda('associacaoId')}><option value="">Todas</option>{associacoes.map(a => <option key={a.id} value={a.id}>{a.nome}</option>)}</select></div>
+        )}
+        <div className={base.field} style={{ marginBottom: 0 }}><label htmlFor="c-busca">Buscar no endereço ou no texto</label>
+          <input id="c-busca" className={base.input} value={campos.busca} onChange={muda('busca')} placeholder="ex.: /v1/create, explicit deny" /></div>
+        <button type="submit" className={base.btnPrimary}>Filtrar</button>
+        <button type="button" className={base.btnSecondary} onClick={() => { setCampos(inicial); setAplicado(inicial); }}>Limpar</button>
+      </form>
+
+      {erro && <p className={base.erroGlobal} role="alert">{erro}</p>}
+      {!dados && !erro && <p className={base.info}>Carregando...</p>}
+      {dados && (dados.itens.length === 0 ? <div className={base.vazio} data-testid="sem-chamadas">Nenhuma chamada com esses filtros.</div> : (
+        <section className={base.card} style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13, minWidth: 900 }} data-testid="tabela-chamadas">
+            <thead><tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}>
+              <th style={{ padding: '6px 10px' }}>Quando</th><th>Provedor</th><th>Operação</th><th>Endereço chamado</th><th>Status</th><th>Tempo</th><th>Associação</th>
+            </tr></thead>
+            <tbody>
+              {dados.itens.map(c => (
+                <tr key={c.id} style={{ cursor: 'pointer' }} onClick={() => abrir(c)} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter') abrir(c); }} data-testid="linha-chamada">
+                  <td style={cel}>{quandoComAno(c.em)}</td>
+                  <td style={cel}>{c.provedor}</td>
+                  <td style={cel}>{c.operacao}</td>
+                  <td style={{ ...cel, wordBreak: 'break-all' }}><b>{c.metodo}</b> {c.url}</td>
+                  <td style={cel}><span className={base.status} style={estiloDoStatus(c)}>{rotuloDoStatus(c)}</span></td>
+                  <td style={cel}>{duracao(c.duracaoEmMs)}</td>
+                  <td style={cel}>{c.associacao ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ))}
+      {dados && (
+        <p className={base.info} style={{ marginTop: 10 }}>
+          {dados.total} chamada(s){dados.total > dados.mostrando ? ` (mostrando as ${dados.mostrando} mais recentes)` : ''}. Uma linha por chamada, sem agrupar.
+          Guardadas por {dados.retencao} dias ({dados.retencaoDasFalhas} dias as que falharam) e depois apagadas sozinhas. Clique numa linha para ver a requisição e a resposta.
+        </p>
+      )}
+
+      {aberto && (
+        <div className={base.overlay} onClick={e => { if (e.target === e.currentTarget) setAberto(null); }} role="dialog" aria-modal="true" aria-label="Detalhe da chamada">
+          <div className={base.modal} style={{ maxWidth: 720 }}>
+            <div className={base.modalTitulo}>{aberto.operacao} — {aberto.provedor}</div>
+            <div className={base.chips}>
+              <span className={base.status} style={estiloDoStatus(aberto)}>{rotuloDoStatus(aberto)}</span>
+              <span className={base.chip}>{duracao(aberto.duracaoEmMs)}</span>
+              {aberto.associacao && <span className={base.chip}>{aberto.associacao}</span>}
+            </div>
+            <p className={base.modalTexto} style={{ wordBreak: 'break-all' }}>{quandoComAno(aberto.em)} · <b>{aberto.metodo}</b> {aberto.url}</p>
+            {erroDoDetalhe && <p className={base.erroGlobal} role="alert">{erroDoDetalhe}</p>}
+            {!detalhe && !erroDoDetalhe && <p className={base.info}>Carregando...</p>}
+            {detalhe && (<>
+              <b style={{ fontSize: 13 }}>O que o sistema enviou</b>
+              <pre style={bloco} data-testid="chamada-requisicao">{detalhe.requisicao}</pre>
+              <b style={{ fontSize: 13 }}>O que o provedor respondeu</b>
+              <pre style={bloco} data-testid="chamada-resposta">{detalhe.resposta}</pre>
+              <p className={base.modalTexto}>Segredos e dados pessoais já foram trocados por *** antes de gravar. Para o suporte do provedor, copie o endereço, o horário e a resposta.</p>
+            </>)}
+            <div className={base.modalFooter}><button className={base.btnSecondary} onClick={() => setAberto(null)}>Fechar</button></div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

@@ -3,6 +3,17 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.9.0 — Logs: aba "Chamadas de pagamento" (endereço, requisição e resposta da Rede e da Stone)
+
+**Com migration** (tabela `RegistrosDeChamada`; o `implantar.sh` já faz o backup antes).
+
+- **Logs > Chamadas de pagamento:** cada conversa do sistema com a Rede ou a Stone (pedir token, criar link, consultar, cancelar e testar a conexão) fica gravada com o **endereço chamado**, **o que foi enviado** (cabeçalhos e corpo), **o que o provedor respondeu**, o código HTTP e o tempo. Falhas sem resposta (rede, tempo esgotado) também entram, como "Sem resposta". Clicar numa linha abre a requisição e a resposta, para copiar e mandar ao suporte do provedor.
+- **Filtros:** período, provedor, resultado (sucesso ou falha), operação, associação e busca no endereço e no texto.
+- **Sem segredo nem dado pessoal:** o Client Secret, o token (pedido e resposta), o cabeçalho Authorization (vira "Basic ***" ou "Bearer ***") e CPF, e-mail e telefone são trocados por marcadores antes de gravar. Cada texto é cortado em 4.000 caracteres.
+- **Quem vê:** o Administrador vê todas; o Administrador de associação vê só as da sua associação (chamadas sem associação conhecida são só do Administrador). Só leitura.
+- **Guarda:** 30 dias para as chamadas com sucesso e 90 dias para as que falharam, apagadas sozinhas uma vez por dia (`Logs__RetencaoDeChamadasEmDias` e `Logs__RetencaoDeChamadasComFalhaEmDias` mudam os prazos; `Logs__ChamadasHabilitado=false` desliga a gravação).
+- **Sem risco para o pagamento:** a gravação é em segundo plano, por uma fila; se falhar, a chamada ao provedor segue normalmente.
+
 ## 2.8.1 — Link de outro ambiente não vai mais por e-mail; texto do aviso de pagamento melhorado
 
 Sem migration.

@@ -42,6 +42,9 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
 
     private readonly OpcoesDaRede _o = opcoes.Value;
 
+    /// <summary>A associação dona da conta: vai em cada requisição para o registro das chamadas (aba "Chamadas de pagamento" dos logs).</summary>
+    public Guid? AssociacaoId { get; init; }
+
     public string Nome => "Rede";
     public bool Producao => string.Equals(_o.BaseUrl?.TrimEnd('/'), OpcoesDaRede.BaseUrlDeProducao, StringComparison.OrdinalIgnoreCase);
     public int ValidadeMaximaEmDias => 15;
@@ -119,6 +122,7 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
             using var req = new HttpRequestMessage(metodo, _o.BaseUrl.TrimEnd('/') + caminho);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             req.Headers.Add("Company-number", _o.CompanyNumber);
+            req.Options.Set(Logs.RegistradorDeChamadas.Associacao, AssociacaoId);
             if (corpoJson is not null)
             {
                 req.Content = new StringContent(corpoJson, Encoding.UTF8);
@@ -177,6 +181,7 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
             using var req = new HttpRequestMessage(HttpMethod.Post, _o.TokenUrl);
             var basico = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{_o.ClientId}:{_o.ClientSecret}"));
             req.Headers.Authorization = new AuthenticationHeaderValue("Basic", basico);
+            req.Options.Set(Logs.RegistradorDeChamadas.Associacao, AssociacaoId);
             req.Content = new FormUrlEncodedContent([new KeyValuePair<string, string>("grant_type", "client_credentials")]);
 
             HttpResponseMessage resposta;

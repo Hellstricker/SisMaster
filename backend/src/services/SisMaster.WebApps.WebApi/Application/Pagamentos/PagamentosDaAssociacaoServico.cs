@@ -149,7 +149,7 @@ public sealed class PagamentosDaAssociacaoServico(CampeonatoDbContext db, Proved
         bool ok; string? erro = null;
         try
         {
-            var p = provedores.Montar(nome, protetor.Revelar(conta.CredenciaisProtegidas, ProvedoresDePagamento.Contexto(associacaoId, nome)), conta.Producao);
+            var p = provedores.Montar(nome, protetor.Revelar(conta.CredenciaisProtegidas, ProvedoresDePagamento.Contexto(associacaoId, nome)), conta.Producao, associacaoId);
             await p.TestarConexaoAsync(ct);
             ok = true;
         }

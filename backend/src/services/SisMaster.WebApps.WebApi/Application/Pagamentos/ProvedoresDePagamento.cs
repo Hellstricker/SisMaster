@@ -70,11 +70,11 @@ public sealed class ProvedoresDePagamento(IConfiguration configuracao, IHttpClie
         var conta = await db.ContasDePagamento.AsNoTracking().FirstOrDefaultAsync(c => c.AssociacaoId == associacaoId && c.Provedor == provedor && c.Producao == producao, ct);
         if (conta is null) return null;
         var texto = protetor.Revelar(conta.CredenciaisProtegidas, Contexto(associacaoId, provedor));
-        return Montar(provedor, texto, conta.Producao);
+        return Montar(provedor, texto, conta.Producao, associacaoId);
     }
 
-    /// <summary>Monta o adaptador a partir do JSON das credenciais e do ambiente (simulador ou produção).</summary>
-    public IProvedorDePagamento Montar(string provedor, string credenciaisEmJson, bool producao)
+    /// <summary>Monta o adaptador a partir do JSON das credenciais e do ambiente (simulador ou produção). A associação, quando informada, identifica de quem são as chamadas no registro dos logs.</summary>
+    public IProvedorDePagamento Montar(string provedor, string credenciaisEmJson, bool producao, Guid? associacaoId = null)
     {
         switch (NomeCanonico(provedor))
         {
@@ -82,11 +82,11 @@ public sealed class ProvedoresDePagamento(IConfiguration configuracao, IHttpClie
                 var r = JsonSerializer.Deserialize<CredenciaisDaRede>(credenciaisEmJson, Json) ?? new CredenciaisDaRede(null, null, null);
                 var opcoesDaRede = new OpcoesDaRede { ClientId = r.ClientId, ClientSecret = r.ClientSecret, CompanyNumber = r.Pv };
                 if (producao) { opcoesDaRede.BaseUrl = OpcoesDaRede.BaseUrlDeProducao; opcoesDaRede.TokenUrl = OpcoesDaRede.TokenUrlDeProducao; }
-                return new ProvedorRede(http, Options.Create(opcoesDaRede), logs.CreateLogger<ProvedorRede>());
+                return new ProvedorRede(http, Options.Create(opcoesDaRede), logs.CreateLogger<ProvedorRede>()) { AssociacaoId = associacaoId };
             case Stone:
                 var s = JsonSerializer.Deserialize<CredenciaisDaStone>(credenciaisEmJson, Json) ?? new CredenciaisDaStone(null, null);
                 var opcoesDaStone = new OpcoesDaStone { ChaveSecreta = s.ChaveSecreta, DescritorNaFatura = s.DescritorNaFatura, BaseUrl = producao ? OpcoesDaStone.BaseUrlDeProducao : OpcoesDaStone.BaseUrlDoSimulador };
-                return new ProvedorStone(http, Options.Create(opcoesDaStone), logs.CreateLogger<ProvedorStone>());
+                return new ProvedorStone(http, Options.Create(opcoesDaStone), logs.CreateLogger<ProvedorStone>()) { AssociacaoId = associacaoId };
             default:
                 throw new DomainException($"Provedor de pagamento desconhecido: {provedor}");
         }

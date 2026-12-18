@@ -1217,6 +1217,66 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.ToTable("SorteiosDeDesempate", (string)null);
                 });
 
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Logs.RegistroDeChamada", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AssociacaoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("DuracaoEmMs")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Em")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Metodo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("Operacao")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Provedor")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Requisicao")
+                        .IsRequired()
+                        .HasMaxLength(4020)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Resposta")
+                        .IsRequired()
+                        .HasMaxLength(4020)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("StatusHttp")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Sucesso")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Em");
+
+                    b.HasIndex("AssociacaoId", "Em");
+
+                    b.ToTable("RegistrosDeChamada", (string)null);
+                });
+
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Logs.RegistroDeErro", b =>
                 {
                     b.Property<Guid>("Id")

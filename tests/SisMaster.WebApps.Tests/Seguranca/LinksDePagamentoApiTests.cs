@@ -301,6 +301,88 @@ public class LinksDePagamentoApiTests
     }
 
     [Fact]
+    public async Task Chamadas_de_pagamento_aparecem_nos_logs_so_para_a_associacao_dona_e_o_administrador()
+    {
+        if (SemBanco) return;
+        var admin = _fabrica.ClienteCom(ApiFactory.Token("Administrador"));
+        var e = await DadosDeTeste.CriarAsync(admin, "LogsChamadas");
+        var marca = "/v1/create-" + Guid.NewGuid().ToString("N")[..8];
+        var outraAssociacao = Guid.NewGuid();
+        Guid minha, deOutra, semDona;
+        using (var escopo = _fabrica.Services.CreateScope())
+        {
+            var opcoes = escopo.ServiceProvider.GetRequiredService<DbContextOptions<CampeonatoDbContext>>();
+            await using var db = new CampeonatoDbContext(opcoes);
+            var agora = DateTime.UtcNow;
+            var a = new SisMaster.WebApps.WebApi.Domain.Logs.RegistroDeChamada(agora, "Rede", "Criar link", "POST", "https://x.test" + marca, 401, 412, false, "Authorization: Bearer ***\n\n{\"amount\":80}", "{\"message\":\"explicit deny\"}", e.AssociacaoId);
+            var b = new SisMaster.WebApps.WebApi.Domain.Logs.RegistroDeChamada(agora, "Stone", "Consultar link", "GET", "https://y.test" + marca, 200, 90, true, "(sem corpo)", "{\"status\":\"active\"}", outraAssociacao);
+            var c = new SisMaster.WebApps.WebApi.Domain.Logs.RegistroDeChamada(agora, "Rede", "Pedir token", "POST", "https://z.test" + marca, 200, 50, true, "x", "y", null);
+            db.RegistrosDeChamada.AddRange(a, b, c);
+            await db.SaveChangesAsync();
+            (minha, deOutra, semDona) = (a.Id, b.Id, c.Id);
+        }
+
+        // O Administrador vê as três e filtra por provedor, resultado e texto.
+        var todas = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/logs/chamadas?busca={Uri.EscapeDataString(marca)}")).Corpo).RootElement;
+        todas.GetProperty("itens").GetArrayLength().Should().Be(3);
+        var soFalhas = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/logs/chamadas?busca={Uri.EscapeDataString(marca)}&resultado=falha")).Corpo).RootElement;
+        soFalhas.GetProperty("itens").EnumerateArray().Single().GetProperty("statusHttp").GetInt32().Should().Be(401);
+        var soStone = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/logs/chamadas?busca={Uri.EscapeDataString(marca)}&provedor=Stone")).Corpo).RootElement;
+        soStone.GetProperty("itens").EnumerateArray().Single().GetProperty("operacao").GetString().Should().Be("Consultar link");
+
+        // A lista não traz os textos; o detalhe traz a requisição e a resposta.
+        var detalhe = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/logs/chamadas/{minha}")).Corpo).RootElement;
+        detalhe.GetProperty("requisicao").GetString().Should().Contain("Authorization: Bearer ***");
+        detalhe.GetProperty("resposta").GetString().Should().Contain("explicit deny");
+
+        // O Administrador da associação dona só vê as dela; a de outra e a sem dona ficam de fora (e o detalhe delas dá 404).
+        var dono = _fabrica.ClienteCom(ApiFactory.Token("AdministradorDeAssociacao", e.AssociacaoId));
+        var doDono = JsonDocument.Parse((await Chamar(dono, HttpMethod.Get, $"/api/logs/chamadas?busca={Uri.EscapeDataString(marca)}")).Corpo).RootElement;
+        doDono.GetProperty("itens").EnumerateArray().Single().GetProperty("id").GetGuid().Should().Be(minha);
+        (await Chamar(dono, HttpMethod.Get, $"/api/logs/chamadas/{minha}")).Status.Should().Be(HttpStatusCode.OK);
+        (await Chamar(dono, HttpMethod.Get, $"/api/logs/chamadas/{deOutra}")).Status.Should().Be(HttpStatusCode.NotFound);
+        (await Chamar(dono, HttpMethod.Get, $"/api/logs/chamadas/{semDona}")).Status.Should().Be(HttpStatusCode.NotFound);
+        (await Chamar(dono, HttpMethod.Get, $"/api/logs/chamadas?associacaoId={outraAssociacao}")).Status.Should().Be(HttpStatusCode.Forbidden);
+
+        // Árbitro e quem não entrou não acessam.
+        (await Chamar(_fabrica.ClienteCom(ApiFactory.Token("Arbitro")), HttpMethod.Get, "/api/logs/chamadas")).Status.Should().Be(HttpStatusCode.Forbidden);
+        (await Chamar(_fabrica.ClienteCom(null), HttpMethod.Get, "/api/logs/chamadas")).Status.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
+    public async Task Cliente_http_da_rede_registrado_no_sistema_grava_a_chamada_na_tela_de_logs()
+    {
+        if (SemBanco) return;
+        var admin = _fabrica.ClienteCom(ApiFactory.Token("Administrador"));
+        var e = await DadosDeTeste.CriarAsync(admin, "LogsChamadaReal");
+        var marca = "/v1/details/" + Guid.NewGuid().ToString("N")[..8];
+
+        // Endereço que recusa a conexão na hora: não depende da internet e cai no caminho "sem resposta".
+        var cliente = _fabrica.Services.GetRequiredService<IHttpClientFactory>().CreateClient(ProvedorRede.ClienteHttp);
+        using var req = new HttpRequestMessage(HttpMethod.Get, "http://127.0.0.1:1/payment-link" + marca);
+        req.Options.Set(SisMaster.WebApps.WebApi.Application.Logs.RegistradorDeChamadas.Associacao, e.AssociacaoId);
+        req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "token-que-nao-pode-aparecer");
+        var act = () => cliente.SendAsync(req);
+        await act.Should().ThrowAsync<HttpRequestException>();
+
+        // A gravação é em segundo plano: espera o registro aparecer, já com a associação e sem o token.
+        JsonElement? linha = null;
+        for (var i = 0; i < 50 && linha is null; i++)
+        {
+            var lista = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/logs/chamadas?busca={Uri.EscapeDataString(marca)}&associacaoId={e.AssociacaoId}")).Corpo).RootElement;
+            linha = lista.GetProperty("itens").EnumerateArray().Select(x => (JsonElement?)x).FirstOrDefault();
+            if (linha is null) await Task.Delay(200);
+        }
+        linha.Should().NotBeNull("a chamada feita pelo cliente HTTP da Rede deve ser gravada");
+        linha!.Value.GetProperty("provedor").GetString().Should().Be("Rede");
+        linha.Value.GetProperty("operacao").GetString().Should().Be("Consultar link");
+        linha.Value.GetProperty("sucesso").GetBoolean().Should().BeFalse();
+        var detalhe = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/logs/chamadas/{linha.Value.GetProperty("id").GetGuid()}")).Corpo).RootElement;
+        detalhe.GetProperty("requisicao").GetString().Should().Contain("Authorization: Bearer ***").And.NotContain("token-que-nao-pode-aparecer");
+        detalhe.GetProperty("resposta").GetString().Should().Contain("sem resposta");
+    }
+
+    [Fact]
     public async Task Data_limite_da_taxa_nao_pode_ser_no_passado()
     {
         if (SemBanco) return;

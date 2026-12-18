@@ -47,6 +47,9 @@ public sealed class ProvedorStone(IHttpClientFactory fabrica, IOptions<OpcoesDaS
 
     private readonly OpcoesDaStone _o = opcoes.Value;
 
+    /// <summary>A associação dona da conta: vai em cada requisição para o registro das chamadas (aba "Chamadas de pagamento" dos logs).</summary>
+    public Guid? AssociacaoId { get; init; }
+
     public string Nome => "Stone";
     public bool Producao => string.Equals(_o.BaseUrl?.TrimEnd('/'), OpcoesDaStone.BaseUrlDeProducao, StringComparison.OrdinalIgnoreCase);
     public int ValidadeMaximaEmDias => _o.ValidadeMaximaEmDias;
@@ -149,6 +152,7 @@ public sealed class ProvedorStone(IHttpClientFactory fabrica, IOptions<OpcoesDaS
         // Autenticação HTTP Basic: a chave secreta é o usuário e a senha fica vazia.
         req.Headers.Authorization = new AuthenticationHeaderValue("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{_o.ChaveSecreta}:")));
         req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        req.Options.Set(Logs.RegistradorDeChamadas.Associacao, AssociacaoId);
         if (corpoJson is not null)
         {
             req.Content = new StringContent(corpoJson, Encoding.UTF8);
