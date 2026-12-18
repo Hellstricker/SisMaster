@@ -289,20 +289,27 @@ export default function InscricoesTemporada() {
     if (!ok) return;
     setAprovandoLote(true);
     let aprovados = 0;
-    const falhas: string[] = [];
+    // Falhas agrupadas por motivo: se 30 pedidos falham pelo mesmo erro (ex.: link de pagamento online), o motivo aparece uma vez.
+    const falhas = new Map<string, string[]>();
     for (const { ficha, pedido } of alvo) {
       try {
         await (pedido.ehAssociacao ? aprovarAssociacao(ficha.id, false) : aprovarInscricao(pedido.id));
         aprovados++;
       } catch (e) {
-        falhas.push(`${ficha.pessoa.nome} (${pedido.nome}): ${e instanceof Error ? e.message : 'erro'}`);
+        const motivo = e instanceof Error ? e.message : 'erro';
+        falhas.set(motivo, [...(falhas.get(motivo) ?? []), `${ficha.pessoa.nome} (${pedido.nome})`]);
       }
     }
     setEscolhidos(new Set());
     setAprovandoLote(false);
-    setAviso(falhas.length === 0
+    const totalFalhas = [...falhas.values()].reduce((t, l) => t + l.length, 0);
+    setAviso(totalFalhas === 0
       ? { texto: aprovados === 1 ? '1 pedido aprovado.' : `${aprovados} pedidos aprovados.`, erro: false }
-      : { texto: `${aprovados} aprovados; ${falhas.length} não puderam ser aprovados: ${falhas.slice(0, 3).join(' · ')}${falhas.length > 3 ? ' …' : ''}`, erro: true });
+      : {
+        texto: `${aprovados} aprovado${aprovados === 1 ? '' : 's'}; ${totalFalhas} não pôde${totalFalhas === 1 ? '' : 'ram'} ser aprovado${totalFalhas === 1 ? '' : 's'}. ${[...falhas].map(([motivo, quem]) =>
+          `${motivo} (${quem.slice(0, 3).join(', ')}${quem.length > 3 ? ` e mais ${quem.length - 3}` : ''})`).join(' · ')}`,
+        erro: true,
+      });
     await carregar();
   }
 

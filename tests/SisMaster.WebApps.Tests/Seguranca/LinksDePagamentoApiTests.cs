@@ -28,7 +28,8 @@ public class LinksDePagamentoApiTests
     private static string CpfUnico()
     {
         var n = Interlocked.Add(ref _semente, 1013);
-        var b = (100000000 + n * 7919 % 800000000).ToString()[..9].Select(c => c - '0').ToArray();
+        // long: com int, n * 7919 estoura e o número pode sair com menos de 9 dígitos (dependia da ordem e da quantidade de testes)
+        var b = (100_000_000L + (long)n * 7919 % 800_000_000L).ToString()[..9].Select(c => c - '0').ToArray();
         int Dv(int[] a) { var s = a.Select((x, i) => x * (a.Length + 1 - i)).Sum(); var r = s * 10 % 11; return r == 10 ? 0 : r; }
         var d1 = Dv(b);
         var d2 = Dv([.. b, d1]);
@@ -139,6 +140,78 @@ public class LinksDePagamentoApiTests
         var cancelar = JsonDocument.Parse((await Chamar(admin, HttpMethod.Put, emUso, new { provedor = "Rede", cancelarLinksAbertos = true })).Corpo).RootElement;
         cancelar.GetProperty("linksCancelados").GetInt32().Should().Be(1);
         (await Links(admin, ficha))[0].GetProperty("status").GetString().Should().Be("Cancelada");
+    }
+
+    // ---- falha do provedor: com o pagamento online ligado, nada que dependa do link segue sem ele ----
+
+    private const string Marcador = ProvedorFalso.MarcadorDeFalha;
+
+    /// <summary>Associação com o pagamento online ligado e uma ficha de associação pendente. O provedor de teste recusa a criação do link enquanto o campeonato tiver o marcador no nome.</summary>
+    private async Task<(HttpClient Admin, Estrutura E, Guid Ficha, string Email)> FichaPendenteComProvedorFalhandoAsync(string nome)
+    {
+        var admin = _fabrica.ClienteCom(ApiFactory.Token("Administrador"));
+        var e = await DadosDeTeste.CriarAsync(admin, nome);
+        (await Chamar(admin, HttpMethod.Patch, $"/api/temporadas/{e.TemporadaId}/taxa-inscricao", new { taxa = 120 })).Status.Should().Be(HttpStatusCode.NoContent);
+        (await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{e.AssociacaoId}/pagamento-online", Config)).Status.Should().Be(HttpStatusCode.NoContent);
+        (await Chamar(admin, HttpMethod.Patch, $"/api/campeonatos/{e.CampeonatoId}", new { nome = $"Campeonato {Marcador}" })).Status.Should().Be(HttpStatusCode.NoContent);
+
+        var cpf = CpfUnico();
+        (await Chamar(admin, HttpMethod.Post, "/api/inscricoes", new
+        {
+            temporadaId = e.TemporadaId, nome = "Marta Souza Rocha", cpf, nascimento = "1975-03-20", sexo = "Feminino", email = $"{cpf}@exemplo.test",
+            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
+        })).Status.Should().Be(HttpStatusCode.NoContent);
+        var fichas = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/temporadas/{e.TemporadaId}/inscricoes")).Corpo).RootElement;
+        return (admin, e, fichas.EnumerateArray().Single().GetProperty("id").GetGuid(), $"{cpf}@exemplo.test");
+    }
+
+    private static Task<(HttpStatusCode Status, string Corpo)> CorrigirProvedor(HttpClient admin, Estrutura e) =>
+        Chamar(admin, HttpMethod.Patch, $"/api/campeonatos/{e.CampeonatoId}", new { nome = "Campeonato" });
+
+    [Fact]
+    public async Task Provedor_falhando_aborta_a_aprovacao_com_o_motivo_sem_gravar_e_sem_enviar_email()
+    {
+        if (SemBanco) return;
+        var (admin, e, ficha, email) = await FichaPendenteComProvedorFalhandoAsync("LinkAborta");
+
+        // Vai sair e-mail com o link e o link não sai: a aprovação não acontece.
+        var recusada = await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/associacao/aprovar", new { avisarPorEmail = true });
+        recusada.Status.Should().Be(HttpStatusCode.BadRequest);
+        recusada.Corpo.Should().Contain("Não foi possível gerar o link de pagamento online").And.Contain("Falha simulada pelo provedor de teste")
+            .And.Contain("A aprovação não foi feita e nenhum e-mail foi enviado");
+        _fabrica.Emails.Enviados.Should().NotContain(m => m.Para == email, "o e-mail não pode sair sem o link");
+        (await Links(admin, ficha)).GetArrayLength().Should().Be(0);
+
+        // Corrigido o problema, a mesma aprovação passa: prova que a tentativa anterior não gravou nada (a ficha continuava pendente).
+        (await CorrigirProvedor(admin, e)).Status.Should().Be(HttpStatusCode.NoContent);
+        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/associacao/aprovar", new { avisarPorEmail = true })).Status.Should().Be(HttpStatusCode.NoContent);
+        var link = (await Links(admin, ficha)).EnumerateArray().Single();
+        _fabrica.Emails.Enviados.Should().Contain(m => m.Para == email && m.Corpo.Contains(link.GetProperty("url").GetString()!));
+    }
+
+    [Fact]
+    public async Task Sem_email_a_aprovar_nao_depende_do_link_mas_o_aviso_e_a_previa_recusam_enquanto_o_provedor_falha()
+    {
+        if (SemBanco) return;
+        var (admin, e, ficha, email) = await FichaPendenteComProvedorFalhandoAsync("LinkAviso");
+
+        // Aprovar sem avisar a pessoa: nenhuma mensagem depende do link, a aprovação segue.
+        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/associacao/aprovar", new { avisarPorEmail = false })).Status.Should().Be(HttpStatusCode.NoContent);
+
+        // Lembrete por e-mail e prévia do WhatsApp (tipo 1 = lembrete da taxa): recusados, com o motivo, e nada enviado.
+        var envio = await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/aviso/email", new { tipo = 1 });
+        envio.Status.Should().Be(HttpStatusCode.BadRequest);
+        envio.Corpo.Should().Contain("Não foi possível gerar o link de pagamento online").And.Contain("O e-mail não foi enviado");
+        var previa = await Chamar(admin, HttpMethod.Get, $"/api/inscricoes/{ficha}/aviso?tipo=1");
+        previa.Status.Should().Be(HttpStatusCode.BadRequest);
+        previa.Corpo.Should().Contain("Não foi possível gerar o link de pagamento online");
+        _fabrica.Emails.Enviados.Should().NotContain(m => m.Para == email);
+
+        // Provedor de volta: o mesmo lembrete sai, e com o link.
+        (await CorrigirProvedor(admin, e)).Status.Should().Be(HttpStatusCode.NoContent);
+        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/aviso/email", new { tipo = 1 })).Status.Should().Be(HttpStatusCode.NoContent);
+        var url = (await Links(admin, ficha)).EnumerateArray().Single().GetProperty("url").GetString()!;
+        _fabrica.Emails.Enviados.Should().Contain(m => m.Para == email && m.Corpo.Contains(url));
     }
 
     [Fact]

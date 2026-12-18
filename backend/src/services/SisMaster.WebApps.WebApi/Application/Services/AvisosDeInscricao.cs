@@ -1,3 +1,4 @@
+using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Domain.Participantes;
 using SisMaster.WebApps.WebApi.Email;
 
@@ -12,6 +13,17 @@ public class AvisosDeInscricao(IEnviadorDeEmail email, ILogger<AvisosDeInscricao
 {
     private string Site => (config["App:UrlPublica"] ?? "http://localhost:3000").TrimEnd('/');
     private string Rodape => TextosDeEmail.RodapeDaFicha(Site);
+
+    /// <summary>
+    /// Chamado ANTES de gravar a aprovação. Se vai sair e-mail e o pagamento online está ligado, o link da taxa precisa existir: sem ele a aprovação
+    /// é abortada (nada é gravado, nenhum e-mail sai) e a diretoria vê o motivo. Sem e-mail, nada depende do link e a aprovação segue.
+    /// </summary>
+    public async Task ExigirLinkAntesDeAprovarAsync(Inscricao ficha, bool avisar, CancellationToken ct)
+    {
+        if (!ficha.VeioDoSite && !avisar) return;
+        try { await pagamento.GarantirLinkAsync(ficha, ct); }
+        catch (LinkDePagamentoNaoGeradoException ex) { throw new DomainException($"{ex.Message} A aprovação não foi feita e nenhum e-mail foi enviado."); }
+    }
 
     /// <summary>A mensagem de aprovação é a mesma do reenvio (valor da taxa, Pix e links): montada dentro do envio, para uma falha ao montá-la não desfazer nem derrubar a aprovação.</summary>
     public Task AprovadaAsync(Inscricao ficha, InscricaoCategoria pedido, bool taxaJaPaga, bool avisar, CancellationToken ct) =>

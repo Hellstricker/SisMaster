@@ -145,12 +145,25 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
             throw new ProvedorDePagamentoException(status switch
             {
                 400 or 422 => "A Rede recusou os dados do link: " + (MensagemDe(texto) ?? "confira o valor, a validade e as formas de pagamento"),
-                401 or 403 => "A Rede recusou as credenciais desta conta",
+                401 or 403 => MensagemDeNegacao(status, texto),
                 404 => "Link não encontrado na Rede",
-                _ => "A Rede não conseguiu atender agora. Tente de novo em instantes."
+                _ => $"A Rede não conseguiu atender agora (código {status}). Tente de novo em instantes."
             });
         }
     }
+
+    /// <summary>
+    /// 401/403 numa chamada da API de links (o token já saiu). "Explicit deny" é a política da Rede proibindo o usuário de API de usar o serviço:
+    /// o produto Link de pagamento não está liberado para estas credenciais, e só a Rede resolve. É diferente de a Rede não aceitar o Client ID e o Secret.
+    /// </summary>
+    internal static string MensagemDeNegacao(int status, string corpo) =>
+        corpo.Contains("explicit deny", StringComparison.OrdinalIgnoreCase) || corpo.Contains("not authorized to access this resource", StringComparison.OrdinalIgnoreCase)
+            ? "A Rede negou a permissão para criar links de pagamento com estas credenciais (a conta entra, mas o produto Link de pagamento não está liberado para este usuário de API). Peça a liberação à Rede."
+            : $"A Rede não autorizou a operação com estas credenciais (código {status}). Confira se são as de produção do Link de pagamento.";
+
+    /// <summary>Falha ao pedir o token: a Rede não aceitou o Client ID e o Client Secret.</summary>
+    internal static string MensagemDeTokenRecusado(int status) =>
+        $"A Rede não aceitou o Client ID e o Client Secret (código {status}). Confira se são os do ambiente escolhido (produção ou simulador) e se foram digitados sem espaços.";
 
     private async Task<string> ObterTokenAsync(bool renovar, CancellationToken ct)
     {
@@ -179,7 +192,7 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
                 if (!resposta.IsSuccessStatusCode)
                 {
                     log.LogWarning("A Rede recusou o pedido de token ({Status})", (int)resposta.StatusCode);
-                    throw new ProvedorDePagamentoException("A Rede recusou as credenciais desta conta");
+                    throw new ProvedorDePagamentoException(MensagemDeTokenRecusado((int)resposta.StatusCode));
                 }
                 using var doc = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync(ct));
                 var token = Texto(doc.RootElement, "access_token") ?? throw new ProvedorDePagamentoException("A Rede não devolveu o token de acesso");

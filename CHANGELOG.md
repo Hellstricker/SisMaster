@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.7.3 — Link de pagamento online: falhas visíveis e nada segue sem o link
+
+Sem migration.
+
+- **Aprovação abortada se o link não sai:** com o pagamento online ligado, se o link da taxa não puder ser gerado (credencial recusada, produto sem permissão na Rede, conta sem configuração, provedor fora do ar), a aprovação **não é feita**, nada é gravado e **nenhum e-mail é enviado**. A diretoria vê o motivo na própria janela de aprovação. Antes, a aprovação era gravada e o e-mail saía só com o Pix, sem nenhum aviso. Se a aprovação não manda e-mail (ficha da diretoria sem "avisar por e-mail"), nada depende do link e ela segue.
+- **Lembrete, aviso por e-mail e prévia do WhatsApp:** com o link falhando, recusam a operação com o motivo ("O e-mail não foi enviado"), em vez de montar a mensagem sem o link. Taxa já paga, nada a cobrar e data limite vencida continuam sem link, como antes.
+- **Aprovar em lote:** as falhas aparecem agrupadas por motivo (uma vez só, com os nomes), em vez de repetir a mesma mensagem por pessoa.
+- **Mensagens da Rede mais claras:** "A Rede não aceitou o Client ID e o Client Secret" (token recusado) é diferente de "A Rede negou a permissão para criar links de pagamento com estas credenciais" (a conta entra, mas o produto Link de pagamento não está liberado), e os erros mostram o código de resposta. O motivo também vai para o log do servidor com a ficha.
+
 ## 2.7.2 — Aprovar inscrição: sem campo de link quando o pagamento online está ligado
 
 Sem migration.
@@ -15,8 +24,8 @@ Sem migration.
 
 - **Quem abriu:** a lista de destinatários da campanha ganhou o botão "Abriram", ao lado de "Receberam", com a contagem no botão.
 - **Quantidade e percentual:** os contadores mostram "120 (45%)" em vez de só o percentual, no resumo da campanha (Abertos e Cliques) e no chip "Abriram" da lista de destinatários. A quantidade vem do relatório do Mailchimp (pessoas únicas que abriram e que clicaram); enquanto o relatório não existe, é calculada pelo percentual.
-- **Limites do plano grátis do Mailchimp (250 contatos, 500 e-mails por mês, 250 por dia):** o cartão do Mailchimp mostra os contatos, os e-mails do mês e os de hoje contra o limite, e avisa quando a lista passa de 80% dos contatos. No passo de envio aparece "este envio usa N dos 500 e-mails do mês; restam R", com aviso (sem travar) quando o disparo passaria do limite do mês, do dia ou dos contatos. Se o Mailchimp recusar por limite, a mensagem diz que o limite do plano foi atingido. Quem contratar um plano maior ajusta `Mailing:LimiteDeContatos`, `Mailing:LimiteDeEnviosNoMes` e `Mailing:LimiteDeEnviosNoDia` (0 = sem limite). Os e-mails do mês contam só o que foi disparado pelo SisMaster.
-
+- **Limites do plano grátis do Mailchimp (250 contatos, 500 e-mails por mês, 250 por dia):** o cartão do Mailchimp mostra os contatos, os e-mails do mês e os de hoje contra o limite, e avisa quando a lista passa de 80% dos contatos. No passo de envio aparece "este envio usa N dos 500 e-mails do mês; restam R", com aviso (sem travar) quando o disparo passaria do limite do mês, do dia ou dos contatos. Se o Mailchimp recusar por limite, a mensagem diz que o limite do plano foi atingido. Quem contratar um plano maior ajusta `Mailing:LimiteDeContatos`, `Mailing:LimiteDeEnviosNoMes` e `Mailing:LimiteDeEnviosNoDia` (0 = sem limite). Os e-mails do mês contam só o que foi disparado pelo SisMaster.
+
 ## 2.7.0 — Simulador e produção juntos no pagamento por link
 
 Migration: `SimuladorEProducaoPorProvedor` (a associação guarda o ambiente em uso, cada cobrança guarda o ambiente em que nasceu e cada provedor passa a ter uma conta por ambiente). A conta que já existe vira o conjunto do ambiente em que está; ninguém precisa digitar nada de novo. Faça o backup antes.

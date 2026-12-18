@@ -14,6 +14,8 @@ public sealed class ProvedorFalso : IProvedorDePagamento
     // Estático: o provedor é criado a cada requisição, mas os links precisam sobreviver entre elas.
     private static readonly ConcurrentDictionary<string, Registro> Links = new();
 
+    public const string MarcadorDeFalha = "#falha-no-link";
+
     public string Nome => "Falso";
     public bool Producao => false;
     public int ValidadeMaximaEmDias => 15;
@@ -25,6 +27,8 @@ public sealed class ProvedorFalso : IProvedorDePagamento
     public Task<LinkCriado> CriarLinkAsync(PedidoDeLink pedido, CancellationToken ct)
     {
         if (pedido.Valor <= 0m) throw new ProvedorDePagamentoException("Valor inválido");
+        // Só para testes: uma descrição com este marcador simula o provedor recusando a criação do link (ex.: campeonato "Torneio #falha-no-link").
+        if (pedido.Descricao.Contains(MarcadorDeFalha, StringComparison.OrdinalIgnoreCase)) throw new ProvedorDePagamentoException("Falha simulada pelo provedor de teste");
         var id = Guid.NewGuid().ToString();
         Links[id] = new Registro(pedido, StatusDaCobranca.Criada, null);
         return Task.FromResult(new LinkCriado(id, $"https://pagamento.falso.local/pagar/{id}"));

@@ -59,6 +59,8 @@ public class AssociacaoDaFichaController : MainController
             if (corpo?.LinkDePagamento is not null) ficha.DefinirLinkDePagamento(corpo.LinkDePagamento);
             ficha.AprovarAssociacao((await _devido.CalcularAsync(ficha, ct)).NadaADever);
             _auditoria.Registrar("AssociacaoAprovada", "Inscricao", ficha.Id, $"Associação de {ficha.Pessoa.Nome} aprovada");
+            // Pagamento online ligado e e-mail a enviar: o link da taxa sai antes de gravar; se não sair, a aprovação é abortada.
+            await _avisos.ExigirLinkAntesDeAprovarAsync(ficha, corpo?.AvisarPorEmail ?? false, ct);
             await _fichas.UnitOfWork.Commit();
             await _avisos.AssociacaoAprovadaAsync(ficha, corpo?.AvisarPorEmail ?? false, ct);
             return CustomResponse();

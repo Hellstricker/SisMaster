@@ -120,8 +120,8 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         }
         catch (ProvedorDePagamentoException ex)
         {
-            log.LogWarning(ex, "Provedor {Provedor} não criou o link", provedor.Nome);
-            throw new DomainException(ex.Message);
+            log.LogWarning(ex, "Provedor {Provedor} não criou o link (fichas {Fichas}): {Motivo}", provedor.Nome, string.Join(", ", ids), ex.Message);
+            throw new LinkDePagamentoNaoGeradoException(ex.Message, ex);
         }
 
         cobranca.DefinirLink(link.IdExterno, link.Url);
@@ -134,24 +134,40 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
     }
 
     /// <summary>
-    /// Usado na aprovação e no lembrete da taxa: devolve o link ativo da taxa da ficha ou gera um novo. Nunca falha: se o recurso está desligado,
-    /// a ficha usa link manual, a taxa não se aplica, a data limite passou ou o provedor falhou, devolve nulo e a mensagem sai sem link.
+    /// Usado na aprovação, no lembrete e no aviso da taxa: devolve o link ativo da taxa da ficha ou gera um novo.
+    /// Devolve nulo, e a mensagem segue sem link, só quando o link não se aplica: pagamento online desligado, ficha com link manual, taxa já paga,
+    /// nada a cobrar, data limite vencida. Com o pagamento online ligado e a geração falhando (conta sem configuração, credencial recusada,
+    /// provedor fora do ar), lança <see cref="LinkDePagamentoNaoGeradoException"/> com o motivo: quem chamou deve parar e não enviar a mensagem.
     /// </summary>
     public async Task<CobrancaOnline?> GarantirLinkDaTaxaAsync(Guid inscricaoId, CancellationToken ct)
     {
+        var ficha = await contexto.Inscricoes.AsNoTracking().Where(i => i.Id == inscricaoId)
+            .Select(i => new { i.LinkDePagamento, AssociacaoId = i.Temporada!.Campeonato.AssociacaoId, Habilitado = i.Temporada!.Campeonato.Associacao.PagamentoOnlineHabilitado,
+                Cartao = i.Temporada!.Campeonato.Associacao.PagamentoOnlineAceitaCartao, Pix = i.Temporada!.Campeonato.Associacao.PagamentoOnlineAceitaPix })
+            .FirstOrDefaultAsync(ct);
+        if (ficha is null || !ficha.Habilitado || ficha.LinkDePagamento is not null) return null;
+
         try
         {
-            var ficha = await contexto.Inscricoes.AsNoTracking().Where(i => i.Id == inscricaoId)
-                .Select(i => new { i.LinkDePagamento, AssociacaoId = i.Temporada!.Campeonato.AssociacaoId, Habilitado = i.Temporada!.Campeonato.Associacao.PagamentoOnlineHabilitado,
-                    Cartao = i.Temporada!.Campeonato.Associacao.PagamentoOnlineAceitaCartao, Pix = i.Temporada!.Campeonato.Associacao.PagamentoOnlineAceitaPix })
-                .FirstOrDefaultAsync(ct);
-            if (ficha is null || !ficha.Habilitado || ficha.LinkDePagamento is not null || await provedores.AtivoAsync(ficha.AssociacaoId, ct) is null) return null;
+            if (!ficha.Cartao && !ficha.Pix)
+                throw new LinkDePagamentoNaoGeradoException("o pagamento online está ligado, mas nenhuma forma de pagamento (cartão ou Pix) está aceita. Ajuste em Pagamento da associação.");
+            if (await provedores.AtivoAsync(ficha.AssociacaoId, ct) is null)
+                throw new LinkDePagamentoNaoGeradoException("o pagamento online está ligado, mas a conta do provedor não está pronta (sem credenciais salvas para o ambiente em uso, ou a chave de proteção do servidor mudou). Confira em Pagamento da associação e salve as credenciais de novo.");
 
             return await CriarAsync(new PedidoDeCobranca([new ItemPedido(inscricaoId, TipoPagamento.Taxa, null)], 1,
                 LinksDePagamentoAjudaFormas(ficha.Cartao, ficha.Pix), null, AvisarPorEmail: false, Descricao: null, CriadaPor: "sistema", PorDiretoria: true), ct);
         }
-        catch (DomainException ex) { log.LogInformation("Sem link da taxa para a ficha {Ficha}: {Motivo}", inscricaoId, ex.Message); return null; }
-        catch (Exception ex) when (ex is not OperationCanceledException) { log.LogError(ex, "Falha ao garantir o link da taxa da ficha {Ficha}", inscricaoId); return null; }
+        catch (LinkDePagamentoNaoGeradoException ex)
+        {
+            log.LogWarning("Link da taxa não gerado para a ficha {Ficha}: {Motivo}", inscricaoId, ex.Motivo);
+            throw;
+        }
+        catch (DomainException ex) { log.LogInformation("Sem link da taxa para a ficha {Ficha} (não se aplica): {Motivo}", inscricaoId, ex.Message); return null; }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogError(ex, "Falha inesperada ao gerar o link da taxa da ficha {Ficha}", inscricaoId);
+            throw new LinkDePagamentoNaoGeradoException("erro inesperado no servidor. Tente de novo; se continuar, avise o suporte.", ex);
+        }
     }
 
     private static FormasDePagamento LinksDePagamentoAjudaFormas(bool cartao, bool pix) =>

@@ -44,6 +44,9 @@ public class AprovarInscricaoCategoriaCommandHandler : IRequestHandler<AprovarIn
             var devido = await _devido.CalcularAsync(ficha, cancellationToken);
             ficha.AprovarCategoria(ic.Id, request.JustificativaExcecao, motivos.Count > 0, devido.NadaADever);
 
+            // Pagamento online ligado e e-mail a enviar: o link da taxa sai agora, antes de gravar. Se não sair, a aprovação é abortada (nada gravado, sem e-mail).
+            await _avisos.ExigirLinkAntesDeAprovarAsync(ficha, request.AvisarPorEmail, cancellationToken);
+
             // Atleta de convite cuja equipe já foi aprovada e cuja taxa já estava paga: o pedido efetivado entra no elenco.
             await _equipes.ColocarNaEquipeAsync(ficha, cancellationToken);
             await _repository.UnitOfWork.Commit();

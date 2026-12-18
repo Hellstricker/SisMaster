@@ -99,7 +99,7 @@ public class ProvedorPorAssociacaoTests
 
         var teste = () => p.TestarConexaoAsync(CancellationToken.None);
 
-        (await teste.Should().ThrowAsync<ProvedorDePagamentoException>()).WithMessage("*credenciais desta conta*");
+        (await teste.Should().ThrowAsync<ProvedorDePagamentoException>()).WithMessage("*Client ID e o Client Secret*");
     }
 
     [Fact]

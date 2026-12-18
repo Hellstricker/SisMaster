@@ -60,7 +60,10 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
         return Bloco(ficha, a, await LinkOnlineDaTaxaAsync(ficha, ct));
     }
 
-    /// <summary>Link de pagamento online da taxa (gerado agora se preciso). Só para fichas que ainda devem a taxa; nulo se não houver.</summary>
+    /// <summary>Gera (ou reaproveita) o link online da taxa sem montar mensagem. Lança <see cref="LinkDePagamentoNaoGeradoException"/> se o pagamento online está ligado e o link não saiu.</summary>
+    public async Task GarantirLinkAsync(Inscricao ficha, CancellationToken ct) => await LinkOnlineDaTaxaAsync(ficha, ct);
+
+    /// <summary>Link de pagamento online da taxa (gerado agora se preciso). Só para fichas que ainda devem a taxa; nulo se não houver ou não se aplicar. Falha do provedor com o pagamento online ligado lança <see cref="LinkDePagamentoNaoGeradoException"/>.</summary>
     private async Task<string?> LinkOnlineDaTaxaAsync(Inscricao ficha, CancellationToken ct)
     {
         if (ficha.TaxaPaga) return null;

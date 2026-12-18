@@ -59,7 +59,9 @@ public class AvisoDePagamentoController(IInscricaoRepository fichas, ITemporadaR
         {
             var (ficha, erro) = await Carregar(inscricaoId, ct, alterando: false);
             if (ficha is null) return erro!;
-            var aviso = await mensagens.MontarAsync(ficha, tipo, ct);
+            AvisoMontado aviso;
+            try { aviso = await mensagens.MontarAsync(ficha, tipo, ct); }
+            catch (LinkDePagamentoNaoGeradoException ex) { AdicionarErro($"{ex.Message} A mensagem não foi montada."); return CustomResponse(); }
             var fone = ficha.Pessoa.TelefoneWhatsapp ? MensagensDePagamento.TelefoneParaWhatsapp(ficha.Pessoa.Telefone) : null;
             var texto = MensagensDePagamento.TextoDoWhatsapp(ficha, aviso);
             return CustomResponse(new
@@ -100,7 +102,9 @@ public class AvisoDePagamentoController(IInscricaoRepository fichas, ITemporadaR
         {
             var (ficha, erro) = await Carregar(inscricaoId, ct, alterando: false);
             if (ficha is null) return erro!;
-            var aviso = await mensagens.MontarAsync(ficha, corpo.Tipo, ct);
+            AvisoMontado aviso;
+            try { aviso = await mensagens.MontarAsync(ficha, corpo.Tipo, ct); }
+            catch (LinkDePagamentoNaoGeradoException ex) { AdicionarErro($"{ex.Message} O e-mail não foi enviado."); return CustomResponse(); }
             if (!await avisos.EnviarMontadoAsync(ficha, aviso, ct)) { AdicionarErro("Não foi possível enviar o e-mail agora. Tente de novo em instantes."); return CustomResponse(); }
             auditoria.Registrar("AvisoPorEmail", "Inscricao", ficha.Id, $"Aviso ({corpo.Tipo}) enviado por e-mail para {ficha.Pessoa.Nome}");
             await fichas.UnitOfWork.Commit();
