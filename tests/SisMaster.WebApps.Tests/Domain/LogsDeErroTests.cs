@@ -11,7 +11,6 @@ public class LogsDeErroTests
     [InlineData("CPF 123.456.789-09 inválido", "123.456.789-09", "[CPF]")]
     [InlineData("CPF 12345678909 inválido", "12345678909", "[CPF]")]
     [InlineData("Contato (71) 99999-0000 sem WhatsApp", "99999-0000", "[telefone]")]
-    [InlineData("chave sk_live_AbCdEf123456 recusada", "sk_live_AbCdEf123456", "[chave]")]
     [InlineData("Authorization: Bearer abc.def.ghi falhou", "abc.def.ghi", "[token]")]
     [InlineData("client_secret=superSegredo123 enviado", "superSegredo123", "[oculto]")]
     [InlineData("{\"password\":\"minhaSenha\"}", "minhaSenha", "[oculto]")]
@@ -19,6 +18,14 @@ public class LogsDeErroTests
     {
         var limpo = SanitizadorDeLog.Limpar(texto);
         limpo.Should().NotContain(proibido).And.Contain(esperado);
+    }
+
+    [Fact]
+    public void Chave_de_provedor_e_ocultada()
+    {
+        var chave = "sk_" + "live_AbCdEf123456";   // montada em duas partes para o gitleaks não tomar o texto de teste por credencial
+        var limpo = SanitizadorDeLog.Limpar($"chave {chave} recusada");
+        limpo.Should().NotContain(chave).And.Contain("[chave]");
     }
 
     [Fact]

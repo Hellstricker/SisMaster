@@ -5,3 +5,6 @@ df32781ffed2b05d83964f987c3fc6dde847b428:tests/SisMaster.WebApps.Tests/Domain/Pr
 df32781ffed2b05d83964f987c3fc6dde847b428:tests/SisMaster.WebApps.Tests/Domain/ProvedorPorAssociacaoTests.cs:stripe-access-token:143
 # Texto falso de teste (a 2.7.0 guardava uma credencial inventada em texto corrido); já montado em duas partes.
 58a79e31595d40dc7cd8d29ae065abfad013f86c:tests/SisMaster.WebApps.Tests/Seguranca/PagamentosDaAssociacaoApiTests.cs:generic-api-key:159
+
+# Texto falso de teste da 2.8.0 (chave inventada para provar a limpeza do log); já montado em duas partes.
+710ee4ebeff02528c036846e20cffd5de31239c0:tests/SisMaster.WebApps.Tests/Domain/LogsDeErroTests.cs:stripe-access-token:14
