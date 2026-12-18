@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.8.1 — Link de outro ambiente não vai mais por e-mail; texto do aviso de pagamento melhorado
+
+Sem migration.
+
+- **Corrigido: e-mail com link do simulador depois de ir para produção.** A aprovação, o lembrete e o aviso reaproveitavam o link aberto da ficha sem olhar de qual provedor e ambiente ele era. Quem foi aprovado com a associação no simulador (sandbox) e depois a associação passou para produção continuava recebendo o link antigo do simulador. Agora só se reaproveita link do provedor e do ambiente **em uso**; os de outro ambiente continuam abertos e sendo consultados (se alguém pagar, a baixa acontece), mas não são oferecidos de novo, e um link novo é gerado no ambiente atual. O mesmo vale para o link da anuidade já gerado em outra inscrição da mesma pessoa.
+- **Cancelar link que o provedor não conhece mais:** se o provedor responde 404 ao cancelar (o simulador da Rede não guarda os links que cria), o link é cancelado só no sistema, em vez de ficar aberto com "não cancelou". Vale para o cancelamento manual e para o cancelamento na troca de provedor/ambiente.
+- **Texto do aviso de pagamento (e-mail e WhatsApp):** abertura "Boa notícia: o seu pedido em ... foi aprovado!", frase própria dizendo o que falta pagar e um bloco "Como pagar" com as formas numeradas (online com cartão ou Pix, Pix direto para a associação, link da associação), cada uma com seus dados e o que fazer depois. O lembrete ("Passando para lembrar...") e a cobrança final usam o mesmo bloco.
+
 ## 2.8.0 — Tela de logs: erros do sistema e auditoria
 
 **Com migration** (tabela `RegistrosDeErro`; faça o backup antes, como sempre).

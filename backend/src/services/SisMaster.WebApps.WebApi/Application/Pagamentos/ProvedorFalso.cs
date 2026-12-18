@@ -36,13 +36,13 @@ public sealed class ProvedorFalso : IProvedorDePagamento
 
     public Task<SituacaoDoLink> ConsultarAsync(string idExterno, CancellationToken ct)
     {
-        if (!Links.TryGetValue(idExterno, out var r)) throw new ProvedorDePagamentoException("Link não encontrado no provedor");
+        if (!Links.TryGetValue(idExterno, out var r)) throw new ProvedorDePagamentoException("Link não encontrado no provedor", null, 404);
         return Task.FromResult(new SituacaoDoLink(r.Status, r.PagaEmUtc, $"{{\"falso\":true,\"status\":\"{r.Status}\"}}"));
     }
 
     public Task CancelarAsync(string idExterno, CancellationToken ct)
     {
-        if (!Links.TryGetValue(idExterno, out var r)) throw new ProvedorDePagamentoException("Link não encontrado no provedor");
+        if (!Links.TryGetValue(idExterno, out var r)) throw new ProvedorDePagamentoException("Link não encontrado no provedor", null, 404);
         if (r.Status == StatusDaCobranca.Paga) throw new ProvedorDePagamentoException("Link já pago não pode ser cancelado");
         Links[idExterno] = r with { Status = StatusDaCobranca.Cancelada };
         return Task.CompletedTask;

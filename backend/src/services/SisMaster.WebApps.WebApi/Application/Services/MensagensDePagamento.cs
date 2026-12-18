@@ -64,33 +64,46 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
     public async Task GarantirLinkAsync(Inscricao ficha, CancellationToken ct) => await LinkOnlineDaTaxaAsync(ficha, ct);
 
     /// <summary>Link de pagamento online da taxa (gerado agora se preciso). Só para fichas que ainda devem a taxa; nulo se não houver ou não se aplicar. Falha do provedor com o pagamento online ligado lança <see cref="LinkDePagamentoNaoGeradoException"/>.</summary>
-    private async Task<string?> LinkOnlineDaTaxaAsync(Inscricao ficha, CancellationToken ct)
+    private async Task<LinkOnline?> LinkOnlineDaTaxaAsync(Inscricao ficha, CancellationToken ct)
     {
         if (ficha.TaxaPaga) return null;
         var c = await cobrancas.GarantirLinkDaTaxaAsync(ficha.Id, ct);
-        return c?.Url is null ? null : $"{c.Url} (valor {Dinheiro(c.Valor)}, vale até {c.ExpiraEm:dd/MM/yyyy})";
+        return c?.Url is null ? null : new LinkOnline(c.Url, c.Valor, c.ExpiraEm);
     }
 
-    private static string Bloco(Inscricao ficha, Associacao? a, string? linkOnline = null)
+    private sealed record LinkOnline(string Url, decimal Valor, DateOnly ExpiraEm);
+
+    /// <summary>
+    /// "Como pagar": cada forma disponível (link online, Pix da associação, link manual) num bloco curto, numeradas quando há mais de uma.
+    /// A chave Pix e o favorecido ficam nas linhas "Chave Pix (tipo): chave" e "Favorecido: nome".
+    /// </summary>
+    private static string Bloco(Inscricao ficha, Associacao? a, LinkOnline? online = null)
     {
-        var partes = new List<string>();
+        var opcoes = new List<string>();
         var manual = false;
-        if (linkOnline is not null) partes.Add($"Pague online, com cartão ou Pix, pelo link: {linkOnline}");
+        if (online is not null)
+            opcoes.Add($"Online, com cartão ou Pix (a confirmação é automática):\n{online.Url}\nValor: {Dinheiro(online.Valor)} · válido até {online.ExpiraEm:dd/MM/yyyy}");
         if (a?.ChavePix is not null && a.TipoChavePix is { } tipo)
         {
-            var pix = $"Pix ({RotuloDaChave(tipo)}): {a.ChavePix}";
+            var pix = $"Pix direto para a associação:\nChave Pix ({RotuloDaChave(tipo)}): {a.ChavePix}";
             if (a.FavorecidoPix is not null) pix += $"\nFavorecido: {a.FavorecidoPix}";
-            partes.Add(pix);
+            opcoes.Add(pix);
             manual = true;
         }
         if (ficha.LinkDePagamento is not null)
         {
-            partes.Add($"{(partes.Count > 0 ? "Ou pague" : "Pague")} pelo link: {ficha.LinkDePagamento}");
+            opcoes.Add($"Link de pagamento da associação:\n{ficha.LinkDePagamento}");
             manual = true;
         }
-        if (partes.Count == 0) return string.Empty;
-        if (manual) partes.Add(linkOnline is null ? "Depois de pagar, envie o comprovante para a diretoria da associação." : "Se pagar por Pix ou link manual, envie o comprovante para a diretoria da associação. O pagamento online é confirmado sozinho.");
-        return string.Join("\n\n", partes);
+        if (opcoes.Count == 0) return string.Empty;
+
+        var corpo = opcoes.Count == 1 ? opcoes[0] : string.Join("\n\n", opcoes.Select((o, i) => $"{i + 1}) {o}"));
+        var fecho = manual
+            ? (online is null
+                ? "Depois de pagar, envie o comprovante para a diretoria da associação, que confirma o pagamento."
+                : "Se pagar pelo Pix ou pelo link da associação, envie o comprovante para a diretoria, que confirma o pagamento. O pagamento online não precisa de comprovante.")
+            : null;
+        return $"Como pagar:\n\n{corpo}" + (fecho is null ? string.Empty : $"\n\n{fecho}");
     }
 
     public async Task<AvisoMontado> MontarAsync(Inscricao ficha, TipoDeAviso tipo, CancellationToken ct)
@@ -112,15 +125,15 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
                     : ficha.Categorias.Where(c => c.Status is StatusInscricaoCategoria.AguardandoPagamento or StatusInscricaoCategoria.Efetivada)
                         .Select(c => c.TemporadaCategoria.Nome).ToList();
                 if (aprovados.Count == 0) throw new DomainException("Esta inscrição ainda não foi aprovada");
-                var o = ficha.SoAssociacao ? "O seu pedido de associação foi aprovado." : $"O seu pedido em {string.Join(", ", aprovados)} foi aprovado.";
+                var o = ficha.SoAssociacao ? "Boa notícia: o seu pedido de associação foi aprovado!" : $"Boa notícia: o seu pedido em {string.Join(", ", aprovados)} foi aprovado!";
                 if (!ficha.SoAssociacao)
                     o += TextosDeEmail.OutrosPedidos(
                         ficha.Categorias.Where(c => c.Status == StatusInscricaoCategoria.Pendente).Select(c => c.TemporadaCategoria.Nome).ToList(),
                         ficha.Categorias.Where(c => c.Status == StatusInscricaoCategoria.Recusada).Select(c => (c.TemporadaCategoria.Nome, c.MotivoRecusa)).ToList());
-                if (ficha.TaxaPaga) return new(tipo, $"Inscrição aprovada — {referencia}", $"{o} A taxa já estava paga: está efetivado.");
-                if (devido.NadaADever) return new(tipo, $"Inscrição aprovada — {referencia}", $"{o} Não há nada a pagar: já está efetivado.");
+                if (ficha.TaxaPaga) return new(tipo, $"Inscrição aprovada — {referencia}", $"{o}\n\nA taxa já estava paga: a inscrição já está efetivada.");
+                if (devido.NadaADever) return new(tipo, $"Inscrição aprovada — {referencia}", $"{o}\n\nNão há nada a pagar: a inscrição já está efetivada.");
                 return new(tipo, $"Inscrição aprovada — {referencia}",
-                    Com($"{o} Falta pagar a taxa de inscrição{(taxa is null ? "" : $" de {taxa}")} para efetivá-lo."));
+                    Com($"{o}\n\nPara efetivar a inscrição, falta pagar a taxa de inscrição{(taxa is null ? "" : $" de {taxa}")}."));
             }
             case TipoDeAviso.LembreteDeTaxa:
                 if (ficha.TaxaPaga) throw new DomainException("A taxa desta inscrição já foi paga");
@@ -128,7 +141,7 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
                         : ficha.Categorias.Any(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento)))
                     throw new DomainException("Esta inscrição não está aguardando o pagamento da taxa");
                 return new(tipo, $"Lembrete de pagamento — {referencia}",
-                    Com($"Lembramos que falta pagar a taxa de inscrição{(taxa is null ? "" : $" de {taxa}")} para efetivar a sua inscrição."));
+                    Com($"Passando para lembrar: ainda falta pagar a taxa de inscrição{(taxa is null ? "" : $" de {taxa}")} para efetivar a sua inscrição."));
             case TipoDeAviso.Cobranca:
             {
                 if (!ficha.CobrancaGerada) throw new DomainException("A cobrança final ainda não foi gerada");

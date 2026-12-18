@@ -63,4 +63,8 @@ public static class FalhaDeRede
 }
 
 /// <summary>O provedor recusou ou falhou: a mensagem é segura para mostrar à diretoria.</summary>
-public sealed class ProvedorDePagamentoException(string mensagem, Exception? interna = null) : Exception(mensagem, interna);
+/// <param name="status">Código HTTP do provedor, quando o erro veio de uma resposta dele (404 = o provedor não conhece o link).</param>
+public sealed class ProvedorDePagamentoException(string mensagem, Exception? interna = null, int? status = null) : Exception(mensagem, interna)
+{
+    public int? Status { get; } = status;
+}

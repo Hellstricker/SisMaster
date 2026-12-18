@@ -2,6 +2,9 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using SisMaster.WebApps.WebApi.Data;
 using SisMaster.WebApps.WebApi.Application.Pagamentos;
 using Xunit;
 
@@ -212,6 +215,51 @@ public class LinksDePagamentoApiTests
         (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/aviso/email", new { tipo = 1 })).Status.Should().Be(HttpStatusCode.NoContent);
         var url = (await Links(admin, ficha)).EnumerateArray().Single().GetProperty("url").GetString()!;
         _fabrica.Emails.Enviados.Should().Contain(m => m.Para == email && m.Corpo.Contains(url));
+    }
+
+    /// <summary>Muda direto no banco o provedor, o ambiente e o id externo do link: simula um link criado por outro provedor ou ambiente (por exemplo, o simulador de antes da troca).</summary>
+    private async Task SimularLinkDeOutroAmbienteAsync(Guid cobranca, string provedor, bool producao, string idExterno)
+    {
+        using var escopo = _fabrica.Services.CreateScope();
+        var opcoes = escopo.ServiceProvider.GetRequiredService<DbContextOptions<CampeonatoDbContext>>();
+        await using var db = new CampeonatoDbContext(opcoes);
+        var n = await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE CobrancasOnline SET Provedor = {provedor}, Producao = {producao}, IdExterno = {idExterno} WHERE Id = {cobranca}");
+        n.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Link_de_outro_ambiente_nao_e_reaproveitado_e_o_email_leva_o_link_do_ambiente_em_uso()
+    {
+        if (SemBanco) return;
+        var (admin, _, ficha, cpf) = await FichaAprovadaAsync("LinkOutroAmbiente");
+        var antigo = (await Links(admin, ficha)).EnumerateArray().Single();
+        var urlAntiga = antigo.GetProperty("url").GetString()!;
+        await SimularLinkDeOutroAmbienteAsync(antigo.GetProperty("id").GetGuid(), "Rede", false, "sandbox-123");
+
+        // O lembrete não pode reaproveitar o link do simulador: gera um novo, no provedor em uso, e é esse que vai no e-mail.
+        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/aviso/email", new { tipo = 1 })).Status.Should().Be(HttpStatusCode.NoContent);
+        var links = (await Links(admin, ficha)).EnumerateArray().ToList();
+        links.Should().HaveCount(2);
+        var novo = links.Single(l => l.GetProperty("provedor").GetString() == "Falso");
+        var urlNova = novo.GetProperty("url").GetString()!;
+        urlNova.Should().NotBe(urlAntiga);
+        _fabrica.Emails.Enviados.Should().Contain(m => m.Para == $"{cpf}@exemplo.test" && m.Corpo.Contains(urlNova) && !m.Corpo.Contains(urlAntiga) && m.Corpo.Contains("Como pagar:"));
+
+        // Um segundo lembrete reaproveita o link novo (continua um só link do ambiente em uso).
+        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/aviso/email", new { tipo = 1 })).Status.Should().Be(HttpStatusCode.NoContent);
+        (await Links(admin, ficha)).GetArrayLength().Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Link_que_o_provedor_nao_conhece_mais_e_cancelado_so_no_sistema()
+    {
+        if (SemBanco) return;
+        var (admin, _, ficha, _) = await FichaAprovadaAsync("LinkSemProvedor");
+        var link = (await Links(admin, ficha)).EnumerateArray().Single().GetProperty("id").GetGuid();
+        await SimularLinkDeOutroAmbienteAsync(link, "Falso", false, "nao-existe-no-provedor");   // o provedor responde 404 ao cancelar
+
+        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/links-de-pagamento/{link}/cancelar")).Status.Should().Be(HttpStatusCode.NoContent);
+        (await Links(admin, ficha)).EnumerateArray().Single().GetProperty("status").GetString().Should().Be("Cancelada");
     }
 
     [Fact]

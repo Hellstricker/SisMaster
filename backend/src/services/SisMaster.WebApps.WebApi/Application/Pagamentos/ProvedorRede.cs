@@ -148,7 +148,7 @@ public sealed class ProvedorRede(IHttpClientFactory fabrica, IOptions<OpcoesDaRe
                 401 or 403 => MensagemDeNegacao(status, texto),
                 404 => "Link não encontrado na Rede",
                 _ => $"A Rede não conseguiu atender agora (código {status}). Tente de novo em instantes."
-            });
+            }, null, status);
         }
     }
 

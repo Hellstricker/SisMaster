@@ -73,12 +73,13 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
             var temporada = ficha.Temporada!;
             if (item.Tipo == TipoPagamento.Taxa)
             {
-                var ativa = await CobrancaAtivaDaTaxaAsync(ficha.Id, hoje, ct);
+                // Só vale reaproveitar o link do provedor e do ambiente em uso: o link de outro (por exemplo, o do simulador de antes da troca) não pode ir para a pessoa.
+                var ativa = await CobrancaAtivaDaTaxaAsync(ficha.Id, hoje, provedor.Nome, provedor.Producao, ct);
                 if (ativa is not null && pedido.Itens.Count == 1 && ativa.Itens.Count == 1) return ativa;   // reaproveita o link da taxa que já está ativo
                 if (ativa is not null) throw new DomainException("Esta ficha já tem um link de taxa ativo. Cancele-o antes de gerar outro");
                 var devido = await devidoDaFicha.CalcularAsync(ficha, temporada, ct);
                 ValidarTaxaPendente(ficha, devido);
-                if (devido.Anuidade > 0m && await LinkAtivoDaAnuidadeEmOutraFichaAsync(ficha, temporada, hoje, ct) is { } doutraFicha)
+                if (devido.Anuidade > 0m && await LinkAtivoDaAnuidadeEmOutraFichaAsync(ficha, temporada, hoje, provedor.Nome, provedor.Producao, ct) is { } doutraFicha)
                 {
                     // A anuidade é uma só por período: o link que já está ativo para ela, em outra inscrição da mesma pessoa, serve a esta também.
                     if (devido.Torneio <= 0m && pedido.Itens.Count == 1) return doutraFicha;
@@ -202,20 +203,20 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         return $"Saldo {nome}";
     }
 
-    private async Task<CobrancaOnline?> LinkAtivoDaAnuidadeEmOutraFichaAsync(Inscricao ficha, Temporada temporada, DateOnly hoje, CancellationToken ct)
+    private async Task<CobrancaOnline?> LinkAtivoDaAnuidadeEmOutraFichaAsync(Inscricao ficha, Temporada temporada, DateOnly hoje, string nomeDoProvedor, bool producao, CancellationToken ct)
     {
         var periodoId = temporada.PeriodoId;
         return await contexto.CobrancasOnline.Include(c => c.Itens)
-            .Where(c => c.Status == StatusDaCobranca.Criada && c.ExpiraEm >= hoje
+            .Where(c => c.Status == StatusDaCobranca.Criada && c.ExpiraEm >= hoje && c.Provedor == nomeDoProvedor && c.Producao == producao
                 && c.Itens.Any(i => i.Tipo == TipoPagamento.Taxa && i.InscricaoId != ficha.Id
                     && contexto.Inscricoes.Any(f => f.Id == i.InscricaoId && f.PessoaId == ficha.PessoaId
                         && f.Temporada!.PeriodoId == periodoId && f.Temporada!.Publico != TipoDePublico.Aberto)))
             .OrderByDescending(c => c.CriadaEm).FirstOrDefaultAsync(ct);
     }
 
-    private async Task<CobrancaOnline?> CobrancaAtivaDaTaxaAsync(Guid inscricaoId, DateOnly hoje, CancellationToken ct) =>
+    private async Task<CobrancaOnline?> CobrancaAtivaDaTaxaAsync(Guid inscricaoId, DateOnly hoje, string nomeDoProvedor, bool producao, CancellationToken ct) =>
         await contexto.CobrancasOnline.Include(c => c.Itens)
-            .Where(c => c.Status == StatusDaCobranca.Criada && c.ExpiraEm >= hoje
+            .Where(c => c.Status == StatusDaCobranca.Criada && c.ExpiraEm >= hoje && c.Provedor == nomeDoProvedor && c.Producao == producao
                         && c.Itens.Any(i => i.InscricaoId == inscricaoId && i.Tipo == TipoPagamento.Taxa))
             .OrderByDescending(c => c.CriadaEm).FirstOrDefaultAsync(ct);
 
@@ -313,6 +314,8 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         if (c.Status == StatusDaCobranca.Criada && c.IdExterno is not null)
         {
             try { await (await provedores.ObterAsync(c.AssociacaoId, c.Provedor, c.Producao, ct)).CancelarAsync(c.IdExterno, ct); }
+            // O provedor não conhece o link (o simulador da Rede, por exemplo, não guarda os links que criou): não há o que cancelar lá, e o link não pode continuar aberto aqui.
+            catch (ProvedorDePagamentoException ex) when (ex.Status == 404) { log.LogInformation("Link {Id} não existe mais no provedor ({Provedor}); cancelado só no sistema", c.Id, c.Provedor); }
             catch (ProvedorDePagamentoException ex) { throw new DomainException(ex.Message); }
         }
         c.MarcarCancelada();

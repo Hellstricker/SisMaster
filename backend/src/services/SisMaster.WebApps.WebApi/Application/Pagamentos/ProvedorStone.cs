@@ -176,7 +176,7 @@ public sealed class ProvedorStone(IHttpClientFactory fabrica, IOptions<OpcoesDaS
             401 or 403 => "A Stone recusou as credenciais desta conta",
             404 => "Link não encontrado na Stone",
             _ => "A Stone não conseguiu atender agora. Tente de novo em instantes."
-        });
+        }, null, status);
     }
 
     // ---------------------------------------------------------------- JSON
