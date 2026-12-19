@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.9.1 — Comprovante sempre vai para a diretoria (e-mail e site)
+
+Sem migration.
+
+- **E-mail e WhatsApp de aprovação, lembrete e cobrança:** saíram as frases "(a confirmação é automática)" e "O pagamento online não precisa de comprovante.". O bloco "Como pagar" agora sempre termina com "Depois de pagar, envie o comprovante para a diretoria da associação, que confirma o pagamento.", inclusive quando só existe o link online. Antes o pedido de comprovante só aparecia com Pix ou link manual.
+- **Site (Minhas inscrições > Pagar online):** o texto "A confirmação é automática" foi trocado por "Depois de pagar, envie o comprovante para a diretoria da associação.".
+
 ## 2.9.0 — Logs: aba "Chamadas de pagamento" (endereço, requisição e resposta da Rede e da Stone)
 
 **Com migration** (tabela `RegistrosDeChamada`; o `implantar.sh` já faz o backup antes).

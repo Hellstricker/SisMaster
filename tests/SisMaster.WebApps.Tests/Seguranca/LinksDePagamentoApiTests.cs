@@ -244,6 +244,9 @@ public class LinksDePagamentoApiTests
         var urlNova = novo.GetProperty("url").GetString()!;
         urlNova.Should().NotBe(urlAntiga);
         _fabrica.Emails.Enviados.Should().Contain(m => m.Para == $"{cpf}@exemplo.test" && m.Corpo.Contains(urlNova) && !m.Corpo.Contains(urlAntiga) && m.Corpo.Contains("Como pagar:"));
+        // O comprovante vai sempre para a diretoria, mesmo quando o link online confirma sozinho: o e-mail não diz que o pagamento online dispensa o comprovante.
+        _fabrica.Emails.Enviados.Should().Contain(m => m.Para == $"{cpf}@exemplo.test" && m.Corpo.Contains(urlNova) && m.Corpo.Contains("envie o comprovante para a diretoria")
+            && !m.Corpo.Contains("não precisa de comprovante") && !m.Corpo.Contains("confirmação é automática"));
 
         // Um segundo lembrete reaproveita o link novo (continua um só link do ambiente em uso).
         (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/aviso/email", new { tipo = 1 })).Status.Should().Be(HttpStatusCode.NoContent);

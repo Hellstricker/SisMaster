@@ -80,30 +80,24 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
     private static string Bloco(Inscricao ficha, Associacao? a, LinkOnline? online = null)
     {
         var opcoes = new List<string>();
-        var manual = false;
         if (online is not null)
-            opcoes.Add($"Online, com cartão ou Pix (a confirmação é automática):\n{online.Url}\nValor: {Dinheiro(online.Valor)} · válido até {online.ExpiraEm:dd/MM/yyyy}");
+            opcoes.Add($"Online, com cartão ou Pix:\n{online.Url}\nValor: {Dinheiro(online.Valor)} · válido até {online.ExpiraEm:dd/MM/yyyy}");
         if (a?.ChavePix is not null && a.TipoChavePix is { } tipo)
         {
             var pix = $"Pix direto para a associação:\nChave Pix ({RotuloDaChave(tipo)}): {a.ChavePix}";
             if (a.FavorecidoPix is not null) pix += $"\nFavorecido: {a.FavorecidoPix}";
             opcoes.Add(pix);
-            manual = true;
         }
         if (ficha.LinkDePagamento is not null)
         {
             opcoes.Add($"Link de pagamento da associação:\n{ficha.LinkDePagamento}");
-            manual = true;
         }
         if (opcoes.Count == 0) return string.Empty;
 
         var corpo = opcoes.Count == 1 ? opcoes[0] : string.Join("\n\n", opcoes.Select((o, i) => $"{i + 1}) {o}"));
-        var fecho = manual
-            ? (online is null
-                ? "Depois de pagar, envie o comprovante para a diretoria da associação, que confirma o pagamento."
-                : "Se pagar pelo Pix ou pelo link da associação, envie o comprovante para a diretoria, que confirma o pagamento. O pagamento online não precisa de comprovante.")
-            : null;
-        return $"Como pagar:\n\n{corpo}" + (fecho is null ? string.Empty : $"\n\n{fecho}");
+        // O comprovante vai sempre para a diretoria, qualquer que seja a forma de pagamento e mesmo quando o sistema confirma sozinho.
+        const string fecho = "Depois de pagar, envie o comprovante para a diretoria da associação, que confirma o pagamento.";
+        return $"Como pagar:\n\n{corpo}\n\n{fecho}";
     }
 
     public async Task<AvisoMontado> MontarAsync(Inscricao ficha, TipoDeAviso tipo, CancellationToken ct)

@@ -64,7 +64,7 @@ export default function PagarOnline({ inscricaoId, tipo, saldo, aoMudar }: { ins
       {pago && !ativo && <p className="aviso ok">Pagamento confirmado. Se a tela ainda não mostra, atualize a página.</p>}
       {ativo ? (
         <>
-          <p className="small muted">Seu link de {moeda(ativo.valor)} vale até {dataBr(ativo.expiraEm)}. Pague com cartão{config.aceitaPix ? ' ou Pix' : ''} na página segura da operadora; a confirmação é automática.</p>
+          <p className="small muted">Seu link de {moeda(ativo.valor)} vale até {dataBr(ativo.expiraEm)}. Pague com cartão{config.aceitaPix ? ' ou Pix' : ''} na página segura da operadora. Depois de pagar, envie o comprovante para a diretoria da associação.</p>
           <p>
             <a className="btn primary" href={ativo.url ?? '#'} target="_blank" rel="noopener noreferrer">Pagar agora</a>{' '}
             <button className="btn" type="button" onClick={() => { void carregar(); aoMudar?.(); }}>Já paguei: atualizar</button>
@@ -73,7 +73,7 @@ export default function PagarOnline({ inscricaoId, tipo, saldo, aoMudar }: { ins
       ) : (
         <>
           <p className="small muted">
-            Você paga na página segura da operadora (cartão{config.aceitaPix ? ' ou Pix' : ''}); seus dados de cartão não passam por este site. A confirmação é automática.
+            Você paga na página segura da operadora (cartão{config.aceitaPix ? ' ou Pix' : ''}); seus dados de cartão não passam por este site. Depois de pagar, envie o comprovante para a diretoria da associação.
             {tipo === 'Taxa' && config.dataLimiteDaTaxa ? ` Prazo da taxa: ${dataBr(config.dataLimiteDaTaxa)}.` : ''}
           </p>
           {tipo === 'Saldo' && (
