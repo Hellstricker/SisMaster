@@ -75,7 +75,7 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
 
     /// <summary>
     /// "Como pagar": cada forma disponível (link online, Pix da associação, link manual) num bloco curto, numeradas quando há mais de uma.
-    /// A chave Pix e o favorecido ficam nas linhas "Chave Pix (tipo): chave" e "Favorecido: nome".
+    /// A chave Pix e o favorecido ficam nas linhas "Chave Pix (tipo): chave", "Favorecido: nome" e "Banco: nome".
     /// </summary>
     private static string Bloco(Inscricao ficha, Associacao? a, LinkOnline? online = null)
     {
@@ -86,6 +86,7 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
         {
             var pix = $"Pix direto para a associação:\nChave Pix ({RotuloDaChave(tipo)}): {a.ChavePix}";
             if (a.FavorecidoPix is not null) pix += $"\nFavorecido: {a.FavorecidoPix}";
+            if (a.BancoPix is not null) pix += $"\nBanco: {a.BancoPix}";
             opcoes.Add(pix);
         }
         if (ficha.LinkDePagamento is not null)

@@ -18,6 +18,7 @@ public class AssociacaoMapping : IEntityTypeConfiguration<Associacao>
         builder.Property(a => a.Ativa).IsRequired();
         builder.Property(a => a.ChavePix).HasMaxLength(100);
         builder.Property(a => a.FavorecidoPix).HasMaxLength(150);
+        builder.Property(a => a.BancoPix).HasMaxLength(100);
         builder.Property(a => a.PagamentoOnlineProvedor).HasMaxLength(30);
         builder.Property(a => a.PagamentoOnlineMaximoDeParcelas).HasDefaultValue(12);
         builder.Property(a => a.PagamentoOnlineValidadePadraoEmDias).HasDefaultValue(7);

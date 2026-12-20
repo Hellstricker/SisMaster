@@ -20,6 +20,7 @@ export default function PagamentoDaAssociacao() {
   const [tipo, setTipo] = useState<TipoDeChavePix>('Cnpj');
   const [chave, setChave] = useState('');
   const [favorecido, setFavorecido] = useState('');
+  const [banco, setBanco] = useState('');
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -34,6 +35,7 @@ export default function PagamentoDaAssociacao() {
       setTipo(p.tipo ?? 'Cnpj');
       setChave(p.chave ?? '');
       setFavorecido(p.favorecido ?? '');
+      setBanco(p.banco ?? '');
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível carregar os dados de pagamento.');
     } finally {
@@ -55,9 +57,9 @@ export default function PagamentoDaAssociacao() {
     setErro('');
     try {
       const semChave = chave.trim() === '';
-      await salvarPagamentoDaAssociacao(id, { tipo: semChave ? null : tipo, chave: semChave ? null : chave.trim(), favorecido: semChave ? null : favorecido.trim() || null });
+      await salvarPagamentoDaAssociacao(id, { tipo: semChave ? null : tipo, chave: semChave ? null : chave.trim(), favorecido: semChave ? null : favorecido.trim() || null, banco: semChave ? null : banco.trim() || null });
       setAviso(semChave ? 'Pix removido: as mensagens saem sem a chave.' : 'Dados de pagamento salvos.');
-      if (semChave) setFavorecido('');
+      if (semChave) { setFavorecido(''); setBanco(''); }
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não foi possível salvar.');
     } finally {
@@ -94,6 +96,10 @@ export default function PagamentoDaAssociacao() {
         <div className={base.field}>
           <label htmlFor="pix-fav">Favorecido <small>(nome que aparece para quem paga)</small></label>
           <input id="pix-fav" className={base.input} maxLength={150} value={favorecido} onChange={e => setFavorecido(e.target.value)} />
+        </div>
+        <div className={base.field}>
+          <label htmlFor="pix-banco">Banco <small>(onde a chave está cadastrada; aparece para quem paga)</small></label>
+          <input id="pix-banco" className={base.input} maxLength={100} value={banco} onChange={e => setBanco(e.target.value)} />
         </div>
         <p className={base.dica}>Deixe a chave em branco para remover o Pix: a mensagem sai sem essa parte.</p>
         <button className={base.btnPrimary} onClick={salvar} disabled={salvando} type="button">{salvando ? 'Salvando...' : 'Salvar'}</button>

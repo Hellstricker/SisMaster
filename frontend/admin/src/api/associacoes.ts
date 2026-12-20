@@ -168,6 +168,7 @@ export interface PagamentoDaAssociacao {
   tipo: TipoDeChavePix | null;
   chave: string | null;
   favorecido: string | null;
+  banco: string | null;
 }
 
 export function obterPagamentoDaAssociacao(associacaoId: string): Promise<PagamentoDaAssociacao> {

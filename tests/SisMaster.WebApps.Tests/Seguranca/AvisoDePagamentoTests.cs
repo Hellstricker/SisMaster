@@ -22,10 +22,11 @@ public class AvisoDePagamentoDominioTests
     public void Chave_pix_valida_para_cada_tipo(TipoDeChavePix tipo, string chave)
     {
         var a = new Associacao("ABABAS", "ABABAS", "BA");
-        a.DefinirPagamento(tipo, chave, "  ABABAS  ");
+        a.DefinirPagamento(tipo, chave, "  ABABAS  ", "  Banco do Brasil  ");
         a.TipoChavePix.Should().Be(tipo);
         a.ChavePix.Should().Be(chave);
         a.FavorecidoPix.Should().Be("ABABAS");
+        a.BancoPix.Should().Be("Banco do Brasil");
     }
 
     [Theory]
@@ -48,11 +49,12 @@ public class AvisoDePagamentoDominioTests
         var semTipo = () => a.DefinirPagamento(null, "diretoria@ababas.org", null);
         semTipo.Should().Throw<DomainException>().WithMessage("*tipo*");
 
-        a.DefinirPagamento(TipoDeChavePix.Email, "diretoria@ababas.org", "ABABAS");
-        a.DefinirPagamento(null, " ", "ABABAS");
+        a.DefinirPagamento(TipoDeChavePix.Email, "diretoria@ababas.org", "ABABAS", "Banco do Brasil");
+        a.DefinirPagamento(null, " ", "ABABAS", "Banco do Brasil");
         a.TipoChavePix.Should().BeNull();
         a.ChavePix.Should().BeNull();
         a.FavorecidoPix.Should().BeNull();
+        a.BancoPix.Should().BeNull();
     }
 
     private static Inscricao Ficha() => new(Guid.NewGuid(), Guid.NewGuid(), null, null, null, false, null, true);
@@ -140,9 +142,10 @@ public class AvisoDePagamentoApiTests
         var pagamentoUrl = $"/api/associacoes/{e.AssociacaoId}/pagamento";
         (await Chamar(admin, HttpMethod.Put, pagamentoUrl, new { chave = "diretoria@ababas.org" })).Status.Should().Be(HttpStatusCode.BadRequest);
         (await Chamar(admin, HttpMethod.Put, pagamentoUrl, new { tipo = "Cnpj", chave = "123" })).Status.Should().Be(HttpStatusCode.BadRequest);
-        (await Chamar(admin, HttpMethod.Put, pagamentoUrl, new { tipo = "Email", chave = "diretoria@ababas.org", favorecido = "ABABAS" })).Status.Should().Be(HttpStatusCode.NoContent);
+        (await Chamar(admin, HttpMethod.Put, pagamentoUrl, new { tipo = "Email", chave = "diretoria@ababas.org", favorecido = "ABABAS", banco = "Banco do Brasil" })).Status.Should().Be(HttpStatusCode.NoContent);
         var lido = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, pagamentoUrl)).Corpo).RootElement;
         lido.GetProperty("chave").GetString().Should().Be("diretoria@ababas.org");
+        lido.GetProperty("banco").GetString().Should().Be("Banco do Brasil");
 
         var cpf = CpfUnico();
         (await Chamar(admin, HttpMethod.Post, "/api/inscricoes", new
@@ -171,7 +174,7 @@ public class AvisoDePagamentoApiTests
 
         var aviso = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/inscricoes/{id}/aviso?tipo=Aprovacao")).Corpo).RootElement;
         var texto = aviso.GetProperty("texto").GetString()!;
-        texto.Should().Contain("Pix (e-mail): diretoria@ababas.org").And.Contain("Favorecido: ABABAS")
+        texto.Should().Contain("Pix (e-mail): diretoria@ababas.org").And.Contain("Favorecido: ABABAS").And.Contain("Banco: Banco do Brasil")
             .And.Contain("https://pagamento.exemplo.com/paula").And.Contain("comprovante para a diretoria");
         var url = aviso.GetProperty("urlWhatsapp").GetString()!;
         url.Should().StartWith("https://wa.me/5571999990000?text=");

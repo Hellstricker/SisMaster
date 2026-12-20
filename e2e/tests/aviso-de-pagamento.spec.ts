@@ -80,6 +80,7 @@ test('aviso de pagamento: Pix da associação, link da ficha e mensagem do Whats
     await page.getByLabel('Tipo da chave').selectOption('Email');
     await page.getByLabel('Chave Pix').fill('diretoria@aviso.org');
     await page.getByLabel(/Favorecido/).fill('Associação Aviso');
+    await page.getByLabel(/Banco/).fill('Banco Aviso');
     await page.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect(page.getByRole('status')).toContainText('Dados de pagamento salvos');
   });
@@ -120,6 +121,7 @@ test('aviso de pagamento: Pix da associação, link da ficha e mensagem do Whats
     const texto = page.getByTestId('aviso-texto');
     await expect(texto).toContainText('Pix (e-mail): diretoria@aviso.org');
     await expect(texto).toContainText('Favorecido: Associação Aviso');
+    await expect(texto).toContainText('Banco: Banco Aviso');
     await expect(texto).toContainText(link);
     await expect(texto).toContainText('envie o comprovante para a diretoria');
     await page.getByRole('button', { name: 'Cancelar' }).click();

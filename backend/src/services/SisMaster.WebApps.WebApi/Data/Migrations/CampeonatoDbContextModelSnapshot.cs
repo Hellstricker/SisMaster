@@ -36,6 +36,10 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<bool>("Ativa")
                         .HasColumnType("bit");
 
+                    b.Property<string>("BancoPix")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("ChavePix")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");

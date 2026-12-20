@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.9.2 — Banco da chave Pix
+
+Migration: sim (aditiva: coluna `BancoPix` em `Associacoes`).
+
+- **Pagamento da associação:** novo campo "Banco" junto da chave Pix (opcional, até 100 caracteres).
+- **Mensagens:** quando preenchido, o banco aparece logo depois do favorecido ("Banco: ...") em todo lugar que a chave é exibida: e-mails de aprovação, lembrete e atraso, e texto do WhatsApp (que usam o mesmo bloco "Como pagar").
+- Remover a chave Pix limpa também o banco.
+
 ## 2.9.1 — Comprovante sempre vai para a diretoria (e-mail e site)
 
 Sem migration.

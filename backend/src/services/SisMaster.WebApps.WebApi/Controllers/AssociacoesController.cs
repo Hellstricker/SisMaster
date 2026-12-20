@@ -91,16 +91,16 @@ public class AssociacoesController : MainController
         return CustomResponse(result);
     }
 
-    public sealed record PagamentoRequest(TipoDeChavePix? Tipo, string? Chave, string? Favorecido);
+    public sealed record PagamentoRequest(TipoDeChavePix? Tipo, string? Chave, string? Favorecido, string? Banco = null);
 
-    /// <summary>Dados para receber a taxa por Pix (chave, tipo e favorecido), usados nos avisos de pagamento. Vazios se ainda não informados.</summary>
+    /// <summary>Dados para receber a taxa por Pix (chave, tipo, favorecido e banco), usados nos avisos de pagamento. Vazios se ainda não informados.</summary>
     [Authorize(Policy = Politicas.Gestao)]
     [HttpGet("{id:guid}/pagamento")]
     public async Task<ActionResult> ObterPagamento(Guid id, CancellationToken ct)
     {
         var a = await _repository.ObterPorIdAsync(id, ct);
         if (a is null) return NotFound();
-        return CustomResponse(new { Tipo = a.TipoChavePix, Chave = a.ChavePix, Favorecido = a.FavorecidoPix });
+        return CustomResponse(new { Tipo = a.TipoChavePix, Chave = a.ChavePix, Favorecido = a.FavorecidoPix, Banco = a.BancoPix });
     }
 
     [Authorize(Policy = Politicas.Gestao)]
@@ -111,7 +111,7 @@ public class AssociacoesController : MainController
         if (a is null) return NotFound();
         try
         {
-            a.DefinirPagamento(corpo.Tipo, corpo.Chave, corpo.Favorecido);
+            a.DefinirPagamento(corpo.Tipo, corpo.Chave, corpo.Favorecido, corpo.Banco);
             await _repository.UnitOfWork.Commit();
             return NoContent();
         }

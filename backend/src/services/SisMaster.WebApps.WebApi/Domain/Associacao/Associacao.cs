@@ -13,6 +13,7 @@ public class Associacao : Entity, SisMaster.Core.DomainObjects.IAggregateRoot
     public TipoDeChavePix? TipoChavePix { get; private set; }
     public string? ChavePix { get; private set; }
     public string? FavorecidoPix { get; private set; }
+    public string? BancoPix { get; private set; }
 
     // Pagamento online por link. Desligado por padrão: a diretoria liga por associação, com a conta dela no provedor.
     public bool PagamentoOnlineHabilitado { get; private set; }
@@ -70,12 +71,12 @@ public class Associacao : Entity, SisMaster.Core.DomainObjects.IAggregateRoot
     }
 
     /// <summary>Dados de pagamento. Chave vazia limpa tudo; com chave, o tipo é obrigatório e a chave é conferida pelo formato.</summary>
-    public void DefinirPagamento(TipoDeChavePix? tipo, string? chave, string? favorecido)
+    public void DefinirPagamento(TipoDeChavePix? tipo, string? chave, string? favorecido, string? banco = null)
     {
         var c = string.IsNullOrWhiteSpace(chave) ? null : chave.Trim();
         if (c is null)
         {
-            TipoChavePix = null; ChavePix = null; FavorecidoPix = null;
+            TipoChavePix = null; ChavePix = null; FavorecidoPix = null; BancoPix = null;
             return;
         }
         if (tipo is null) throw new DomainException("Informe o tipo da chave Pix");
@@ -93,9 +94,12 @@ public class Associacao : Entity, SisMaster.Core.DomainObjects.IAggregateRoot
         if (erro is not null) throw new DomainException(erro);
         var fav = string.IsNullOrWhiteSpace(favorecido) ? null : favorecido.Trim();
         if (fav is { Length: > 150 }) throw new DomainException("O favorecido deve ter no máximo 150 caracteres");
+        var bco = string.IsNullOrWhiteSpace(banco) ? null : banco.Trim();
+        if (bco is { Length: > 100 }) throw new DomainException("O banco deve ter no máximo 100 caracteres");
         TipoChavePix = tipo;
         ChavePix = c;
         FavorecidoPix = fav;
+        BancoPix = bco;
     }
 
     public void DefinirProvedorDePagamento(string? provedor, bool producao)
