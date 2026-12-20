@@ -353,6 +353,28 @@ export function registrarPagamentoSaldo(inscricaoId: string, valor: number, data
   return enviar('POST', `/api/inscricoes/${inscricaoId}/pagamentos/saldo`, { valor, dataPagamento, ...comprovante }, 'Erro ao registrar o pagamento');
 }
 
+/** O que a cobrança de uma ficha seria hoje, comparada com a que ela já tem. */
+export interface PreviaDaCobrancaDaFicha {
+  inscricaoId: string;
+  pessoa: string;
+  jaTemCobranca: boolean;
+  pago: number;
+  atual: { total: number; desconto: number; final: number; saldo: number } | null;
+  nova: { total: number; porCombinacao: number; porIndicacao: number; individual: number; final: number } | null;
+  muda: boolean;
+  /** Por que não pode gerar/recalcular agora; nulo = pode. */
+  motivo: string | null;
+}
+
+export function obterPreviaDaCobranca(inscricaoId: string): Promise<PreviaDaCobrancaDaFicha> {
+  return obter<PreviaDaCobrancaDaFicha>(`/api/inscricoes/${inscricaoId}/cobranca/previa`, 'Erro ao calcular a cobrança da ficha');
+}
+
+/** Gera a cobrança só desta ficha (ou a recalcula, se já tinha). */
+export function gerarCobrancaDaFicha(inscricaoId: string): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/cobranca`, undefined, 'Erro ao gerar a cobrança da ficha');
+}
+
 /** Define (ou troca) o plano de parcelas só desta ficha. Não altera nenhum pagamento. */
 export function definirPlanoIndividual(inscricaoId: string, plano: { primeiraParcela: string; numeroParcelas: number; diaVencimento: number; motivo: string }): Promise<void> {
   return enviar('PUT', `/api/inscricoes/${inscricaoId}/plano-individual`, plano, 'Erro ao salvar o plano individual');

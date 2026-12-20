@@ -113,6 +113,16 @@ test('Financeiro da temporada: resumo, fichas, extrato e estorno', async ({ page
     await page.getByPlaceholder(/Buscar por nome, apelido ou CPF/).fill('');
   });
 
+  await test.step('recalcular a cobrança de uma ficha só: mostra a conta de hoje e não deixa gravar quando nada mudou', async () => {
+    await linha(nomePago).getByRole('button', { name: /Mais/ }).click();
+    await page.getByRole('menuitem', { name: 'Recalcular cobrança…' }).click();
+    const dialogo = page.getByRole('dialog', { name: 'Recalcular a cobrança da ficha' });
+    await expect(dialogo.getByText('Recalculada hoje')).toBeVisible();
+    await expect(dialogo.getByText(/mesmo valor/)).toBeVisible();
+    await expect(dialogo.getByRole('button', { name: 'Recalcular cobrança' })).toBeDisabled();
+    await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+  });
+
   await test.step('com plano de 3 parcelas a partir de 2 meses atrás, a ficha mostra parcela paga e atrasada', async () => {
     const inicio = new Date(hoje.getFullYear(), hoje.getMonth() - 2, 1);
     const mes = `${inicio.getFullYear()}-${String(inicio.getMonth() + 1).padStart(2, '0')}`;

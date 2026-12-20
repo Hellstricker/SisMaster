@@ -3,6 +3,16 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.11.0 — Gerar e recalcular a cobrança de uma ficha só
+
+Sem migration.
+
+- **Gerar cobrança de uma ficha:** no Financeiro da temporada, fichas sem cobrança final ganham o botão "Gerar cobrança…", que mostra a conta (total das categorias, descontos por combinação, indicação e individuais, valor final e saldo) antes de gravar. Só a ficha escolhida é cobrada.
+- **Recalcular a cobrança de uma ficha:** em "Mais ▾ › Recalcular cobrança…", comparando a cobrança atual com a de hoje. Recusa se a conta der o mesmo valor ou se a ficha já pagou mais que o novo valor final (é preciso estornar o excesso antes). Os pagamentos não são alterados.
+- **Mesmas travas da temporada:** com as inscrições abertas o botão fica desabilitado, com a explicação; temporada encerrada e categoria sem valor também impedem.
+- **Auditoria:** gerar e recalcular ficam registrados, com quem fez e o valor final.
+- **API:** GET /api/inscricoes/{id}/cobranca/previa e POST /api/inscricoes/{id}/cobranca.
+
 ## 2.10.0 — Plano de parcelas individual e acesso ao Financeiro
 
 Migration: sim (aditiva: colunas `PlanoPrimeiraParcela`, `PlanoNumeroParcelas`, `PlanoDiaVencimento`, `PlanoMotivo`, `PlanoDefinidoPor` e `PlanoDefinidoEm` em `Inscricoes`).

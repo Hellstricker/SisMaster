@@ -33,11 +33,13 @@ public class InscricoesController : MainController
     private readonly DevidoDaFichaServico _devido;
     private readonly PeriodosServico _periodos;
     private readonly ConsentimentosServico _consentimentos;
+    private readonly CobrancaDaFichaServico _cobrancaDaFicha;
 
     public InscricoesController(IMediatorHandler mediator, IInscricaoRepository repository, ITemporadaRepository temporadaRepository,
         ExportacaoDeInscricoesQuery exportacao, ImportacaoDeInscricoes importacao, UniaoDeCadastros uniao,
-        IPessoaRepository pessoas, Domain.Auditoria.IAuditoria auditoria, IDescontoIndividualRepository descontos, ComprovantesServico comprovantes, DevidoDaFichaServico devido, PeriodosServico periodos, ConsentimentosServico consentimentos)
+        IPessoaRepository pessoas, Domain.Auditoria.IAuditoria auditoria, IDescontoIndividualRepository descontos, ComprovantesServico comprovantes, DevidoDaFichaServico devido, PeriodosServico periodos, ConsentimentosServico consentimentos, CobrancaDaFichaServico cobrancaDaFicha)
     {
+        _cobrancaDaFicha = cobrancaDaFicha;
         _consentimentos = consentimentos;
         _periodos = periodos;
         _devido = devido;
@@ -330,6 +332,26 @@ public class InscricoesController : MainController
                 _auditoria.Registrar("IndicacaoVinculada", "Inscricao", ficha.Id, $"Indicação vinculada à ficha {indicador.Id}");
             }
             await _repository.UnitOfWork.Commit();
+            return NoContent();
+        }
+        catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
+    }
+
+    /// <summary>O que a cobrança desta ficha seria hoje (e o que ela tem agora), com o motivo se não pode gerar ou recalcular.</summary>
+    [HttpGet("inscricoes/{inscricaoId:guid}/cobranca/previa")]
+    public async Task<ActionResult> PreviaDaCobranca(Guid inscricaoId, CancellationToken ct)
+    {
+        var previa = await _cobrancaDaFicha.PreviaAsync(inscricaoId, ct);
+        return previa is null ? NotFound() : CustomResponse(previa);
+    }
+
+    /// <summary>Gera a cobrança só desta ficha (ou a recalcula, se já tinha), com a conta e as travas da geração da temporada.</summary>
+    [HttpPost("inscricoes/{inscricaoId:guid}/cobranca")]
+    public async Task<ActionResult> GerarCobrancaDaFicha(Guid inscricaoId, CancellationToken ct)
+    {
+        try
+        {
+            if (!await _cobrancaDaFicha.GerarAsync(inscricaoId, User.FindFirst(TiposDeClaim.Nome)?.Value, ct)) return NotFound();
             return NoContent();
         }
         catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }

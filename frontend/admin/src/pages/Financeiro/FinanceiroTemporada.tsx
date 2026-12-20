@@ -21,13 +21,14 @@ import { formatarData, formatarMoeda } from '../../utils/formatacao';
 import { ModalPagamento } from '../Inscricoes/ModaisDiretoria';
 import { ModalPagamentos } from '../Inscricoes/ModaisG7';
 import PorEquipe from './PorEquipe';
+import ModalCobrancaDaFicha from './CobrancaDaFicha';
 import { ModalPlanoIndividual, ModalVoltarAoPlanoDaTemporada, type PlanoDeParcelas } from './PlanoIndividual';
 import styles from '../Inscricoes/Inscricoes.module.css';
 
 type Situacao = 'Recusada' | 'Pendente' | 'TaxaAReceber' | 'SemCobranca' | 'EmAberto' | 'Quitada';
 type Filtro = 'todas' | 'aberto' | 'atrasadas' | 'quitada' | 'semcobranca' | 'soassoc';
 type Aba = 'fichas' | 'equipes' | 'extrato';
-type Modal = { tipo: 'taxa' | 'saldo' | 'pagamentos' | 'parcelas' | 'plano' | 'voltarplano'; ficha: Ficha };
+type Modal = { tipo: 'taxa' | 'saldo' | 'pagamentos' | 'parcelas' | 'plano' | 'voltarplano' | 'cobranca'; ficha: Ficha };
 
 const ROTULO: Record<Situacao, string> = {
   Recusada: 'Recusada',
@@ -324,6 +325,11 @@ export default function FinanceiroTemporada() {
                               {s === 'TaxaAReceber' ? 'Registrar taxa…' : 'Registrar pagamento…'}
                             </button>
                           )}
+                          {s === 'SemCobranca' && (
+                            <button className={`${styles.btnPrimary} ${styles.btnSm}`} disabled={encerrada || habilitadas}
+                              title={habilitadas ? 'Desabilite as inscrições da temporada antes de gerar cobranças.' : ''}
+                              onClick={() => setModal({ tipo: 'cobranca', ficha: f })}>Gerar cobrança…</button>
+                          )}
                           {(fin.parcelas?.length ?? 0) > 0 ? (
                             <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'parcelas', ficha: f })}>
                               Parcelas ({fin.parcelas!.filter(p => p.situacao === 'Paga').length}/{fin.parcelas!.length})
@@ -343,6 +349,12 @@ export default function FinanceiroTemporada() {
                               <div role="menu" style={{ position: 'absolute', right: 0, top: 32, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,.18)', zIndex: 5, minWidth: 190, padding: 6 }}>
                                 <button role="menuitem" className={styles.btnSecondary} style={{ width: '100%', textAlign: 'left', border: 0 }}
                                   onClick={() => navigate(`/temporadas/${temporada.id}/inscricoes`)}>Abrir em Inscrições ›</button>
+                                {fin.cobrancaGerada && (
+                                  <button role="menuitem" className={styles.btnSecondary} style={{ width: '100%', textAlign: 'left', border: 0 }}
+                                    disabled={encerrada || habilitadas}
+                                    title={habilitadas ? 'Desabilite as inscrições da temporada antes de recalcular cobranças.' : ''}
+                                    onClick={() => setModal({ tipo: 'cobranca', ficha: f })}>Recalcular cobrança…</button>
+                                )}
                               </div>
                             )}
                           </span>
@@ -443,6 +455,10 @@ export default function FinanceiroTemporada() {
             </div>
           </div>
         </div>
+      )}
+      {modal?.tipo === 'cobranca' && (
+        <ModalCobrancaDaFicha ficha={fichaAtual(modal.ficha)} aoFechar={() => setModal(null)}
+          aoConcluir={async texto => { setModal(null); setAviso({ texto, erro: false }); await carregar(); }} />
       )}
       {modal?.tipo === 'plano' && (
         <ModalPlanoIndividual ficha={fichaAtual(modal.ficha)} taxa={taxa} planoDaTemporada={planoDaTemporada}
