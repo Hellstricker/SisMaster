@@ -103,6 +103,95 @@ public class ParcelasDaFichaTests
         ParcelasDaFicha.Calcular(TemporadaComPlano(), semCobranca, Hoje).Should().BeEmpty();
     }
 
+    private static Temporada TemporadaSemPlano()
+    {
+        var t = new Temporada(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2027, 12, 31), new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+        t.DefinirTaxaInscricao(100m);
+        return t;
+    }
+
+    [Fact]
+    public void O_plano_individual_vale_no_lugar_do_da_temporada()
+    {
+        var ficha = FichaCobrada();
+        ficha.DefinirPlanoIndividual(new DateOnly(2027, 3, 15), 6, 20, "Acordo com a diretoria", "Maria", DateTime.UtcNow);
+
+        var parcelas = ParcelasDaFicha.Calcular(TemporadaComPlano(), ficha, Hoje);
+
+        parcelas.Should().HaveCount(6);
+        parcelas.Select(p => p.Valor).Should().Equal(150m, 150m, 150m, 150m, 150m, 150m);
+        parcelas[0].Vencimento.Should().Be(new DateOnly(2027, 3, 20));
+        parcelas[5].Vencimento.Should().Be(new DateOnly(2027, 8, 20));
+        ficha.TemPlanoIndividual.Should().BeTrue();
+        ficha.PlanoDefinidoPor.Should().Be("Maria");
+    }
+
+    [Fact]
+    public void O_plano_individual_nao_mexe_nos_pagamentos_e_o_pago_quita_em_ordem_no_plano_novo()
+    {
+        var ficha = FichaCobrada();
+        ficha.RegistrarPagamentoSaldo(300m, Hoje);
+        var totalAntes = ficha.TotalPago;
+
+        ficha.DefinirPlanoIndividual(new DateOnly(2027, 3, 1), 6, 10, "Acordo", null, DateTime.UtcNow);
+        var parcelas = ParcelasDaFicha.Calcular(TemporadaComPlano(), ficha, Hoje);
+
+        ficha.TotalPago.Should().Be(totalAntes);
+        parcelas.Select(p => p.Situacao).Should().Equal(SituacaoDaParcela.Paga, SituacaoDaParcela.Paga, SituacaoDaParcela.AVencer, SituacaoDaParcela.AVencer, SituacaoDaParcela.AVencer, SituacaoDaParcela.AVencer);
+    }
+
+    [Fact]
+    public void Ficha_pode_ter_plano_individual_mesmo_sem_plano_na_temporada()
+    {
+        var ficha = FichaCobrada();
+        ficha.DefinirPlanoIndividual(new DateOnly(2027, 3, 1), 3, 10, "Acordo", null, DateTime.UtcNow);
+
+        ParcelasDaFicha.Calcular(TemporadaSemPlano(), ficha, Hoje).Should().HaveCount(3);
+        // e quem não tem plano próprio continua sem parcelas
+        ParcelasDaFicha.Calcular(TemporadaSemPlano(), FichaCobrada(), Hoje).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Remover_o_plano_individual_volta_ao_plano_da_temporada()
+    {
+        var ficha = FichaCobrada();
+        ficha.DefinirPlanoIndividual(new DateOnly(2027, 3, 1), 6, 10, "Acordo", "Maria", DateTime.UtcNow);
+
+        ficha.RemoverPlanoIndividual();
+
+        ficha.TemPlanoIndividual.Should().BeFalse();
+        ficha.PlanoMotivo.Should().BeNull();
+        ficha.PlanoDefinidoPor.Should().BeNull();
+        ParcelasDaFicha.Calcular(TemporadaComPlano(), ficha, Hoje).Should().HaveCount(3);
+    }
+
+    [Theory]
+    [InlineData(0, 10, "Acordo")]
+    [InlineData(25, 10, "Acordo")]
+    [InlineData(3, 0, "Acordo")]
+    [InlineData(3, 29, "Acordo")]
+    [InlineData(3, 10, "")]
+    [InlineData(3, 10, "abc")]
+    public void O_plano_individual_valida_parcelas_dia_e_exige_motivo(int parcelas, int dia, string motivo)
+    {
+        var ficha = FichaCobrada();
+
+        var acao = () => ficha.DefinirPlanoIndividual(new DateOnly(2027, 3, 1), parcelas, dia, motivo, null, DateTime.UtcNow);
+
+        acao.Should().Throw<DomainException>();
+        ficha.TemPlanoIndividual.Should().BeFalse();
+    }
+
+    [Fact]
+    public void O_plano_individual_exige_a_cobranca_final_gerada()
+    {
+        var ficha = new Inscricao(Guid.NewGuid(), Guid.NewGuid(), 180, 80, "Ala", false, null, true);
+
+        var acao = () => ficha.DefinirPlanoIndividual(new DateOnly(2027, 3, 1), 3, 10, "Acordo", null, DateTime.UtcNow);
+
+        acao.Should().Throw<DomainException>().WithMessage("*cobrança*");
+    }
+
     [Theory]
     [InlineData(0, 10)]
     [InlineData(25, 10)]

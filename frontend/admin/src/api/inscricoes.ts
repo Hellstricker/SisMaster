@@ -22,6 +22,16 @@ export interface PagamentoInscricao {
   excedenteNota: string | null;
 }
 
+export interface PlanoIndividualDaFicha {
+  /** Mês da primeira parcela, aaaa-mm. */
+  primeiraParcela: string;
+  numeroParcelas: number;
+  diaVencimento: number;
+  motivo: string;
+  por: string | null;
+  em: string | null;
+}
+
 export interface ParcelaDaFicha {
   numero: number;
   vencimento: string;
@@ -51,8 +61,10 @@ export interface Financeiro {
   valorDescontoIndividual: number | null;
   valorFinal: number | null;
   saldo: number | null;
-  /** Parcelas da cobrança final (vazio sem plano na temporada). */
+  /** Parcelas da cobrança final (vazio sem plano na temporada e sem plano individual). */
   parcelas: ParcelaDaFicha[] | null;
+  /** Plano de parcelas só desta ficha; nulo quando ela segue o plano da temporada. */
+  planoIndividual?: PlanoIndividualDaFicha | null;
   pagamentos: PagamentoInscricao[];
 }
 
@@ -339,6 +351,16 @@ export function registrarPagamentoTaxa(inscricaoId: string, dataPagamento: strin
 
 export function registrarPagamentoSaldo(inscricaoId: string, valor: number, dataPagamento: string, comprovante?: ComprovanteDoPagamento): Promise<void> {
   return enviar('POST', `/api/inscricoes/${inscricaoId}/pagamentos/saldo`, { valor, dataPagamento, ...comprovante }, 'Erro ao registrar o pagamento');
+}
+
+/** Define (ou troca) o plano de parcelas só desta ficha. Não altera nenhum pagamento. */
+export function definirPlanoIndividual(inscricaoId: string, plano: { primeiraParcela: string; numeroParcelas: number; diaVencimento: number; motivo: string }): Promise<void> {
+  return enviar('PUT', `/api/inscricoes/${inscricaoId}/plano-individual`, plano, 'Erro ao salvar o plano individual');
+}
+
+/** A ficha volta a seguir o plano da temporada. */
+export function removerPlanoIndividual(inscricaoId: string): Promise<void> {
+  return enviar('DELETE', `/api/inscricoes/${inscricaoId}/plano-individual`, undefined, 'Erro ao voltar ao plano da temporada');
 }
 
 /** Liga esta ficha à de quem indicou; sem id, desfaz o vínculo. Vale nas cobranças geradas depois. */

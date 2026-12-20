@@ -80,7 +80,7 @@ public class DetalheJogoQuery
 
         // Aviso de parcela atrasada: só para a diretoria (esta consulta é da gestão), só informa e nunca impede de jogar.
         var avisosFinanceiros = new List<object>();
-        if (temporada.AvisoDeAtrasoNosJogos && temporada.TemPlanoDePagamento)
+        if (temporada.AvisoDeAtrasoNosJogos)
         {
             var hoje = Relogio.Hoje;
             foreach (var equipe in new[] { jogo.Casa.EquipeId, jogo.Visitante.EquipeId }.Where(id => id is not null).Select(id => equipes.FirstOrDefault(e => e.Id == id)).OfType<Equipe>())

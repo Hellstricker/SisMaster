@@ -7,7 +7,7 @@ public enum SituacaoDaParcela { Paga, Parcial, AVencer, Atrasada }
 public sealed record ParcelaDaFicha(int Numero, DateOnly Vencimento, decimal Valor, decimal Pago, SituacaoDaParcela Situacao, int DiasEmAtraso);
 
 /// <summary>
-/// Parcelas da cobrança final de uma ficha, calculadas a partir do plano da temporada (não ficam guardadas, então
+/// Parcelas da cobrança final de uma ficha, calculadas a partir do plano da ficha (se tiver um próprio) ou do da temporada (não ficam guardadas, então
 /// acompanham descontos e recálculos). O que se parcela é o valor final menos a taxa de inscrição (a taxa é paga à vista
 /// e abatida). O que a pessoa já pagou do saldo quita as parcelas em ordem: pagar adiantado quita as seguintes.
 /// </summary>
@@ -15,15 +15,17 @@ public static class ParcelasDaFicha
 {
     public static IReadOnlyList<ParcelaDaFicha> Calcular(Temporada temporada, Inscricao ficha, DateOnly hoje)
     {
-        if (!temporada.TemPlanoDePagamento || !ficha.CobrancaGerada) return [];
+        if (!ficha.CobrancaGerada) return [];
+        var individual = ficha.TemPlanoIndividual;
+        if (!individual && !temporada.TemPlanoDePagamento) return [];
 
         var taxa = temporada.TaxaInscricao ?? 0m;
         var baseParcelavel = Math.Max(0m, (ficha.ValorFinal ?? 0m) - taxa);
         if (baseParcelavel <= 0m) return [];
 
-        var n = temporada.PlanoNumeroParcelas!.Value;
-        var primeira = temporada.PlanoPrimeiraParcela!.Value;
-        var dia = temporada.PlanoDiaVencimento!.Value;
+        var n = individual ? ficha.PlanoNumeroParcelas!.Value : temporada.PlanoNumeroParcelas!.Value;
+        var primeira = individual ? ficha.PlanoPrimeiraParcela!.Value : temporada.PlanoPrimeiraParcela!.Value;
+        var dia = individual ? ficha.PlanoDiaVencimento!.Value : temporada.PlanoDiaVencimento!.Value;
 
         var valorBase = Math.Round(baseParcelavel / n, 2, MidpointRounding.ToZero);
         var restante = ficha.Pagamentos.Where(p => p.Ativo && p.Tipo == TipoPagamento.Saldo).Sum(p => p.Valor);

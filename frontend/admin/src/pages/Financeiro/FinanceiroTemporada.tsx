@@ -11,6 +11,8 @@ import {
   listarComprovantesAConferir,
   registrarPagamentoSaldo,
   registrarPagamentoTaxa,
+  definirPlanoIndividual,
+  removerPlanoIndividual,
 } from '../../api/inscricoes';
 import Trilha from '../../components/Trilha/Trilha';
 import { useTitulo } from '../../hooks/useTitulo';
@@ -19,12 +21,13 @@ import { formatarData, formatarMoeda } from '../../utils/formatacao';
 import { ModalPagamento } from '../Inscricoes/ModaisDiretoria';
 import { ModalPagamentos } from '../Inscricoes/ModaisG7';
 import PorEquipe from './PorEquipe';
+import { ModalPlanoIndividual, ModalVoltarAoPlanoDaTemporada, type PlanoDeParcelas } from './PlanoIndividual';
 import styles from '../Inscricoes/Inscricoes.module.css';
 
 type Situacao = 'Recusada' | 'Pendente' | 'TaxaAReceber' | 'SemCobranca' | 'EmAberto' | 'Quitada';
 type Filtro = 'todas' | 'aberto' | 'atrasadas' | 'quitada' | 'semcobranca' | 'soassoc';
 type Aba = 'fichas' | 'equipes' | 'extrato';
-type Modal = { tipo: 'taxa' | 'saldo' | 'pagamentos' | 'parcelas'; ficha: Ficha };
+type Modal = { tipo: 'taxa' | 'saldo' | 'pagamentos' | 'parcelas' | 'plano' | 'voltarplano'; ficha: Ficha };
 
 const ROTULO: Record<Situacao, string> = {
   Recusada: 'Recusada',
@@ -120,6 +123,8 @@ export default function FinanceiroTemporada() {
   }, [menuAberto]);
 
   const taxa = temporada?.taxaInscricao ?? 0;
+  const planoDaTemporada: PlanoDeParcelas | null = temporada?.planoPrimeiraParcela && temporada.planoNumeroParcelas && temporada.planoDiaVencimento
+    ? { primeiraParcela: temporada.planoPrimeiraParcela, numeroParcelas: temporada.planoNumeroParcelas, diaVencimento: temporada.planoDiaVencimento } : null;
 
   const resumo = useMemo(() => {
     let taxaRecebida = 0, saldoRecebido = 0, taxaAReceber = 0, saldoAReceber = 0, taxaEmAnalise = 0;
@@ -285,10 +290,10 @@ export default function FinanceiroTemporada() {
             <table className={styles.tabela}>
               <thead><tr>
                 <th>Pessoa</th><th>Categorias</th><th>Situação</th>
-                <th className={styles.direita}>Devido</th><th className={styles.direita}>Pago</th><th className={styles.direita}>Saldo</th><th>Ações</th>
+                <th className={styles.direita}>Devido</th><th className={styles.direita}>Pago</th><th className={styles.direita}>Saldo</th><th>Plano</th><th>Ações</th>
               </tr></thead>
               <tbody>
-                {linhas.length === 0 && <tr><td colSpan={7} className={styles.vazio}>Nenhuma ficha neste filtro.</td></tr>}
+                {linhas.length === 0 && <tr><td colSpan={8} className={styles.vazio}>Nenhuma ficha neste filtro.</td></tr>}
                 {linhas.map(f => {
                   const s = situacaoDa(f), fin = f.financeiro, falta = faltaDa(f, fin.taxaDevida ?? taxa);
                   const devido = fin.cobrancaGerada ? fin.valorFinal : (s === 'TaxaAReceber' || s === 'Pendente' ? (fin.taxaDevida ?? taxa) : null);
@@ -300,6 +305,17 @@ export default function FinanceiroTemporada() {
                       <td className={styles.direita}>{devido == null ? '—' : formatarMoeda(devido)}</td>
                       <td className={styles.direita}>{formatarMoeda(fin.totalPago)}</td>
                       <td className={styles.direita}>{s === 'SemCobranca' || s === 'Recusada' || s === 'Pendente' ? '—' : <b>{formatarMoeda(falta)}</b>}</td>
+                      <td>
+                        {!fin.cobrancaGerada || (!fin.planoIndividual && !planoDaTemporada) ? <span className={styles.mutado}>—</span> : (
+                          <>
+                            <span className={`${styles.selo} ${fin.planoIndividual ? styles.stAguardandoPagamento : styles.stPendente}`}
+                              title={fin.planoIndividual ? 'Plano só desta ficha, definido pela diretoria' : 'Plano da temporada'}>
+                              {fin.planoIndividual ? 'Individual' : 'Da temporada'}
+                            </span>
+                            <br /><small className={styles.mutado}>{fin.planoIndividual?.numeroParcelas ?? planoDaTemporada!.numeroParcelas}x · dia {fin.planoIndividual?.diaVencimento ?? planoDaTemporada!.diaVencimento}</small>
+                          </>
+                        )}
+                      </td>
                       <td onClick={e => e.stopPropagation()}>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                           {(s === 'TaxaAReceber' || s === 'EmAberto') && (
@@ -308,9 +324,13 @@ export default function FinanceiroTemporada() {
                               {s === 'TaxaAReceber' ? 'Registrar taxa…' : 'Registrar pagamento…'}
                             </button>
                           )}
-                          {(fin.parcelas?.length ?? 0) > 0 && (
+                          {(fin.parcelas?.length ?? 0) > 0 ? (
                             <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'parcelas', ficha: f })}>
                               Parcelas ({fin.parcelas!.filter(p => p.situacao === 'Paga').length}/{fin.parcelas!.length})
+                            </button>
+                          ) : fin.cobrancaGerada && !encerrada && (fin.valorFinal ?? 0) > taxa && (
+                            <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'plano', ficha: f })}>
+                              Parcelar…
                             </button>
                           )}
                           <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'pagamentos', ficha: f })}>
@@ -384,8 +404,20 @@ export default function FinanceiroTemporada() {
             <h2 className={styles.modalTitulo}>Parcelas — {modal.ficha.pessoa.nome}</h2>
             <p className={styles.modalTexto}>
               Cobrança final de {formatarMoeda(fichaAtual(modal.ficha).financeiro.valorFinal ?? 0)}, menos a taxa de {formatarMoeda(taxa)}, dividida em parcelas.
-              O que foi pago quita as parcelas em ordem (pagar adiantado quita as seguintes).
+              O que foi pago quita as parcelas em ordem (pagar adiantado quita as seguintes).{' '}
+              {fichaAtual(modal.ficha).financeiro.planoIndividual
+                ? <span className={`${styles.selo} ${styles.stAguardandoPagamento}`}>Plano individual</span>
+                : <span className={`${styles.selo} ${styles.stPendente}`}>Plano da temporada</span>}
             </p>
+            {(() => {
+              const pi = fichaAtual(modal.ficha).financeiro.planoIndividual;
+              return pi ? (
+                <p className={styles.dica} style={{ marginTop: 0, marginBottom: 10 }}>
+                  Esta ficha tem plano próprio{planoDaTemporada ? ` (o da temporada é ${planoDaTemporada.numeroParcelas}x, dia ${planoDaTemporada.diaVencimento})` : ''}.
+                  Motivo: {pi.motivo}{pi.por || pi.em ? ` · definido${pi.por ? ` por ${pi.por}` : ''}${pi.em ? ` em ${new Date(pi.em).toLocaleString('pt-BR')}` : ''}` : ''}.
+                </p>
+              ) : null;
+            })()}
             <table className={styles.tabela}>
               <thead><tr><th>#</th><th>Vencimento</th><th className={styles.direita}>Valor</th><th className={styles.direita}>Pago</th><th>Situação</th></tr></thead>
               <tbody>
@@ -398,9 +430,29 @@ export default function FinanceiroTemporada() {
                 ))}
               </tbody>
             </table>
-            <div className={styles.modalFooter}><button className={styles.btnSecondary} onClick={() => setModal(null)}>Fechar</button></div>
+            <div className={styles.modalFooter}>
+              <button className={styles.btnSecondary} onClick={() => setModal(null)}>Fechar</button>
+              {!encerrada && fichaAtual(modal.ficha).financeiro.planoIndividual && (
+                <button className={styles.btnSecondary} onClick={() => setModal({ tipo: 'voltarplano', ficha: modal.ficha })}>Voltar ao plano da temporada…</button>
+              )}
+              {!encerrada && (
+                <button className={styles.btnPrimary} onClick={() => setModal({ tipo: 'plano', ficha: modal.ficha })}>
+                  {fichaAtual(modal.ficha).financeiro.planoIndividual ? 'Alterar plano desta ficha…' : 'Definir plano individual…'}
+                </button>
+              )}
+            </div>
           </div>
         </div>
+      )}
+      {modal?.tipo === 'plano' && (
+        <ModalPlanoIndividual ficha={fichaAtual(modal.ficha)} taxa={taxa} planoDaTemporada={planoDaTemporada}
+          aoVoltar={() => setModal((fichaAtual(modal.ficha).financeiro.parcelas?.length ?? 0) > 0 || fichaAtual(modal.ficha).financeiro.planoIndividual ? { tipo: 'parcelas', ficha: modal.ficha } : null)}
+          aoSalvar={async plano => { await definirPlanoIndividual(modal.ficha.id, plano); setAviso({ texto: 'Plano individual salvo.', erro: false }); await carregar(); setModal({ tipo: 'parcelas', ficha: modal.ficha }); }} />
+      )}
+      {modal?.tipo === 'voltarplano' && (
+        <ModalVoltarAoPlanoDaTemporada ficha={fichaAtual(modal.ficha)} taxa={taxa} planoDaTemporada={planoDaTemporada}
+          aoCancelar={() => setModal({ tipo: 'parcelas', ficha: modal.ficha })}
+          aoConfirmar={async () => { await removerPlanoIndividual(modal.ficha.id); setAviso({ texto: 'A ficha voltou ao plano da temporada.', erro: false }); await carregar(); setModal(null); }} />
       )}
       {modal?.tipo === 'pagamentos' && (
         <ModalPagamentos ficha={fichaAtual(modal.ficha)} somenteLeitura={encerrada} onFechar={() => setModal(null)}

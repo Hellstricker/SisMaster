@@ -70,6 +70,15 @@ public class InscricoesController : MainController
         i.ValorDescontoIndividual,
         i.ValorFinal,
         i.Saldo,
+        PlanoIndividual = i.TemPlanoIndividual ? new
+        {
+            PrimeiraParcela = i.PlanoPrimeiraParcela!.Value.ToString("yyyy-MM"),
+            NumeroParcelas = i.PlanoNumeroParcelas,
+            DiaVencimento = i.PlanoDiaVencimento,
+            Motivo = i.PlanoMotivo,
+            Por = i.PlanoDefinidoPor,
+            Em = i.PlanoDefinidoEm is { } em ? RelogioLocal.DeUtc(em) : (DateTime?)null,
+        } : null,
         // Razão da ficha, do mais antigo ao mais novo: o que se cobra, os descontos, os pagamentos recebidos e os estornos (cada um com a sua linha).
         Razao = i.Lancamentos.OrderBy(l => l.LancadoEm).ThenBy(l => l.Geracao)
             .Select(l => new { Data = l.LancadoEm, Lado = l.Lado.ToString(), Natureza = l.Natureza.ToString(), l.Valor, Geracao = l.Geracao > 0 ? (int?)l.Geracao : null, l.PagamentoId }).ToList(),
@@ -320,6 +329,53 @@ public class InscricoesController : MainController
                 ficha.VincularIndicador(indicador.Id);
                 _auditoria.Registrar("IndicacaoVinculada", "Inscricao", ficha.Id, $"Indicação vinculada à ficha {indicador.Id}");
             }
+            await _repository.UnitOfWork.Commit();
+            return NoContent();
+        }
+        catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
+    }
+
+    /// <param name="PrimeiraParcela">Mês da primeira parcela, no formato aaaa-mm.</param>
+    public sealed record PlanoIndividualRequest(string? PrimeiraParcela, int? NumeroParcelas, int? DiaVencimento, string? Motivo);
+
+    /// <summary>Define (ou troca) o plano de parcelas só desta ficha. Não altera pagamentos; fica na auditoria, com o motivo.</summary>
+    [HttpPut("inscricoes/{inscricaoId:guid}/plano-individual")]
+    public async Task<ActionResult> DefinirPlanoIndividual(Guid inscricaoId, [FromBody] PlanoIndividualRequest corpo, CancellationToken ct)
+    {
+        var ficha = await _repository.ObterPorIdAsync(inscricaoId, ct);
+        if (ficha is null) return NotFound();
+        var temporada = await _temporadaRepository.ObterPorIdAsync(ficha.TemporadaId, ct);
+        if (temporada is null) return NotFound();
+        try
+        {
+            if (temporada.Status == StatusTemporada.Encerrada) throw new DomainException("Temporada encerrada não aceita alteração do plano de parcelas");
+            if (corpo.NumeroParcelas is null || corpo.DiaVencimento is null || string.IsNullOrWhiteSpace(corpo.PrimeiraParcela)
+                || !DateOnly.TryParseExact(corpo.PrimeiraParcela.Trim() + "-01", "yyyy-MM-dd", out var primeira))
+                throw new DomainException("Informe o mês da primeira parcela (aaaa-mm), o número de parcelas e o dia do vencimento");
+            var tinha = ficha.TemPlanoIndividual;
+            ficha.DefinirPlanoIndividual(primeira, corpo.NumeroParcelas.Value, corpo.DiaVencimento.Value, corpo.Motivo, User.FindFirst(TiposDeClaim.Nome)?.Value, DateTime.UtcNow);
+            _auditoria.Registrar(tinha ? "PlanoIndividualAlterado" : "PlanoIndividualDefinido", "Inscricao", ficha.Id,
+                $"{corpo.NumeroParcelas}x a partir de {primeira:MM/yyyy}, dia {corpo.DiaVencimento}. Motivo: {ficha.PlanoMotivo}");
+            await _repository.UnitOfWork.Commit();
+            return NoContent();
+        }
+        catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
+    }
+
+    /// <summary>A ficha volta a seguir o plano da temporada. Não altera pagamentos.</summary>
+    [HttpDelete("inscricoes/{inscricaoId:guid}/plano-individual")]
+    public async Task<ActionResult> RemoverPlanoIndividual(Guid inscricaoId, CancellationToken ct)
+    {
+        var ficha = await _repository.ObterPorIdAsync(inscricaoId, ct);
+        if (ficha is null) return NotFound();
+        var temporada = await _temporadaRepository.ObterPorIdAsync(ficha.TemporadaId, ct);
+        if (temporada is null) return NotFound();
+        try
+        {
+            if (temporada.Status == StatusTemporada.Encerrada) throw new DomainException("Temporada encerrada não aceita alteração do plano de parcelas");
+            if (!ficha.TemPlanoIndividual) return NoContent();
+            ficha.RemoverPlanoIndividual();
+            _auditoria.Registrar("PlanoIndividualRemovido", "Inscricao", ficha.Id, "A ficha voltou a seguir o plano da temporada");
             await _repository.UnitOfWork.Commit();
             return NoContent();
         }

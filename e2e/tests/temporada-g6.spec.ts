@@ -109,7 +109,8 @@ test('G6: ciclo da temporada, valores, cobranças e travas', async ({ page, requ
 
     await page.getByRole('button', { name: 'Gerar cobranças', exact: true }).click();
     await expect(page.getByText(/Cobranças geradas em/)).toBeVisible();
-    await expect(page.getByText(/previsto R\$\s*500,00/)).toBeVisible();
+    await expect(page.getByText('Previsto', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^R\$\s*500,00$/).first()).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Habilitar inscrições' }).or(page.getByRole('button', { name: 'Habilitar inscrições' }))).toBeDisabled();
   });
 

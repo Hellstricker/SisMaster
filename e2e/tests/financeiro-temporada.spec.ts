@@ -89,7 +89,7 @@ test('Financeiro da temporada: resumo, fichas, extrato e estorno', async ({ page
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page.getByRole('button', { name: '+ Nova associação' })).toBeVisible();
     await page.goto(`/admin/temporadas/${temporadaId}`);
-    await page.getByText(/Financeiro da temporada/).first().click();
+    await page.getByRole('button', { name: /Financeiro/ }).first().click();
     await expect(page.getByRole('heading', { name: `Financeiro — Temporada ${hoje.getFullYear()}` })).toBeVisible();
   });
 
@@ -131,6 +131,34 @@ test('Financeiro da temporada: resumo, fichas, extrato e estorno', async ({ page
     await page.getByRole('button', { name: 'Com parcela atrasada' }).click();
     await expect(linha(nomePago)).toBeVisible();
     await page.getByRole('button', { name: 'Todas' }).click();
+  });
+
+  await test.step('plano individual: a ficha ganha 6 parcelas a partir do mês que vem, sem mexer no pagamento, e depois volta ao plano da temporada', async () => {
+    const prox = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1);
+    const mesProx = `${prox.getFullYear()}-${String(prox.getMonth() + 1).padStart(2, '0')}`;
+    await linha(nomePago).getByRole('button', { name: /^Parcelas/ }).click();
+    await page.getByRole('button', { name: 'Definir plano individual…' }).click();
+    await page.getByLabel('Mês da 1ª parcela').selectOption(mesProx);
+    await page.getByLabel('Nº de parcelas').selectOption('6');
+    await page.getByLabel('Dia do vencimento').selectOption('20');
+    // sem motivo não salva
+    await expect(page.getByRole('button', { name: 'Salvar plano individual' })).toBeDisabled();
+    await page.getByLabel(/Motivo/).fill('Acordo com a diretoria');
+    // R$ 900 em 6 parcelas de R$ 150; o pagamento de R$ 300 quita as duas primeiras
+    await expect(page.getByRole('cell', { name: '1/6' })).toBeVisible();
+    await page.getByRole('button', { name: 'Salvar plano individual' }).click();
+    await expect(page.getByText('Plano individual salvo.')).toBeVisible();
+    await expect(page.getByText('Acordo com a diretoria', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Fechar' }).click();
+    await expect(linha(nomePago).getByRole('button', { name: 'Parcelas (2/6)' })).toBeVisible();
+    await expect(linha(nomePago)).toContainText('Individual');
+    await expect(linha(nomePago)).not.toContainText(/Atrasada \d+ d/);
+    await linha(nomePago).getByRole('button', { name: /^Parcelas/ }).click();
+    await page.getByRole('button', { name: 'Voltar ao plano da temporada…' }).click();
+    await page.getByRole('button', { name: 'Voltar ao plano da temporada', exact: true }).click();
+    await expect(page.getByText('A ficha voltou ao plano da temporada.')).toBeVisible();
+    await expect(linha(nomePago).getByRole('button', { name: 'Parcelas (1/3)' })).toBeVisible();
+    await expect(linha(nomePago)).toContainText('Da temporada');
   });
 
   await test.step('o extrato lista a taxa e o pagamento; estornar pela ficha marca o lançamento', async () => {

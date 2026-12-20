@@ -1932,6 +1932,26 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<Guid>("PessoaId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("PlanoDefinidoEm")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PlanoDefinidoPor")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("PlanoDiaVencimento")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PlanoMotivo")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("PlanoNumeroParcelas")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("PlanoPrimeiraParcela")
+                        .HasColumnType("date");
+
                     b.Property<string>("Posicao")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");

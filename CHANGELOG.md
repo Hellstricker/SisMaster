@@ -3,6 +3,17 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.10.0 — Plano de parcelas individual e acesso ao Financeiro
+
+Migration: sim (aditiva: colunas `PlanoPrimeiraParcela`, `PlanoNumeroParcelas`, `PlanoDiaVencimento`, `PlanoMotivo`, `PlanoDefinidoPor` e `PlanoDefinidoEm` em `Inscricoes`).
+
+- **Plano de parcelas por ficha:** a diretoria pode dar a uma pessoa outro mês de início, outra quantidade de parcelas ou outro dia de vencimento, no lugar do plano da temporada. O valor continua dividido em parcelas iguais (a última leva a diferença do arredondamento). Quem não tem exceção segue o plano da temporada.
+- **Pagamentos intocados:** trocar o plano não altera nenhum pagamento; o que já foi pago continua quitando as parcelas em ordem, a partir da primeira do plano novo.
+- **Financeiro da temporada:** nova coluna "Plano" (Da temporada / Individual); na janela de parcelas, "Definir/Alterar plano individual…" (com prévia do cronograma, aviso de parcelas que já nascem vencidas e motivo obrigatório) e "Voltar ao plano da temporada…". Fichas com cobrança gerada em temporada sem plano ganham o botão "Parcelar…".
+- **Auditoria:** definir, alterar e remover o plano ficam registrados, com o motivo; a ficha guarda quem definiu e quando.
+- **Avisos de atraso e site:** o aviso de atraso nos jogos, a cobrança e a aba Parcelas da conta da pessoa passam a usar o plano efetivo da ficha. O aviso nos jogos deixou de depender de a temporada ter plano.
+- **Acesso ao Financeiro:** botão "💰 Financeiro" no topo do detalhe da temporada e, na seção Financeiro, um resumo (previsto e recebido) com "Abrir o Financeiro ›" no lugar da frase com link.
+
 ## 2.9.2 — Banco da chave Pix
 
 Migration: sim (aditiva: coluna `BancoPix` em `Associacoes`).

@@ -416,9 +416,12 @@ export default function DetalheTemporada() {
               {temporada.dataInicioCompeticao && ` · Competição: ${formatarData(temporada.dataInicioCompeticao)}${temporada.dataFimCompeticao ? ` – ${formatarData(temporada.dataFimCompeticao)}` : ''}`}
             </p>
           </div>
-          {status === 'InscricoesAbertas' && !habilitadas
-            ? <span className={`${styles.pill} ${styles.pillEncerradaInsc}`} title="Novas fichas não são aceitas">Inscrições desabilitadas</span>
-            : <span className={`${styles.pill} ${PILL[status]}`}>{ROTULO[status]}</span>}
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <button className={styles.btnSecondary} onClick={() => navigate(`/temporadas/${temporada.id}/financeiro`)}>💰 Financeiro</button>
+            {status === 'InscricoesAbertas' && !habilitadas
+              ? <span className={`${styles.pill} ${styles.pillEncerradaInsc}`} title="Novas fichas não são aceitas">Inscrições desabilitadas</span>
+              : <span className={`${styles.pill} ${PILL[status]}`}>{ROTULO[status]}</span>}
+          </div>
         </div>
 
         <div className={styles.steps}>
@@ -600,14 +603,19 @@ export default function DetalheTemporada() {
           <button className={styles.btnSecondary} onClick={salvarIndicacao} disabled={encerrada || salvando} style={{ marginBottom: 16 }}>Salvar desconto por indicação</button>
 
           <h3 className={styles.h3}>Cobranças</h3>
-          <p className={styles.dica} style={{ marginTop: -4, marginBottom: 10 }}>
-            Para acompanhar o que foi recebido e o que falta, abra o{' '}
-            <a href={`/admin/temporadas/${temporada.id}/financeiro`} onClick={e => { e.preventDefault(); navigate(`/temporadas/${temporada.id}/financeiro`); }}>Financeiro da temporada ›</a>.
-          </p>
           {cobrancaGerada ? (
-            <div className={`${styles.faixa} ${styles.faixaOk}`}>
-              <b>Cobranças geradas em {formatarData(cobranca.geradaEm!)}.</b> {cobranca.fichasComCobranca} fichas · previsto {formatarMoeda(cobranca.previsto)} · recebido {formatarMoeda(cobranca.recebido)}.
-            </div>
+            <>
+              <div className={`${styles.faixa} ${styles.faixaOk}`}>
+                <b>Cobranças geradas em {formatarData(cobranca.geradaEm!)}</b> · {cobranca.fichasComCobranca} fichas
+              </div>
+              <div className={styles.tiles} style={{ marginBottom: 10 }}>
+                <div className={styles.tile} style={{ cursor: 'default' }}><span className={styles.tileL}>Previsto</span><span className={styles.tileN}>{formatarMoeda(cobranca.previsto)}</span></div>
+                <div className={styles.tile} style={{ cursor: 'default' }}><span className={styles.tileL}>Recebido</span><span className={styles.tileN}>{formatarMoeda(cobranca.recebido)}</span></div>
+              </div>
+              <p style={{ margin: '0 0 12px' }}>
+                <button className={styles.btnPrimary} onClick={() => navigate(`/temporadas/${temporada.id}/financeiro`)}>Abrir o Financeiro ›</button>
+              </p>
+            </>
           ) : (
             <div className={`${styles.faixa} ${habilitadas ? styles.faixaAviso : styles.faixaInfo}`}>
               {habilitadas ? 'Desabilite as inscrições antes de gerar as cobranças.' : 'Pronto para gerar: calcula o valor final de cada ficha (valor das categorias − desconto).'}

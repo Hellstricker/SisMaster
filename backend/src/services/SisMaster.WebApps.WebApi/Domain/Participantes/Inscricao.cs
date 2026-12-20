@@ -88,6 +88,48 @@ public class Inscricao : Entity, IAggregateRoot
 
     public const int TamanhoMaximoDoLinkDePagamento = 500;
 
+    // ---- Plano de parcelas individual (exceção ao plano da temporada)
+
+    /// <summary>Mês da primeira parcela do plano próprio desta ficha (dia 1). Nulo junto com os demais campos quando a ficha segue o plano da temporada.</summary>
+    public DateOnly? PlanoPrimeiraParcela { get; private set; }
+    public int? PlanoNumeroParcelas { get; private set; }
+    public int? PlanoDiaVencimento { get; private set; }
+    public string? PlanoMotivo { get; private set; }
+    public string? PlanoDefinidoPor { get; private set; }
+    public DateTime? PlanoDefinidoEm { get; private set; }
+
+    public const int TamanhoMaximoDoMotivoDoPlano = 300;
+
+    public bool TemPlanoIndividual => PlanoPrimeiraParcela is not null && PlanoNumeroParcelas is not null && PlanoDiaVencimento is not null;
+
+    /// <summary>
+    /// Plano de parcelas só desta ficha: outro mês de início, outra quantidade ou outro dia de vencimento (valor sempre dividido em parcelas iguais).
+    /// Não mexe em nenhum pagamento: o que já foi pago continua quitando as parcelas em ordem no plano novo.
+    /// </summary>
+    public void DefinirPlanoIndividual(DateOnly primeiraParcela, int numeroParcelas, int diaVencimento, string? motivo, string? usuario, DateTime agoraUtc)
+    {
+        if (!CobrancaGerada) throw new DomainException("Gere a cobrança final da ficha antes de definir um plano de parcelas");
+        if (numeroParcelas is < 1 or > Temporada.MaximoDeParcelas)
+            throw new DomainException($"O número de parcelas deve ficar entre 1 e {Temporada.MaximoDeParcelas}");
+        if (diaVencimento is < 1 or > 28) throw new DomainException("O dia do vencimento deve ficar entre 1 e 28");
+        var m = string.IsNullOrWhiteSpace(motivo) ? null : motivo.Trim();
+        if (m is null || m.Length < 5) throw new DomainException("Informe o motivo do plano individual (pelo menos 5 caracteres)");
+        if (m.Length > TamanhoMaximoDoMotivoDoPlano) throw new DomainException($"O motivo deve ter no máximo {TamanhoMaximoDoMotivoDoPlano} caracteres");
+        PlanoPrimeiraParcela = new DateOnly(primeiraParcela.Year, primeiraParcela.Month, 1);
+        PlanoNumeroParcelas = numeroParcelas;
+        PlanoDiaVencimento = diaVencimento;
+        PlanoMotivo = m;
+        PlanoDefinidoPor = usuario;
+        PlanoDefinidoEm = agoraUtc;
+    }
+
+    /// <summary>A ficha volta a seguir o plano da temporada.</summary>
+    public void RemoverPlanoIndividual()
+    {
+        PlanoPrimeiraParcela = null; PlanoNumeroParcelas = null; PlanoDiaVencimento = null;
+        PlanoMotivo = null; PlanoDefinidoPor = null; PlanoDefinidoEm = null;
+    }
+
     /// <summary>
     /// Pedido de associação do período (ficha só de associação: a pessoa quer ser associada sem jogar; não tem categoria e o processo termina ao pagar a taxa).
     /// Nulo nas fichas que nunca foram só de associação. O andamento e a recusa moram na adesão.
