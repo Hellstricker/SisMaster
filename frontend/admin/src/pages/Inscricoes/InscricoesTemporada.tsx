@@ -70,6 +70,7 @@ import {
 import { ModalDescontosDaFicha } from './ModaisDescontos';
 import { ModalAviso, ModalLinkDePagamento } from './ModaisAviso';
 import { ModalLinkOnline } from './ModalLinkOnline';
+import ModalCobrancaDaFicha from '../Financeiro/CobrancaDaFicha';
 import styles from './Inscricoes.module.css';
 
 const STATUS: StatusInscricao[] = ['Pendente', 'AguardandoPagamento', 'Efetivada', 'Recusada'];
@@ -106,6 +107,7 @@ type Modal =
   | { tipo: 'indicacao'; ficha: Ficha }
   | { tipo: 'pagamentos'; ficha: Ficha }
   | { tipo: 'descontos'; ficha: Ficha }
+  | { tipo: 'cobranca-ficha'; ficha: Ficha }
   | { tipo: 'link'; ficha: Ficha }
   | { tipo: 'link-online'; ficha: Ficha }
   | { tipo: 'whatsapp'; ficha: Ficha }
@@ -488,6 +490,13 @@ export default function InscricoesTemporada() {
             <button className={styles.menuItem} role="menuitem" onClick={() => { setMenuAberto(null); setModal({ tipo: 'descontos', ficha: f }); }}>
               Descontos…<small>{f.descontos.length === 0 ? 'nenhum aplicado' : `${f.descontos.length} aplicado(s)`}</small>
             </button>
+            {(fin.cobrancaGerada || (!f.soAssociacao && f.categorias.some(c => c.status !== 'Recusada'))) && (
+              <button className={styles.menuItem} role="menuitem" disabled={encerrada || habilitadas}
+                onClick={() => { setMenuAberto(null); setModal({ tipo: 'cobranca-ficha', ficha: f }); }}>
+                {fin.cobrancaGerada ? 'Recalcular cobrança…' : 'Gerar cobrança…'}
+                <small>{habilitadas ? 'desabilite as inscrições da temporada antes' : fin.cobrancaGerada ? 'refaz a conta só desta ficha' : 'cobra só esta ficha'}</small>
+              </button>
+            )}
             <button className={styles.menuItem} role="menuitem" disabled={fin.pagamentos.length === 0} onClick={() => { setMenuAberto(null); setModal({ tipo: 'pagamentos', ficha: f }); }}>
               Ver / estornar pagamentos<small>{fin.pagamentos.length === 0 ? 'sem pagamentos' : `${fin.pagamentos.length} lançamento(s)`}</small>
             </button>
@@ -1033,6 +1042,10 @@ export default function InscricoesTemporada() {
         <ModalPagamentos ficha={fichas.find(x => x.id === modal.ficha.id) ?? modal.ficha} somenteLeitura={encerrada} onFechar={() => setModal(null)}
           onEstornar={(pagamentoId, motivo) => executar(() => estornarPagamento(modal.ficha.id, pagamentoId, motivo), 'Pagamento estornado e registrado no histórico.')}
           onResolverExcedente={(pagamentoId, nota) => executar(() => resolverExcedente(modal.ficha.id, pagamentoId, nota), 'Valor pago a mais marcado como resolvido.')} />
+      )}
+      {modal?.tipo === 'cobranca-ficha' && (
+        <ModalCobrancaDaFicha ficha={fichas.find(x => x.id === modal.ficha.id) ?? modal.ficha} aoFechar={() => setModal(null)}
+          aoConcluir={async texto => { setModal(null); setAviso({ texto, erro: false }); await carregar(); }} />
       )}
       {modal?.tipo === 'descontos' && (
         <ModalDescontosDaFicha ficha={fichas.find(x => x.id === modal.ficha.id) ?? modal.ficha} tipos={tipos} somenteLeitura={encerrada} onFechar={() => setModal(null)}

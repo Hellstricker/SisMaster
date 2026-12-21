@@ -3,6 +3,10 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.11.1 — Gerar e recalcular a cobrança também pela tela de Inscrições
+
+Sem migration. No menu "Ações ▾" da ficha (grupo Financeiro) aparecem "Gerar cobrança…" e "Recalcular cobrança…", o mesmo diálogo do Financeiro da temporada, com a mesma trava de inscrições habilitadas.
+
 ## 2.11.0 — Gerar e recalcular a cobrança de uma ficha só
 
 Sem migration.
