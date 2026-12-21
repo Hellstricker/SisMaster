@@ -292,6 +292,8 @@
   padding: 1.5rem;
   width: 100%;
   max-width: 420px;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;   /* formulário comprido (perfis + várias associações): o Salvar precisa continuar alcançável */
   border: 1px solid var(--border);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
 }

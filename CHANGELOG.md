@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.12.1 — Somar perfis de equipe a uma conta que já existe
+
+Sem migration.
+
+- **Quem já tem conta no site não precisa de outro e-mail.** Em Usuários, criar um usuário com o e-mail de uma conta que já existe (em geral a do site, de Jogador) não dá mais erro: a tela pergunta e, confirmado, **soma os perfis de equipe e as associações àquela conta**. Não cria senha nem link novo; a pessoa entra com a senha que já tem e escolhe o perfil ao entrar. Ela recebe um e-mail de aviso do acesso ampliado.
+- **Recusas:** e-mail que já é de usuário da equipe (edite na lista), conta desativada e conta com e-mail ainda não confirmado (para ninguém ganhar acesso com o e-mail de outra pessoa). O Administrador de associação continua só podendo dar o perfil de Árbitro, nas associações dele.
+- **Quem hoje tem duas contas** (por exemplo `nome@gmail.com` e `nome+admin@gmail.com`): some os perfis à conta principal e use **Desativar** na antiga (nada é apagado, a auditoria continua com o nome).
+
 ## 2.12.0 — Vários perfis na mesma conta
 
 Sem migration (os papéis do Identity já aceitavam vários por conta).

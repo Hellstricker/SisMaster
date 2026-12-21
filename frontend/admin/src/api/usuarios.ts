@@ -34,8 +34,12 @@ export async function listarUsuarios(): Promise<UsuarioResumo[]> {
   return (await res.json()) as UsuarioResumo[];
 }
 
-export const criarUsuario = (dados: DadosUsuario & { email: string }) =>
-  enviarComResposta<UsuarioResumo>('POST', RAIZ, dados, 'Não foi possível criar o usuário.');
+/** O e-mail já é de uma conta (em geral a do site): só se pergunta, nada foi alterado. */
+export interface ContaExistente { contaExistente: true; jogador: boolean }
+
+/** Cria o usuário. Se o e-mail já é de uma conta, devolve a pergunta; com `somarAContaExistente` soma os perfis a ela. */
+export const criarUsuario = (dados: DadosUsuario & { email: string; somarAContaExistente?: boolean }) =>
+  enviarComResposta<UsuarioResumo | ContaExistente>('POST', RAIZ, dados, 'Não foi possível criar o usuário.');
 
 export const editarUsuario = (id: string, dados: DadosUsuario) =>
   enviarComResposta<UsuarioResumo>('PUT', `${RAIZ}/${id}`, dados, 'Não foi possível salvar o usuário.');

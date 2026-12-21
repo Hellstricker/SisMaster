@@ -2,7 +2,7 @@
 
 Guia da **Gestão** (`/admin`) para a diretoria: do cadastro da associação à classificação, passando por inscrições, pagamentos e comunicação com os associados. A operação do jogo pela mesa e pela arbitragem fica em outro manual.
 
-Cada perfil vê só o que pode: o **Administrador** vê todas as associações; o **Administrador de associação**, só as dele. Os nomes e valores das telas deste manual são exemplos fictícios.
+Cada perfil vê só o que pode (e uma mesma conta pode ter vários perfis, escolhidos ao entrar, veja a seção 5): o **Administrador** vê todas as associações; o **Administrador de associação**, só as dele. Os nomes e valores das telas deste manual são exemplos fictícios.
 
 ![Lista de associações: o ponto de partida da Gestão](manual/telas/01-lista-de-associacoes.png)
 *Lista de associações: o ponto de partida da Gestão*
@@ -153,14 +153,28 @@ O jogo em si é operado pela mesa (veja o manual da mesa e da arbitragem). A dir
 ![Usuários da equipe](manual/telas/23-usuarios.png)
 *Usuários da equipe*
 
-- **Usuários**: o Administrador cria as contas da equipe de gestão (Administrador de associação) e define os acessos. A pessoa recebe uma senha temporária e troca no primeiro acesso.
+- **Usuários**: o Administrador cria as contas da equipe e define os acessos. Ao salvar, a pessoa recebe por e-mail um link (vale 3 dias) para definir a própria senha; ninguém vê a senha. O Administrador de associação também cria e edita contas, mas só as de **Árbitro** da própria associação.
+- **Vários perfis na mesma conta**: uma pessoa usa **um só e-mail** para tudo. Em **Usuários**, o perfil é uma lista de caixas de marcar: *Administrador*, *Administrador de associação*, *Árbitro* e *Transmissão* (as associações são pedidas quando o perfil não é o de Administrador). O perfil de **Jogador** não se marca aqui: a própria pessoa o ativa no site (**Ativar perfil de Jogador**) e a lista mostra "· Jogador" ao lado dos perfis da equipe.
+  ![Novo usuário: perfis em caixas de marcar](manual/telas/25-novo-usuario-perfis.png)
+*Novo usuário: perfis em caixas de marcar*
+
+- **Pessoa que já tem conta (por exemplo, a do site)**: use o **mesmo e-mail** dela em **Novo usuário**. Em vez de erro, a tela avisa *Já existe uma conta com este e-mail* e pergunta se deve **Somar perfis a esta conta**. Confirmando, os perfis e as associações marcados passam a valer na conta que ela já tem: **não há senha nem link novo**, ela entra com a senha de sempre, escolhe o perfil ao entrar e recebe um e-mail de aviso. O sistema recusa conta que já é da equipe (edite o usuário na lista), conta desativada e conta que ainda não confirmou o e-mail. O Administrador de associação só consegue somar o perfil de Árbitro, nas associações dele.
+- **Quem ficou com duas contas** (por exemplo `nome@gmail.com` e `nome+admin@gmail.com`): some os perfis da equipe à conta principal, como acima, e use **Desativar** na conta antiga. Nada é apagado e a auditoria continua com o nome de quem agiu.
+- **Qual perfil vale em cada entrada**: cada sessão usa **um perfil por vez**, e a porta de entrada define quais servem.
+  - **Site público**: sempre como Jogador. Quem é da equipe e entra no site sem esse perfil vê o botão **Ativar perfil de Jogador** e passa a ter os dois, sem perder nada.
+  - **Gestão** (`/admin`): Administrador ou Administrador de associação. Com os dois, aparece **Entrar como…** depois da senha.
+  - **Área de árbitros** (`/arbitros`): Administrador de associação, Árbitro ou Transmissão (com mais de um, aparece **Entrar como…**). O Administrador geral entra direto, sem escolha.
+  - **Trocar perfil**: no menu da conta (canto superior), sem pedir a senha de novo, só entre os perfis da mesma porta de entrada. Como a sessão fica no navegador, trocar numa aba vale para as outras abas do mesmo navegador.
+  - Quem é só Árbitro e tenta entrar pela Gestão recebe o aviso para usar `/arbitros/entrar`.
+  - Se um perfil é retirado da conta, a sessão com aquele perfil cai na próxima renovação (até 30 minutos).
+  - A conta da equipe não troca o e-mail pelo site (peça ao Administrador) e nunca é apagada pela limpeza das contas sem confirmar.
 - **Último acesso**: a lista da equipe mostra, em cada pessoa, quando ela entrou pela última vez (atualiza a cada login ou renovação de sessão, no máximo a cada 5 minutos). Contas que ainda não entraram mostram "—".
 - **Contas do site** (só o Administrador; aba ao lado de *Equipe* em **Usuários**): lista as contas criadas pelo público, com o e-mail escondido no meio (m***@dominio), se confirmou o e-mail, quando foi criada, quando saiu o último link, **último acesso**, se já tem ficha (cadastro) ligada e, para as que não confirmaram, o dia em que serão apagadas sozinhas (7 dias). O filtro *Só sem confirmar* e os contadores (sem confirmar, há mais de 1 dia, vencem em até 2 dias) mostram o que está parado; a etiqueta *domínio suspeito* indica e-mail com erro provável de digitação (ex.: gmial.com). Só nas contas sem confirmar há duas ações: **Reenviar link** (respeita o intervalo de 10 minutos) e **Corrigir e-mail** (troca o endereço digitado errado e manda o link só para o novo). Não é possível excluir contas nem mexer em senha ou nome por aqui.
 
   ![Contas criadas pelo público no site](manual/telas/24-contas-do-site.png)
 *Contas criadas pelo público no site*
 
-- **O público** cria a própria conta no site e só enxerga as próprias inscrições. Contas do público não entram na Gestão.
+- **O público** cria a própria conta no site e só enxerga as próprias inscrições. Contas só do público (sem perfil de equipe) não entram na Gestão.
 - **A pessoa altera os próprios dados** em **Minha conta > Dados pessoais** (site). Valem na hora, sem aprovação, e ficam na auditoria como "feita pela própria pessoa": telefone (e se é WhatsApp), apelido, RG, Instagram, endereço (com busca por CEP), tipo sanguíneo e contato de emergência. Tipo sanguíneo e emergência só a gestão vê.
 - **Pedidos de correção** (menu da associação, botão **Pedidos de correção**): nome, data de nascimento e sexo definem a categoria, por isso a pessoa só **pede** (informando o motivo) e a diretoria da associação decide. A tela tem as abas *Em análise*, *Aprovados* e *Recusados*. Cada pedido mostra pessoa, CPF mascarado, de → para, motivo e o **impacto**: se a nova data ou o novo sexo tira a pessoa de uma categoria em que ela está inscrita, o sistema avisa em vermelho e pede confirmação ao aprovar; no caso do nome, avisa que ele muda também no histórico e nas súmulas. A inscrição **não é desfeita sozinha**: se for o caso, use **Desfazer aprovação** na ficha. **Recusar** exige o motivo, que a pessoa lê. A pessoa recebe e-mail com a decisão. O pedido não tem anexo de documento: se precisar, peça por e-mail. O CPF não entra aqui: só o Administrador corrige.
 
@@ -168,7 +182,7 @@ O jogo em si é operado pela mesa (veja o manual da mesa e da arbitragem). A dir
 *Pedidos de correção de nome, nascimento e sexo*
 
 - **Troca de e-mail da conta**: a própria pessoa faz em **Minha conta > Alterar e-mail**, informando o novo e-mail e a senha atual. O link vai para o e-mail **novo** (vale 1 hora) e o e-mail antigo recebe um aviso; só vale depois de abrir o link. O cadastro acompanha o e-mail novo no próximo acesso. Se alguém disser que não consegue entrar após a troca, é o e-mail novo que passa a valer.
-- **Sessões e senha**: trocar a senha (pela pessoa, por recuperação ou pelo Administrador) ou o e-mail impede que as sessões abertas antes se renovem; elas caem em até 30 minutos (árbitro: até o fim do token). O aparelho que trocou a senha continua conectado.
+- **Sessões e senha**: trocar a senha (pela pessoa, por recuperação ou pelo Administrador) ou o e-mail impede que as sessões abertas antes se renovem; elas caem em até 30 minutos (árbitro: até o fim do token). Trocar a senha pela própria conta mantém o perfil e a porta de entrada atuais. O aparelho que trocou a senha continua conectado.
 - **Auditoria**: pedidos de correção (criação, aprovação, recusa), alterações feitas pela própria pessoa, correções de identificação, estornos, uniões de cadastro e exportações ficam registradas com quem fez e quando.
 
 ## 5B. Comunicação, períodos e diretoria

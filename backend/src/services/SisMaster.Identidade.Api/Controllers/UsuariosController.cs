@@ -50,11 +50,8 @@ public class UsuariosController(
         if (!ValidarPerfisEAssociacoes(perfis, model.Associacoes)) return CustomResponse();
 
         var endereco = model.Email!.Trim();
-        if (await usuarios.FindByEmailAsync(endereco) is not null)
-        {
-            AdicionarErro("Já existe um usuário com este e-mail.");
-            return CustomResponse();
-        }
+        if (await usuarios.FindByEmailAsync(endereco) is { } existente)
+            return await SomarPerfisAContaExistente(existente, model, perfis);
 
         var senha = GerarSenhaTemporaria();
         var usuario = new IdentityUser { UserName = endereco, Email = endereco, EmailConfirmed = true };
@@ -76,6 +73,68 @@ public class UsuariosController(
             return CustomResponse();
         }
         return CustomResponse(await Resumir(usuario));
+    }
+
+    /// <summary>
+    /// O e-mail já é de uma conta (em geral a do site, de Jogador): em vez de criar outra conta com outro e-mail, soma os perfis
+    /// de equipe a ela. Sem <c>SomarAContaExistente</c> só pergunta; confirmado, não cria senha nem link, e a pessoa é avisada por e-mail.
+    /// Contas da equipe, desativadas ou com e-mail não confirmado são recusadas.
+    /// </summary>
+    private async Task<IActionResult> SomarPerfisAContaExistente(IdentityUser existente, NovoUsuario model, List<string> perfis)
+    {
+        var papeis = await usuarios.GetRolesAsync(existente);
+        if (papeis.Any(Perfis.DaEquipeEmOrdem.Contains))
+        {
+            AdicionarErro("Este e-mail já é de um usuário da equipe. Edite o usuário na lista para mudar os perfis.");
+            return CustomResponse();
+        }
+        if ((await usuarios.GetClaimsAsync(existente)).Any(c => c.Type == TiposDeClaim.Desativado && c.Value == "1"))
+        {
+            AdicionarErro("Esta conta está desativada. Reative-a (ou use outro e-mail) antes de somar perfis.");
+            return CustomResponse();
+        }
+        if (!existente.EmailConfirmed)
+        {
+            AdicionarErro("Esta conta ainda não confirmou o e-mail. Peça para a pessoa confirmar o e-mail pelo link que recebeu e tente de novo.");
+            return CustomResponse();
+        }
+        if (!model.SomarAContaExistente)
+            return CustomResponse(new { contaExistente = true, jogador = papeis.Contains(Perfis.Participante) });
+
+        await usuarios.AddToRolesAsync(existente, perfis);
+        var claims = new List<Claim>();
+        if ((await usuarios.GetClaimsAsync(existente)).All(c => c.Type != TiposDeClaim.Nome))
+            claims.Add(new Claim(TiposDeClaim.Nome, model.Nome!.Trim()));
+        claims.AddRange(model.Associacoes.Distinct().Select(a => new Claim(TiposDeClaim.Associacao, a.ToString())));
+        await usuarios.AddClaimsAsync(existente, claims);
+
+        await AvisarSobreAcessoAmpliado(existente, perfis);
+        return CustomResponse(await Resumir(existente));
+    }
+
+    private async Task AvisarSobreAcessoAmpliado(IdentityUser u, List<string> perfis)
+    {
+        var rotulos = perfis.Select(p => p switch
+        {
+            Perfis.Administrador => "Administrador",
+            Perfis.AdministradorDeAssociacao => "Administrador da associação",
+            Perfis.Arbitro => "Árbitro",
+            Perfis.Transmissao => "Transmissão",
+            _ => p
+        });
+        var nome = (await usuarios.GetClaimsAsync(u)).FirstOrDefault(c => c.Type == TiposDeClaim.Nome)?.Value;
+        var corpo = $"{Saudacao.Para(nome)}\n\nSua conta ({u.Email}) agora também tem acesso como {string.Join(" e ", rotulos)}.\n\n" +
+                    "Use a mesma senha de sempre. Ao entrar na Gestão ou na área de árbitros, escolha com qual perfil quer entrar. " +
+                    "Se você não esperava este acesso, avise a diretoria.";
+        try
+        {
+            await email.EnviarAsync(u.Email!, "Seu acesso ao SisMaster foi ampliado", corpo);
+        }
+        catch (Exception ex)
+        {
+            // o aviso é um cuidado a mais: a conta já foi ampliada e o envio não a desfaz
+            log.LogError(ex, "Falha ao avisar {Email} sobre o acesso ampliado", Mascarar.Email(u.Email));
+        }
     }
 
     [HttpPut("{id}")]

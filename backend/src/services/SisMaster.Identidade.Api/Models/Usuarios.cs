@@ -18,6 +18,9 @@ public class NovoUsuario
 
     public List<Guid> Associacoes { get; set; } = [];
 
+    /// <summary>Confirma somar os perfis a uma conta que já existe com este e-mail (sem isso, só se pergunta).</summary>
+    public bool SomarAContaExistente { get; set; }
+
     public List<string> PerfisPedidos() => PerfisDoPedido.De(Perfil, Perfis);
 }
 

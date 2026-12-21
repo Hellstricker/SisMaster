@@ -180,6 +180,11 @@ test('capturas do manual da diretoria', async ({ page, request }) => {
   await tela(page, '19-equipes-inscritas', ir(`/temporadas/${temporadaId}/equipes-inscritas`), true);
   await tela(page, '23-usuarios', ir('/usuarios'), true);
   await tela(page, '24-contas-do-site', ir('/usuarios/contas-do-site'), true);
+  await tela(page, '25-novo-usuario-perfis', async () => {
+    await ir('/usuarios')();
+    await page.getByRole('button', { name: /Novo usu/ }).click();
+    await page.getByRole('heading', { name: 'Novo usuário' }).waitFor();
+  });
 
   console.log(`\nCapturas feitas (${feitas.length}): ${feitas.join(', ')}`);
   if (faltaram.length) console.log(`\nFALTARAM (${faltaram.length}):\n - ${faltaram.join('\n - ')}`);

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -304,5 +305,94 @@ public class PerfisPorContaTests
         var lista = (await Corpo(await gestor.GetAsync("/api/identidade/usuarios"))).EnumerateArray().Select(u => u.GetProperty("email").GetString()).ToList();
         lista.Should().Contain(soArbitro, "é só árbitro (e jogador) nas associações dele");
         lista.Should().NotContain(igual, "também é administradora de associação");
+    }
+
+    // ------------------------------------------------------------------ somar perfis a uma conta que já existe
+
+    [Fact]
+    public async Task Criar_com_email_de_conta_do_site_so_pergunta_e_confirmando_soma_os_perfis_sem_senha_nova()
+    {
+        if (SemBanco) return;
+        var admin = await ComoAdministrador();
+        var email = await _fabrica.CriarUsuarioAsync("Participante", nome: "Carla Menezes");
+        var assoc = Guid.NewGuid();
+        var pedido = new { nome = "Carla Menezes", email, perfis = new[] { "AdministradorDeAssociacao", "Arbitro" }, associacoes = new[] { assoc } };
+
+        var pergunta = await admin.PostAsJsonAsync("/api/identidade/usuarios", pedido);
+        pergunta.StatusCode.Should().Be(HttpStatusCode.OK);
+        var corpo = await Corpo(pergunta);
+        corpo.GetProperty("contaExistente").GetBoolean().Should().BeTrue();
+        corpo.GetProperty("jogador").GetBoolean().Should().BeTrue();
+        _fabrica.Emails.Enviados.Should().NotContain(e => e.Para == email, "perguntar não muda nada nem escreve à pessoa");
+        (await Entrar(email, "gestao")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "ainda é só Jogador");
+
+        var feito = await admin.PostAsJsonAsync("/api/identidade/usuarios", new { pedido.nome, pedido.email, pedido.perfis, pedido.associacoes, somarAContaExistente = true });
+        feito.StatusCode.Should().Be(HttpStatusCode.OK);
+        var resumo = await Corpo(feito);
+        resumo.GetProperty("perfis").EnumerateArray().Select(x => x.GetString()).Should().Equal("AdministradorDeAssociacao", "Arbitro");
+        resumo.GetProperty("jogador").GetBoolean().Should().BeTrue("o perfil de Jogador continua");
+
+        var aviso = _fabrica.Emails.Enviados.Single(e => e.Para == email && e.Assunto.Contains("ampliado"));
+        aviso.Corpo.Should().NotContain("/redefinir-senha", "a pessoa já tem senha: não há link novo");
+
+        // Entra com a senha que já tinha e escolhe o perfil; o site continua sendo de Jogador.
+        PapeisDoToken(await Corpo(await Entrar(email, "gestao"))).Should().Equal("AdministradorDeAssociacao");   // só um perfil serve na gestão: entra direto
+        var escolha = await Corpo(await Entrar(email, "arbitros"));
+        escolha.GetProperty("escolherPerfil").GetBoolean().Should().BeTrue();
+        escolha.GetProperty("perfis").EnumerateArray().Select(x => x.GetString()).Should().Equal("AdministradorDeAssociacao", "Arbitro");
+        PapeisDoToken(await Corpo(await Entrar(email, "arbitros", "Arbitro"))).Should().Equal("Arbitro");
+        PapeisDoToken(await Corpo(await Entrar(email, "site"))).Should().Equal("Participante");
+    }
+
+    [Fact]
+    public async Task Somar_perfis_recusa_conta_da_equipe_desativada_ou_sem_email_confirmado()
+    {
+        if (SemBanco) return;
+        var admin = await ComoAdministrador();
+        async Task<(HttpStatusCode, string)> Somar(string email)
+        {
+            var r = await admin.PostAsJsonAsync("/api/identidade/usuarios", new { nome = "Fulano de Tal", email, perfis = new[] { "Arbitro" }, associacoes = new[] { Guid.NewGuid() }, somarAContaExistente = true });
+            return (r.StatusCode, await r.Content.ReadAsStringAsync());
+        }
+
+        var equipe = await _fabrica.CriarUsuarioAsync("Arbitro", associacoes: [Guid.NewGuid()]);
+        var (c1, m1) = await Somar(equipe);
+        c1.Should().Be(HttpStatusCode.BadRequest);
+        m1.Should().Contain("já é de um usuário da equipe");
+
+        var desativada = await _fabrica.CriarUsuarioAsync("Participante", desativado: true);
+        var (c2, m2) = await Somar(desativada);
+        c2.Should().Be(HttpStatusCode.BadRequest);
+        m2.Should().Contain("desativada");
+
+        var semConfirmar = await _fabrica.CriarUsuarioAsync("Participante");
+        using (var escopo = _fabrica.Services.CreateScope())
+        {
+            var usuarios = escopo.ServiceProvider.GetRequiredService<UserManager<IdentityUser>>();
+            var u = (await usuarios.FindByEmailAsync(semConfirmar))!;
+            u.EmailConfirmed = false;
+            await usuarios.UpdateAsync(u);
+        }
+        var (c3, m3) = await Somar(semConfirmar);
+        c3.Should().Be(HttpStatusCode.BadRequest);
+        m3.Should().Contain("não confirmou o e-mail");
+        (await Entrar(semConfirmar, "gestao")).StatusCode.Should().Be(HttpStatusCode.BadRequest, "nada foi somado");
+    }
+
+    [Fact]
+    public async Task Administrador_de_associacao_so_soma_o_perfil_de_arbitro_e_so_nas_associacoes_dele()
+    {
+        if (SemBanco) return;
+        var assoc = Guid.NewGuid();
+        var (gestor, _) = await Logado(await _fabrica.CriarUsuarioAsync("AdministradorDeAssociacao", associacoes: [assoc]), "gestao");
+        var email = await _fabrica.CriarUsuarioAsync("Participante");
+
+        async Task<HttpStatusCode> Somar(string[] perfis, Guid a) =>
+            (await gestor.PostAsJsonAsync("/api/identidade/usuarios", new { nome = "Fulano de Tal", email, perfis, associacoes = new[] { a }, somarAContaExistente = true })).StatusCode;
+
+        (await Somar(["Administrador"], assoc)).Should().Be(HttpStatusCode.BadRequest);
+        (await Somar(["AdministradorDeAssociacao"], assoc)).Should().Be(HttpStatusCode.BadRequest);
+        (await Somar(["Arbitro"], Guid.NewGuid())).Should().Be(HttpStatusCode.BadRequest);
+        (await Somar(["Arbitro"], assoc)).Should().Be(HttpStatusCode.OK);
     }
 }

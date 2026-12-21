@@ -56,6 +56,8 @@ export default function Usuarios() {
   const [erroForm, setErroForm] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [confirma, setConfirma] = useState<{ usuario: UsuarioResumo; acao: AcaoUsuario } | null>(null);
+  /** O e-mail digitado já é de uma conta: pergunta se os perfis devem ser somados a ela. */
+  const [contaExistente, setContaExistente] = useState<{ jogador: boolean } | null>(null);
 
   async function carregar() {
     try {
@@ -98,7 +100,7 @@ export default function Usuarios() {
   const alternarAssociacao = (id: string) =>
     setForm(f => f && ({ ...f, associacoes: f.associacoes.includes(id) ? f.associacoes.filter(x => x !== id) : [...f.associacoes, id] }));
 
-  async function salvar() {
+  async function salvar(somarAContaExistente = false) {
     if (!form) return;
     if (form.nome.trim().length < 3) return setErroForm('Informe o nome (mínimo 3 letras).');
     if (!form.id && !/^\S+@\S+\.\S+$/.test(form.email.trim())) return setErroForm('Informe um e-mail válido.');
@@ -112,12 +114,20 @@ export default function Usuarios() {
         await editarUsuario(form.id, dados);
         setAviso('Alterações salvas.');
       } else {
-        await criarUsuario({ ...dados, email: form.email.trim() });
-        setAviso(`Usuário criado. Enviamos para ${form.email.trim()} um link (vale 3 dias) para a pessoa definir a própria senha.`);
+        const r = await criarUsuario({ ...dados, email: form.email.trim(), somarAContaExistente });
+        if ('contaExistente' in r) {
+          setContaExistente({ jogador: r.jogador });
+          return;
+        }
+        setContaExistente(null);
+        setAviso(somarAContaExistente
+          ? `Perfis somados à conta ${form.email.trim()}. Avisamos a pessoa por e-mail; ela entra com a senha que já tem.`
+          : `Usuário criado. Enviamos para ${form.email.trim()} um link (vale 3 dias) para a pessoa definir a própria senha.`);
       }
       setForm(null);
       await carregar();
     } catch (e) {
+      setContaExistente(null);
       setErroForm(e instanceof Error ? e.message : 'Não foi possível salvar.');
     } finally {
       setSalvando(false);
@@ -250,7 +260,27 @@ export default function Usuarios() {
 
             <div className={styles.modalFooter}>
               <button className={styles.btnSecondary} onClick={() => setForm(null)} disabled={salvando}>Cancelar</button>
-              <button className={styles.btnPrimary} onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar'}</button>
+              <button className={styles.btnPrimary} onClick={() => salvar()} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {form && contaExistente && (
+        <div className={styles.overlay}>
+          <div className={styles.modal}>
+            <h2 className={styles.modalTitulo}>Já existe uma conta com este e-mail</h2>
+            <p>
+              A conta <b>{form.email.trim()}</b> {contaExistente.jogador ? 'é do site público (perfil Jogador)' : 'já existe'}.
+              Somar a ela: <b>{form.perfis.map(p => ROTULO_PERFIL[p]).join(' e ')}</b>.
+            </p>
+            <p className={styles.info}>
+              A pessoa continua com a mesma senha: não enviamos link de senha. Ela recebe um aviso por e-mail e, ao entrar pela Gestão
+              ou pela área de árbitros, escolhe com qual perfil entrar.
+            </p>
+            <div className={styles.modalFooter}>
+              <button className={styles.btnSecondary} onClick={() => setContaExistente(null)} disabled={salvando}>Cancelar</button>
+              <button className={styles.btnPrimary} onClick={() => salvar(true)} disabled={salvando}>{salvando ? 'Aguarde...' : 'Somar perfis a esta conta'}</button>
             </div>
           </div>
         </div>
