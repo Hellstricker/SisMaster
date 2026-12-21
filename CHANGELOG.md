@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.13.1 — Ajustes de apresentação na Gestão
+
+Sem migration.
+
+- **Equipes inscritas:** a faixa verde "Fluxo" deixou de quebrar o texto em colunas.
+- **Mailing e Pagamento:** o aviso de recurso indisponível fala de forma simples ("fale com o suporte"), sem citar nome de variável do servidor.
+- **Temporada:** o botão "Gerar cobranças" vira "Recalcular cobranças" depois que as cobranças já foram geradas.
+- **Financeiro:** a "Receita por origem" e os descontos não mostram mais linhas zeradas de "a receber" / "Por ...".
+
 ## 2.13.0 — Acessos ao site público
 
 **Migration:** `VisitasAoSite` (tabela nova; aplicada sozinha quando a API sobe).

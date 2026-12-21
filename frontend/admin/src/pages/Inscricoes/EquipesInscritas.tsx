@@ -91,10 +91,10 @@ export default function EquipesInscritas() {
         Torneio <b>{t.aberta ? 'aberto' : 'de associados'}</b>: participar {t.aberta ? 'não cria vínculo de associado' : 'cria o vínculo de associado na temporada'}.
         {t.taxaInscricao != null ? <> Taxa de <b>{formatarMoeda(t.taxaInscricao)}</b> por atleta.</> : ' A taxa de inscrição ainda não foi definida.'} Elenco de 5 a 15 atletas.
       </p>
-      <div className={styles.banner + ' ' + styles.bannerOn}>
+      <div className={styles.banner + ' ' + styles.bannerOn}><span>
         Fluxo: o responsável inscreve a equipe e convida os atletas → cada atleta confirma → <b>você aprova a equipe</b> → você registra a <b>taxa de cada atleta</b>:
         ao registrar, o atleta fica <b>efetivado e entra no elenco da equipe</b> sozinho. A equipe não espera todos pagarem.
-      </div>
+      </span></div>
 
       {aviso && <div className={aviso.erro ? styles.toastErro : styles.toast} role={aviso.erro ? 'alert' : 'status'}>{aviso.texto}</div>}
 

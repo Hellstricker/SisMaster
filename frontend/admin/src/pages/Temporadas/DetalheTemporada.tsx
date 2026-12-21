@@ -628,7 +628,7 @@ export default function DetalheTemporada() {
           )}
           <button className={styles.btnPrimary} disabled={habilitadas || encerrada || faltaValor || salvando}
             onClick={() => cobrancaGerada ? setModal('recalcular') : void executar(() => gerarCobrancas(temporada.id), 'Cobranças geradas.')}>
-            Gerar cobranças
+            {cobrancaGerada ? 'Recalcular cobranças' : 'Gerar cobranças'}
           </button>
           {faltaValor && !habilitadas && !encerrada && <p className={styles.dica}>Defina o valor de todas as categorias para gerar.</p>}
         </div>

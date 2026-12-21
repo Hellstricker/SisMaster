@@ -290,7 +290,7 @@ function FormularioDaConta({ associacaoId, situacao, podeCancelar, onCancelar, o
     <section className={base.card} style={{ marginBottom: 16 }}>
       <h2 style={{ fontSize: 16, margin: '0 0 8px' }}>Conectar o Mailchimp da associação</h2>
       {!situacao.protecaoDisponivel && (
-        <p className={base.erroGlobal} role="alert">O servidor ainda não tem a chave que protege as chaves do Mailchimp (<code>SEGREDOS_CHAVE</code>). Peça a quem administra o servidor para configurá-la antes de conectar.</p>
+        <p className={base.erroGlobal} role="alert">Este recurso ainda não foi habilitado no servidor, então não é possível conectar o Mailchimp agora. Fale com o suporte do sistema.</p>
       )}
       <p className={base.dica} style={{ marginBottom: 12 }}>
         Crie a chave em Mailchimp › Extras › Chaves de API. Ela fica guardada <b>criptografada</b> e nunca é mostrada de novo.

@@ -107,7 +107,7 @@ export default function ProvedorDePagamentoDaAssociacao({ associacaoId, aoMudar 
       </p>
       {!situ.protecaoDisponivel && (
         <p className={base.erroGlobal} role="alert">
-          O servidor ainda não tem a chave de proteção de segredos (SEGREDOS_CHAVE). Peça a quem administra o servidor: sem ela não dá para guardar as chaves.
+          A guarda segura das chaves ainda não foi habilitada no servidor, então não é possível salvar chaves agora. Fale com o suporte do sistema.
         </p>
       )}
       {situ.ambienteDeTestes && !situ.provedorEscolhido && (

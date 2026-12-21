@@ -196,7 +196,7 @@ export default function FinanceiroTemporada() {
       {extra && <span className={styles.mutado}>{extra}</span>}
     </div>
   );
-  const linhaResumo = (rotulo: string, valor: number, forte = false) => (
+  const linhaResumo = (rotulo: string, valor: number, forte = false) => (valor === 0 && !forte && /a receber|Por /.test(rotulo) ? null :
     <tr key={rotulo}><td>{forte ? <b>{rotulo}</b> : rotulo}</td><td className={styles.direita}>{forte ? <b>{formatarMoeda(valor)}</b> : formatarMoeda(valor)}</td></tr>
   );
   const fichaAtual = (f: Ficha) => fichas.find(x => x.id === f.id) ?? f;
