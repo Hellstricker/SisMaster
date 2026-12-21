@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.15.0 — Menu lateral e página da associação em blocos
+
+Sem migration.
+
+- **Menu lateral na Gestão** (no celular, botão "☰ Menu"): Início, Usuários e perfis, Acessos ao site e Cobrança do sistema (só Administrador) e Logs. O menu do avatar ficou só com a conta (Minha conta e senha, Trocar perfil, Sair, versão). A área de árbitros não muda.
+- **Contadores no menu:** *Início* mostra os pedidos de inscrição esperando análise (temporadas não encerradas, nas associações da pessoa); *Logs* mostra os erros das últimas 24 horas, só para o Administrador (cinza com poucos, laranja a partir de 10). Somem quando zeram. Novo `GET api/gestao/contadores` (duas contagens simples). Fichas com parcela atrasada continuam no painel "Hoje", fora do contador, porque seriam um número que quase nunca zera.
+- **Página da associação:** os atalhos viraram quatro blocos — Competição (Períodos, Categorias, Locais), Comunicação (Página pública, Notícias, Mailing), Financeiro e jurídico (Pagamento, Textos legais, Pedidos de correção) e Zona de cuidado (Desativar/Ativar, afastado do Editar dados).
+
 ## 2.14.0 — Inscrições e Financeiro mais enxutos
 
 Sem migration.

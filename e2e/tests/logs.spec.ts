@@ -31,8 +31,7 @@ test('o Administrador abre os logs pelo menu e navega entre erros e auditoria', 
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page.getByRole('button', { name: '+ Nova associação' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Menu do usuário' }).click();
-  await page.getByRole('menuitem', { name: 'Logs' }).click();
+  await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: /^Logs/ }).click();
   await expect(page.getByRole('heading', { name: 'Logs' })).toBeVisible();
 
   // Erros do sistema: carrega sem erro (lista ou "nenhum erro"), com os filtros à vista.

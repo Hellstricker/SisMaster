@@ -68,8 +68,7 @@ test('ACESSOS: o site conta a visita sem cookie e o Administrador vê o painel',
     await page.getByLabel('Senha', { exact: true }).fill(SENHA_NOVA);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(page).toHaveURL(/\/admin\/?$/);
-    await page.getByRole('button', { name: 'Menu do usuário' }).click();
-    await page.getByRole('menuitem', { name: 'Acessos ao site' }).click();
+    await page.getByRole('navigation', { name: 'Menu principal' }).getByRole('link', { name: 'Acessos ao site' }).click();
     await expect(page.getByRole('heading', { name: 'Acessos ao site' })).toBeVisible();
     await expect(page.getByText('Visitas (páginas abertas)')).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Contato' })).toBeVisible();

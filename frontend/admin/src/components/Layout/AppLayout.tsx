@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { type ContadoresDaGestao, obterContadores } from '../../api/contadores';
 import { useAuth } from '../../auth/AuthContext';
 import { type Perfil, ROTULO_PERFIL } from '../../auth/sessao';
 import { useThemeContext } from '../../contexts/ThemeContext';
@@ -30,6 +31,9 @@ export default function AppLayout() {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
   const [versao, setVersao] = useState<string | null>(null);
+  const [menuLateral, setMenuLateral] = useState(false);
+  const [contadores, setContadores] = useState<ContadoresDaGestao | null>(null);
+  const ultimaBusca = useRef(0);
 
   // Versão do sistema no ar (para dizer ao suporte exatamente o que está rodando).
   useEffect(() => {
@@ -38,6 +42,21 @@ export default function AppLayout() {
       .then(v => { if (v?.versao) setVersao(`v${v.versao} (${v.commit})`); })
       .catch(() => {});
   }, []);
+
+  // Contadores do menu lateral: ao abrir, ao trocar de tela (no máximo a cada 30 s) e a cada 5 minutos.
+  useEffect(() => {
+    if (AREA_ARBITROS || !usuario) return;
+    const agora = Date.now();
+    if (agora - ultimaBusca.current < 30_000) return;
+    ultimaBusca.current = agora;
+    void obterContadores().then(c => { if (c) setContadores(c); });
+  }, [pathname, usuario]);
+  useEffect(() => {
+    if (AREA_ARBITROS || !usuario) return;
+    const id = window.setInterval(() => { ultimaBusca.current = Date.now(); void obterContadores().then(c => { if (c) setContadores(c); }); }, 300_000);
+    return () => window.clearInterval(id);
+  }, [usuario]);
+  useEffect(() => { setMenuLateral(false); }, [pathname]);
 
   useEffect(() => {
     if (!aberto) return;
@@ -91,7 +110,12 @@ export default function AppLayout() {
     <div className={styles.shell}>
       <a className={styles.pular} href="#conteudo" onClick={e => { e.preventDefault(); const m = document.getElementById('conteudo'); m?.focus(); m?.scrollIntoView(); }}>Pular para o conteúdo</a>
       <header className={styles.header}>
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+        {!AREA_ARBITROS && usuario && (
+          <button className={styles.hamburguer} aria-label="Abrir o menu" aria-expanded={menuLateral} onClick={() => setMenuLateral(v => !v)}>☰ Menu</button>
+        )}
         <Link className={styles.logo} to="/" aria-label="Ir para o início">{AREA_ARBITROS ? 'SisMaster · Árbitros' : 'SisMaster'}</Link>
+        </div>
         <div className={acesso.direita}>
           <button
             className={styles.themeBtn}
@@ -122,19 +146,7 @@ export default function AppLayout() {
               {aberto && (
                 <div className={acesso.menu} role="menu" ref={itensDoMenu}>
                   <div className={acesso.menuQuem}>{usuario.nome}<span>{ROTULO_PERFIL[usuario.perfil]}</span></div>
-                  <Link className={acesso.menuItem} role="menuitem" to="/" onClick={() => setAberto(false)}>{AREA_ARBITROS ? 'Jogos do dia' : 'Associações (início)'}</Link>
-                  {!AREA_ARBITROS && (
-                    <Link className={acesso.menuItem} role="menuitem" to="/usuarios" onClick={() => setAberto(false)}>Usuários e perfis</Link>
-                  )}
-                  {!AREA_ARBITROS && (
-                    <Link className={acesso.menuItem} role="menuitem" to="/logs" onClick={() => setAberto(false)}>Logs</Link>
-                  )}
-                  {!AREA_ARBITROS && usuario.perfil === 'Administrador' && (
-                    <Link className={acesso.menuItem} role="menuitem" to="/acessos-ao-site" onClick={() => setAberto(false)}>Acessos ao site</Link>
-                  )}
-                  {!AREA_ARBITROS && usuario.perfil === 'Administrador' && (
-                    <Link className={acesso.menuItem} role="menuitem" to="/cobranca-sistema" onClick={() => setAberto(false)}>Cobrança do sistema</Link>
-                  )}
+                  {AREA_ARBITROS && <Link className={acesso.menuItem} role="menuitem" to="/" onClick={() => setAberto(false)}>Jogos do dia</Link>}
                   {outrosPerfis.length > 0 && (
                     <>
                       <div className={acesso.menuSecao}>Trocar perfil</div>
@@ -152,9 +164,32 @@ export default function AppLayout() {
           )}
         </div>
       </header>
-      <main className={styles.main} id="conteudo" tabIndex={-1}>
-        <Outlet />
-      </main>
+      <div className={styles.corpo}>
+        {!AREA_ARBITROS && usuario && (
+          <nav className={`${styles.lateral} ${menuLateral ? styles.lateralAberta : ''}`} aria-label="Menu principal">
+            <NavLink to="/" end className={({ isActive }) => `${styles.item} ${isActive ? styles.itemOn : ''}`}>
+              <span>Início</span>
+              {(contadores?.inicio ?? 0) > 0 && <span className={styles.contador} title="Pedidos de inscrição esperando análise" aria-label={`${contadores!.inicio} pedidos esperando análise`}>{contadores!.inicio}</span>}
+            </NavLink>
+            <div className={styles.grupo}>Administração</div>
+            <NavLink to="/usuarios" className={({ isActive }) => `${styles.item} ${isActive ? styles.itemOn : ''}`}><span>Usuários e perfis</span></NavLink>
+            {usuario.perfil === 'Administrador' && (
+              <NavLink to="/acessos-ao-site" className={({ isActive }) => `${styles.item} ${isActive ? styles.itemOn : ''}`}><span>Acessos ao site</span></NavLink>
+            )}
+            <NavLink to="/logs" className={({ isActive }) => `${styles.item} ${isActive ? styles.itemOn : ''}`}>
+              <span>Logs</span>
+              {(contadores?.logs ?? 0) > 0 && <span className={`${styles.contador} ${(contadores!.logs ?? 0) >= 10 ? '' : styles.contadorLeve}`} title="Erros nas últimas 24 horas" aria-label={`${contadores!.logs} erros nas últimas 24 horas`}>{contadores!.logs}</span>}
+            </NavLink>
+            {usuario.perfil === 'Administrador' && (
+              <NavLink to="/cobranca-sistema" className={({ isActive }) => `${styles.item} ${isActive ? styles.itemOn : ''}`}><span>Cobrança do sistema</span></NavLink>
+            )}
+          </nav>
+        )}
+        {menuLateral && <div className={styles.cortina} onClick={() => setMenuLateral(false)} aria-hidden="true" />}
+        <main className={styles.main} id="conteudo" tabIndex={-1}>
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }

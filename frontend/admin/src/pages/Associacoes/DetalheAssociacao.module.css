@@ -336,3 +336,10 @@
   gap: 8px;
   margin-top: 0.5rem;
 }
+
+/* Blocos de atalhos da associação */
+.blocos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 0 0 1.5rem; }
+.bloco { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.blocoTitulo { margin: 0; font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--text-secondary); font-weight: 600; }
+.blocoCuidado { border-color: var(--pill-inactive-text, #f87171); }
+.blocoNota { margin: 0; font-size: 12px; color: var(--text-secondary); }

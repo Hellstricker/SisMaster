@@ -157,41 +157,39 @@ export default function DetalheAssociacao() {
           </span>
         </div>
         <div className={styles.cardActions}>
-          <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/categorias`)}>
-            Categorias
-          </button>
-          <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/locais`)}>
-            Locais
-          </button>
-          <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/pagina-publica`)}>
-            Página pública
-          </button>
-          <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/noticias`)}>
-            Notícias
-          </button>
-          <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/mailing`)}>
-            Mailing
-          </button>
-          <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/textos-legais`)}>
-            Textos legais
-          </button>
-          <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/periodos`)}>
-            Períodos
-          </button>
-          <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/pedidos-de-correcao`)}>
-            Pedidos de correção
-          </button>
-          <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/pagamento`)}>
-            Pagamento
-          </button>
           <button className={styles.btnSecondary} onClick={() => setModal('editar')}>
-            Editar
+            Editar dados
           </button>
-          <button className={styles.btnToggle} style={{ marginLeft: 'auto' }} onClick={toggleAtiva}>
+        </div>
+      </div>
+
+      <div className={styles.blocos}>
+        <section className={styles.bloco} aria-label="Competição">
+          <h2 className={styles.blocoTitulo}>Competição</h2>
+            <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/periodos`)}>Períodos</button>
+            <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/categorias`)}>Categorias</button>
+            <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/locais`)}>Locais</button>
+        </section>
+        <section className={styles.bloco} aria-label="Comunicação">
+          <h2 className={styles.blocoTitulo}>Comunicação</h2>
+            <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/pagina-publica`)}>Página pública</button>
+            <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/noticias`)}>Notícias</button>
+            <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/mailing`)}>Mailing</button>
+        </section>
+        <section className={styles.bloco} aria-label="Financeiro e jurídico">
+          <h2 className={styles.blocoTitulo}>Financeiro e jurídico</h2>
+            <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/pagamento`)}>Pagamento</button>
+            <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/textos-legais`)}>Textos legais</button>
+            <button className={styles.btnSecondary} onClick={() => navigate(`/associacoes/${assoc.id}/pedidos-de-correcao`)}>Pedidos de correção</button>
+        </section>
+        <section className={`${styles.bloco} ${styles.blocoCuidado}`} aria-label="Zona de cuidado">
+          <h2 className={styles.blocoTitulo}>Zona de cuidado</h2>
+          <button className={styles.btnToggle} onClick={toggleAtiva}>
             {assoc.ativa ? 'Desativar' : 'Ativar'}
           </button>
+          <p className={styles.blocoNota}>{assoc.ativa ? 'Pede confirmação; não apaga dados.' : 'Reativa o site público e as inscrições.'}</p>
           {erroStatus && <span className={styles.fieldErro} role="alert">{erroStatus}</span>}
-        </div>
+        </section>
       </div>
 
       <div className={styles.sectionHeader}>
