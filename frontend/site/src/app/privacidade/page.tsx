@@ -100,6 +100,10 @@ export default async function Privacidade() {
           O sistema <b>não usa cookies de publicidade nem de rastreamento</b>. Guarda no seu navegador apenas a <b>sessão de acesso</b> (para você continuar logado) e a preferência de tema claro ou escuro.
           Esses dados saem quando você sai do sistema ou quando a sessão vence.
         </p>
+        <p>
+          O site público conta quantas vezes cada página é aberta, de forma <b>anônima</b>: não usa cookie, não guarda o seu endereço IP nem identifica você. Cada visita registra só o dia, a página e um código
+          que vale por um dia e não permite acompanhar a mesma pessoa de um dia para o outro. Quem ativa a opção “Não rastrear” (Do Not Track) do navegador não é contado. Esses registros são apagados depois de 24 meses.
+        </p>
 
         <h2>8. Por quanto tempo guardamos</h2>
         <div className="rolagem">

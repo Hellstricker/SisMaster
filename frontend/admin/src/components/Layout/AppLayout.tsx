@@ -17,7 +17,7 @@ const TITULOS: [RegExp, string][] = [
   [/\/textos-legais$/, 'Textos legais'], [/\/pagamento$/, 'Pagamento'], [/\/periodos$/, 'Períodos'], [/\/pedidos-de-correcao$/, 'Pedidos de correção'],
   [/\/associados$/, 'Associados do período'], [/\/diretoria$/, 'Diretoria'], [/\/balanco$/, 'Balanço do período'],
   [/^\/temporadas\//, 'Temporada'], [/^\/campeonatos\//, 'Campeonato'], [/^\/associacoes\//, 'Associação'],
-  [/^\/usuarios\/contas-do-site/, 'Contas do site'], [/^\/usuarios/, 'Usuários e perfis'], [/^\/cobranca-sistema/, 'Cobrança do sistema'], [/^\/logs/, 'Logs'],
+  [/^\/usuarios\/contas-do-site/, 'Contas do site'], [/^\/usuarios/, 'Usuários e perfis'], [/^\/cobranca-sistema/, 'Cobrança do sistema'], [/^\/logs/, 'Logs'], [/^\/acessos-ao-site/, 'Acessos ao site'],
   [/^\/minha-conta/, 'Minha conta'], [/^\/(associacoes)?$/, 'Associações'],
 ];
 
@@ -128,6 +128,9 @@ export default function AppLayout() {
                   )}
                   {!AREA_ARBITROS && (
                     <Link className={acesso.menuItem} role="menuitem" to="/logs" onClick={() => setAberto(false)}>Logs</Link>
+                  )}
+                  {!AREA_ARBITROS && usuario.perfil === 'Administrador' && (
+                    <Link className={acesso.menuItem} role="menuitem" to="/acessos-ao-site" onClick={() => setAberto(false)}>Acessos ao site</Link>
                   )}
                   {!AREA_ARBITROS && usuario.perfil === 'Administrador' && (
                     <Link className={acesso.menuItem} role="menuitem" to="/cobranca-sistema" onClick={() => setAberto(false)}>Cobrança do sistema</Link>

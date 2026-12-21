@@ -3,6 +3,7 @@ import Link from 'next/link';
 import './globals.css';
 import Cabecalho from '@/components/Cabecalho';
 import GuardaDeAceite from '@/components/conta/GuardaDeAceite';
+import ContadorDeVisitas from '@/components/ContadorDeVisitas';
 import { obterAssociacao, obterLegal } from '@/lib/api';
 
 export const dynamic = 'force-dynamic'; // os dados vêm da API em tempo de acesso, não do build
@@ -23,6 +24,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <Cabecalho sigla={sigla} />
         <GuardaDeAceite versao={legal.versao} resumo={legal.resumo} />
+        {a && <ContadorDeVisitas sigla={a.sigla} />}
         {children}
         <footer className="rodape">
           <div className="wrap">

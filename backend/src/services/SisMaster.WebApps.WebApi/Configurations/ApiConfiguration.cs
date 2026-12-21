@@ -67,6 +67,10 @@ public static class ApiConfiguration
             o.AddPolicy("cep", contexto => RateLimitPartition.GetFixedWindowLimiter(
                 "cep:" + (contexto.User.FindFirst("sub")?.Value ?? contexto.Connection.RemoteIpAddress?.ToString() ?? "desconhecido"),
                 _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
+            // Contagem de visitas ao site (sem login): folgada para quem navega, curta para quem tenta inundar o banco.
+            o.AddPolicy("visita", contexto => RateLimitPartition.GetFixedWindowLimiter(
+                "visita:" + (contexto.Connection.RemoteIpAddress?.ToString() ?? "desconhecido"),
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = 120, Window = TimeSpan.FromMinutes(10), QueueLimit = 0 }));
             // Consulta do link de convite (sem login): o código tem 256 bits, o limite só barra abuso.
             o.AddPolicy("convite", contexto => RateLimitPartition.GetFixedWindowLimiter(
                 contexto.Connection.RemoteIpAddress?.ToString() ?? "desconhecido",

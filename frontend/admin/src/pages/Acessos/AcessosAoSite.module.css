@@ -1,0 +1,22 @@
+.barra { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+.barra select { height: 34px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-card, #fff); color: inherit; padding: 0 10px; }
+.seg { display: inline-flex; }
+.seg button { height: 34px; border: 1px solid var(--border); background: var(--bg-card, #fff); color: inherit; padding: 0 12px; cursor: pointer; margin-left: -1px; }
+.seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+.seg button.on { background: var(--primary, #1d4ed8); border-color: var(--primary, #1d4ed8); color: #fff; font-weight: 600; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.kpi { border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; background: var(--bg-card, #fff); }
+.kpi b { display: block; font-size: 26px; margin-top: 4px; }
+.kpi small { display: block; opacity: 0.7; font-size: 12px; }
+.cartao { border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; margin-top: 14px; background: var(--bg-card, #fff); }
+.cartao h3 { margin: 0 0 10px; font-size: 14px; }
+.grafico { display: flex; align-items: flex-end; gap: 4px; height: 150px; border-bottom: 1px solid var(--border); }
+.grafico i { flex: 1; min-width: 3px; background: var(--primary, #1d4ed8); opacity: 0.8; border-radius: 4px 4px 0 0; }
+.grafico i:hover { opacity: 1; }
+.eixo { display: flex; justify-content: space-between; font-size: 12px; opacity: 0.7; margin-top: 4px; }
+.duas { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; }
+.tabela { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tabela th { text-align: left; padding: 8px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.7; }
+.tabela td { padding: 8px 10px; border-top: 1px solid var(--border); }
+.n { text-align: right !important; font-variant-numeric: tabular-nums; }

@@ -3,6 +3,16 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.13.0 — Acessos ao site público
+
+**Migration:** `VisitasAoSite` (tabela nova; aplicada sozinha quando a API sobe).
+
+- **Contagem anônima de visitas ao site público.** Cada página pública aberta (início, campeonatos, campeonato, jogos, notícias, A associação, Contato, Privacidade, Termos, Entrar) vira uma linha com **só o dia, a associação, a página e um código que vale um dia**. Sem cookie, sem guardar IP e sem identificar a pessoa; o código é um HMAC do dia, do endereço e do navegador com a chave do servidor, então ninguém é seguido de um dia para o outro. A área logada (Minha conta, inscrições) não conta.
+- **Fica de fora:** robôs e verificadores conhecidos (pelo tipo de navegador), quem ativa o "Não rastrear" (DNT) do navegador e qualquer endereço fora da lista de páginas públicas. O número nunca é exato.
+- **Tela "Acessos ao site"** (menu da conta, só o Administrador): visitas, visitantes por dia (média), visitantes no período, inscrições do período, gráfico por dia, páginas mais vistas e quadro por associação; períodos de 7, 30 e 90 dias e filtro por associação.
+- Os registros com mais de 24 meses são apagados sozinhos (`Visitas:RetencaoEmMeses`). A gravação é em segundo plano e em lotes: contar visita nunca atrasa nem derruba o site. Limite de 120 chamadas por 10 minutos por endereço.
+- **Política de privacidade (texto padrão):** ganhou um parágrafo sobre a contagem anônima. Associações com texto próprio precisam acrescentar o parágrafo e publicar uma versão nova.
+
 ## 2.12.1 — Somar perfis de equipe a uma conta que já existe
 
 Sem migration.

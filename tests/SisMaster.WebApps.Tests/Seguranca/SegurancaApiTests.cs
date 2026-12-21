@@ -253,7 +253,7 @@ public class SegurancaApiTests
             .Select(a => $"{a.ControllerName}.{a.ActionName}").Distinct().Order().ToList();
 
         publicas.Should().BeEquivalentTo(["Convites.Consultar", "Convites.Recusar", "EmailsDeTeste.Emails", "Publico.Associacao", "Publico.CapaDaNoticia", "Publico.Campeonatos", "Publico.Classificacao", "Publico.Inicio", "Publico.InscricoesAbertas", "Publico.Jogo", "Publico.Legal", "Publico.Noticia", "Publico.Noticias", "Publico.Pagina",
-            "Publico.Temporada", "Sumulas.ListarJogadoresDaPartida", "Sumulas.ObterPlacar", "Versao.Obter"],
+            "Publico.Temporada", "Sumulas.ListarJogadoresDaPartida", "Sumulas.ObterPlacar", "Versao.Obter", "Visitas.Registrar"],
             "só o placar, os nomes dos jogadores, a versão do sistema e a API do site público (somente leitura, sem dado pessoal) são públicos; qualquer outra rota pública precisa de decisão explícita");
     }
 

@@ -104,6 +104,12 @@ public static class DependenciesConfiguration
         services.AddSingleton<Application.Logs.FilaDeErros>();
         services.AddSingleton<ILoggerProvider, Application.Logs.ProvedorDeLogDeErros>();
         services.AddHostedService<Application.Logs.GravadorDeErros>();
+
+        // Contagem anônima de acessos ao site público: endpoint -> fila -> gravador em lotes
+        services.AddMemoryCache();
+        services.AddSingleton<Application.Visitas.CodigoDeVisitante>();
+        services.AddSingleton<Application.Visitas.FilaDeVisitas>();
+        services.AddHostedService<Application.Visitas.GravadorDeVisitas>();
         services.AddScoped<ResumoDaTemporadaQuery>();
         services.AddScoped<ExportacaoDeInscricoesQuery>();
         services.AddScoped<Application.Services.ConsentimentosServico>();

@@ -2727,6 +2727,34 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.ToTable("InscricoesDeEquipe", (string)null);
                 });
 
+            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Visitas.VisitaAoSite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("AssociacaoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Codigo")
+                        .IsRequired()
+                        .HasColumnType("char(16)");
+
+                    b.Property<DateTime>("Dia")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Pagina")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Dia", "AssociacaoId");
+
+                    b.ToTable("VisitasAoSite", (string)null);
+                });
+
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Associacao.Campeonato", b =>
                 {
                     b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.Associacao", "Associacao")
