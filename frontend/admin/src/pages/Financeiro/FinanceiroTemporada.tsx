@@ -302,19 +302,15 @@ export default function FinanceiroTemporada() {
                     <tr key={f.id}>
                       <td className={styles.pessoa}><b>{f.pessoa.nome}{f.pessoa.apelido ? ` “${f.pessoa.apelido}”` : ''}</b><span>{f.pessoa.cpf}</span></td>
                       <td>{nomesDasCategorias(f)}</td>
-                      <td><span className={`${styles.selo} ${ESTILO[s]}`}>{ROTULO[s]}</span>{atrasoDa(f) > 0 && <> <span className={`${styles.selo} ${styles.stRecusada}`}>Atrasada {atrasoDa(f)} d</span></>}{f.comprovantesAConferir > 0 && <> <span className={`${styles.selo} ${styles.stAguardandoPagamento}`} title="A pessoa enviou comprovante pelo site. Registre o pagamento escolhendo o arquivo na janela de pagamento.">📎 {f.comprovantesAConferir} a conferir</span></>}</td>
+                      <td>{!(s === 'EmAberto' && atrasoDa(f) > 0) && <span className={`${styles.selo} ${ESTILO[s]}`}>{ROTULO[s]}</span>}{atrasoDa(f) > 0 && <> <span className={`${styles.selo} ${styles.stRecusada}`}>Atrasada {atrasoDa(f)} d</span></>}{f.comprovantesAConferir > 0 && <> <span className={`${styles.selo} ${styles.stAguardandoPagamento}`} title="A pessoa enviou comprovante pelo site. Registre o pagamento escolhendo o arquivo na janela de pagamento.">📎 {f.comprovantesAConferir} a conferir</span></>}</td>
                       <td className={styles.direita}>{devido == null ? '—' : formatarMoeda(devido)}</td>
                       <td className={styles.direita}>{formatarMoeda(fin.totalPago)}</td>
                       <td className={styles.direita}>{s === 'SemCobranca' || s === 'Recusada' || s === 'Pendente' ? '—' : <b>{formatarMoeda(falta)}</b>}</td>
                       <td>
                         {!fin.cobrancaGerada || (!fin.planoIndividual && !planoDaTemporada) ? <span className={styles.mutado}>—</span> : (
-                          <>
-                            <span className={`${styles.selo} ${fin.planoIndividual ? styles.stAguardandoPagamento : styles.stPendente}`}
-                              title={fin.planoIndividual ? 'Plano só desta ficha, definido pela diretoria' : 'Plano da temporada'}>
-                              {fin.planoIndividual ? 'Individual' : 'Da temporada'}
-                            </span>
-                            <br /><small className={styles.mutado}>{fin.planoIndividual?.numeroParcelas ?? planoDaTemporada!.numeroParcelas}x · dia {fin.planoIndividual?.diaVencimento ?? planoDaTemporada!.diaVencimento}</small>
-                          </>
+                          <span style={{ whiteSpace: 'nowrap' }} title={fin.planoIndividual ? 'Plano só desta ficha, definido pela diretoria' : 'Plano da temporada'}>
+                            {fin.planoIndividual ? <b>Individual</b> : 'Da temporada'}{' · '}<small className={styles.mutado}>{fin.planoIndividual?.numeroParcelas ?? planoDaTemporada!.numeroParcelas}x · dia {fin.planoIndividual?.diaVencimento ?? planoDaTemporada!.diaVencimento}</small>
+                          </span>
                         )}
                       </td>
                       <td onClick={e => e.stopPropagation()}>
@@ -330,23 +326,29 @@ export default function FinanceiroTemporada() {
                               title={habilitadas ? 'Desabilite as inscrições da temporada antes de gerar cobranças.' : ''}
                               onClick={() => setModal({ tipo: 'cobranca', ficha: f })}>Gerar cobrança…</button>
                           )}
-                          {(fin.parcelas?.length ?? 0) > 0 ? (
-                            <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'parcelas', ficha: f })}>
-                              Parcelas ({fin.parcelas!.filter(p => p.situacao === 'Paga').length}/{fin.parcelas!.length})
-                            </button>
-                          ) : fin.cobrancaGerada && !encerrada && (fin.valorFinal ?? 0) > taxa && (
-                            <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'plano', ficha: f })}>
-                              Parcelar…
+                          {!(s === 'TaxaAReceber' || s === 'EmAberto' || s === 'SemCobranca') && (
+                            <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'pagamentos', ficha: f })}>
+                              Pagamentos{fin.pagamentos.length ? ` (${fin.pagamentos.length})` : ''}
                             </button>
                           )}
-                          <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'pagamentos', ficha: f })}>
-                            Pagamentos{fin.pagamentos.length ? ` (${fin.pagamentos.length})` : ''}
-                          </button>
                           <span style={{ position: 'relative' }}>
                             <button className={`${styles.btnSecondary} ${styles.btnSm}`} aria-haspopup="menu" aria-expanded={menuAberto === f.id}
                               onClick={e => { e.stopPropagation(); setMenuAberto(menuAberto === f.id ? null : f.id); }}>Mais ▾</button>
                             {menuAberto === f.id && (
                               <div role="menu" style={{ position: 'absolute', right: 0, top: 32, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,.18)', zIndex: 5, minWidth: 190, padding: 6 }}>
+                                {(fin.parcelas?.length ?? 0) > 0 ? (
+                                  <button role="menuitem" className={styles.btnSecondary} style={{ width: '100%', textAlign: 'left', border: 0 }}
+                                    onClick={() => { setMenuAberto(null); setModal({ tipo: 'parcelas', ficha: f }); }}>
+                                    Parcelas ({fin.parcelas!.filter(p => p.situacao === 'Paga').length}/{fin.parcelas!.length})
+                                  </button>
+                                ) : fin.cobrancaGerada && !encerrada && (fin.valorFinal ?? 0) > taxa && (
+                                  <button role="menuitem" className={styles.btnSecondary} style={{ width: '100%', textAlign: 'left', border: 0 }}
+                                    onClick={() => { setMenuAberto(null); setModal({ tipo: 'plano', ficha: f }); }}>Parcelar…</button>
+                                )}
+                                <button role="menuitem" className={styles.btnSecondary} style={{ width: '100%', textAlign: 'left', border: 0 }}
+                                  onClick={() => { setMenuAberto(null); setModal({ tipo: 'pagamentos', ficha: f }); }}>
+                                  Pagamentos{fin.pagamentos.length ? ` (${fin.pagamentos.length})` : ''}
+                                </button>
                                 <button role="menuitem" className={styles.btnSecondary} style={{ width: '100%', textAlign: 'left', border: 0 }}
                                   onClick={() => navigate(`/temporadas/${temporada.id}/inscricoes`)}>Abrir em Inscrições ›</button>
                                 {fin.cobrancaGerada && (

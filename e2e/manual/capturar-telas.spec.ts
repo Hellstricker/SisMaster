@@ -170,12 +170,14 @@ test('capturas do manual da diretoria', async ({ page, request }) => {
   });
   await tela(page, '16-taxa-e-descontos', async () => {
     await ir(`/temporadas/${temporadaId}/inscricoes`)();
-    await page.getByRole('button', { name: /Taxa e descontos/ }).first().click();
+    await page.getByRole('button', { name: /Ações da temporada/ }).click();
+    await page.getByRole('menuitem', { name: /Taxa e descontos/ }).click();
   });
   await tela(page, '17-financeiro', ir(`/temporadas/${temporadaId}/financeiro`), true);
   await tela(page, '18-financeiro-parcelas', async () => {
     await ir(`/temporadas/${temporadaId}/financeiro`)();
-    await page.getByRole('button', { name: /^Parcelas/ }).first().click();
+    await page.getByRole('button', { name: /Mais/ }).first().click();
+    await page.getByRole('menuitem', { name: /^Parcelas/ }).first().click();
   });
   await tela(page, '19-equipes-inscritas', ir(`/temporadas/${temporadaId}/equipes-inscritas`), true);
   await tela(page, '23-usuarios', ir('/usuarios'), true);

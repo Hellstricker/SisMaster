@@ -162,6 +162,7 @@ export default function InscricoesTemporada() {
   const [explicacaoAberta, setExplicacaoAberta] = useState(false);
   const [regrasAbertas, setRegrasAbertas] = useState(false);
   const [ferramentasAbertas, setFerramentasAbertas] = useState(false);
+  const [acoesAbertas, setAcoesAbertas] = useState(false);
   const [detalhesAbertos, setDetalhesAbertos] = useState<Set<string>>(new Set());
   const [mostrarTopo, setMostrarTopo] = useState(false);
 
@@ -226,6 +227,13 @@ export default function InscricoesTemporada() {
     document.addEventListener('click', fechar);
     return () => document.removeEventListener('click', fechar);
   }, [ferramentasAbertas]);
+
+  useEffect(() => {
+    if (!acoesAbertas) return;
+    const fechar = () => setAcoesAbertas(false);
+    document.addEventListener('click', fechar);
+    return () => document.removeEventListener('click', fechar);
+  }, [acoesAbertas]);
 
   // Botão "↑" para voltar ao topo, só depois de rolar bastante.
   useEffect(() => {
@@ -655,7 +663,7 @@ export default function InscricoesTemporada() {
       ]} />
 
       <h1 className={styles.titulo}>Inscrições — Temporada {temporada.ano}</h1>
-      {celular ? (
+      {(
         <>
           <p className={styles.sub}>
             Uma ficha por pessoa, com uma ou mais categorias.{' '}
@@ -680,25 +688,6 @@ export default function InscricoesTemporada() {
             )}
           </div>
         </>
-      ) : (
-        <>
-          <p className={styles.sub}>
-            A pessoa se inscreve na temporada, em uma ou mais categorias, numa única ficha. Cada categoria é aprovada ou recusada
-            separadamente; a taxa e a cobrança final pertencem à ficha.
-          </p>
-
-          <div className={styles.card}>
-            <div className={styles.chips}>
-              <span className={styles.chip}>Taxa de inscrição (fixa, 1× por ficha): <b>{textoDaTaxa}</b></span>
-              <span className={styles.chip}>
-                Desconto:{' '}
-                <b>{descontoTexto}</b>
-              </span>
-              {chipsCategorias}
-            </div>
-            <p className={styles.dica}>{dicaDeValores}</p>
-          </div>
-        </>
       )}
 
       <div className={`${styles.banner} ${habilitadas ? styles.bannerOn : styles.bannerOff}`}>
@@ -707,27 +696,27 @@ export default function InscricoesTemporada() {
             ? <><b>Inscrições habilitadas.</b> Novas fichas estão sendo aceitas.</>
             : <><b>Inscrições desabilitadas.</b> Nenhuma nova ficha é aceita{encerrada ? '' : '; já é possível gerar as cobranças finais'}.</>}
         </span>
-        <span className={styles.bannerAcoes}>
-          <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => navigate(`/temporadas/${temporada.id}/financeiro`)}>Financeiro ›</button>
-          <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'cobranca' })} disabled={encerrada}>Taxa e descontos</button>
-          <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'valores' })} disabled={encerrada}>Valores das categorias</button>
-          <button
-            className={`${styles.btnSecondary} ${styles.btnSm}`}
-            disabled={habilitadas || encerrada}
-            title={habilitadas ? 'Desabilite as inscrições antes de gerar as cobranças' : 'Calcula o valor final de todas as fichas da temporada'}
-            onClick={() => (haCobranca ? setModal({ tipo: 'recalcular' }) : acaoDireta(() => gerarCobrancas(temporada.id), 'Cobranças geradas.'))}
-          >
-            Gerar cobranças
-          </button>
-          <button
-            className={`${styles.btnSecondary} ${styles.btnSm}`}
-            disabled={encerrada}
-            onClick={() => acaoDireta(
-              () => alterarInscricoesHabilitadas(temporada.campeonatoId, temporada.id, !habilitadas),
-              habilitadas ? 'Inscrições desabilitadas.' : 'Inscrições habilitadas.')}
-          >
-            {habilitadas ? 'Desabilitar inscrições' : 'Habilitar inscrições'}
-          </button>
+        <span className={styles.bannerAcoes} onClick={e => e.stopPropagation()}>
+          <span className={styles.ferramentas} style={{ display: 'inline-block' }}>
+            <button className={`${styles.btnSecondary} ${styles.btnSm}`} aria-haspopup="menu" aria-expanded={acoesAbertas}
+              onClick={() => setAcoesAbertas(v => !v)}>Ações da temporada ▾</button>
+            {acoesAbertas && (
+              <div className={styles.menuFerramentas} style={{ top: 34 }} role="menu">
+                <button className={styles.menuItemGrande} role="menuitem" onClick={() => { setAcoesAbertas(false); navigate(`/temporadas/${temporada.id}/financeiro`); }}>Financeiro</button>
+                <button className={styles.menuItemGrande} role="menuitem" disabled={encerrada} onClick={() => { setAcoesAbertas(false); setModal({ tipo: 'cobranca' }); }}>Taxa e descontos</button>
+                <button className={styles.menuItemGrande} role="menuitem" disabled={encerrada} onClick={() => { setAcoesAbertas(false); setModal({ tipo: 'valores' }); }}>Valores das categorias</button>
+                <button className={styles.menuItemGrande} role="menuitem" disabled={habilitadas || encerrada}
+                  title={habilitadas ? 'Desabilite as inscrições antes de gerar as cobranças' : 'Calcula o valor final de todas as fichas da temporada'}
+                  onClick={() => { setAcoesAbertas(false); if (haCobranca) setModal({ tipo: 'recalcular' }); else void acaoDireta(() => gerarCobrancas(temporada.id), 'Cobranças geradas.'); }}>
+                  {haCobranca ? 'Recalcular cobranças' : 'Gerar cobranças'}
+                </button>
+                <button className={styles.menuItemGrande} role="menuitem" disabled={encerrada}
+                  onClick={() => { setAcoesAbertas(false); void acaoDireta(() => alterarInscricoesHabilitadas(temporada.campeonatoId, temporada.id, !habilitadas), habilitadas ? 'Inscrições desabilitadas.' : 'Inscrições habilitadas.'); }}>
+                  {habilitadas ? 'Desabilitar inscrições' : 'Habilitar inscrições'}
+                </button>
+              </div>
+            )}
+          </span>
         </span>
       </div>
 
@@ -746,16 +735,16 @@ export default function InscricoesTemporada() {
       </div>
 
       {elegiveis.length > 0 && !encerrada && (
-        <div className={styles.barraLote} role="region" aria-label="Aprovação em lote">
-          <span><b>{escolhidosValidos.length}</b> {escolhidosValidos.length === 1 ? 'selecionado' : 'selecionados'}</span>
+        <div className={escolhidosValidos.length > 0 ? styles.barraLote : styles.barraLoteLeve} role="region" aria-label="Aprovação em lote">
+          {escolhidosValidos.length > 0 && <span><b>{escolhidosValidos.length}</b> {escolhidosValidos.length === 1 ? 'selecionado' : 'selecionados'}</span>}
           <span className={styles.barraLoteEsp} />
           <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setEscolhidos(new Set(idsElegiveis))} disabled={escolhidosValidos.length === elegiveis.length}>
             Selecionar todos sem alerta ({elegiveis.length})
           </button>
           {escolhidosValidos.length > 0 && <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setEscolhidos(new Set())}>Limpar seleção</button>}
-          <button className={`${styles.btnPrimary} ${styles.btnSm}`} disabled={escolhidosValidos.length === 0 || aprovandoLote} onClick={() => void aprovarEscolhidos()}>
+          {escolhidosValidos.length > 0 && <button className={`${styles.btnPrimary} ${styles.btnSm}`} disabled={aprovandoLote} onClick={() => void aprovarEscolhidos()}>
             {aprovandoLote ? 'Aprovando…' : escolhidosValidos.length > 0 ? `Aprovar ${escolhidosValidos.length} selecionado${escolhidosValidos.length > 1 ? 's' : ''}` : 'Aprovar selecionados'}
-          </button>
+          </button>}
         </div>
       )}
 
@@ -799,9 +788,11 @@ export default function InscricoesTemporada() {
             </span>
           </div>
 
-          <div className={styles.toolbar}>
-            <div className={styles.tabs}>{botoesAbas}</div>
-          </div>
+          {filtro !== 'Todas' && (
+            <div className={styles.toolbar}>
+              <button className={`${styles.btnSecondary} ${styles.btnSm}`} onClick={() => setFiltro('Todas')}>Mostrar todas as fichas ({contagem.Todas})</button>
+            </div>
+          )}
         </>
       )}
 
@@ -886,17 +877,16 @@ export default function InscricoesTemporada() {
                 <div>
                   <b>{f.pessoa.nome}</b>{f.pessoa.apelido && <span className={styles.apelido}>“{f.pessoa.apelido}”</span>}
                   <span className={styles.quemL2}>
-                    {f.pessoa.cpf} · {f.pessoa.idade} anos · {f.dados.alturaCm ? `${f.dados.alturaCm} cm` : '—'} · {f.dados.pesoKg ? `${f.dados.pesoKg} kg` : '—'} · {f.dados.posicao ?? '—'}
+                    {[f.pessoa.cpf, `${f.pessoa.idade} anos`, f.dados.alturaCm ? `${f.dados.alturaCm} cm` : null, f.dados.pesoKg ? `${f.dados.pesoKg} kg` : null, f.dados.posicao].filter(Boolean).join(' · ')} · enviada {formatarData(f.dataEnvio)}
                   </span>
                   <div className={styles.etiquetas}>
                     <span className={styles.etiqueta}>{f.torneioAberto ? 'Torneio aberto (sem vínculo)' : f.associadoNaTemporada ? 'Associado na temporada' : 'Não associado na temporada'}</span>
-                    <span className={styles.etiqueta}>{f.origem === 'Site' ? `Site · #${f.protocolo}` : 'Diretoria'}</span>
+                    {f.origem === 'Site' && <span className={styles.etiqueta}>{`Site · #${f.protocolo}`}</span>}
                     {f.contaLigada && <span className={styles.etiqueta}>conta ligada</span>}
                     {f.ligacaoAutorizadaPara && <span className={styles.etiqueta}>ligação autorizada para {f.ligacaoAutorizadaPara}</span>}
                     {f.origem === 'Site' && f.autorizacoes.imagem && (
                       <span className={styles.etiqueta} title={`Dados e imagem autorizados em ${formatarData(f.autorizacoes.dados)} (termos v${f.autorizacoes.versaoTermos})`}>autorizações ok</span>
                     )}
-                    <span className={styles.etiqueta}>enviada {formatarData(f.dataEnvio)}</span>
                   </div>
                   {renderIndicacao(f)}
                 </div>

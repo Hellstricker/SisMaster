@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.14.0 — Inscrições e Financeiro mais enxutos
+
+Sem migration.
+
+- **Inscrições:** o cabeçalho encolhe ("Como funciona" e os valores por categoria ficam recolhidos também no computador); as ações da temporada (Financeiro, Taxa e descontos, Valores das categorias, Gerar/Recalcular cobranças, Habilitar/Desabilitar inscrições) vão para o menu **Ações da temporada**; o aviso "Inscrições desabilitadas" fica em tom neutro; os cartões de totais já filtram e a linha repetida de filtros some (sobra "Mostrar todas as fichas" quando há filtro); a barra de aprovação em lote só ganha destaque quando há seleção; cada ficha mostra só os dados que existem (sem "— · — · —") e a data de envio vai para a linha do CPF.
+- **Temporada:** com a etapa em "Inscrições abertas" e o interruptor desligado, uma frase explica que as inscrições estão abertas mas novas fichas não estão sendo aceitas.
+- **Financeiro:** a ação à mostra por ficha é só **Registrar pagamento** (ou Registrar taxa / Gerar cobrança); Parcelas, Parcelar e Pagamentos foram para o menu **Mais**; "Em aberto" não repete quando já há "Atrasada"; o plano cabe em uma linha.
+
 ## 2.13.1 — Ajustes de apresentação na Gestão
 
 Sem migration.

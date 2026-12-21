@@ -429,6 +429,9 @@ export default function DetalheTemporada() {
             <div key={s} data-n={k + 1} className={`${styles.step} ${k < indice ? styles.stepFeita : k === indice ? styles.stepAgora : ''}`}>{ROTULO[s]}</div>
           ))}
         </div>
+        {status === 'InscricoesAbertas' && !habilitadas && (
+          <p className={styles.dica} style={{ marginTop: 6 }}>Etapa: inscrições abertas · novas fichas não estão sendo aceitas (interruptor "Inscrições" desligado).</p>
+        )}
 
         {encerrada ? (
           <div className={`${styles.faixa} ${styles.faixaInfo}`}>Temporada encerrada. Nada mais pode ser alterado; o histórico fica disponível para consulta.</div>

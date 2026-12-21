@@ -455,3 +455,7 @@
 .escolhaCaixa { width: 20px; height: 20px; align-self: center; cursor: pointer; margin: 0 2px; }
 .escolha { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: .85rem; color: var(--text-secondary); }
 .escolha input { width: 20px; height: 20px; }
+
+.barraLoteLeve { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
+.bannerOff { background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--border); }
+[data-theme="dark"] .bannerOff { background: var(--bg-card); color: var(--text-secondary); }

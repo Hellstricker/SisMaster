@@ -82,6 +82,12 @@ test('Financeiro da temporada: resumo, fichas, extrato e estorno', async ({ page
 
   const linha = (nome: string) => page.getByRole('row').filter({ hasText: nome });
 
+  // Parcelas/Pagamentos ficam no menu "Mais" da ficha (a ação à mostra é só Registrar pagamento).
+
+  const abrirMais = async (nome: string) => { await linha(nome).getByRole('button', { name: /Mais/ }).click(); };
+
+  const itemParcelas = (nome: string) => linha(nome).getByRole('menuitem', { name: /^Parcelas/ });
+
   await test.step('entra e abre o Financeiro pelo detalhe da temporada', async () => {
     await page.goto('/admin/entrar');
     await page.getByLabel('E-mail').fill(EMAIL);
@@ -130,9 +136,12 @@ test('Financeiro da temporada: resumo, fichas, extrato e estorno', async ({ page
     await chamar(request, token, 'PATCH', `/api/temporadas/${temporadaId}/regras-de-atraso`, { avisoDeAtrasoNosJogos: true, avisoDeAtrasoDias: 30 });
     await page.reload();
     // R$ 1.000 − taxa R$ 100 = R$ 900 em 3 parcelas de R$ 300; o pagamento de R$ 300 quita a primeira.
-    await expect(linha(nomePago).getByRole('button', { name: 'Parcelas (1/3)' })).toBeVisible();
+    await abrirMais(nomePago);
+    await expect(linha(nomePago).getByRole('menuitem', { name: 'Parcelas (1/3)' })).toBeVisible();
+    await abrirMais(nomePago);
     await expect(linha(nomePago)).toContainText(/Atrasada \d+ d/);
-    await linha(nomePago).getByRole('button', { name: /^Parcelas/ }).click();
+    await abrirMais(nomePago);
+    await itemParcelas(nomePago).click();
     await expect(page.getByRole('heading', { name: new RegExp(`Parcelas — ${nomePago}`) })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Paga', exact: true })).toHaveCount(1);
     await expect(page.getByRole('cell', { name: /Atrasada há \d+ d/ }).first()).toBeVisible();
@@ -146,7 +155,8 @@ test('Financeiro da temporada: resumo, fichas, extrato e estorno', async ({ page
   await test.step('plano individual: a ficha ganha 6 parcelas a partir do mês que vem, sem mexer no pagamento, e depois volta ao plano da temporada', async () => {
     const prox = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 1);
     const mesProx = `${prox.getFullYear()}-${String(prox.getMonth() + 1).padStart(2, '0')}`;
-    await linha(nomePago).getByRole('button', { name: /^Parcelas/ }).click();
+    await abrirMais(nomePago);
+    await itemParcelas(nomePago).click();
     await page.getByRole('button', { name: 'Definir plano individual…' }).click();
     await page.getByLabel('Mês da 1ª parcela').selectOption(mesProx);
     await page.getByLabel('Nº de parcelas').selectOption('6');
@@ -160,14 +170,19 @@ test('Financeiro da temporada: resumo, fichas, extrato e estorno', async ({ page
     await expect(page.getByText('Plano individual salvo.')).toBeVisible();
     await expect(page.getByText('Acordo com a diretoria', { exact: false })).toBeVisible();
     await page.getByRole('button', { name: 'Fechar' }).click();
-    await expect(linha(nomePago).getByRole('button', { name: 'Parcelas (2/6)' })).toBeVisible();
+    await abrirMais(nomePago);
+    await expect(linha(nomePago).getByRole('menuitem', { name: 'Parcelas (2/6)' })).toBeVisible();
+    await abrirMais(nomePago);
     await expect(linha(nomePago)).toContainText('Individual');
     await expect(linha(nomePago)).not.toContainText(/Atrasada \d+ d/);
-    await linha(nomePago).getByRole('button', { name: /^Parcelas/ }).click();
+    await abrirMais(nomePago);
+    await itemParcelas(nomePago).click();
     await page.getByRole('button', { name: 'Voltar ao plano da temporada…' }).click();
     await page.getByRole('button', { name: 'Voltar ao plano da temporada', exact: true }).click();
     await expect(page.getByText('A ficha voltou ao plano da temporada.')).toBeVisible();
-    await expect(linha(nomePago).getByRole('button', { name: 'Parcelas (1/3)' })).toBeVisible();
+    await abrirMais(nomePago);
+    await expect(linha(nomePago).getByRole('menuitem', { name: 'Parcelas (1/3)' })).toBeVisible();
+    await abrirMais(nomePago);
     await expect(linha(nomePago)).toContainText('Da temporada');
   });
 
@@ -175,7 +190,8 @@ test('Financeiro da temporada: resumo, fichas, extrato e estorno', async ({ page
     await page.getByRole('button', { name: /Extrato de lançamentos/ }).click();
     await expect(page.getByRole('row').filter({ hasText: nomePago })).toHaveCount(2);
     await page.getByRole('button', { name: 'Fichas', exact: true }).click();
-    await linha(nomePago).getByRole('button', { name: /^Pagamentos/ }).click();
+    await abrirMais(nomePago);
+    await linha(nomePago).getByRole('menuitem', { name: /^Pagamentos/ }).click();
     await page.getByLabel(/Motivo do estorno/).fill('Lançado por engano');
     await page.getByRole('button', { name: 'Estornar' }).last().click();
     await expect(page.getByText('Pagamento estornado e registrado no histórico.')).toBeVisible();

@@ -88,7 +88,8 @@ test('apelido e desconto ABABAS CAMP pela interface', async ({ page, request }) 
   });
 
   await test.step('cadastra o tipo ABABAS CAMP (25%, teto R$ 200,00) em "Taxa e descontos"', async () => {
-    await page.getByRole('button', { name: 'Taxa e descontos' }).click();
+    await page.getByRole('button', { name: /Ações da temporada/ }).click();
+    await page.getByRole('menuitem', { name: 'Taxa e descontos' }).click();
     await page.getByLabel('Nome', { exact: true }).fill('ABABAS CAMP');
     await page.getByLabel('Percentual', { exact: true }).fill('25');
     await page.getByLabel('Teto (R$)').fill('200');

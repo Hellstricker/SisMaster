@@ -167,7 +167,7 @@ test('ADMIN-UX: aprovação em lote só inclui pedidos sem alerta', async ({ pag
     await expect(barra).toBeVisible();
     await expect(page.getByRole('checkbox', { name: /na aprovação em lote/ })).toHaveCount(2);
     await expect(page.getByRole('checkbox', { name: /Caio Lote/ })).toHaveCount(0);   // o do alerta (fora da idade) fica de fora
-    await expect(barra).toContainText('0 selecionados');
+    await expect(barra).not.toContainText('selecionado');   // sem seleção, a barra fica discreta
     await barra.getByRole('button', { name: /Selecionar todos sem alerta \(2\)/ }).click();
     await expect(barra).toContainText('2 selecionados');
   });
