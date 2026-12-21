@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
-import { ROTULO_PERFIL } from '../../auth/sessao';
+import { type Perfil, ROTULO_PERFIL } from '../../auth/sessao';
 import { useThemeContext } from '../../contexts/ThemeContext';
 import { AREA_ARBITROS } from '../../utils/area';
 import acesso from '../../pages/Acesso/Acesso.module.css';
@@ -25,7 +25,7 @@ export default function AppLayout() {
   const { pathname } = useLocation();
   const itensDoMenu = useRef<HTMLDivElement>(null);
   const { theme, toggle } = useThemeContext();
-  const { usuario, sair } = useAuth();
+  const { usuario, sair, trocarPerfil } = useAuth();
   const navigate = useNavigate();
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
@@ -68,6 +68,19 @@ export default function AppLayout() {
     document.addEventListener('keydown', tecla);
     return () => document.removeEventListener('keydown', tecla);
   }, [aberto]);
+
+  /** Os outros perfis que a conta pode usar nesta área (só aparece com mais de um). */
+  const outrosPerfis = (usuario?.perfisDaArea ?? []).filter(p => p !== usuario?.perfil);
+
+  async function mudarPerfil(perfil: Perfil) {
+    try {
+      await trocarPerfil(perfil);
+      // Recarrega a área: telas e menus dependem do perfil e não devem guardar nada do perfil anterior.
+      window.location.assign(AREA_ARBITROS ? '/arbitros/' : '/admin/');
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : 'Não foi possível trocar de perfil.');
+    }
+  }
 
   function deslogar() {
     sair();
@@ -118,6 +131,14 @@ export default function AppLayout() {
                   )}
                   {!AREA_ARBITROS && usuario.perfil === 'Administrador' && (
                     <Link className={acesso.menuItem} role="menuitem" to="/cobranca-sistema" onClick={() => setAberto(false)}>Cobrança do sistema</Link>
+                  )}
+                  {outrosPerfis.length > 0 && (
+                    <>
+                      <div className={acesso.menuSecao}>Trocar perfil</div>
+                      {outrosPerfis.map(p => (
+                        <button key={p} className={acesso.menuItem} role="menuitem" onClick={() => void mudarPerfil(p)}>{ROTULO_PERFIL[p]}</button>
+                      ))}
+                    </>
                   )}
                   <Link className={acesso.menuItem} role="menuitem" to="/minha-conta" onClick={() => setAberto(false)}>Minha conta e senha</Link>
                   <button className={acesso.menuItem} role="menuitem" onClick={deslogar}>Sair</button>

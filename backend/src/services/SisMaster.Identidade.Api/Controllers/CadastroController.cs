@@ -167,7 +167,8 @@ public class CadastroController : MainController
         if (!ModelState.IsValid) return CustomResponse(ModelState);
         var id = User.FindFirstValue("sub");
         var usuario = id is null ? null : await _userManager.FindByIdAsync(id);
-        if (usuario is null || !await _userManager.IsInRoleAsync(usuario, Perfis.Participante)) return Forbid();
+        // Só a sessão de Jogador: uma conta da equipe que também é Jogador não pode, por aqui, trocar o token de equipe por um de Jogador.
+        if (usuario is null || !User.IsInRole(Perfis.Participante) || !await _userManager.IsInRoleAsync(usuario, Perfis.Participante)) return Forbid();
 
         var versao = model.Versao!.Trim();
         if (versao.Length == 0 || !versao.All(c => char.IsDigit(c) || c == '.'))
@@ -184,7 +185,7 @@ public class CadastroController : MainController
             new(TiposDeClaim.TermosVersao, versao),
             new(TiposDeClaim.TermosEm, DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString()),
         ]);
-        return CustomResponse(await _emissor.GerarAsync(usuario));
+        return CustomResponse(await _emissor.GerarAsync(usuario, Perfis.Participante, Areas.Site));
     }
 
     /// <summary>
@@ -218,7 +219,7 @@ public class CadastroController : MainController
             AdicionarErro(LinkInvalido);
             return CustomResponse();
         }
-        return CustomResponse(await _emissor.GerarAsync(user));
+        return CustomResponse(await _emissor.GerarAsync(user, Perfis.Participante, Areas.Site));
     }
 
     /// <summary>Reenvia o link de confirmação (no máximo um a cada 10 minutos por conta). A resposta é sempre a mesma.</summary>

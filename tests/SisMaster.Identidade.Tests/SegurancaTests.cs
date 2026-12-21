@@ -36,7 +36,7 @@ public class SegurancaTests
         var cliente = _fabrica.CreateClient();
         foreach (var url in new[] { "/api/identidade/usuarios" })
             (await cliente.GetAsync(url)).StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized, url);
-        foreach (var url in new[] { "/api/identidade/renovar", "/api/identidade/trocar-senha" })
+        foreach (var url in new[] { "/api/identidade/renovar", "/api/identidade/trocar-senha", "/api/identidade/trocar-perfil" })
             (await cliente.PostAsync(url, null)).StatusCode.Should().Be(System.Net.HttpStatusCode.Unauthorized, url);
     }
 }

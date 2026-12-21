@@ -3,6 +3,18 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.12.0 — Vários perfis na mesma conta
+
+Sem migration (os papéis do Identity já aceitavam vários por conta).
+
+- **Uma conta, vários perfis.** Administrador da associação, Árbitro e Jogador podem ser da mesma pessoa, com o mesmo e-mail. Em Usuários e perfis, o perfil virou caixas de marcar. O perfil de Jogador não se marca ali: a própria pessoa o soma no site.
+- **A porta de entrada decide o perfil.** Site: sempre Jogador. Gestão: Administrador ou Administrador da associação. Área de árbitros: Administrador da associação, Árbitro ou Transmissão (o Administrador geral entra direto, como Administrador). Se a conta tem mais de um perfil da área, depois da senha aparece "Entrar como…".
+- **O token leva um perfil só**, o escolhido, então um perfil nunca amplia o poder do outro. O token também guarda a área em que a sessão começou.
+- **Trocar perfil** no menu da conta (só com mais de um perfil na área), sem digitar a senha de novo: o servidor confere se a conta tem o perfil e se ele é da mesma área.
+- **Ativar perfil de Jogador:** quem é da equipe e entra pelo site recebe a oferta de somar o perfil de Jogador à própria conta (e-mail já confirmado, mesma senha). A equipe não perde nada.
+- **Segurança:** a renovação e a troca de senha mantêm o perfil e a área da sessão; se a conta perder o perfil, a sessão acaba na renovação. Conta da equipe não troca o e-mail pelo site (só o Administrador) e a limpeza de contas não confirmadas nunca apaga conta da equipe. O Administrador da associação só gerencia contas que são só de Árbitro.
+- Clientes antigos, que entram sem informar a área, continuam funcionando para contas de um perfil só.
+
 ## 2.11.1 — Gerar e recalcular a cobrança também pela tela de Inscrições
 
 Sem migration. No menu "Ações ▾" da ficha (grupo Financeiro) aparecem "Gerar cobrança…" e "Recalcular cobrança…", o mesmo diálogo do Financeiro da temporada, com a mesma trava de inscrições habilitadas.

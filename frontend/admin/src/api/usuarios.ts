@@ -7,7 +7,12 @@ export interface UsuarioResumo {
   id: string;
   nome: string;
   email: string;
+  /** O perfil de equipe mais forte da conta. */
   perfil: Perfil | null;
+  /** Todos os perfis de equipe da conta (uma conta pode ter vários). */
+  perfis: Perfil[];
+  /** A conta também é de Jogador no site (a própria pessoa soma esse perfil). */
+  jogador: boolean;
   associacoes: string[];
   situacao: SituacaoUsuario;
   senhaTemporaria: boolean;
@@ -17,7 +22,7 @@ export interface UsuarioResumo {
 
 export interface DadosUsuario {
   nome: string;
-  perfil: Perfil;
+  perfis: Perfil[];
   associacoes: string[];
 }
 

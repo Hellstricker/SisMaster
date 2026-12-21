@@ -68,7 +68,9 @@ public class TrocaDeEmailController : MainController
         var id = User.FindFirstValue("sub");
         var user = id is null ? null : await _userManager.FindByIdAsync(id);
         if (user is null || await Desativado(user) || await _userManager.IsLockedOutAsync(user) || await CarimboMudou(user)) return Unauthorized();
-        if (!await _userManager.IsInRoleAsync(user, Perfis.Participante))
+        // Conta da equipe (mesmo que também seja Jogador): o e-mail de entrada é o do acesso à gestão, e só o Administrador o altera.
+        var perfisDaConta = await _userManager.GetRolesAsync(user);
+        if (!perfisDaConta.Contains(Perfis.Participante) || perfisDaConta.Any(p => Perfis.DaEquipeEmOrdem.Contains(p)))
         {
             AdicionarErro("O e-mail da equipe é alterado pelo Administrador.");
             return CustomResponse();

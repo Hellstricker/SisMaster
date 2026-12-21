@@ -90,7 +90,70 @@ public class AuthController : MainController
             return CustomResponse();
         }
 
-        return CustomResponse(await GerarResposta(user));
+        // Uma conta pode ter vários perfis; a sessão leva um só. A porta de entrada (área) decide entre quais.
+        var perfisDaConta = (await _userManager.GetRolesAsync(user)).ToList();
+        IReadOnlyList<string> opcoes;
+        if (string.IsNullOrWhiteSpace(model.Area))
+        {
+            // Cliente antigo, sem área: só entra quem tem um perfil só.
+            if (perfisDaConta.Count > 1)
+            {
+                AdicionarErro("Informe a área de acesso (site, gestão ou árbitros).");
+                return CustomResponse();
+            }
+            opcoes = perfisDaConta;
+        }
+        else if (!Areas.Valida(model.Area))
+        {
+            AdicionarErro("Área de acesso inválida.");
+            return CustomResponse();
+        }
+        else opcoes = Perfis.DaArea(model.Area, perfisDaConta);
+
+        // Conta da equipe que entra pelo site sem ser Jogador ainda: oferece somar o perfil de Jogador (a pessoa já provou a senha).
+        if (opcoes.Count == 0 && model.Area == Areas.Site && perfisDaConta.Any(p => Perfis.DaEquipeEmOrdem.Contains(p)))
+        {
+            if (!model.AtivarJogador) return CustomResponse(new { podeAtivarJogador = true });
+            if (!user.EmailConfirmed)
+            {
+                AdicionarErro("Confirme o e-mail da conta antes de ativar o perfil de Jogador.");
+                return CustomResponse();
+            }
+            await _userManager.AddToRoleAsync(user, Perfis.Participante);
+            _log.LogInformation("Perfil de Jogador somado à conta {Conta} (já era da equipe)", user.Id);
+            opcoes = [Perfis.Participante];
+        }
+        if (opcoes.Count == 0)
+        {
+            AdicionarErro(MensagemSemAcesso(model.Area, perfisDaConta));
+            return CustomResponse();
+        }
+
+        string perfil;
+        if (!string.IsNullOrWhiteSpace(model.Perfil))
+        {
+            if (!opcoes.Contains(model.Perfil))
+            {
+                AdicionarErro("Esta conta não pode entrar com esse perfil nesta área.");
+                return CustomResponse();
+            }
+            perfil = model.Perfil;
+        }
+        else if (opcoes.Count == 1) perfil = opcoes[0];
+        else return CustomResponse(new { escolherPerfil = true, perfis = opcoes });
+
+        return CustomResponse(await _emissor.GerarAsync(user, perfil, Areas.Valida(model.Area) ? model.Area : null));
+    }
+
+    private static string MensagemSemAcesso(string? area, IEnumerable<string> perfisDaConta)
+    {
+        var perfis = perfisDaConta.ToList();
+        var deEquipe = perfis.Any(p => Perfis.DaEquipeEmOrdem.Contains(p));
+        if (!deEquipe && perfis.Contains(Perfis.Participante) && area != Areas.Site)
+            return "Esta conta é do site público. Entre pelo endereço /entrar do site (não pela gestão).";
+        if (area == Areas.Gestao && perfis.Any(p => p is Perfis.Arbitro or Perfis.Transmissao))
+            return "Esta conta é da área de árbitros. Entre pelo endereço /arbitros/entrar.";
+        return "Esta conta não tem acesso a esta área.";
     }
 
     /// <summary>Mensagem do login de conta do público que ainda não confirmou o e-mail (a tela a reconhece para oferecer o reenvio).</summary>
@@ -194,7 +257,7 @@ public class AuthController : MainController
         await _userManager.AddClaimAsync(user, new Claim(TiposDeClaim.RecuperacaoEm, agora.ToString()));
 
         var raiz = (_configuracao["App:UrlPublica"] ?? "http://localhost:3000").TrimEnd('/');
-        var area = await _userManager.IsInRoleAsync(user, Perfis.Participante) ? "" : "/admin";   // participante usa o site; a equipe, a gestão
+        var area = (await _userManager.GetRolesAsync(user)).Any(p => Perfis.DaEquipeEmOrdem.Contains(p)) ? "/admin" : "";   // quem é só participante usa o site; quem é da equipe, a gestão
         var link = $"{raiz}{area}/redefinir-senha?u={Uri.EscapeDataString(user.Id)}&token={Uri.EscapeDataString(ficha)}";
 
         try
@@ -218,16 +281,61 @@ public class AuthController : MainController
         var user = id is null ? null : await _userManager.FindByIdAsync(id);
         if (user is null || await Desativado(user) || await _userManager.IsLockedOutAsync(user) || await CarimboMudou(user))
             return Unauthorized();
+        // A renovação mantém o perfil e a área da sessão. Se a conta perdeu esse perfil nesse meio tempo, a sessão acaba.
+        var perfil = PerfilDoToken;
+        if (perfil is null || !await _userManager.IsInRoleAsync(user, perfil)) return Unauthorized();
 
-        // Teto da sessão: a renovação mantém o início da sessão original e para depois de HorasMaximasDeSessao.
-        // Token de antes desta regra (sem a marca) ganha uma sessão nova, uma única vez.
+        var inicio = InicioDaSessao();
+        if (inicio is null) return Unauthorized();
+
+        return CustomResponse(await _emissor.GerarAsync(user, perfil, AreaDoToken, inicio));
+    }
+
+    /// <summary>
+    /// Troca o perfil da sessão por outro da mesma área (por exemplo, de Administrador da associação para Árbitro), sem pedir a senha de novo.
+    /// O servidor confere se a conta tem o perfil e se ele pertence à área em que a sessão começou; o token novo leva só o perfil escolhido.
+    /// </summary>
+    [Authorize]
+    [HttpPost("trocar-perfil")]
+    public async Task<IActionResult> TrocarPerfil([FromBody] TrocaDePerfil model)
+    {
+        if (!ModelState.IsValid) return CustomResponse(ModelState);
+
+        var id = User.FindFirstValue("sub");
+        var user = id is null ? null : await _userManager.FindByIdAsync(id);
+        if (user is null || await Desativado(user) || await _userManager.IsLockedOutAsync(user) || await CarimboMudou(user)) return Unauthorized();
+        var inicio = InicioDaSessao();
+        if (inicio is null) return Unauthorized();
+
+        var area = AreaDoToken;
+        if (!Areas.Valida(area))
+        {
+            AdicionarErro("Esta sessão não permite trocar de perfil. Entre de novo.");
+            return CustomResponse();
+        }
+        var opcoes = Perfis.DaArea(area, await _userManager.GetRolesAsync(user));
+        if (!opcoes.Contains(model.Perfil!))
+        {
+            AdicionarErro("Esta conta não pode usar esse perfil nesta área.");
+            return CustomResponse();
+        }
+        return CustomResponse(await _emissor.GerarAsync(user, model.Perfil!, area, inicio));
+    }
+
+    private string? PerfilDoToken => User.FindFirst(TiposDeClaim.Papel)?.Value ?? User.FindFirst(ClaimTypes.Role)?.Value;
+
+    private string? AreaDoToken => User.FindFirst(TiposDeClaim.Area)?.Value;
+
+    /// <summary>
+    /// Teto da sessão: a renovação (e a troca de perfil) mantém o início da sessão original e para depois de HorasMaximasDeSessao.
+    /// Token de antes desta regra (sem a marca) ganha uma sessão nova, uma única vez. Nulo = a sessão passou do teto.
+    /// </summary>
+    private DateTimeOffset? InicioDaSessao()
+    {
         var agora = DateTimeOffset.UtcNow;
         var inicio = long.TryParse(User.FindFirstValue(TiposDeClaim.SessaoIniciadaEm), out var segundos)
             ? DateTimeOffset.FromUnixTimeSeconds(segundos) : agora;
-        if (agora - inicio > TimeSpan.FromHours(_jwtSettings.HorasMaximasDeSessao))
-            return Unauthorized();
-
-        return CustomResponse(await _emissor.GerarAsync(user, inicio));
+        return agora - inicio > TimeSpan.FromHours(_jwtSettings.HorasMaximasDeSessao) ? null : inicio;
     }
 
     /// <summary>
@@ -259,7 +367,9 @@ public class AuthController : MainController
         foreach (var marca in (await _userManager.GetClaimsAsync(user)).Where(c => c.Type == TiposDeClaim.TrocarSenha).ToList())
             await _userManager.RemoveClaimAsync(user, marca);
 
-        return CustomResponse(await GerarResposta(user));
+        var perfil = PerfilDoToken;
+        if (perfil is null || !await _userManager.IsInRoleAsync(user, perfil)) return Unauthorized();
+        return CustomResponse(await _emissor.GerarAsync(user, perfil, AreaDoToken));
     }
 
     /// <summary>
@@ -274,6 +384,4 @@ public class AuthController : MainController
 
     private async Task<bool> Desativado(IdentityUser user) =>
         (await _userManager.GetClaimsAsync(user)).Any(c => c.Type == TiposDeClaim.Desativado && c.Value == "1");
-
-    private Task<UsuarioRespostaLogin> GerarResposta(IdentityUser user) => _emissor.GerarAsync(user);
 }

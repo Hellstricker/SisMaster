@@ -13,6 +13,41 @@ public static class Perfis
 
     /// <summary>Os perfis da equipe (quem opera o sistema). O Participante, conta do público, não está aqui.</summary>
     public static readonly string[] Equipe = [Administrador, AdministradorDeAssociacao, Arbitro];
+
+    /// <summary>Todos os perfis de quem opera o sistema, do mais forte ao mais restrito (a ordem decide qual aparece como "o perfil" de uma conta com vários).</summary>
+    public static readonly string[] DaEquipeEmOrdem = [Administrador, AdministradorDeAssociacao, Arbitro, Transmissao];
+
+    /// <summary>
+    /// Com quais perfis uma conta pode entrar numa área. Uma conta pode ter vários perfis, mas cada sessão leva um só: o da área em que
+    /// ela entrou (ou o que escolheu, se a área oferecer mais de um).
+    /// <list type="bullet">
+    /// <item>Site: só Participante.</item>
+    /// <item>Gestão: Administrador e Administrador de associação.</item>
+    /// <item>Árbitros: o Administrador (global) entra direto, como Administrador; os demais escolhem entre Administrador de associação, Árbitro e Transmissão.</item>
+    /// </list>
+    /// </summary>
+    public static IReadOnlyList<string> DaArea(string? area, IEnumerable<string> dosPerfisDaConta)
+    {
+        var tem = dosPerfisDaConta.ToHashSet();
+        string[] candidatos = area switch
+        {
+            Areas.Site => [Participante],
+            Areas.Gestao => [Administrador, AdministradorDeAssociacao],
+            Areas.Arbitros => tem.Contains(Administrador) ? [Administrador] : [AdministradorDeAssociacao, Arbitro, Transmissao],
+            _ => [],
+        };
+        return candidatos.Where(tem.Contains).ToList();
+    }
+}
+
+/// <summary>As três portas de entrada do sistema. O token traz a área em que a sessão começou.</summary>
+public static class Areas
+{
+    public const string Site = "site";
+    public const string Gestao = "gestao";
+    public const string Arbitros = "arbitros";
+
+    public static bool Valida(string? area) => area is Site or Gestao or Arbitros;
 }
 
 /// <summary>Políticas de autorização. Tudo exige usuário autenticado; estas restringem por perfil.</summary>
@@ -41,6 +76,9 @@ public static class Politicas
 public static class TiposDeClaim
 {
     public const string Papel = "role";
+
+    /// <summary>Só no token: a porta em que a sessão começou (site, gestao ou arbitros). Define entre quais perfis a pessoa pode trocar sem digitar a senha de novo.</summary>
+    public const string Area = "area";
 
     /// <summary>Id de uma associação a que o usuário está vinculado (uma claim por associação). O Administrador não precisa ter.</summary>
     public const string Associacao = "assoc";

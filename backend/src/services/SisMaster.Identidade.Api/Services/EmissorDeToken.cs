@@ -32,12 +32,17 @@ public class EmissorDeToken
         if (atual is null) await _userManager.AddClaimAsync(user, novo); else await _userManager.ReplaceClaimAsync(user, atual, novo);
     }
 
+    /// <param name="perfil">O perfil da sessão. Uma conta pode ter vários, mas cada token leva um só (o escolhido na porta de entrada); assim um perfil nunca amplia o poder de outro.</param>
+    /// <param name="area">A porta em que a sessão começou (site, gestao ou arbitros); fica no token e define entre quais perfis a pessoa pode trocar. Nula em clientes antigos.</param>
     /// <param name="sessaoIniciadaEm">Quando a sessão começou. Login e troca de senha deixam em branco (agora); a renovação repassa o valor do token atual.</param>
-    public async Task<UsuarioRespostaLogin> GerarAsync(IdentityUser user, DateTimeOffset? sessaoIniciadaEm = null)
+    public async Task<UsuarioRespostaLogin> GerarAsync(IdentityUser user, string perfil, string? area = null, DateTimeOffset? sessaoIniciadaEm = null)
     {
         var claimsDoUsuario = await _userManager.GetClaimsAsync(user);
         await RegistrarAcessoAsync(user, claimsDoUsuario);
-        var perfis = await _userManager.GetRolesAsync(user);
+        var perfisDaConta = await _userManager.GetRolesAsync(user);
+        if (!perfisDaConta.Contains(perfil)) throw new InvalidOperationException("A conta não tem o perfil pedido.");
+        // O token leva só o perfil da sessão.
+        IList<string> perfis = [perfil];
 
         var claims = new List<Claim>
         {
@@ -49,6 +54,7 @@ public class EmissorDeToken
             new(TiposDeClaim.SessaoIniciadaEm, (sessaoIniciadaEm ?? DateTimeOffset.UtcNow).ToUnixTimeSeconds().ToString()),
         };
         claims.AddRange(perfis.Select(p => new Claim(TiposDeClaim.Papel, p)));
+        if (Areas.Valida(area)) claims.Add(new Claim(TiposDeClaim.Area, area!));
         // O Administrador acessa todas as associações; os outros levam no token só as vinculadas.
         if (!perfis.Contains(Perfis.Administrador))
             claims.AddRange(claimsDoUsuario.Where(c => c.Type == TiposDeClaim.Associacao).Select(c => new Claim(TiposDeClaim.Associacao, c.Value)));
@@ -78,7 +84,8 @@ public class EmissorDeToken
                 Id = user.Id,
                 Email = user.Email,
                 Nome = claims.First(c => c.Type == TiposDeClaim.Nome).Value,
-                Perfil = perfis.FirstOrDefault(),
+                Perfil = perfil,
+                PerfisDaArea = Areas.Valida(area) ? Perfis.DaArea(area, perfisDaConta) : [perfil],
                 Associacoes = claims.Where(c => c.Type == TiposDeClaim.Associacao).Select(c => c.Value).ToList(),
                 TrocarSenha = trocarSenha,
                 TermosVersao = claimsDoUsuario.FirstOrDefault(c => c.Type == TiposDeClaim.TermosVersao)?.Value

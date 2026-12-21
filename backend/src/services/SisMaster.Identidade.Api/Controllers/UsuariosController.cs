@@ -36,7 +36,7 @@ public class UsuariosController(
         foreach (var u in todos)
         {
             var r = await Resumir(u);
-            if (r.Perfil == Perfis.Participante) continue;   // contas do público não são gerenciadas aqui
+            if (r.Perfis.Count == 0) continue;   // contas só do público (sem perfil de equipe) não são gerenciadas aqui
             if (acesso.EhAdministrador || r.Id == acesso.Id || PodeGerenciar(r)) resumos.Add(r);
         }
         return CustomResponse(resumos);
@@ -46,7 +46,8 @@ public class UsuariosController(
     public async Task<IActionResult> Criar([FromBody] NovoUsuario model)
     {
         if (!ModelState.IsValid) return CustomResponse(ModelState);
-        if (!ValidarPerfilEAssociacoes(model.Perfil!, model.Associacoes)) return CustomResponse();
+        var perfis = model.PerfisPedidos();
+        if (!ValidarPerfisEAssociacoes(perfis, model.Associacoes)) return CustomResponse();
 
         var endereco = model.Email!.Trim();
         if (await usuarios.FindByEmailAsync(endereco) is not null)
@@ -63,7 +64,7 @@ public class UsuariosController(
             AdicionarErros(criado.Errors.Select(e => e.Description).ToArray());
             return CustomResponse();
         }
-        await usuarios.AddToRoleAsync(usuario, model.Perfil!);
+        await usuarios.AddToRolesAsync(usuario, perfis);
         var claims = new List<Claim> { new(TiposDeClaim.Nome, model.Nome!.Trim()), new(TiposDeClaim.TrocarSenha, "1") };
         claims.AddRange(model.Associacoes.Distinct().Select(a => new Claim(TiposDeClaim.Associacao, a.ToString())));
         await usuarios.AddClaimsAsync(usuario, claims);
@@ -83,20 +84,21 @@ public class UsuariosController(
         if (!ModelState.IsValid) return CustomResponse(ModelState);
         var (usuario, erro) = await Alvo(id);
         if (usuario is null) return erro!;
-        var atuais = await usuarios.GetRolesAsync(usuario);
-        if (id == acesso.Id && model.Perfil != atuais.FirstOrDefault())
+        // Só os perfis de equipe passam por aqui. O de Jogador é da própria pessoa (ela o soma no site) e nunca é tocado.
+        var atuais = (await usuarios.GetRolesAsync(usuario)).Where(Perfis.DaEquipeEmOrdem.Contains).ToList();
+        var perfis = model.PerfisPedidos();
+        if (id == acesso.Id && !atuais.ToHashSet().SetEquals(perfis))
         {
             AdicionarErro("Você não pode mudar o seu próprio perfil.");
             return CustomResponse();
         }
-        if (!ValidarPerfilEAssociacoes(model.Perfil!, model.Associacoes)) return CustomResponse();
+        if (!ValidarPerfisEAssociacoes(perfis, model.Associacoes)) return CustomResponse();
 
         await SubstituirClaim(usuario, TiposDeClaim.Nome, model.Nome!.Trim());
-        if (!atuais.Contains(model.Perfil!))
-        {
-            await usuarios.RemoveFromRolesAsync(usuario, atuais);
-            await usuarios.AddToRoleAsync(usuario, model.Perfil!);
-        }
+        var aRemover = atuais.Except(perfis).ToList();
+        var aAdicionar = perfis.Except(atuais).ToList();
+        if (aRemover.Count > 0) await usuarios.RemoveFromRolesAsync(usuario, aRemover);
+        if (aAdicionar.Count > 0) await usuarios.AddToRolesAsync(usuario, aAdicionar);
         // O Administrador redefine todos os vínculos. O administrador de associação só mexe nos das associações dele:
         // os vínculos do árbitro com outras associações (que ele não enxerga) ficam como estão.
         var vinculos = (await usuarios.GetClaimsAsync(usuario)).Where(c => c.Type == TiposDeClaim.Associacao
@@ -170,7 +172,7 @@ public class UsuariosController(
     // ---------------------------------------------------------------- regras
 
     private bool PodeGerenciar(UsuarioResumo alvo) =>
-        acesso.EhAdministrador || (alvo.Perfil == Perfis.Arbitro && alvo.Associacoes.Any(acesso.PodeAcessar));
+        acesso.EhAdministrador || (alvo.Perfis is [Perfis.Arbitro] && alvo.Associacoes.Any(acesso.PodeAcessar));
 
     /// <summary>Localiza o usuário e confere se quem pede pode gerenciá-lo (404 se não existe ou não é dele).</summary>
     private async Task<(IdentityUser? Usuario, IActionResult? Erro)> Alvo(string id)
@@ -178,23 +180,29 @@ public class UsuariosController(
         var usuario = await usuarios.FindByIdAsync(id);
         if (usuario is null) return (null, NotFound());
         var resumo = await Resumir(usuario);
-        if (resumo.Perfil == Perfis.Participante || !PodeGerenciar(resumo)) return (null, NotFound());
+        if (resumo.Perfis.Count == 0 || !PodeGerenciar(resumo)) return (null, NotFound());
         return (usuario, null);
     }
 
-    private bool ValidarPerfilEAssociacoes(string perfil, List<Guid> associacoes)
+    private bool ValidarPerfisEAssociacoes(List<string> perfis, List<Guid> associacoes)
     {
-        if (!Enum.GetNames<PerfilUsuario>().Contains(perfil) || perfil == Perfis.Participante)
+        if (perfis.Count == 0)
+        {
+            AdicionarErro("Escolha ao menos um perfil.");
+            return false;
+        }
+        // O Participante (Jogador) nunca é dado por aqui: a pessoa o soma sozinha no site.
+        if (perfis.Any(p => !Perfis.DaEquipeEmOrdem.Contains(p)))
         {
             AdicionarErro("Perfil inválido.");
             return false;
         }
-        if (!acesso.EhAdministrador && perfil != Perfis.Arbitro)
+        if (!acesso.EhAdministrador && perfis is not [Perfis.Arbitro])
         {
             AdicionarErro("Você só pode criar e gerenciar árbitros.");
             return false;
         }
-        if (perfil != Perfis.Administrador && associacoes.Count == 0)
+        if (perfis.Any(p => p != Perfis.Administrador) && associacoes.Count == 0)
         {
             AdicionarErro("Marque ao menos uma associação.");
             return false;
@@ -214,12 +222,16 @@ public class UsuariosController(
         var claims = await usuarios.GetClaimsAsync(u);
         var desativado = claims.Any(c => c.Type == TiposDeClaim.Desativado && c.Value == "1");
         var bloqueado = await usuarios.IsLockedOutAsync(u);
+        var papeis = await usuarios.GetRolesAsync(u);
+        var daEquipe = Perfis.DaEquipeEmOrdem.Where(papeis.Contains).ToList();
         return new UsuarioResumo
         {
             Id = u.Id,
             Email = u.Email ?? "",
             Nome = claims.FirstOrDefault(c => c.Type == TiposDeClaim.Nome)?.Value ?? u.Email ?? "",
-            Perfil = (await usuarios.GetRolesAsync(u)).FirstOrDefault(),
+            Perfil = daEquipe.FirstOrDefault() ?? papeis.FirstOrDefault(),
+            Perfis = daEquipe,
+            Jogador = papeis.Contains(Perfis.Participante),
             Associacoes = claims.Where(c => c.Type == TiposDeClaim.Associacao)
                 .Select(c => Guid.TryParse(c.Value, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).ToList(),
             Situacao = desativado ? "Desativado" : bloqueado ? "Bloqueado" : "Ativo",

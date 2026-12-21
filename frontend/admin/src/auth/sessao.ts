@@ -1,4 +1,5 @@
 import { BASE, lerErro } from '../api/http';
+import { AREA_ARBITROS } from '../utils/area';
 
 /**
  * Sessão do usuário: o token que a Identidade emite fica no localStorage, para ser lido também pelas telas estáticas
@@ -21,6 +22,8 @@ export interface Usuario {
   email: string;
   nome: string;
   perfil: Perfil;
+  /** Perfis entre os quais a pessoa pode trocar sem digitar a senha (os da área em que entrou). Com mais de um aparece "Trocar perfil". */
+  perfisDaArea?: Perfil[];
   associacoes: string[];
   /** Verdadeiro enquanto a pessoa usa uma senha temporária: precisa trocá-la antes de qualquer outra coisa. */
   trocarSenha: boolean;
@@ -75,7 +78,10 @@ function dessa(r: RespostaLogin): Sessao {
 
 async function receber(res: Response, erroPadrao: string): Promise<Sessao> {
   if (!res.ok) throw await lerErro(res, erroPadrao);
-  const resposta = await res.json() as RespostaLogin;
+  return aceitar(await res.json() as RespostaLogin);
+}
+
+function aceitar(resposta: RespostaLogin): Sessao {
   // Conta do público (participante) não usa a gestão nem a mesa: não guarda sessão aqui e orienta a entrar pelo site.
   if ((resposta.userToken.perfil as string | null) === 'Participante')
     throw new Error('Esta conta é do site público. Entre pelo endereço /entrar do site (não pela gestão).');
@@ -86,11 +92,29 @@ async function receber(res: Response, erroPadrao: string): Promise<Sessao> {
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
-export async function entrar(email: string, senha: string): Promise<Sessao> {
+/** A porta em que esta tela está: define com quais perfis a conta pode entrar (a gestão e a área de árbitros têm perfis diferentes). */
+const AREA = AREA_ARBITROS ? 'arbitros' : 'gestao';
+
+/**
+ * Entra com e-mail e senha. Se a conta tem mais de um perfil nesta área, a primeira resposta devolve a lista para a pessoa escolher
+ * (nenhum token sai); a tela chama de novo com o perfil escolhido.
+ */
+export async function entrar(email: string, senha: string, perfil?: Perfil): Promise<Sessao | { escolher: Perfil[] }> {
   const res = await fetch(`${BASE}/api/identidade/autenticar`, {
-    method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ email, password: senha }),
+    method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ email, password: senha, area: AREA, perfil }),
   });
-  return receber(res, 'Não foi possível entrar. Tente de novo.');
+  if (!res.ok) throw await lerErro(res, 'Não foi possível entrar. Tente de novo.');
+  const corpo = await res.json() as RespostaLogin & { escolherPerfil?: boolean; perfis?: Perfil[] };
+  if (corpo.escolherPerfil && corpo.perfis) return { escolher: corpo.perfis };
+  return aceitar(corpo);
+}
+
+/** Troca o perfil da sessão por outro da mesma área, sem pedir a senha de novo. O servidor confere se a conta tem o perfil. */
+export async function trocarPerfil(perfil: Perfil): Promise<Sessao> {
+  const res = await fetch(`${BASE}/api/identidade/trocar-perfil`, {
+    method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ perfil }),
+  });
+  return receber(res, 'Não foi possível trocar de perfil.');
 }
 
 /** Define a nova senha com o link recebido por e-mail (e-mail + código). Não inicia sessão: a pessoa entra em seguida. */

@@ -1,9 +1,16 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { destinoAposEntrar, useAuth } from '../../auth/AuthContext';
-import { esqueciSenha } from '../../auth/sessao';
+import { type Perfil, ROTULO_PERFIL, esqueciSenha } from '../../auth/sessao';
 import { AREA_ARBITROS } from '../../utils/area';
 import styles from './Acesso.module.css';
+
+const DESCRICAO_DO_PERFIL: Record<Perfil, string> = {
+  Administrador: 'Todas as associações e as configurações do sistema.',
+  AdministradorDeAssociacao: AREA_ARBITROS ? 'Mesa e súmula com o poder de gestão.' : 'Só as associações a que você está vinculado.',
+  Arbitro: 'Só súmula e mesa, sem poder de gestão.',
+  Transmissao: 'Jogos do dia e faixa do placar.',
+};
 
 /** Tela 14 — login da gestão e da área do árbitro (mesma tela; o perfil decide para onde a pessoa vai). */
 export default function Login() {
@@ -19,6 +26,8 @@ export default function Login() {
   const [erro, setErro] = useState('');
   const [esqueci, setEsqueci] = useState(false);
   const [pedido, setPedido] = useState<'' | 'enviando' | 'enviado'>('');
+  /** Conta com mais de um perfil nesta área: depois da senha a pessoa escolhe com qual entrar. */
+  const [escolhas, setEscolhas] = useState<Perfil[] | null>(null);
 
   // já logado: segue para a área certa
   if (usuario) {
@@ -27,14 +36,16 @@ export default function Login() {
     return <Navigate to={d.caminho} replace />;
   }
 
-  async function enviar(e: FormEvent) {
+  async function enviar(e: FormEvent, perfil?: Perfil) {
     e.preventDefault();
     setErro('');
     if (!/\S+@\S+\.\S+/.test(email)) { setErro('Informe um e-mail válido.'); return; }
     if (!senha) { setErro('Informe a senha.'); return; }
     setEnviando(true);
     try {
-      const sessao = await entrar(email.trim(), senha);
+      const resposta = await entrar(email.trim(), senha, perfil);
+      if ('escolher' in resposta) { setEscolhas(resposta.escolher); setEnviando(false); return; }
+      const sessao = resposta;
       const d = destinoAposEntrar(sessao.usuario, voltar);
       if (d.externo) window.location.replace(d.caminho);
       else navigate(d.caminho, { replace: true });
@@ -69,6 +80,19 @@ export default function Login() {
           {voltar && !erro && <div className={`${styles.aviso} ${styles.info}`}>Entre para continuar.</div>}
           {erro && <div className={`${styles.aviso} ${styles.erro}`} role="alert">{erro}</div>}
 
+          {escolhas ? (
+            <div>
+              <p className={styles.dica} style={{ marginTop: 0 }}>Entrar como…</p>
+              <div className={styles.escolhas}>
+                {escolhas.map(p => (
+                  <button key={p} type="button" className={styles.escolha} disabled={enviando} onClick={e => void enviar(e, p)}>
+                    <b>{ROTULO_PERFIL[p]}</b><small>{DESCRICAO_DO_PERFIL[p]}</small>
+                  </button>
+                ))}
+              </div>
+              <p className={styles.rodape}><a onClick={() => { setEscolhas(null); setSenha(''); setErro(''); }}>Voltar</a></p>
+            </div>
+          ) : (
           <form onSubmit={enviar} noValidate>
             <div className={styles.campo}>
               <label htmlFor="email">E-mail</label>
@@ -83,6 +107,7 @@ export default function Login() {
             </div>
             <button className={styles.botao} disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
           </form>
+          )}
 
           <p className={styles.rodape}><a onClick={() => { setEsqueci(true); setPedido(''); }}>Esqueci minha senha</a></p>
           {esqueci && (

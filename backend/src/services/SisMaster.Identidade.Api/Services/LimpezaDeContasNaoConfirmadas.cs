@@ -38,6 +38,8 @@ public class LimpezaDeContasNaoConfirmadas(IServiceProvider servicos, ILogger<Li
         var apagadas = 0;
         foreach (var u in candidatas)
         {
+            // Nunca apaga conta que também é da equipe.
+            if ((await usuarios.GetRolesAsync(u)).Any(p => Perfis.DaEquipeEmOrdem.Contains(p))) continue;
             var criada = (await usuarios.GetClaimsAsync(u)).FirstOrDefault(c => c.Type == TiposDeClaim.CriadaEm)?.Value;
             if (long.TryParse(criada, out var quando) && quando < limite && (await usuarios.DeleteAsync(u)).Succeeded) apagadas++;
         }

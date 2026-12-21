@@ -51,7 +51,7 @@ public sealed class IdentidadeFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>Cria uma conta como o gerenciador de usuários (a gestão de usuários chega no S2).</summary>
-    public async Task<string> CriarUsuarioAsync(string perfil, string? senha = null, string? nome = null, IEnumerable<Guid>? associacoes = null, bool desativado = false)
+    public async Task<string> CriarUsuarioAsync(string perfil, string? senha = null, string? nome = null, IEnumerable<Guid>? associacoes = null, bool desativado = false, IEnumerable<string>? outrosPerfis = null)
     {
         var email = $"{perfil.ToLowerInvariant()}.{Guid.NewGuid():N}@teste.local";
         using var escopo = Services.CreateScope();
@@ -60,6 +60,7 @@ public sealed class IdentidadeFactory : WebApplicationFactory<Program>
         var resultado = await usuarios.CreateAsync(usuario, senha ?? "Senha1234");
         if (!resultado.Succeeded) throw new InvalidOperationException(string.Join("; ", resultado.Errors.Select(e => e.Description)));
         await usuarios.AddToRoleAsync(usuario, perfil);
+        foreach (var outro in outrosPerfis ?? []) await usuarios.AddToRoleAsync(usuario, outro);
 
         var claims = new List<System.Security.Claims.Claim> { new("nome", nome ?? perfil) };
         claims.AddRange((associacoes ?? []).Select(a => new System.Security.Claims.Claim("assoc", a.ToString())));

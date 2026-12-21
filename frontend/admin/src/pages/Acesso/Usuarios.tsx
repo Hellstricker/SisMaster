@@ -17,9 +17,19 @@ interface Form {
   id?: string;
   nome: string;
   email: string;
-  perfil: Perfil;
+  perfis: Perfil[];
   associacoes: string[];
 }
+
+/** Só quem é apenas Administrador (global) não precisa de associação marcada. */
+const precisaDeAssociacao = (perfis: Perfil[]) => perfis.some(p => p !== 'Administrador');
+
+const DESCRICAO_PERFIL: Record<Perfil, string> = {
+  Administrador: 'Global: todas as associações e configurações. Só outro Administrador concede.',
+  AdministradorDeAssociacao: 'Gestão das associações marcadas.',
+  Arbitro: 'Súmula e mesa das associações marcadas.',
+  Transmissao: 'Só jogos do dia e faixa do placar.',
+};
 
 const TEXTO_CONFIRMA: Record<AcaoUsuario, (u: UsuarioResumo) => string> = {
   desativar: u => `Desativar ${u.nome}? A pessoa deixa de conseguir entrar; nada é apagado e dá para reativar depois.`,
@@ -66,21 +76,24 @@ export default function Usuarios() {
   const visiveis = usuarios.filter(u => {
     const q = busca.trim().toLowerCase();
     return (!q || u.nome.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
-      && (!filtroPerfil || u.perfil === filtroPerfil)
+      && (!filtroPerfil || u.perfis.includes(filtroPerfil as Perfil))
       && (!filtroSituacao || u.situacao === filtroSituacao);
   });
 
   const novo = () => {
     setErroForm('');
     setForm({
-      nome: '', email: '', perfil: perfisPermitidos[perfisPermitidos.length - 1],
+      nome: '', email: '', perfis: [perfisPermitidos[perfisPermitidos.length - 1]],
       associacoes: !global && eu?.associacoes.length === 1 ? [...eu.associacoes] : [],
     });
   };
   const editar = (u: UsuarioResumo) => {
     setErroForm('');
-    setForm({ id: u.id, nome: u.nome, email: u.email, perfil: u.perfil ?? 'Arbitro', associacoes: [...u.associacoes] });
+    setForm({ id: u.id, nome: u.nome, email: u.email, perfis: u.perfis.length ? [...u.perfis] : ['Arbitro'], associacoes: [...u.associacoes] });
   };
+
+  const alternarPerfil = (p: Perfil) =>
+    setForm(f => f && ({ ...f, perfis: f.perfis.includes(p) ? f.perfis.filter(x => x !== p) : PERFIS.filter(x => x === p || f.perfis.includes(x)) }));
 
   const alternarAssociacao = (id: string) =>
     setForm(f => f && ({ ...f, associacoes: f.associacoes.includes(id) ? f.associacoes.filter(x => x !== id) : [...f.associacoes, id] }));
@@ -89,11 +102,12 @@ export default function Usuarios() {
     if (!form) return;
     if (form.nome.trim().length < 3) return setErroForm('Informe o nome (mínimo 3 letras).');
     if (!form.id && !/^\S+@\S+\.\S+$/.test(form.email.trim())) return setErroForm('Informe um e-mail válido.');
-    if (form.perfil !== 'Administrador' && form.associacoes.length === 0) return setErroForm('Marque ao menos uma associação.');
+    if (form.perfis.length === 0) return setErroForm('Marque ao menos um perfil.');
+    if (precisaDeAssociacao(form.perfis) && form.associacoes.length === 0) return setErroForm('Marque ao menos uma associação.');
     setSalvando(true);
     setErroForm('');
     try {
-      const dados = { nome: form.nome.trim(), perfil: form.perfil, associacoes: form.perfil === 'Administrador' ? [] : form.associacoes };
+      const dados = { nome: form.nome.trim(), perfis: form.perfis, associacoes: precisaDeAssociacao(form.perfis) ? form.associacoes : [] };
       if (form.id) {
         await editarUsuario(form.id, dados);
         setAviso('Alterações salvas.');
@@ -128,7 +142,7 @@ export default function Usuarios() {
   }
 
   const vinculos = (u: UsuarioResumo) =>
-    u.perfil === 'Administrador' ? 'Todas' : u.associacoes.map(a => nomeDaAssociacao.get(a) ?? '—').join(', ') || '—';
+    u.perfis.length === 1 && u.perfis[0] === 'Administrador' ? 'Todas' : u.associacoes.map(a => nomeDaAssociacao.get(a) ?? '—').join(', ') || '—';
 
   return (
     <div className={styles.page}>
@@ -170,7 +184,7 @@ export default function Usuarios() {
                 <div className={styles.cardNome}>{u.nome}{souEu && ' (você)'}</div>
                 <div className={`${styles.cardMeta} ${local.meta}`}>
                   <span>{u.email}</span>
-                  <span>{u.perfil ? ROTULO_PERFIL[u.perfil] : '—'}</span>
+                  <span>{u.perfis.length ? u.perfis.map(p => ROTULO_PERFIL[p]).join(' · ') : '—'}{u.jogador && ' · Jogador'}</span>
                   <span>{vinculos(u)}</span>
                   {u.senhaTemporaria && <span>aguardando 1º acesso</span>}
                   <span>último acesso: {u.ultimoAcesso ? formatarDataHora(u.ultimoAcesso) : "—"}</span>
@@ -206,13 +220,18 @@ export default function Usuarios() {
                 onChange={e => setForm({ ...form, email: e.target.value })} />
             </div>
             <div className={styles.field}>
-              <label htmlFor="u-perfil">Perfil</label>
-              <select id="u-perfil" className={styles.select} value={form.perfil} disabled={form.id === eu?.id || perfisPermitidos.length === 1}
-                onChange={e => setForm({ ...form, perfil: e.target.value as Perfil })}>
-                {perfisPermitidos.map(p => <option key={p} value={p}>{ROTULO_PERFIL[p]}</option>)}
-              </select>
+              <label>Perfis (a pessoa escolhe com qual entrar quando tiver mais de um na mesma área)</label>
+              {perfisPermitidos.map(p => (
+                <label key={p} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontWeight: 400 }}>
+                  <input type="checkbox" style={{ width: 'auto', height: 'auto', flex: 'none', marginTop: 3 }}
+                    checked={form.perfis.includes(p)} disabled={form.id === eu?.id || perfisPermitidos.length === 1}
+                    onChange={() => alternarPerfil(p)} />
+                  <span><b>{ROTULO_PERFIL[p]}</b><br /><small>{DESCRICAO_PERFIL[p]}</small></span>
+                </label>
+              ))}
+              <small>O perfil de Jogador não se marca aqui: a própria pessoa o soma no site ("Ativar minha conta de jogador").</small>
             </div>
-            {form.perfil !== 'Administrador' && (
+            {precisaDeAssociacao(form.perfis) && (
               <div className={styles.field}>
                 <label>Associações que pode acessar</label>
                 {associacoes.filter(a => global || eu?.associacoes.includes(a.id)).map(a => (

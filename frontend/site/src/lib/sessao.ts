@@ -114,9 +114,14 @@ export async function aceitarTermos(versao: string): Promise<{ ok: true } | { ok
   return s.ok ? { ok: true } : { ok: false, erro: s.erro };
 }
 
-export async function entrar(email: string, senha: string): Promise<{ ok: true; sessao: SessaoDoSite } | { ok: false; erro: string; naoConfirmado: boolean }> {
-  const r = await enviarParaIdentidade<RespostaDeLogin>('autenticar', { email, password: senha });
+/**
+ * Entra pelo site: a sessão é sempre de Jogador (Participante). Uma conta da equipe que ainda não é Jogador recebe a oferta de somar
+ * esse perfil (`podeAtivarJogador`); a tela repete a chamada com `ativarJogador` quando a pessoa aceita.
+ */
+export async function entrar(email: string, senha: string, ativarJogador = false): Promise<{ ok: true; sessao: SessaoDoSite } | { ok: false; erro: string; naoConfirmado: boolean; podeAtivarJogador?: boolean }> {
+  const r = await enviarParaIdentidade<RespostaDeLogin & { podeAtivarJogador?: boolean }>('autenticar', { email, password: senha, area: 'site', ativarJogador });
   if (!r.ok) return { ok: false, erro: r.erro, naoConfirmado: r.erro.startsWith(EMAIL_NAO_CONFIRMADO) };
+  if (r.dados.podeAtivarJogador) return { ok: false, erro: '', naoConfirmado: false, podeAtivarJogador: true };
   const s = iniciarSessao(r.dados);
   return s.ok ? s : { ok: false, erro: s.erro, naoConfirmado: false };
 }

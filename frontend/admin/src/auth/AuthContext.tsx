@@ -2,14 +2,15 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AREA_ARBITROS } from '../utils/area';
 import {
-  type Sessao, type Usuario, aoMudarSessao, entrar as entrarNaApi, homeDoPerfil, lerSessao, renovarSessao,
-  sair as sairDaApi, trocarSenha as trocarSenhaNaApi,
+  type Perfil, type Sessao, type Usuario, aoMudarSessao, entrar as entrarNaApi, homeDoPerfil, lerSessao, renovarSessao,
+  sair as sairDaApi, trocarPerfil as trocarPerfilNaApi, trocarSenha as trocarSenhaNaApi,
 } from './sessao';
 
 interface Contexto {
   sessao: Sessao | null;
   usuario: Usuario | null;
-  entrar: (email: string, senha: string) => Promise<Sessao>;
+  entrar: (email: string, senha: string, perfil?: Perfil) => Promise<Sessao | { escolher: Perfil[] }>;
+  trocarPerfil: (perfil: Perfil) => Promise<Sessao>;
   trocarSenha: (atual: string, nova: string) => Promise<Sessao>;
   sair: () => void;
 }
@@ -54,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessao,
     usuario: sessao?.usuario ?? null,
     entrar: entrarNaApi,
+    trocarPerfil: trocarPerfilNaApi,
     trocarSenha: trocarSenhaNaApi,
     sair: sairDaApi,
   }), [sessao]);

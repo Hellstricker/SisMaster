@@ -97,3 +97,15 @@
 }
 .menuItem:hover { background: var(--bg-page); }
 .direita { display: flex; align-items: center; gap: 8px; }
+
+/* Escolha do perfil na entrada ("Entrar como…") */
+.escolhas { display: flex; flex-direction: column; gap: 8px; margin-bottom: 0.9rem; }
+.escolha {
+  text-align: left; cursor: pointer; border: 1px solid var(--border-input); border-radius: 10px; padding: 10px 12px;
+  background: var(--bg-input); color: var(--text-primary); font-size: 14px;
+}
+.escolha:hover:not(:disabled) { border-color: var(--accent); }
+.escolha:disabled { opacity: 0.5; cursor: not-allowed; }
+.escolha b { display: block; }
+.escolha small { color: var(--text-secondary); font-size: 12px; }
+.menuSecao { padding: 6px 12px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }

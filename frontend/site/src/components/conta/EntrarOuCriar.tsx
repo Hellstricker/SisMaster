@@ -36,6 +36,8 @@ export default function EntrarOuCriar({ abaInicial, voltar, contexto, versaoTerm
   const [naoConfirmado, setNaoConfirmado] = useState(false);
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  /** Conta da equipe que ainda não é Jogador: a tela oferece somar esse perfil à própria conta. */
+  const [oferecerAtivacao, setOferecerAtivacao] = useState(false);
 
   const sugestao = mantido === email.trim() ? null : sugerirCorrecaoDeEmail(email.trim());
 
@@ -64,8 +66,18 @@ export default function EntrarOuCriar({ abaInicial, voltar, contexto, versaoTerm
     const r = await entrar(emailLogin.trim(), senhaLogin);
     if (r.ok) return router.push(destino ?? '/');
     setOcupado(false);
+    if (r.podeAtivarJogador) return setOferecerAtivacao(true);
     setErro(r.erro);
     setNaoConfirmado(r.naoConfirmado);
+  }
+
+  async function ativarJogador() {
+    setErro('');
+    setOcupado(true);
+    const r = await entrar(emailLogin.trim(), senhaLogin, true);
+    if (r.ok) return router.push(destino ?? '/');
+    setOcupado(false);
+    setErro(r.erro || 'Não foi possível ativar o perfil de Jogador.');
   }
 
   async function reenviar(endereco: string) {
@@ -123,6 +135,12 @@ export default function EntrarOuCriar({ abaInicial, voltar, contexto, versaoTerm
             <button className="btn primary block" type="submit" disabled={!aceite || ocupado}>{ocupado ? 'Criando...' : 'Criar conta e continuar'}</button>
             <p className="small muted centro" style={{ margin: '14px 0 0' }}>Só pedimos nome, e-mail e senha agora. CPF e demais dados vêm na inscrição.</p>
           </form>
+        ) : oferecerAtivacao ? (
+          <div>
+            <p className="aviso warn">Você já tem uma conta da equipe da associação com este e-mail. Para se inscrever como jogador, ative o perfil de Jogador nela. O e-mail já está confirmado e a senha é a mesma.</p>
+            <button className="btn primary block" type="button" onClick={ativarJogador} disabled={ocupado}>{ocupado ? 'Ativando...' : 'Ativar perfil de Jogador'}</button>
+            <p className="small centro" style={{ margin: '12px 0 0' }}><button className="link" type="button" onClick={() => { setOferecerAtivacao(false); setSenhaLogin(''); setErro(''); }}>Cancelar</button></p>
+          </div>
         ) : (
           <form onSubmit={logar} noValidate>
             <div className="f"><label htmlFor="l-email">E-mail</label><input id="l-email" type="email" autoComplete="email" value={emailLogin} onChange={e => setEmailLogin(e.target.value)} /></div>
