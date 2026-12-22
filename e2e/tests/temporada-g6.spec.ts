@@ -83,6 +83,7 @@ test('G6: ciclo da temporada, valores, cobranças e travas', async ({ page, requ
   });
 
   await test.step('com a ficha, a categoria não pode ser removida e o motivo aparece', async () => {
+    await page.getByRole('tab', { name: 'Categorias e descontos' }).click();
     const remover = page.getByRole('button', { name: 'Remover' }).first();
     await expect(remover).toBeDisabled();
     await expect(remover).toHaveAttribute('title', /1 fichas/);
@@ -101,16 +102,20 @@ test('G6: ciclo da temporada, valores, cobranças e travas', async ({ page, requ
   });
 
   await test.step('cobranças exigem o valor da categoria; depois de geradas travam a reabertura', async () => {
+    await page.getByRole('tab', { name: 'Financeiro' }).click();
     await expect(page.getByRole('button', { name: 'Gerar cobranças', exact: true })).toBeDisabled();
+    await page.getByRole('tab', { name: 'Categorias e descontos' }).click();
     const valor = page.getByLabel('Valor de Master 40+');
     await valor.fill('500,00');
     await valor.blur();
     await expect(page.getByText('Valor de Master 40+ salvo.')).toBeVisible();
 
+    await page.getByRole('tab', { name: 'Financeiro' }).click();
     await page.getByRole('button', { name: 'Gerar cobranças', exact: true }).click();
     await expect(page.getByText(/Cobranças geradas em/)).toBeVisible();
     await expect(page.getByText('Previsto', { exact: true })).toBeVisible();
     await expect(page.getByText(/^R\$\s*500,00$/).first()).toBeVisible();
+    await page.getByRole('tab', { name: 'Datas e inscrições' }).click();
     await expect(page.getByRole('switch', { name: 'Habilitar inscrições' }).or(page.getByRole('button', { name: 'Habilitar inscrições' }))).toBeDisabled();
   });
 
@@ -121,15 +126,19 @@ test('G6: ciclo da temporada, valores, cobranças e travas', async ({ page, requ
       temporadaCategoriaIds: [dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadaId}`)).categorias[0].id],
     });
     await page.reload();
+    await page.getByRole('tab', { name: 'Financeiro' }).click();
     await expect(page.getByText(/1 ficha entrou depois das cobranças/)).toBeVisible();
     await page.screenshot({ path: 'test-results/g6-temporada.png', fullPage: true });
   });
 
   await test.step('as datas da competição são opcionais: dá para limpar e salvar', async () => {
+    await page.getByRole('tab', { name: 'Datas e inscrições' }).click();
     await page.getByLabel(/Início da competição/).fill('');
     await page.getByLabel(/Fim da competição/).fill('');
+    await expect(page.getByRole('tab', { name: /Datas e inscrições/ })).toContainText('•');   // edição ainda não salva
     await page.getByRole('button', { name: 'Salvar datas' }).click();
     await expect(page.getByText('Datas salvas.')).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Datas e inscrições/ })).not.toContainText('•');
     await expect(page.getByText(/Competição:/)).toHaveCount(0);
   });
 });

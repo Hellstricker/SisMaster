@@ -18,6 +18,11 @@ import { formatarData, formatarMoeda, paraNumero } from '../../utils/formatacao'
 import styles from './DetalheTemporada.module.css';
 import cartoes from '../../components/TabelaCartoes.module.css';
 
+type Aba = 'andamento' | 'datas' | 'regras' | 'financeiro' | 'categorias';
+const ABAS: { chave: Aba; rotulo: string }[] = [
+  { chave: 'andamento', rotulo: 'Andamento' }, { chave: 'datas', rotulo: 'Datas e inscrições' }, { chave: 'regras', rotulo: 'Regras de jogo' },
+  { chave: 'financeiro', rotulo: 'Financeiro' }, { chave: 'categorias', rotulo: 'Categorias e descontos' },
+];
 type Status = 'InscricoesAbertas' | 'InscricoesEncerradas' | 'EmAndamento' | 'Encerrada';
 const ORDEM: Status[] = ['InscricoesAbertas', 'InscricoesEncerradas', 'EmAndamento', 'Encerrada'];
 const ROTULO: Record<Status, string> = {
@@ -66,6 +71,7 @@ export default function DetalheTemporada() {
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [modal, setModal] = useState<Modal>(null);
+  const [aba, setAba] = useState<Aba>('andamento');
   const [aRemover, setARemover] = useState<{ categoriaId: string; nome: string } | null>(null);
 
   // campos editáveis
@@ -364,6 +370,23 @@ export default function DetalheTemporada() {
   const cobranca = resumo.cobranca;
   const cobrancaGerada = cobranca.geradaEm != null;
   const faltaValor = temporada.categorias.some(c => c.valor == null);
+
+  // Abas com edição ainda não salva: comparam o que está na tela com o que veio do servidor (ponto laranja na aba).
+  const t0 = temporada;
+  const mesPlano = t0.planoPrimeiraParcela ? t0.planoPrimeiraParcela.slice(5, 7) + '/' + t0.planoPrimeiraParcela.slice(0, 4) : '';
+  const sujas: Record<Aba, boolean> = {
+    andamento: false,
+    datas: datas.inscIni !== isoParaDdmm(t0.dataInicioInscricoes) || datas.inscFim !== isoParaDdmm(t0.dataFimInscricoes)
+      || datas.compIni !== isoParaDdmm(t0.dataInicioCompeticao) || datas.compFim !== isoParaDdmm(t0.dataFimCompeticao)
+      || datas.referencia !== isoParaDdmm(t0.dataDeReferenciaDaIdade),
+    regras: quarto !== String(t0.duracaoDoQuartoMinutos ?? 10) || prorrog !== String(t0.duracaoDaProrrogacaoMinutos ?? 5)
+      || minAtl !== String(t0.minimoAtletasPorEquipe ?? 5) || maxAtl !== String(t0.maximoAtletasPorEquipe ?? 15) || usaCoringa !== (t0.usaCoringa === true),
+    financeiro: taxa !== dinheiro(t0.taxaInscricao) || planoMes !== mesPlano || planoN !== (t0.planoNumeroParcelas ? String(t0.planoNumeroParcelas) : '')
+      || planoDia !== (t0.planoDiaVencimento ? String(t0.planoDiaVencimento) : '') || avisoJogos !== t0.avisoDeAtrasoNosJogos || avisoDias !== String(t0.avisoDeAtrasoDias)
+      || bonif !== String(t0.valorBonificacaoPorAtleta ?? 0).replace('.', ',') || indicLigada !== ((t0.indicacaoPercentual ?? 0) > 0)
+      || (indicLigada && (indicPct !== String(t0.indicacaoPercentual ?? 10).replace('.', ',') || indicTeto !== String(t0.indicacaoLimitePercentual ?? 30).replace('.', ','))),
+    categorias: t0.categorias.some(c => (valores[c.categoriaId] ?? '') !== dinheiro(c.valor) || (composicoes[c.categoriaId] ?? '') !== textoDeComposicao(c.exigenciasDeIdade)),
+    };
   const catsDisponiveis = catalogo.filter(c => !temporada.categorias.some(tc => tc.categoriaId === c.id));
   const indice = ORDEM.indexOf(status);
 
@@ -462,7 +485,16 @@ export default function DetalheTemporada() {
         )}
       </div>
 
-      {/* Andamento */}
+      <div className={styles.abas} role="tablist" aria-label="Seções da temporada">
+        {ABAS.map(a => (
+          <button key={a.chave} role="tab" aria-selected={aba === a.chave} className={`${styles.aba} ${aba === a.chave ? styles.abaOn : ''}`} onClick={() => setAba(a.chave)}>
+            {a.rotulo}
+            {sujas[a.chave] && <span className={styles.abaPonto} title="Há alterações não salvas nesta aba" aria-label="alterações não salvas">•</span>}
+          </button>
+        ))}
+      </div>
+
+      {aba === 'andamento' && (
       <div className={styles.card}>
         <div className={styles.sectionHeader}>
           <div><h2 className={styles.h2}>Andamento</h2><p className={styles.dica}>Cada bloco abre a tela daquela etapa.</p></div>
@@ -477,9 +509,9 @@ export default function DetalheTemporada() {
           ))}
         </div>
       </div>
+      )}
 
-      <div className={styles.grid2}>
-        {/* Inscrições e datas */}
+      {aba === 'datas' && (
         <div className={styles.card}>
           <div className={styles.sectionHeader}>
             <div><h2 className={styles.h2}>Datas e inscrições</h2><p className={styles.dica}>As datas da competição são opcionais.</p></div>
@@ -524,8 +556,9 @@ export default function DetalheTemporada() {
             </div>
           </div>
         </div>
+      )}
 
-        {/* Regras de jogo */}
+      {aba === 'regras' && (
         <div className={styles.card}>
           <div className={styles.sectionHeader}>
             <div><h2 className={styles.h2}>Regras de jogo</h2><p className={styles.dica}>Valem para as súmulas criadas daqui em diante; as já criadas mantêm a duração com que nasceram.</p></div>
@@ -546,8 +579,9 @@ export default function DetalheTemporada() {
             <button className={styles.btnSecondary} onClick={salvarRegrasDeJogo} disabled={encerrada || salvando}>Salvar</button>
           </div>
         </div>
+      )}
 
-        {/* Financeiro */}
+      {aba === 'financeiro' && (
         <div className={styles.card}>
           <div className={styles.sectionHeader}>
             <div><h2 className={styles.h2}>Financeiro</h2><p className={styles.dica}>Valores que valem para toda a temporada.</p></div>
@@ -635,10 +669,11 @@ export default function DetalheTemporada() {
           </button>
           {faltaValor && !habilitadas && !encerrada && <p className={styles.dica}>Defina o valor de todas as categorias para gerar.</p>}
         </div>
-      </div>
+      )}
 
+      {aba === 'categorias' && (<>
       {/* Categorias */}
-      <div className={styles.card} style={{ marginTop: '1.25rem' }}>
+      <div className={styles.card}>
         <div className={styles.sectionHeader}>
           <div>
             <h2 className={styles.h2}>Categorias da temporada <span className={styles.badge}>{temporada.categorias.length}</span></h2>
@@ -724,6 +759,7 @@ export default function DetalheTemporada() {
           </table>
         )}
       </div>
+      </>)}
 
       {/* Modais */}
       {modal === 'recalcular' && temporada && (

@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.16.0 — Temporada em abas
+
+Sem migration.
+
+- **Detalhe da Temporada em abas:** o cabeçalho com as etapas fica sempre no topo; o resto virou cinco abas — Andamento, Datas e inscrições, Regras de jogo, Financeiro (taxa, plano, aviso de atraso, bonificação, indicação e cobranças) e Categorias e descontos. Cada bloco continua com o seu botão Salvar, e o que cada um salva não mudou.
+- **Ponto laranja na aba** quando há edição ainda não salva naquela aba; some ao salvar. As edições não se perdem ao trocar de aba.
+
 ## 2.15.0 — Menu lateral e página da associação em blocos
 
 Sem migration.

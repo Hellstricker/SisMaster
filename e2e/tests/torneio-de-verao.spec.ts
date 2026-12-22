@@ -101,11 +101,13 @@ test('Torneio de Verão: regras da temporada, coringa e ajuste do relógio', asy
     await page.getByRole('button', { name: 'Entrar' }).click();
     await expect(page.getByRole('button', { name: '+ Nova associação' })).toBeVisible();
     await page.goto(`/admin/temporadas/${temporadaId}`);
+    await page.getByRole('tab', { name: 'Regras de jogo' }).click();
     await expect(page.getByRole('heading', { name: 'Regras de jogo' })).toBeVisible();
     await expect(page.getByLabel('Duração do quarto (minutos)')).toHaveValue('7');
     await expect(page.getByLabel('Duração da prorrogação (minutos)')).toHaveValue('3');
     await expect(page.getByLabel('Mínimo de atletas por equipe')).toHaveValue('3');
     await expect(page.getByLabel('Máximo de atletas por equipe')).toHaveValue('10');
+    await page.getByRole('tab', { name: 'Categorias e descontos' }).click();
     const composicao = page.getByLabel('Composição de idade de Master 30+');
     await expect(composicao).toHaveValue('1x60, 2x50');
     await page.screenshot({ path: 'test-results/tv-regras-da-temporada.png', fullPage: true });
