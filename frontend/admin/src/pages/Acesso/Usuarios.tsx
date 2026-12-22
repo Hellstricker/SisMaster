@@ -51,6 +51,8 @@ export default function Usuarios() {
   const [filtroPerfil, setFiltroPerfil] = useState('');
   const [filtroSituacao, setFiltroSituacao] = useState('');
   const [busca, setBusca] = useState('');
+  const [ordem, setOrdem] = useState<{ col: 'nome' | 'situacao' | 'acesso'; asc: boolean }>({ col: 'nome', asc: true });
+  const [menuAberto, setMenuAberto] = useState<string | null>(null);
 
   const [form, setForm] = useState<Form | null>(null);
   const [erroForm, setErroForm] = useState('');
@@ -72,6 +74,12 @@ export default function Usuarios() {
     }
   }
   useEffect(() => { void carregar(); }, []);
+  useEffect(() => {
+    if (!menuAberto) return;
+    const fechar = () => setMenuAberto(null);
+    document.addEventListener('click', fechar);
+    return () => document.removeEventListener('click', fechar);
+  }, [menuAberto]);
 
   const nomeDaAssociacao = useMemo(() => new Map(associacoes.map(a => [a.id, a.sigla || a.nome])), [associacoes]);
 
@@ -81,6 +89,15 @@ export default function Usuarios() {
       && (!filtroPerfil || u.perfis.includes(filtroPerfil as Perfil))
       && (!filtroSituacao || u.situacao === filtroSituacao);
   });
+
+  const ordenadas = [...visiveis].sort((a, b) => {
+    const d = ordem.col === 'nome' ? a.nome.localeCompare(b.nome, 'pt-BR')
+      : ordem.col === 'situacao' ? a.situacao.localeCompare(b.situacao, 'pt-BR')
+        : (a.ultimoAcesso ?? '').localeCompare(b.ultimoAcesso ?? '');
+    return ordem.asc ? d : -d;
+  });
+  const ordenarPor = (col: 'nome' | 'situacao' | 'acesso') => setOrdem(o => ({ col, asc: o.col === col ? !o.asc : true }));
+  const seta = (col: string) => (ordem.col === col ? (ordem.asc ? ' ▲' : ' ▼') : '');
 
   const novo = () => {
     setErroForm('');
@@ -155,7 +172,7 @@ export default function Usuarios() {
     u.perfis.length === 1 && u.perfis[0] === 'Administrador' ? 'Todas' : u.associacoes.map(a => nomeDaAssociacao.get(a) ?? '—').join(', ') || '—';
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${local.larga}`}>
       <div className={styles.topbar}>
         <div className={styles.titulo}>
           Usuários e perfis
@@ -184,36 +201,60 @@ export default function Usuarios() {
       {erro && <p className={styles.erroGlobal}>{erro}</p>}
       {!carregando && !erro && visiveis.length === 0 && <p className={styles.empty}>Nenhum usuário encontrado.</p>}
 
-      <div className={styles.list}>
-        {visiveis.map(u => {
-          const souEu = u.id === eu?.id;
-          return (
-            <div key={u.id} className={`${styles.card} ${local.cartao}`}>
-              <div className={local.topo}>
-              <div className={styles.cardInfo}>
-                <div className={styles.cardNome}>{u.nome}{souEu && ' (você)'}</div>
-                <div className={`${styles.cardMeta} ${local.meta}`}>
-                  <span>{u.email}</span>
-                  <span>{u.perfis.length ? u.perfis.map(p => ROTULO_PERFIL[p]).join(' · ') : '—'}{u.jogador && ' · Jogador'}</span>
-                  <span>{vinculos(u)}</span>
-                  {u.senhaTemporaria && <span>aguardando 1º acesso</span>}
-                  <span>último acesso: {u.ultimoAcesso ? formatarDataHora(u.ultimoAcesso) : "—"}</span>
-                </div>
-              </div>
-              <span className={`${styles.pill} ${u.situacao === 'Ativo' ? styles.pillAtiva : styles.pillInativa}`}>{u.situacao}</span>
-              </div>
-              <div className={local.acoes}>
-                <button className={styles.btnToggle} onClick={() => editar(u)}>Editar</button>
-                {u.situacao === 'Bloqueado' && <button className={styles.btnToggle} onClick={() => setConfirma({ usuario: u, acao: 'desbloquear' })}>Desbloquear</button>}
-                <button className={styles.btnToggle} onClick={() => setConfirma({ usuario: u, acao: 'redefinir-senha' })}>Redefinir senha</button>
-                {u.situacao === 'Desativado'
-                  ? <button className={styles.btnToggle} onClick={() => setConfirma({ usuario: u, acao: 'reativar' })}>Reativar</button>
-                  : !souEu && <button className={styles.btnToggle} onClick={() => setConfirma({ usuario: u, acao: 'desativar' })}>Desativar</button>}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {ordenadas.length > 0 && (
+        <div className={local.tabelaWrap}>
+          <table className={local.tabela}>
+            <thead>
+              <tr>
+                <th aria-sort={ordem.col === 'nome' ? (ordem.asc ? 'ascending' : 'descending') : 'none'}><button className={local.thOrdem} onClick={() => ordenarPor('nome')}>Nome{seta('nome')}</button></th>
+                <th>E-mail</th>
+                <th>Perfis</th>
+                <th>Associações</th>
+                <th><button className={local.thOrdem} onClick={() => ordenarPor('acesso')}>Último acesso{seta('acesso')}</button></th>
+                <th><button className={local.thOrdem} onClick={() => ordenarPor('situacao')}>Situação{seta('situacao')}</button></th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ordenadas.map(u => {
+                const souEu = u.id === eu?.id;
+                return (
+                  <tr key={u.id}>
+                    <td data-rotulo="Nome"><b>{u.nome}</b>{souEu && <span className={local.voce}> (você)</span>}</td>
+                    <td data-rotulo="E-mail" className={local.email}>{u.email}</td>
+                    <td data-rotulo="Perfis">{u.perfis.length ? u.perfis.map(p => <span key={p} className={local.perfil}>{ROTULO_PERFIL[p]}</span>) : '—'}{u.jogador && <span className={local.perfil}>Jogador</span>}</td>
+                    <td data-rotulo="Associações">{vinculos(u)}</td>
+                    <td data-rotulo="Último acesso" className={local.mutado}>{u.ultimoAcesso ? formatarDataHora(u.ultimoAcesso) : 'nunca'}</td>
+                    <td data-rotulo="Situação">
+                      <span className={`${styles.pill} ${u.situacao === 'Ativo' ? styles.pillAtiva : styles.pillInativa}`}>{u.situacao}</span>
+                      {u.senhaTemporaria && <span className={local.aguardando}>aguardando 1º acesso</span>}
+                    </td>
+                    <td data-rotulo="Ação" onClick={e => e.stopPropagation()}>
+                      <div className={local.acoesLinha}>
+                        {u.situacao === 'Desativado'
+                          ? <button className={styles.btnToggle} onClick={() => setConfirma({ usuario: u, acao: 'reativar' })}>Reativar</button>
+                          : <button className={styles.btnToggle} onClick={() => editar(u)}>Editar</button>}
+                        <span className={local.menuWrap}>
+                          <button className={styles.btnToggle} aria-haspopup="menu" aria-expanded={menuAberto === u.id} aria-label={`Mais ações de ${u.nome}`}
+                            onClick={() => setMenuAberto(menuAberto === u.id ? null : u.id)}>⋯</button>
+                          {menuAberto === u.id && (
+                            <div className={local.menu} role="menu">
+                              {u.situacao === 'Desativado' && <button role="menuitem" onClick={() => { setMenuAberto(null); editar(u); }}>Editar</button>}
+                              {u.situacao === 'Bloqueado' && <button role="menuitem" onClick={() => { setMenuAberto(null); setConfirma({ usuario: u, acao: 'desbloquear' }); }}>Desbloquear</button>}
+                              <button role="menuitem" onClick={() => { setMenuAberto(null); setConfirma({ usuario: u, acao: 'redefinir-senha' }); }}>Redefinir senha</button>
+                              {u.situacao !== 'Desativado' && !souEu && <button role="menuitem" onClick={() => { setMenuAberto(null); setConfirma({ usuario: u, acao: 'desativar' }); }}>Desativar</button>}
+                            </div>
+                          )}
+                        </span>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {form && (
         <div className={styles.overlay} onClick={e => { if (e.target === e.currentTarget && !salvando) setForm(null); }}>

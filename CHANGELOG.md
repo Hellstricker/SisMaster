@@ -3,6 +3,12 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.17.0 — Usuários e perfis em tabela
+
+Sem migration.
+
+- **Usuários e perfis (Equipe) em tabela:** nome, e-mail, perfis, associações, último acesso, situação e ação, com ordenação por nome, último acesso e situação. À mostra fica só **Editar** (ou **Reativar**, para quem está desativado); **Redefinir senha**, **Desbloquear** e **Desativar** foram para o menu "⋯". "Aguardando 1º acesso" aparece junto da situação; quem nunca entrou mostra "nunca" no último acesso. No celular a tabela volta a ser cartões. A aba Contas do site não mudou.
+
 ## 2.16.0 — Temporada em abas
 
 Sem migration.
