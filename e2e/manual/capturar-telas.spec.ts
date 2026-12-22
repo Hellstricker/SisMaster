@@ -58,6 +58,10 @@ async function tela(page: Page, arquivo: string, preparar: () => Promise<void>, 
         if (el.children.length <= 1 && /ainda não foi habilitad[ao] no servidor/.test(el.textContent ?? '') && (el.textContent ?? '').length < 250) (el as HTMLElement).style.display = 'none';
       }
     });
+    // o manual é da diretoria: o menu lateral não mostra os itens que só o Administrador do sistema vê
+    await page.evaluate(() => {
+      document.querySelectorAll('nav[aria-label="Menu principal"] a[href$="/acessos-ao-site"], nav[aria-label="Menu principal"] a[href$="/cobranca-sistema"]').forEach(el => el.remove());
+    });
     await page.waitForTimeout(500);
     if (cheia) {
       // telas muito altas ficam ilegíveis na página do PDF: limita a 1500 px (ou o recorte pedido)
