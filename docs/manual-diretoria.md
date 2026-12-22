@@ -4,8 +4,17 @@ Guia da **Gestão** (`/admin`) para a diretoria: do cadastro da associação à 
 
 Cada perfil vê só o que pode (e uma mesma conta pode ter vários perfis, escolhidos ao entrar, veja a seção 5): o **Administrador** vê todas as associações; o **Administrador de associação**, só as dele. Os nomes e valores das telas deste manual são exemplos fictícios.
 
-![Lista de associações: o ponto de partida da Gestão](manual/telas/01-lista-de-associacoes.png)
-*Lista de associações: o ponto de partida da Gestão*
+![Lista de associações: o ponto de partida da Gestão, com o menu lateral à esquerda](manual/telas/01-lista-de-associacoes.png)
+*Lista de associações: o ponto de partida da Gestão, com o menu lateral à esquerda*
+
+### Menu lateral
+
+O **menu lateral** (no celular, o botão **☰ Menu**) fica sempre à esquerda: **Início** (a lista de associações e o painel *Hoje*), **Usuários e perfis**, **Logs** e, só para o Administrador, **Acessos ao site** e **Cobrança do sistema**. O menu do seu nome (canto superior) ficou só com a conta: **Minha conta e senha**, **Trocar perfil** (quando você tem mais de um) e **Sair**.
+
+Dois números aparecem no menu, e somem quando zeram:
+
+- **Início**: pedidos de inscrição esperando análise, nas suas associações.
+- **Logs** (só Administrador): erros do sistema nas últimas 24 horas. Cinza quando são poucos, laranja a partir de 10.
 
 ## 1. Preparar a temporada
 
@@ -14,16 +23,29 @@ Cada perfil vê só o que pode (e uma mesma conta pode ter vários perfis, escol
 3. **Associação** > **Página pública** e **Textos legais**: o que aparece no site (quem somos, diretoria, contato) e os dados da controladora para a política de privacidade. Preencha o CNPJ, o endereço, o encarregado de dados e o foro.
 4. Crie o **campeonato** e a **temporada** (ano e datas das inscrições). Na temporada, escolha as categorias, defina a **taxa de inscrição** e o **valor de cada categoria** (e descontos por combinação, se houver). Veja a seção *Taxa e descontos* abaixo.
 5. **Associação** > **Pagamento**: cadastre a **chave Pix** (tipo da chave, chave e favorecido). Ela entra nas mensagens de aprovação e de cobrança. Sem chave, a mensagem sai sem a parte do Pix. O pagamento por link (cartão e Pix) é configurado na mesma tela; veja a seção *Pagamento online por link*.
-6. Abra as inscrições (chave "Inscrições habilitadas"). Elas aparecem no site público dentro das datas.
+6. Abra as inscrições (interruptor "Inscrições habilitadas", na aba **Datas e inscrições** da temporada). Elas aparecem no site público dentro das datas.
 
-![Tela da associação, com todos os atalhos de configuração](manual/telas/02-associacao.png)
-*Tela da associação, com todos os atalhos de configuração*
+![Tela da associação, com os atalhos agrupados em blocos](manual/telas/02-associacao.png)
+*Tela da associação, com os atalhos agrupados em blocos*
+
+A tela da associação agrupa os atalhos em quatro blocos: **Competição** (Períodos, Categorias, Locais), **Comunicação** (Página pública, Notícias, Mailing), **Financeiro e jurídico** (Pagamento, Textos legais, Pedidos de correção) e **Zona de cuidado** (Desativar ou Ativar a associação, longe do **Editar dados** para não ser clicado sem querer).
 
 ![Categorias da associação](manual/telas/03-categorias.png)
 *Categorias da associação*
 
 ![Locais (ginásios) dos jogos](manual/telas/04-locais.png)
 *Locais (ginásios) dos jogos*
+
+### A tela da temporada: abas
+
+A tela da temporada mantém no alto as **etapas** (Inscrições abertas → Inscrições encerradas → Em andamento → Encerrada) e o quadro *Antes de avançar*. Abaixo ficam cinco **abas**: **Andamento** (os números e atalhos de cada etapa), **Datas e inscrições** (datas e o interruptor de inscrições), **Regras de jogo** (quarto, prorrogação, elenco, coringa), **Financeiro** (taxa, plano de parcelas, aviso de atraso, bonificação, indicação e cobranças) e **Categorias e descontos** (valor e composição de idade de cada categoria, descontos por combinação).
+
+Cada bloco continua com o seu botão **Salvar**. Quando você edita algo e troca de aba sem salvar, a aba ganha um **ponto laranja (•)** de lembrete; o que foi digitado não se perde, mas só vale depois de salvar.
+
+![Temporada, aba Financeiro: taxa, plano de parcelas, aviso de atraso, bonificação, indicação e cobranças](manual/telas/12b-temporada-aba-financeiro.png)
+*Temporada, aba Financeiro*
+
+Observação sobre os dois "estados" de inscrição: a *etapa* "Inscrições abertas" é o passo a passo; o *interruptor* "Inscrições habilitadas/desabilitadas" decide se novas fichas entram. Com a etapa aberta e o interruptor desligado, a tela avisa: "inscrições abertas · novas fichas não estão sendo aceitas".
 
 ### Taxa e descontos
 
@@ -33,7 +55,9 @@ Cada perfil vê só o que pode (e uma mesma conta pode ter vários perfis, escol
 ![Taxa de inscrição e descontos](manual/telas/16-taxa-e-descontos.png)
 *Taxa de inscrição e descontos*
 
-Na tela **Inscrições** da temporada, a faixa colorida no alto ("Inscrições habilitadas/desabilitadas") traz os botões **Taxa e descontos**, **Valores das categorias**, **Gerar cobranças** e **Habilitar/Desabilitar inscrições**. Com a temporada encerrada, os dois primeiros ficam desabilitados.
+Na tela **Inscrições** da temporada, a faixa no alto ("Inscrições habilitadas/desabilitadas") tem o menu **Ações da temporada**, com **Financeiro**, **Taxa e descontos**, **Valores das categorias**, **Gerar cobranças** (ou **Recalcular cobranças**, depois de geradas) e **Habilitar/Desabilitar inscrições**. Com a temporada encerrada, **Taxa e descontos** e **Valores das categorias** ficam desabilitados.
+
+A tela de Inscrições também ficou mais enxuta: os textos explicativos e os valores por categoria ficam recolhidos (abra em **Como funciona** e **Ver valores por categoria**), e os cartões de totais (**Pendentes de análise**, **Aguardando pagamento**, **Efetivada**, **Recusada**) servem de filtro: clique para filtrar e use **Mostrar todas as fichas** para voltar. A barra de aprovação em lote ganha destaque quando há fichas marcadas.
 
 **Taxa e descontos** reúne a taxa de inscrição e os três tipos de desconto:
 
@@ -75,7 +99,7 @@ Cada pessoa se inscreve pelo site (ou a diretoria cadastra em **+ Nova inscriç�
   - **Enviar aviso por e-mail…** envia a mesma mensagem por e-mail. A opção **Inscrição recebida (protocolo)** reenvia o e-mail de confirmação da inscrição (com o número do protocolo), útil quando o primeiro voltou ou não chegou. Confirme antes se o e-mail da ficha está certo (**Corrigir dados**).
 
   A mensagem é a mesma nos dois canais: valor, chave Pix da associação e o link da ficha, se houver. O aviso não dá baixa: o pagamento continua sendo registrado por você.
-- Depois de encerrar as inscrições, **Gerar cobranças** calcula o total por pessoa (categorias menos descontos) e o saldo em aberto; registre os pagamentos do saldo na ficha.
+- Depois de encerrar as inscrições, **Gerar cobranças** (menu **Ações da temporada**) calcula o total por pessoa (categorias menos descontos) e o saldo em aberto; registre os pagamentos do saldo na ficha.
 
 ### Financeiro da temporada
 
@@ -85,7 +109,7 @@ Cada pessoa se inscreve pelo site (ou a diretoria cadastra em **+ Nova inscriç�
 Na temporada, **Financeiro da temporada** mostra o dinheiro em um só lugar:
 
 - **Resumo:** recebido, a receber, cobrança final prevista e quem está em atraso.
-- **Fichas:** devido, pago e saldo de cada pessoa, com filtros (em aberto, quitadas) e busca por nome, apelido ou CPF. A ficha traz o botão **Parcelas** quando há plano.
+- **Fichas:** devido, pago e saldo de cada pessoa, com filtros (em aberto, quitadas) e busca por nome, apelido ou CPF. Cada ficha mostra **uma ação à vista** (por exemplo, **Registrar pagamento**); **Parcelas** (quando há plano), **Parcelar…**, **Pagamentos** e **Recalcular cobrança…** ficam no menu **Mais**. A situação mostra só "Atrasada" quando há atraso, e o plano aparece em uma linha ("Da temporada · 3x · dia 10").
 - **Extrato:** cada lançamento com quem registrou e quando. O estorno aparece em vermelho, com o motivo, e nunca apaga o lançamento nem o comprovante.
 - **Por equipe** (só em torneio aberto): a diretoria registra de uma vez a taxa de vários atletas da equipe, com **um comprovante só**. Cada atleta continua com a própria taxa e entra no elenco quando ela é registrada; o pagamento da equipe é só um jeito de lançar várias taxas juntas.
 
@@ -150,10 +174,10 @@ O jogo em si é operado pela mesa (veja o manual da mesa e da arbitragem). A dir
 
 ## 5. Contas e acessos
 
-![Usuários da equipe](manual/telas/23-usuarios.png)
-*Usuários da equipe*
+![Usuários da equipe, em tabela](manual/telas/23-usuarios.png)
+*Usuários da equipe, em tabela*
 
-- **Usuários**: o Administrador cria as contas da equipe e define os acessos. Ao salvar, a pessoa recebe por e-mail um link (vale 3 dias) para definir a própria senha; ninguém vê a senha. O Administrador de associação também cria e edita contas, mas só as de **Árbitro** da própria associação.
+- **Usuários**: a lista é uma tabela (nome, e-mail, perfis, associações, último acesso e situação), que se ordena clicando nos títulos. À mostra fica **Editar** (ou **Reativar**, para quem está desativado); **Redefinir senha**, **Desbloquear** e **Desativar** ficam no menu **⋯** de cada linha. Quem ainda não definiu a senha aparece como "aguardando 1º acesso". O Administrador cria as contas da equipe e define os acessos. Ao salvar, a pessoa recebe por e-mail um link (vale 3 dias) para definir a própria senha; ninguém vê a senha. O Administrador de associação também cria e edita contas, mas só as de **Árbitro** da própria associação.
 - **Vários perfis na mesma conta**: uma pessoa usa **um só e-mail** para tudo. Em **Usuários**, o perfil é uma lista de caixas de marcar: *Administrador*, *Administrador de associação*, *Árbitro* e *Transmissão* (as associações são pedidas quando o perfil não é o de Administrador). O perfil de **Jogador** não se marca aqui: a própria pessoa o ativa no site (**Ativar perfil de Jogador**) e a lista mostra "· Jogador" ao lado dos perfis da equipe.
   ![Novo usuário: perfis em caixas de marcar](manual/telas/25-novo-usuario-perfis.png)
 *Novo usuário: perfis em caixas de marcar*
@@ -212,7 +236,7 @@ O **mandato** é a gestão eleita (duração livre): a **diretoria** é cadastra
 
 ### Painel "Hoje"
 
-Ao entrar na associação, o painel **Hoje** resume o que precisa de você: pedidos de inscrição para analisar, comprovantes a conferir, correções de cadastro e parcelas atrasadas. Quando não há nada pendente, o painel diz isso.
+Ao entrar na associação, o painel **Hoje** (que também alimenta o número do **Início** no menu lateral, só com os pedidos de inscrição) resume o que precisa de você: pedidos de inscrição para analisar, comprovantes a conferir, correções de cadastro e parcelas atrasadas. Quando não há nada pendente, o painel diz isso.
 
 ## 5C. Página pública e textos legais
 

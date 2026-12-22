@@ -55,7 +55,7 @@ async function tela(page: Page, arquivo: string, preparar: () => Promise<void>, 
     // o ambiente descartável não tem a chave de proteção de segredos: o aviso vermelho não faz parte do manual
     await page.evaluate(() => {
       for (const el of Array.from(document.querySelectorAll('p, div, span'))) {
-        if (el.children.length <= 1 && /SEGREDOS_CHAVE/.test(el.textContent ?? '') && (el.textContent ?? '').length < 250) (el as HTMLElement).style.display = 'none';
+        if (el.children.length <= 1 && /ainda não foi habilitad[ao] no servidor/.test(el.textContent ?? '') && (el.textContent ?? '').length < 250) (el as HTMLElement).style.display = 'none';
       }
     });
     await page.waitForTimeout(500);
@@ -159,10 +159,14 @@ test('capturas do manual da diretoria', async ({ page, request }) => {
   await tela(page, '10-pedidos-de-correcao', ir(`/associacoes/${assoc}/pedidos-de-correcao`), true);
   await tela(page, '11-campeonato', ir(`/campeonatos/${campeonatoId}`), true);
   await tela(page, '12-temporada', ir(`/temporadas/${temporadaId}`), true);
+  await tela(page, '12b-temporada-aba-financeiro', async () => {
+    await ir(`/temporadas/${temporadaId}`)();
+    await page.getByRole('tab', { name: 'Financeiro' }).click();
+  }, true);
   await tela(page, '13-inscricoes', ir(`/temporadas/${temporadaId}/inscricoes`), true);
   await tela(page, '14-inscricoes-menu-acoes', async () => {
     await ir(`/temporadas/${temporadaId}/inscricoes`)();
-    await page.getByRole('button', { name: /Ações/ }).first().click();
+    await page.getByRole('button', { name: /^Ações ▾$/ }).first().click();
   });
   await tela(page, '15-aprovar-inscricao', async () => {
     await ir(`/temporadas/${temporadaId}/inscricoes`)();
