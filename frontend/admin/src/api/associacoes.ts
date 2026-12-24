@@ -182,7 +182,10 @@ export function salvarPagamentoDaAssociacao(associacaoId: string, d: PagamentoDa
 /** Pagamento online por link (provedor e conta da associação). */
 export interface PagamentoOnline {
   habilitado: boolean;
-  maximoDeParcelas: number;
+  /** Máximo de parcelas no cartão por tipo de cobrança. Torneio e custos finais são o padrão da associação (cada temporada pode ajustar). */
+  parcelasAssociacao: number;
+  parcelasTorneio: number;
+  parcelasCustosFinais: number;
   validadePadraoEmDias: number;
   pessoaPodeGerar: boolean;
   baixaAutomatica: boolean;

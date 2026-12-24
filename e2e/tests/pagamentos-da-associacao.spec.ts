@@ -41,11 +41,11 @@ test('pagamentos: tela com a conta de cada provedor e API recusando escolhas sem
     assoc = lista.find(a => a.nome === `Associação Pagamentos ${sufixo}`).id;
   });
 
-  await test.step('a situação mostra Rede e Stone sem conta, e nada em uso', async () => {
+  await test.step('a situação mostra Rede, Stone e Asaas sem conta, e nada em uso', async () => {
     const r = await request.get(`/api/associacoes/${assoc}/pagamentos`, { headers: auth });
     expect(r.ok()).toBe(true);
     const s = dados(await r.json());
-    expect(s.provedores.map((p: any) => p.provedor)).toEqual(['Rede', 'Stone']);
+    expect(s.provedores.map((p: any) => p.provedor)).toEqual(['Rede', 'Stone', 'Asaas']);
     expect(s.provedores.every((p: any) => p.ambientes.length === 2 && p.ambientes.every((a: any) => a.salvo === false))).toBe(true);
     expect(s.provedorEscolhido).toBeNull();
   });

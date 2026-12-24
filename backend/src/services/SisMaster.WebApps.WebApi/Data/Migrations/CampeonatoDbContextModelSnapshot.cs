@@ -71,7 +71,17 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<bool>("PagamentoOnlineHabilitado")
                         .HasColumnType("bit");
 
-                    b.Property<int>("PagamentoOnlineMaximoDeParcelas")
+                    b.Property<int>("PagamentoOnlineParcelasAssociacao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(12);
+
+                    b.Property<int>("PagamentoOnlineParcelasCustosFinais")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(12);
+
+                    b.Property<int>("PagamentoOnlineParcelasTorneio")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(12);
@@ -509,6 +519,12 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
 
                     b.Property<bool>("InscricoesHabilitadas")
                         .HasColumnType("bit");
+
+                    b.Property<int?>("ParcelasNoCartaoCustosFinais")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ParcelasNoCartaoTorneio")
+                        .HasColumnType("int");
 
                     b.Property<Guid>("PeriodoId")
                         .HasColumnType("uniqueidentifier");

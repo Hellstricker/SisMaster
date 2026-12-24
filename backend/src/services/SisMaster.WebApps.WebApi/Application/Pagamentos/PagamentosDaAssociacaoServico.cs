@@ -11,11 +11,14 @@ namespace SisMaster.WebApps.WebApi.Application.Pagamentos;
 
 /// <param name="Producao">Falso = simulador do provedor. Verdadeiro = produção (dinheiro de verdade). Cada ambiente tem as próprias chaves.</param>
 /// <remarks>Campo vazio de segredo = manter o que já está guardado naquele ambiente. O que não é do provedor escolhido é ignorado.</remarks>
-public sealed record DadosDaConta(bool Producao, string? ClientId, string? ClientSecret, string? Pv, string? ChaveSecreta, string? DescritorNaFatura);
+public sealed record DadosDaConta(bool Producao, string? ClientId, string? ClientSecret, string? Pv, string? ChaveSecreta, string? DescritorNaFatura, string? ChaveDeApi = null);
 
 public sealed record ResultadoDoTeste(bool Ok, string? Erro, bool Producao);
 
 public sealed record ResultadoDaTroca(int LinksCancelados, int LinksQueNaoCancelaram);
+
+/// <summary>O que a diretoria cola no painel da Asaas para os avisos chegarem: o endereço e o token (segredo).</summary>
+public sealed record DadosDoWebhook(string Url, string Token);
 
 /// <summary>
 /// A tela "Pagamentos" da associação: guarda a conta dela em cada provedor e em cada ambiente (simulador e produção, com chaves separadas,
@@ -24,9 +27,12 @@ public sealed record ResultadoDaTroca(int LinksCancelados, int LinksQueNaoCancel
 /// links vencem sozinhos ou são cancelados na troca.
 /// </summary>
 public sealed class PagamentosDaAssociacaoServico(CampeonatoDbContext db, ProvedoresDePagamento provedores, ProtetorDeSegredos protetor,
-    CobrancasOnlineServico cobrancas, IAuditoria auditoria)
+    CobrancasOnlineServico cobrancas, IAuditoria auditoria, IConfiguration config)
 {
-    private static readonly Dictionary<string, string> Rotulos = new() { [ProvedoresDePagamento.Rede] = "Rede (Itaú)", [ProvedoresDePagamento.Stone] = "Stone (Pagar.me)" };
+    private static readonly Dictionary<string, string> Rotulos = new()
+    {
+        [ProvedoresDePagamento.Rede] = "Rede (Itaú)", [ProvedoresDePagamento.Stone] = "Stone (Pagar.me)", [ProvedoresDePagamento.Asaas] = "Asaas"
+    };
 
     /// <summary>"••••" e os 4 últimos caracteres: o bastante para a diretoria reconhecer a chave, sem mostrar o segredo.</summary>
     public static string? Dica(string? segredo) =>
@@ -55,7 +61,7 @@ public sealed class PagamentosDaAssociacaoServico(CampeonatoDbContext db, Proved
             {
                 var conta = contas.FirstOrDefault(c => c.Provedor == nome && c.Producao == producao);
                 var aberto = abertos.FirstOrDefault(a => a.Provedor == nome && a.Producao == producao);
-                string? clientId = null, secret = null, pv = null, chave = null, descritor = null;
+                string? clientId = null, secret = null, pv = null, chave = null, descritor = null, chaveDeApi = null;
                 var ilegivel = false;
                 if (conta is not null)
                 {
@@ -63,7 +69,8 @@ public sealed class PagamentosDaAssociacaoServico(CampeonatoDbContext db, Proved
                     {
                         var json = protetor.Revelar(conta.CredenciaisProtegidas, ProvedoresDePagamento.Contexto(associacaoId, nome));
                         if (nome == ProvedoresDePagamento.Rede) { var c = ProvedoresDePagamento.LerDaRede(json); clientId = Dica(c?.ClientId); secret = Dica(c?.ClientSecret); pv = c?.Pv; }
-                        else { var c = ProvedoresDePagamento.LerDaStone(json); chave = Dica(c?.ChaveSecreta); descritor = c?.DescritorNaFatura; }
+                        else if (nome == ProvedoresDePagamento.Stone) { var c = ProvedoresDePagamento.LerDaStone(json); chave = Dica(c?.ChaveSecreta); descritor = c?.DescritorNaFatura; }
+                        else { var c = ProvedoresDePagamento.LerDaAsaas(json); chaveDeApi = Dica(c?.ChaveDeApi); }
                     }
                     catch (DomainException) { ilegivel = true; }   // a chave de proteção do servidor mudou: as credenciais precisam ser digitadas de novo
                 }
@@ -75,7 +82,7 @@ public sealed class PagamentosDaAssociacaoServico(CampeonatoDbContext db, Proved
                     TesteEm = conta?.UltimoTesteEm,
                     TesteOk = conta?.UltimoTesteOk,
                     TesteErro = conta?.UltimoTesteErro,
-                    ClientId = clientId, ClientSecret = secret, Pv = pv, ChaveSecreta = chave, DescritorNaFatura = descritor,
+                    ClientId = clientId, ClientSecret = secret, Pv = pv, ChaveSecreta = chave, DescritorNaFatura = descritor, ChaveDeApi = chaveDeApi,
                     LinksAbertos = aberto?.Quantos ?? 0,
                     UltimoVencimento = aberto?.Ultimo.ToString("yyyy-MM-dd")
                 };
@@ -112,6 +119,17 @@ public sealed class PagamentosDaAssociacaoServico(CampeonatoDbContext db, Proved
                 Escolher(d.Pv, antes?.Pv, "Informe o PV (número de filiação) da Rede"));
             json = ProvedoresDePagamento.Serializar(c);
         }
+        else if (nome == ProvedoresDePagamento.Asaas)
+        {
+            var antes = atual is null ? null : ProvedoresDePagamento.LerDaAsaas(protetor.Revelar(atual.CredenciaisProtegidas, contexto));
+            var chave = Escolher(d.ChaveDeApi, antes?.ChaveDeApi, "Informe a chave de API da Asaas");
+            if (!chave.StartsWith("$aact_", StringComparison.Ordinal)) throw new DomainException("A chave de API da Asaas começa com “$aact_”. Confira se copiou a chave inteira");
+            var ehDeSandbox = chave.StartsWith("$aact_hmlg_", StringComparison.Ordinal);
+            if (d.Producao && ehDeSandbox) throw new DomainException("Esta é uma chave do sandbox ($aact_hmlg_…). Informe a chave de produção, ou salve-a no bloco Simulador");
+            if (!d.Producao && !ehDeSandbox) throw new DomainException("Esta é uma chave de produção. Salve-a no bloco Produção, ou informe a chave do sandbox ($aact_hmlg_…)");
+            // O token do webhook nasce com a conta e só muda se a diretoria pedir outro: trocar a chave de API não quebra os avisos já configurados na Asaas.
+            json = ProvedoresDePagamento.Serializar(new CredenciaisDaAsaas(chave, antes?.TokenDoWebhook ?? WebhookDaAsaasServico.GerarToken()));
+        }
         else
         {
             var antes = atual is null ? null : ProvedoresDePagamento.LerDaStone(protetor.Revelar(atual.CredenciaisProtegidas, contexto));
@@ -138,6 +156,23 @@ public sealed class PagamentosDaAssociacaoServico(CampeonatoDbContext db, Proved
     {
         var v = string.IsNullOrWhiteSpace(novo) ? guardado : novo.Trim();
         return string.IsNullOrWhiteSpace(v) ? throw new DomainException(erro) : v;
+    }
+
+    /// <summary>
+    /// O endereço e o token que a diretoria cola em Integrações &gt; Webhooks no painel da Asaas (cobranças, evento de pagamento e estorno). O token é segredo:
+    /// só sai por aqui, sob demanda, e cada consulta fica na auditoria.
+    /// </summary>
+    public async Task<DadosDoWebhook> DadosDoWebhookAsync(Guid associacaoId, bool producao, CancellationToken ct)
+    {
+        var conta = await db.ContasDePagamento.AsNoTracking().FirstOrDefaultAsync(c => c.AssociacaoId == associacaoId && c.Provedor == ProvedoresDePagamento.Asaas && c.Producao == producao, ct)
+            ?? throw new DomainException($"Salve a chave de API da Asaas ({NomeDoAmbiente(producao)}) antes de configurar os avisos");
+        var token = ProvedoresDePagamento.LerDaAsaas(protetor.Revelar(conta.CredenciaisProtegidas, ProvedoresDePagamento.Contexto(associacaoId, ProvedoresDePagamento.Asaas)))?.TokenDoWebhook;
+        if (string.IsNullOrWhiteSpace(token)) throw new DomainException("Salve a chave de API da Asaas de novo para gerar o token dos avisos");
+
+        auditoria.Registrar("PagamentoWebhookConsultado", "ContaDePagamento", conta.Id, $"Endereço e token do webhook da Asaas ({NomeDoAmbiente(producao)}) consultados");
+        await db.Commit();
+        var site = (config["App:UrlPublica"] ?? "http://localhost:3000").TrimEnd('/');
+        return new DadosDoWebhook($"{site}/api/webhooks/asaas/{associacaoId}", token);
     }
 
     public async Task<ResultadoDoTeste> TestarAsync(Guid associacaoId, string provedor, bool producao, CancellationToken ct)

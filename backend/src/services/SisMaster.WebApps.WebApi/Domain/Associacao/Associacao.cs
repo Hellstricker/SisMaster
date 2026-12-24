@@ -21,7 +21,13 @@ public class Associacao : Entity, SisMaster.Core.DomainObjects.IAggregateRoot
     public string? PagamentoOnlineProvedor { get; private set; }
     /// <summary>Ambiente do provedor em uso: falso = simulador (testes); verdadeiro = produção. Cada ambiente tem as próprias chaves em <c>ContaDePagamento</c>.</summary>
     public bool PagamentoOnlineProducao { get; private set; }
-    public int PagamentoOnlineMaximoDeParcelas { get; private set; } = 12;
+    /// <summary>
+    /// Máximo de parcelas no cartão de cada tipo de cobrança. Taxa de associação (anuidade do período); taxa de torneio e custos finais são o padrão da associação,
+    /// que cada temporada pode ajustar. Numa cobrança que junta tipos, vale o menor.
+    /// </summary>
+    public int PagamentoOnlineParcelasAssociacao { get; private set; } = 12;
+    public int PagamentoOnlineParcelasTorneio { get; private set; } = 12;
+    public int PagamentoOnlineParcelasCustosFinais { get; private set; } = 12;
     public int PagamentoOnlineValidadePadraoEmDias { get; private set; } = 7;
     /// <summary>A própria pessoa pode gerar o link (site). Falso: só a diretoria gera.</summary>
     public bool PagamentoOnlinePessoaPodeGerar { get; private set; } = true;
@@ -108,13 +114,19 @@ public class Associacao : Entity, SisMaster.Core.DomainObjects.IAggregateRoot
         PagamentoOnlineProducao = PagamentoOnlineProvedor is not null && producao;
     }
 
-    public void DefinirPagamentoOnline(bool habilitado, int maximoDeParcelas, int validadePadraoEmDias, bool pessoaPodeGerar, bool baixaAutomatica, bool aceitaCartao, bool aceitaPix)
+    public const int MaximoDeParcelasNoCartao = 12;
+
+    public void DefinirPagamentoOnline(bool habilitado, int parcelasAssociacao, int parcelasTorneio, int parcelasCustosFinais, int validadePadraoEmDias, bool pessoaPodeGerar, bool baixaAutomatica, bool aceitaCartao, bool aceitaPix)
     {
-        if (maximoDeParcelas is < 1 or > 12) throw new DomainException("O máximo de parcelas deve ficar entre 1 e 12");
+        if (parcelasAssociacao is < 1 or > MaximoDeParcelasNoCartao) throw new DomainException($"O máximo de parcelas da taxa de associação deve ficar entre 1 e {MaximoDeParcelasNoCartao}");
+        if (parcelasTorneio is < 1 or > MaximoDeParcelasNoCartao) throw new DomainException($"O máximo de parcelas da taxa de torneio deve ficar entre 1 e {MaximoDeParcelasNoCartao}");
+        if (parcelasCustosFinais is < 1 or > MaximoDeParcelasNoCartao) throw new DomainException($"O máximo de parcelas dos custos finais deve ficar entre 1 e {MaximoDeParcelasNoCartao}");
         if (validadePadraoEmDias is < 1 or > 15) throw new DomainException("A validade padrão do link deve ficar entre 1 e 15 dias");
         if (habilitado && !aceitaCartao && !aceitaPix) throw new DomainException("Escolha ao menos uma forma de pagamento (cartão ou Pix)");
         PagamentoOnlineHabilitado = habilitado;
-        PagamentoOnlineMaximoDeParcelas = maximoDeParcelas;
+        PagamentoOnlineParcelasAssociacao = parcelasAssociacao;
+        PagamentoOnlineParcelasTorneio = parcelasTorneio;
+        PagamentoOnlineParcelasCustosFinais = parcelasCustosFinais;
         PagamentoOnlineValidadePadraoEmDias = validadePadraoEmDias;
         PagamentoOnlinePessoaPodeGerar = pessoaPodeGerar;
         PagamentoOnlineBaixaAutomatica = baixaAutomatica;

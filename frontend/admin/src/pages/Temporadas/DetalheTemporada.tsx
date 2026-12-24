@@ -10,7 +10,7 @@ import {
   type ResumoTemporada, type TemporadaDetalhe, type TipoDesconto,
   adicionarCategoria, alterarDatas, alterarInscricoesHabilitadas, configurarBonificacao, configurarIndicacao, definirDesconto,
   definirPublico,
-  definirComposicaoPorIdade, definirPlanoDePagamento, definirRegrasDeAtraso, definirRegrasDeJogo, definirTaxaInscricao, definirValorCategoria, gerarCobrancas, obterResumo, obterTemporada, removerCategoria, removerDesconto,
+  definirComposicaoPorIdade, definirParcelasNoCartao, definirPlanoDePagamento, definirRegrasDeAtraso, definirRegrasDeJogo, definirTaxaInscricao, definirValorCategoria, gerarCobrancas, obterResumo, obterTemporada, removerCategoria, removerDesconto,
 } from '../../api/temporadas';
 import DataInput, { dataValida, ddmmParaIso } from '../../components/DataInput/DataInput';
 import { listarEquipesInscritas } from '../../api/equipesInscritas';
@@ -81,6 +81,8 @@ export default function DetalheTemporada() {
   const [planoMes, setPlanoMes] = useState('');
   const [planoN, setPlanoN] = useState('');
   const [planoDia, setPlanoDia] = useState('');
+  const [parcTorneio, setParcTorneio] = useState('');   // '' = usar o padrão da associação
+  const [parcCustos, setParcCustos] = useState('');
   const [avisoJogos, setAvisoJogos] = useState(true);
   const [avisoDias, setAvisoDias] = useState('30');
   const [bonif, setBonif] = useState('');
@@ -116,6 +118,8 @@ export default function DetalheTemporada() {
       setPlanoMes(t.planoPrimeiraParcela ? t.planoPrimeiraParcela.slice(5, 7) + '/' + t.planoPrimeiraParcela.slice(0, 4) : '');
       setPlanoN(t.planoNumeroParcelas ? String(t.planoNumeroParcelas) : '');
       setPlanoDia(t.planoDiaVencimento ? String(t.planoDiaVencimento) : '');
+      setParcTorneio(t.parcelasNoCartaoTorneio ? String(t.parcelasNoCartaoTorneio) : '');
+      setParcCustos(t.parcelasNoCartaoCustosFinais ? String(t.parcelasNoCartaoCustosFinais) : '');
       setAvisoJogos(t.avisoDeAtrasoNosJogos);
       setAvisoDias(String(t.avisoDeAtrasoDias));
       setIndicLigada((t.indicacaoPercentual ?? 0) > 0);
@@ -251,6 +255,11 @@ export default function DetalheTemporada() {
     void executar(() => definirPlanoDePagamento(temporada.id, { primeiraParcela: `${m[2]}-${m[1].padStart(2, '0')}`, numeroParcelas: n, diaVencimento: d }), 'Plano de pagamento salvo.');
   }
 
+  function salvarParcelasNoCartao() {
+    if (!temporada) return;
+    void executar(() => definirParcelasNoCartao(temporada.id, { torneio: parcTorneio ? Number(parcTorneio) : null, custosFinais: parcCustos ? Number(parcCustos) : null }), 'Parcelas no cartão salvas.');
+  }
+
   function salvarRegrasDeAtraso() {
     if (!temporada) return;
     const d = Number(avisoDias);
@@ -382,7 +391,9 @@ export default function DetalheTemporada() {
     regras: quarto !== String(t0.duracaoDoQuartoMinutos ?? 10) || prorrog !== String(t0.duracaoDaProrrogacaoMinutos ?? 5)
       || minAtl !== String(t0.minimoAtletasPorEquipe ?? 5) || maxAtl !== String(t0.maximoAtletasPorEquipe ?? 15) || usaCoringa !== (t0.usaCoringa === true),
     financeiro: taxa !== dinheiro(t0.taxaInscricao) || planoMes !== mesPlano || planoN !== (t0.planoNumeroParcelas ? String(t0.planoNumeroParcelas) : '')
-      || planoDia !== (t0.planoDiaVencimento ? String(t0.planoDiaVencimento) : '') || avisoJogos !== t0.avisoDeAtrasoNosJogos || avisoDias !== String(t0.avisoDeAtrasoDias)
+      || planoDia !== (t0.planoDiaVencimento ? String(t0.planoDiaVencimento) : '')
+      || parcTorneio !== (t0.parcelasNoCartaoTorneio ? String(t0.parcelasNoCartaoTorneio) : '') || parcCustos !== (t0.parcelasNoCartaoCustosFinais ? String(t0.parcelasNoCartaoCustosFinais) : '')
+      || avisoJogos !== t0.avisoDeAtrasoNosJogos || avisoDias !== String(t0.avisoDeAtrasoDias)
       || bonif !== String(t0.valorBonificacaoPorAtleta ?? 0).replace('.', ',') || indicLigada !== ((t0.indicacaoPercentual ?? 0) > 0)
       || (indicLigada && (indicPct !== String(t0.indicacaoPercentual ?? 10).replace('.', ',') || indicTeto !== String(t0.indicacaoLimitePercentual ?? 30).replace('.', ','))),
     categorias: t0.categorias.some(c => (valores[c.categoriaId] ?? '') !== dinheiro(c.valor) || (composicoes[c.categoriaId] ?? '') !== textoDeComposicao(c.exigenciasDeIdade)),
@@ -601,6 +612,26 @@ export default function DetalheTemporada() {
             <div className={styles.field}><label htmlFor="plano-dia">Dia do vencimento</label>
               <input id="plano-dia" className={styles.input} inputMode="numeric" value={planoDia} onChange={e => setPlanoDia(e.target.value)} placeholder="1 a 28" disabled={encerrada} /></div>
             <button className={styles.btnSecondary} onClick={salvarPlano} disabled={encerrada || salvando}>Salvar plano</button>
+          </div>
+
+          <h3 className={styles.h3}>Parcelas no cartão (link de pagamento)</h3>
+          <p className={styles.dica}>
+            Máximo de parcelas que a pessoa pode escolher no link, por tipo de cobrança. Não é o plano de parcelas acima, que é como a cobrança final é dividida no sistema.
+            Em branco, vale o padrão da associação. A taxa de associação (anuidade) é definida só na associação ({temporada.padraoParcelasNoCartaoAssociacao}x).
+            Vale para links novos.
+          </p>
+          <div className={styles.linha}>
+            <div className={styles.field}><label htmlFor="parc-torneio">Taxa de torneio</label>
+              <select id="parc-torneio" className={styles.input} value={parcTorneio} onChange={e => setParcTorneio(e.target.value)} disabled={encerrada}>
+                <option value="">Usar o padrão da associação ({temporada.padraoParcelasNoCartaoTorneio}x)</option>
+                {Array.from({ length: 12 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}x</option>)}
+              </select></div>
+            <div className={styles.field}><label htmlFor="parc-custos">Custos finais</label>
+              <select id="parc-custos" className={styles.input} value={parcCustos} onChange={e => setParcCustos(e.target.value)} disabled={encerrada}>
+                <option value="">Usar o padrão da associação ({temporada.padraoParcelasNoCartaoCustosFinais}x)</option>
+                {Array.from({ length: 12 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}x</option>)}
+              </select></div>
+            <button className={styles.btnSecondary} onClick={salvarParcelasNoCartao} disabled={encerrada || salvando}>Salvar parcelas</button>
           </div>
 
           <h3 className={styles.h3}>Aviso de atraso nos jogos</h3>

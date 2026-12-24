@@ -185,6 +185,65 @@ public class PagamentosDaAssociacaoApiTests
         cancelar.GetProperty("linksCancelados").GetInt32().Should().Be(0);
     }
 
+    private const string ChaveDaAsaas = "$aact_hmlg_" + "chaveDoSandboxDaAsaasNaoPodeVoltar12345";
+
+    [Fact]
+    public async Task Asaas_valida_a_chave_por_ambiente_guarda_sem_devolver_e_o_token_do_webhook_nao_muda_com_a_chave()
+    {
+        if (SemBanco) return;
+        var (admin, assoc) = await NovaAssociacaoAsync("PagAsaas");
+        var url = $"/api/associacoes/{assoc}/pagamentos/provedores/Asaas";
+
+        (await Chamar(admin, HttpMethod.Put, url, new { producao = false })).Status.Should().Be(HttpStatusCode.BadRequest);
+        (await Chamar(admin, HttpMethod.Put, url, new { producao = false, chaveDeApi = "abc" })).Corpo.Should().Contain("$aact_");
+        (await Chamar(admin, HttpMethod.Put, url, new { producao = true, chaveDeApi = ChaveDaAsaas })).Corpo.Should().Contain("sandbox");
+        (await Chamar(admin, HttpMethod.Put, url, new { producao = false, chaveDeApi = "$aact_prod_" + "abcdefghijklmnop" })).Corpo.Should().Contain("produção");
+
+        // Sem chave salva não há token para entregar.
+        (await Chamar(admin, HttpMethod.Get, $"{url}/webhook?producao=false")).Status.Should().Be(HttpStatusCode.BadRequest);
+
+        (await Chamar(admin, HttpMethod.Put, url, new { producao = false, chaveDeApi = ChaveDaAsaas })).Status.Should().Be(HttpStatusCode.NoContent);
+        var situacao = await Chamar(admin, HttpMethod.Get, $"/api/associacoes/{assoc}/pagamentos");
+        situacao.Corpo.Should().NotContain("chaveDoSandboxDaAsaasNaoPodeVoltar12345", "a chave nunca volta, só a dica");
+        DeAmb(JsonDocument.Parse(situacao.Corpo).RootElement, "Asaas", false).GetProperty("chaveDeApi").GetString().Should().EndWith("2345").And.StartWith("••••");
+
+        var dados = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"{url}/webhook?producao=false")).Corpo).RootElement;
+        var token = dados.GetProperty("token").GetString()!;
+        dados.GetProperty("url").GetString().Should().EndWith($"/api/webhooks/asaas/{assoc}");
+        token.Should().HaveLength(48);
+
+        // Trocar a chave de API não troca o token: os avisos já configurados no painel da Asaas continuam valendo.
+        (await Chamar(admin, HttpMethod.Put, url, new { producao = false, chaveDeApi = "$aact_hmlg_" + "outraChaveDoSandboxDaAsaas987654321" })).Status.Should().Be(HttpStatusCode.NoContent);
+        JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"{url}/webhook?producao=false")).Corpo).RootElement.GetProperty("token").GetString().Should().Be(token);
+    }
+
+    [Fact]
+    public async Task Webhook_da_asaas_so_aceita_o_token_da_propria_associacao()
+    {
+        if (SemBanco) return;
+        var (admin, assoc) = await NovaAssociacaoAsync("PagAsaasHook");
+        var (admin2, assoc2) = await NovaAssociacaoAsync("PagAsaasHook2");
+        var url = $"/api/associacoes/{assoc}/pagamentos/provedores/Asaas";
+        (await Chamar(admin, HttpMethod.Put, url, new { producao = false, chaveDeApi = ChaveDaAsaas })).Status.Should().Be(HttpStatusCode.NoContent);
+        (await Chamar(admin2, HttpMethod.Put, $"/api/associacoes/{assoc2}/pagamentos/provedores/Asaas", new { producao = false, chaveDeApi = ChaveDaAsaas })).Status.Should().Be(HttpStatusCode.NoContent);
+        var token = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"{url}/webhook?producao=false")).Corpo).RootElement.GetProperty("token").GetString()!;
+
+        var aviso = """{"id":"evt_1","event":"PAYMENT_CONFIRMED","payment":{"id":"pay_1","externalReference":"00000000-0000-0000-0000-000000000001","paymentLink":"lnk_x","status":"CONFIRMED"}}""";
+        async Task<HttpStatusCode> Enviar(Guid associacao, string? tokenEnviado)
+        {
+            var anonimo = _fabrica.ClienteCom(null);   // a Asaas não tem login
+            var req = new HttpRequestMessage(HttpMethod.Post, $"/api/webhooks/asaas/{associacao}") { Content = new StringContent(aviso, System.Text.Encoding.UTF8, "application/json") };
+            if (tokenEnviado is not null) req.Headers.Add("asaas-access-token", tokenEnviado);
+            return (await anonimo.SendAsync(req)).StatusCode;
+        }
+
+        (await Enviar(assoc, token)).Should().Be(HttpStatusCode.OK, "o aviso de uma cobrança que o sistema não conhece é aceito e ignorado");
+        (await Enviar(assoc, null)).Should().Be(HttpStatusCode.Unauthorized);
+        (await Enviar(assoc, "token-errado")).Should().Be(HttpStatusCode.Unauthorized);
+        (await Enviar(assoc2, token)).Should().Be(HttpStatusCode.Unauthorized, "o token de uma associação não vale em outra");
+        (await Enviar(Guid.NewGuid(), token)).Should().Be(HttpStatusCode.Unauthorized, "quem erra não descobre se a associação existe");
+    }
+
     [Fact]
     public async Task Outra_associacao_nao_ve_nem_altera_as_contas()
     {

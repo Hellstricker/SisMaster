@@ -72,10 +72,23 @@ export default function PagamentoOnlineDaAssociacao({ associacaoId }: { associac
             </label>
           </div>
           <div className={base.field}>
-            <label htmlFor="po-parc">Máximo de parcelas no cartão</label>
-            <select id="po-parc" className={base.input} value={cfg.maximoDeParcelas} onChange={e => mudar({ maximoDeParcelas: Number(e.target.value) })}>
+            <span>Máximo de parcelas no cartão, por tipo de cobrança</span>
+            <label htmlFor="po-parc-assoc">Taxa de associação (anuidade do período)</label>
+            <select id="po-parc-assoc" className={base.input} value={cfg.parcelasAssociacao} onChange={e => mudar({ parcelasAssociacao: Number(e.target.value) })}>
               {parcelas.map(n => <option key={n} value={n}>{n}x</option>)}
             </select>
+            <label htmlFor="po-parc-torneio">Taxa de torneio (padrão; cada temporada pode ajustar)</label>
+            <select id="po-parc-torneio" className={base.input} value={cfg.parcelasTorneio} onChange={e => mudar({ parcelasTorneio: Number(e.target.value) })}>
+              {parcelas.map(n => <option key={n} value={n}>{n}x</option>)}
+            </select>
+            <label htmlFor="po-parc-custos">Custos finais (padrão; cada temporada pode ajustar)</label>
+            <select id="po-parc-custos" className={base.input} value={cfg.parcelasCustosFinais} onChange={e => mudar({ parcelasCustosFinais: Number(e.target.value) })}>
+              {parcelas.map(n => <option key={n} value={n}>{n}x</option>)}
+            </select>
+            <p className={base.dica}>
+              Quando um link junta mais de um tipo (por exemplo, associação e torneio na mesma inscrição), vale o menor máximo.
+              {cfg.provedor === 'Asaas' && ' No link da Asaas, a página de pagamento abre com o máximo já marcado: quem não trocar paga no máximo.'}
+            </p>
           </div>
           <div className={base.field}>
             <label htmlFor="po-dias">Validade padrão do link</label>

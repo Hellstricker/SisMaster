@@ -80,7 +80,7 @@ public static class DependenciesConfiguration
         services.AddSingleton<Application.Logs.FilaDeChamadas>();
         services.AddHostedService<Application.Logs.GravadorDeChamadas>();
         var registrarChamadas = configuration.GetValue("Logs:ChamadasHabilitado", true);
-        foreach (var (cliente, nome) in new[] { (Application.Pagamentos.ProvedorRede.ClienteHttp, "Rede"), (Application.Pagamentos.ProvedorStone.ClienteHttp, "Stone") })
+        foreach (var (cliente, nome) in new[] { (Application.Pagamentos.ProvedorRede.ClienteHttp, "Rede"), (Application.Pagamentos.ProvedorStone.ClienteHttp, "Stone"), (Application.Pagamentos.ProvedorAsaas.ClienteHttp, "Asaas") })
             services.AddHttpClient(cliente, c => { c.Timeout = TimeSpan.FromSeconds(30); c.DefaultRequestVersion = System.Net.HttpVersion.Version11; c.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionOrLower; })
                 .AddHttpMessageHandler(sp => new Application.Logs.RegistradorDeChamadas(nome, sp.GetRequiredService<Application.Logs.FilaDeChamadas>(), registrarChamadas))
                 .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { ConnectTimeout = TimeSpan.FromSeconds(10), PooledConnectionLifetime = TimeSpan.FromMinutes(2), ConnectCallback = Application.Pagamentos.ConexaoIPv4Primeiro.ConectarAsync });
@@ -90,6 +90,7 @@ public static class DependenciesConfiguration
         services.AddScoped<Application.Mailing.MailingServico>();
         services.AddScoped<Application.Pagamentos.ProvedoresDePagamento>();
         services.AddScoped<Application.Pagamentos.PagamentosDaAssociacaoServico>();
+        services.AddScoped<Application.Pagamentos.WebhookDaAsaasServico>();
         services.AddScoped<Application.Services.CobrancasOnlineServico>();
         services.AddScoped<Application.Services.PeriodosServico>();
         services.AddScoped<Application.Services.CobrancaDoSistemaServico>();

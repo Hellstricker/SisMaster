@@ -122,7 +122,7 @@ public class AssociacoesController : MainController
         }
     }
 
-    public sealed record PagamentoOnlineRequest(bool Habilitado, int MaximoDeParcelas, int ValidadePadraoEmDias, bool PessoaPodeGerar, bool BaixaAutomatica, bool AceitaCartao, bool AceitaPix);
+    public sealed record PagamentoOnlineRequest(bool Habilitado, int ParcelasAssociacao, int ParcelasTorneio, int ParcelasCustosFinais, int ValidadePadraoEmDias, bool PessoaPodeGerar, bool BaixaAutomatica, bool AceitaCartao, bool AceitaPix);
 
     /// <summary>Configuração do pagamento online por link. "Disponivel" diz se o ambiente tem provedor configurado.</summary>
     [Authorize(Policy = Politicas.Gestao)]
@@ -139,7 +139,9 @@ public class AssociacoesController : MainController
             ValidadeMaximaEmDias = p?.ValidadeMaximaEmDias ?? 15,
             ParcelasMaximas = p?.ParcelasMaximas ?? 12,
             Habilitado = a.PagamentoOnlineHabilitado,
-            MaximoDeParcelas = a.PagamentoOnlineMaximoDeParcelas,
+            ParcelasAssociacao = a.PagamentoOnlineParcelasAssociacao,
+            ParcelasTorneio = a.PagamentoOnlineParcelasTorneio,
+            ParcelasCustosFinais = a.PagamentoOnlineParcelasCustosFinais,
             ValidadePadraoEmDias = a.PagamentoOnlineValidadePadraoEmDias,
             PessoaPodeGerar = a.PagamentoOnlinePessoaPodeGerar,
             BaixaAutomatica = a.PagamentoOnlineBaixaAutomatica,
@@ -158,7 +160,7 @@ public class AssociacoesController : MainController
         {
             if (corpo.Habilitado && await provedores.AtivoAsync(id, ct) is null)
                 throw new SisMaster.Core.DomainObjects.DomainException("Esta associação ainda não tem provedor de pagamento configurado. Salve as credenciais e escolha o provedor em uso acima");
-            a.DefinirPagamentoOnline(corpo.Habilitado, corpo.MaximoDeParcelas, corpo.ValidadePadraoEmDias, corpo.PessoaPodeGerar, corpo.BaixaAutomatica, corpo.AceitaCartao, corpo.AceitaPix);
+            a.DefinirPagamentoOnline(corpo.Habilitado, corpo.ParcelasAssociacao, corpo.ParcelasTorneio, corpo.ParcelasCustosFinais, corpo.ValidadePadraoEmDias, corpo.PessoaPodeGerar, corpo.BaixaAutomatica, corpo.AceitaCartao, corpo.AceitaPix);
             await _repository.UnitOfWork.Commit();
             return NoContent();
         }

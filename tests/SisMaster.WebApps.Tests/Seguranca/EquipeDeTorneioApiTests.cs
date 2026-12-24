@@ -178,7 +178,7 @@ public class EquipeDeTorneioApiTests
         var desligado = await Chamar(c.Admin, HttpMethod.Post, $"/api/equipes-inscritas/{id}/links-de-pagamento", new { inscricaoIds = fichas.Take(3) });
         desligado.Status.Should().Be(HttpStatusCode.BadRequest);
         (await Chamar(c.Admin, HttpMethod.Put, $"/api/associacoes/{c.AssociacaoId}/pagamento-online",
-            new { habilitado = true, maximoDeParcelas = 6, validadePadraoEmDias = 7, pessoaPodeGerar = true, baixaAutomatica = true, aceitaCartao = true, aceitaPix = true })).Status.Should().Be(HttpStatusCode.NoContent);
+            new { habilitado = true, parcelasAssociacao = 6, parcelasTorneio = 6, parcelasCustosFinais = 6, validadePadraoEmDias = 7, pessoaPodeGerar = true, baixaAutomatica = true, aceitaCartao = true, aceitaPix = true })).Status.Should().Be(HttpStatusCode.NoContent);
 
         // sem atleta marcado, ou com ficha de fora da equipe, não gera
         (await Chamar(c.Admin, HttpMethod.Post, $"/api/equipes-inscritas/{id}/links-de-pagamento", new { inscricaoIds = Array.Empty<Guid>() })).Status.Should().Be(HttpStatusCode.BadRequest);

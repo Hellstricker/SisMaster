@@ -16,7 +16,7 @@ namespace SisMaster.WebApps.WebApi.Controllers;
 [Authorize(Policy = Politicas.Gestao)]
 public class PagamentosDaAssociacaoController(PagamentosDaAssociacaoServico servico, IAssociacaoRepository associacoes) : MainController
 {
-    public sealed record ContaRequest(bool Producao, string? ClientId, string? ClientSecret, string? Pv, string? ChaveSecreta, string? DescritorNaFatura);
+    public sealed record ContaRequest(bool Producao, string? ClientId, string? ClientSecret, string? Pv, string? ChaveSecreta, string? DescritorNaFatura, string? ChaveDeApi = null);
     public sealed record EmUsoRequest(string? Provedor, bool Producao, bool CancelarLinksAbertos);
 
     private async Task<ActionResult> ExecutarAsync(Guid associacaoId, Func<Task<object?>> acao)
@@ -34,13 +34,18 @@ public class PagamentosDaAssociacaoController(PagamentosDaAssociacaoServico serv
     public Task<ActionResult> SalvarConta(Guid associacaoId, string provedor, [FromBody] ContaRequest corpo, CancellationToken ct) =>
         ExecutarAsync(associacaoId, async () =>
         {
-            await servico.SalvarContaAsync(associacaoId, provedor, new DadosDaConta(corpo.Producao, corpo.ClientId, corpo.ClientSecret, corpo.Pv, corpo.ChaveSecreta, corpo.DescritorNaFatura), ct);
+            await servico.SalvarContaAsync(associacaoId, provedor, new DadosDaConta(corpo.Producao, corpo.ClientId, corpo.ClientSecret, corpo.Pv, corpo.ChaveSecreta, corpo.DescritorNaFatura, corpo.ChaveDeApi), ct);
             return null;
         });
 
     [HttpPost("provedores/{provedor}/testar")]
     public Task<ActionResult> Testar(Guid associacaoId, string provedor, [FromQuery] bool producao, CancellationToken ct) =>
         ExecutarAsync(associacaoId, async () => await servico.TestarAsync(associacaoId, provedor, producao, ct));
+
+    /// <summary>Endereço e token dos avisos da Asaas (segredo: cada consulta é auditada).</summary>
+    [HttpGet("provedores/Asaas/webhook")]
+    public Task<ActionResult> DadosDoWebhook(Guid associacaoId, [FromQuery] bool producao, CancellationToken ct) =>
+        ExecutarAsync(associacaoId, async () => await servico.DadosDoWebhookAsync(associacaoId, producao, ct));
 
     [HttpPost("provedores/{provedor}/cancelar-links")]
     public Task<ActionResult> CancelarLinksAbertos(Guid associacaoId, string provedor, [FromQuery] bool producao, CancellationToken ct) =>

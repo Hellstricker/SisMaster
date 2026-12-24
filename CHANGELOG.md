@@ -3,6 +3,16 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.18.0 — Parcelas no cartão por tipo e Asaas por link de pagamento
+
+**Com migration** (colunas novas em Associações e Temporadas; os valores atuais são copiados para os três tipos).
+
+- **Parcelas no cartão por tipo de cobrança:** cada associação define o máximo de parcelas de três tipos — **taxa de associação**, **taxa de torneio** e **custos finais** (de 1 a 12). A temporada pode ajustar só a taxa de torneio e os custos finais; vazio usa o padrão da associação. Quando a ficha deve mais de um tipo, vale o menor máximo. O servidor recusa pedido acima do teto.
+- **Asaas como terceiro provedor (só cartão):** cada cobrança vira um link de pagamento da Asaas; a pessoa escolhe as parcelas na página da Asaas (que abre com o máximo marcado) e o dinheiro cai mês a mês. A baixa é automática quando as parcelas confirmadas somam o valor. O Pix continua direto com a associação, fora da Asaas.
+- **Avisos (webhook) da Asaas:** o endereço e o token ficam no bloco da Asaas em Pagamentos da associação (um por ambiente; cada consulta do token é auditada). O aviso só dispara a consulta.
+- **Estorno pelo sistema:** botão "Estornar no cartão…" nos links pagos pela Asaas (ficha e equipe), com motivo obrigatório; estorna todas as parcelas.
+- **Ainda não validado com a Asaas de verdade:** o webhook numa URL pública e o fechamento do link depois de pago. Mantenha a Asaas desligada em produção até o teste no sandbox.
+
 ## 2.17.0 — Usuários e perfis em tabela
 
 Sem migration.

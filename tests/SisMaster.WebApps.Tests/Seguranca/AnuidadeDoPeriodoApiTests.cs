@@ -673,7 +673,7 @@ public class AnuidadeDoPeriodoApiTests
         (await c.FichaAsync(b, "Ozias Estorno")).GetProperty("categorias")[0].GetProperty("status").GetString().Should().Be("AguardandoPagamento");
     }
 
-    private static readonly object ConfigOnline = new { habilitado = true, maximoDeParcelas = 6, validadePadraoEmDias = 7, pessoaPodeGerar = true, baixaAutomatica = true, aceitaCartao = true, aceitaPix = true };
+    private static readonly object ConfigOnline = new { habilitado = true, parcelasAssociacao = 6, parcelasTorneio = 6, parcelasCustosFinais = 6, validadePadraoEmDias = 7, pessoaPodeGerar = true, baixaAutomatica = true, aceitaCartao = true, aceitaPix = true };
 
     private static JsonElement Lido(string corpo) { var r = JsonDocument.Parse(corpo).RootElement.Clone(); return r.TryGetProperty("data", out var d) ? d : r; }
 

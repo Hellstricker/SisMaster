@@ -8,7 +8,7 @@ interface Link {
   itens: { tipo: 'Taxa' | 'Saldo' }[];
 }
 interface Config {
-  disponivel: boolean; pagamentoOnlinePessoaPodeGerar?: boolean; maximoDeParcelas?: number; aceitaCartao?: boolean; aceitaPix?: boolean;
+  disponivel: boolean; pagamentoOnlinePessoaPodeGerar?: boolean; maximoDeParcelasDaTaxa?: number; maximoDeParcelasDosCustosFinais?: number; aceitaCartao?: boolean; aceitaPix?: boolean;
   validadePadraoEmDias?: number; dataLimiteDaTaxa?: string | null;
 }
 
@@ -23,7 +23,7 @@ const dataBr = (iso: string) => iso.split('-').reverse().join('/');
 export default function PagarOnline({ inscricaoId, tipo, saldo, aoMudar }: { inscricaoId: string; tipo: 'Taxa' | 'Saldo'; saldo?: number; aoMudar?: () => void }) {
   const [config, setConfig] = useState<Config | null>(null);
   const [links, setLinks] = useState<Link[]>([]);
-  const [parcelas, setParcelas] = useState(1);
+  const [parcelaEscolhida, setParcelaEscolhida] = useState<number | null>(null);   // nulo = o máximo permitido para o que está sendo pago
   const [valor, setValor] = useState(saldo != null && saldo > 0 ? String(saldo).replace('.', ',') : '');
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
@@ -38,7 +38,8 @@ export default function PagarOnline({ inscricaoId, tipo, saldo, aoMudar }: { ins
   if (!config?.disponivel || !config.pagamentoOnlinePessoaPodeGerar) return null;
   const ativo = links.find(l => l.ativa && l.itens.some(i => i.tipo === tipo));
   const pago = links.find(l => l.status === 'Paga' && l.itens.some(i => i.tipo === tipo));
-  const maximo = config.maximoDeParcelas ?? 1;
+  const maximo = (tipo === 'Saldo' ? config.maximoDeParcelasDosCustosFinais : config.maximoDeParcelasDaTaxa) ?? 1;
+  const parcelas = Math.min(parcelaEscolhida ?? maximo, maximo);
 
   async function gerar() {
     setErro('');
@@ -85,7 +86,7 @@ export default function PagarOnline({ inscricaoId, tipo, saldo, aoMudar }: { ins
           {config.aceitaCartao && maximo > 1 && (
             <div className="f">
               <label htmlFor={`po-parc-${inscricaoId}`}>Parcelas no cartão</label>
-              <select id={`po-parc-${inscricaoId}`} value={parcelas} onChange={e => setParcelas(Number(e.target.value))}>
+              <select id={`po-parc-${inscricaoId}`} value={parcelas} onChange={e => setParcelaEscolhida(Number(e.target.value))}>
                 {Array.from({ length: maximo }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n === 1 ? 'À vista' : `Até ${n}x`}</option>)}
               </select>
             </div>

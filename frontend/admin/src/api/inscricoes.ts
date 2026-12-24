@@ -613,7 +613,9 @@ export interface LinkDePagamentoOnline {
 export interface ConfigDoLink {
   disponivel: boolean;
   provedor?: string | null;
-  maximoDeParcelas?: number;
+  /** Máximo de parcelas no cartão: o da taxa já considera o que a ficha deve (anuidade e/ou torneio) e o teto do provedor. */
+  maximoDeParcelasDaTaxa?: number;
+  maximoDeParcelasDosCustosFinais?: number;
   validadePadraoEmDias?: number;
   validadeMaximaEmDias?: number;
   aceitaCartao?: boolean;
@@ -642,6 +644,11 @@ export function gerarLinkDePagamento(inscricaoId: string, d: DadosDoLink): Promi
 
 export function atualizarLinkDePagamento(inscricaoId: string, cobrancaId: string): Promise<LinkDePagamentoOnline> {
   return enviarComResposta<LinkDePagamentoOnline>('POST', `/api/inscricoes/${inscricaoId}/links-de-pagamento/${cobrancaId}/atualizar`, undefined, 'Erro ao consultar o link');
+}
+
+/** Pede ao provedor o estorno integral de um link pago (todas as parcelas do cartão). A baixa na ficha é desfeita quando o provedor confirma. */
+export function estornarLinkDePagamento(inscricaoId: string, cobrancaId: string, motivo: string): Promise<void> {
+  return enviar('POST', `/api/inscricoes/${inscricaoId}/links-de-pagamento/${cobrancaId}/estornar`, { motivo }, 'Erro ao estornar o pagamento do link');
 }
 
 export function cancelarLinkDePagamento(inscricaoId: string, cobrancaId: string): Promise<void> {

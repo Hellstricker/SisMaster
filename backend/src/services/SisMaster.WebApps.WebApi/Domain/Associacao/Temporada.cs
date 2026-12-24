@@ -320,6 +320,25 @@ public class Temporada : Entity
         PlanoDiaVencimento = diaVencimento;
     }
 
+    /// <summary>Máximo de parcelas no cartão da taxa de torneio nesta temporada. Nulo = usa o padrão da associação.</summary>
+    public int? ParcelasNoCartaoTorneio { get; private set; }
+
+    /// <summary>Máximo de parcelas no cartão dos custos finais nesta temporada. Nulo = usa o padrão da associação.</summary>
+    public int? ParcelasNoCartaoCustosFinais { get; private set; }
+
+    /// <summary>Ajusta, só para esta temporada, o máximo de parcelas no cartão da taxa de torneio e dos custos finais (vazio volta ao padrão da associação). Vale para links novos.</summary>
+    public void DefinirParcelasNoCartao(int? torneio, int? custosFinais)
+    {
+        if (Status == StatusTemporada.Encerrada)
+            throw new DomainException("Temporada encerrada não aceita alteração das parcelas no cartão");
+        if (torneio is < 1 or > Associacao.MaximoDeParcelasNoCartao)
+            throw new DomainException($"O máximo de parcelas da taxa de torneio deve ficar entre 1 e {Associacao.MaximoDeParcelasNoCartao}");
+        if (custosFinais is < 1 or > Associacao.MaximoDeParcelasNoCartao)
+            throw new DomainException($"O máximo de parcelas dos custos finais deve ficar entre 1 e {Associacao.MaximoDeParcelasNoCartao}");
+        ParcelasNoCartaoTorneio = torneio;
+        ParcelasNoCartaoCustosFinais = custosFinais;
+    }
+
     /// <summary>Último dia para pagar a taxa de inscrição (opcional). Os links de pagamento da taxa nunca valem além dela; depois dela o sistema não gera link novo.</summary>
     public DateOnly? DataLimiteDaTaxa { get; private set; }
 

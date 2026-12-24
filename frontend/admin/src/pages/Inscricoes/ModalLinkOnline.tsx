@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   type ConfigDoLink, type Ficha, type LinkDePagamentoOnline, type StatusDoLink,
-  atualizarLinkDePagamento, cancelarLinkDePagamento, gerarLinkDePagamento, listarLinksDePagamento,
+  atualizarLinkDePagamento, cancelarLinkDePagamento, estornarLinkDePagamento, gerarLinkDePagamento, listarLinksDePagamento,
 } from '../../api/inscricoes';
 import { formatarMoeda, paraNumero } from '../../utils/formatacao';
+import { useDialogo } from '../../components/Dialogo/Dialogo';
 import Modal from './Modal';
 import styles from './Inscricoes.module.css';
 
@@ -29,7 +30,7 @@ export function ModalLinkOnline({ ficha, taxa, onMudou, onFechar }: { ficha: Fic
   const saldo = fin.cobrancaGerada ? Math.max(0, fin.saldo ?? 0) : 0;
   const [tipo, setTipo] = useState<'Taxa' | 'Saldo'>(taxaPendente ? 'Taxa' : 'Saldo');
   const [valor, setValor] = useState(saldo > 0 ? String(saldo).replace('.', ',') : '');
-  const [parcelas, setParcelas] = useState(1);
+  const [parcelaEscolhida, setParcelaEscolhida] = useState<number | null>(null);   // nulo = o máximo permitido para o que está sendo cobrado
   const [cartao, setCartao] = useState(true);
   const [pix, setPix] = useState(true);
   const [dias, setDias] = useState(7);
@@ -48,6 +49,14 @@ export function ModalLinkOnline({ ficha, taxa, onMudou, onFechar }: { ficha: Fic
 
   useEffect(() => { carregar(); }, [carregar]);
 
+  const { pedirTexto } = useDialogo();
+
+  async function estornar(l: LinkDePagamentoOnline) {
+    const motivo = await pedirTexto({ titulo: 'Estornar no cartão', mensagem: `Estornar ${formatarMoeda(l.valor)} (todas as parcelas) no cartão da pessoa? O valor volta para ela e a ficha volta a ficar pendente quando a Asaas confirmar. Não dá para desfazer. Por que estornar? O motivo fica na auditoria.`, rotulo: 'Motivo', confirmar: 'Estornar agora' });
+    if (motivo === null || !motivo.trim()) return;
+    await acao(() => estornarLinkDePagamento(ficha.id, l.id, motivo.trim()));
+  }
+
   async function acao(fn: () => Promise<unknown>) {
     setOcupado(true); setErro('');
     try { await fn(); await carregar(); onMudou(); } catch (e) { setErro(e instanceof Error ? e.message : 'Erro.'); } finally { setOcupado(false); }
@@ -65,7 +74,8 @@ export function ModalLinkOnline({ ficha, taxa, onMudou, onFechar }: { ficha: Fic
     try { await navigator.clipboard.writeText(l.url); setCopiado(l.id); setTimeout(() => setCopiado(null), 2500); } catch { setErro('Não foi possível copiar. Selecione o endereço e copie.'); }
   }
 
-  const maxParcelas = config?.maximoDeParcelas ?? 1;
+  const maxParcelas = (tipo === 'Saldo' ? config?.maximoDeParcelasDosCustosFinais : config?.maximoDeParcelasDaTaxa) ?? 1;
+  const parcelas = Math.min(parcelaEscolhida ?? maxParcelas, maxParcelas);
   const maxDias = config?.validadeMaximaEmDias ?? 15;
   const limite = config?.dataLimiteDaTaxa ?? null;
   const taxaAtiva = links.some(l => l.ativa && l.itens.some(i => i.tipo === 'Taxa'));
@@ -107,7 +117,7 @@ export function ModalLinkOnline({ ficha, taxa, onMudou, onFechar }: { ficha: Fic
           {cartao && (
             <div className={styles.field}>
               <label htmlFor="lo-parc">Parcelas no cartão</label>
-              <select id="lo-parc" className={styles.input} value={parcelas} onChange={e => setParcelas(Number(e.target.value))}>
+              <select id="lo-parc" className={styles.input} value={parcelas} onChange={e => setParcelaEscolhida(Number(e.target.value))}>
                 {Array.from({ length: maxParcelas }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n === 1 ? 'À vista' : `Até ${n}x`}</option>)}
               </select>
             </div>
@@ -148,6 +158,9 @@ export function ModalLinkOnline({ ficha, taxa, onMudou, onFechar }: { ficha: Fic
                   )}
                   {l.status === 'Criada' && (
                     <button type="button" className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} onClick={() => acao(() => cancelarLinkDePagamento(ficha.id, l.id))} disabled={ocupado}>Cancelar</button>
+                  )}
+                  {l.status === 'Paga' && l.provedor === 'Asaas' && (
+                    <button type="button" className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} onClick={() => void estornar(l)} disabled={ocupado}>Estornar no cartão…</button>
                   )}
                 </div>
               </li>

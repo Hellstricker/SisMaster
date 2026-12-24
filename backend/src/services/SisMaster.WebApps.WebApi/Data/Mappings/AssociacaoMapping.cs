@@ -20,7 +20,9 @@ public class AssociacaoMapping : IEntityTypeConfiguration<Associacao>
         builder.Property(a => a.FavorecidoPix).HasMaxLength(150);
         builder.Property(a => a.BancoPix).HasMaxLength(100);
         builder.Property(a => a.PagamentoOnlineProvedor).HasMaxLength(30);
-        builder.Property(a => a.PagamentoOnlineMaximoDeParcelas).HasDefaultValue(12);
+        builder.Property(a => a.PagamentoOnlineParcelasAssociacao).HasDefaultValue(12);
+        builder.Property(a => a.PagamentoOnlineParcelasTorneio).HasDefaultValue(12);
+        builder.Property(a => a.PagamentoOnlineParcelasCustosFinais).HasDefaultValue(12);
         builder.Property(a => a.PagamentoOnlineValidadePadraoEmDias).HasDefaultValue(7);
         builder.Property(a => a.PagamentoOnlinePessoaPodeGerar).HasDefaultValue(true);
         builder.Property(a => a.PagamentoOnlineBaixaAutomatica).HasDefaultValue(true);

@@ -31,6 +31,8 @@ public class TemporadaMapping : IEntityTypeConfiguration<Temporada>
         builder.Property(t => t.PlanoPrimeiraParcela);
         builder.Property(t => t.PlanoNumeroParcelas);
         builder.Property(t => t.PlanoDiaVencimento);
+        builder.Property(t => t.ParcelasNoCartaoTorneio);
+        builder.Property(t => t.ParcelasNoCartaoCustosFinais);
         builder.Ignore(t => t.TemPlanoDePagamento);
         builder.Property(t => t.AvisoDeAtrasoNosJogos).IsRequired().HasDefaultValue(true);
         builder.Property(t => t.AvisoDeAtrasoDias).IsRequired().HasDefaultValue(30);

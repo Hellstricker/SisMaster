@@ -64,6 +64,12 @@ export interface TemporadaDetalhe {
   planoPrimeiraParcela: string | null;
   planoNumeroParcelas: number | null;
   planoDiaVencimento: number | null;
+  /** Máximo de parcelas no cartão (link de pagamento) só desta temporada; nulo = usa o padrão da associação. */
+  parcelasNoCartaoTorneio: number | null;
+  parcelasNoCartaoCustosFinais: number | null;
+  padraoParcelasNoCartaoAssociacao: number;
+  padraoParcelasNoCartaoTorneio: number;
+  padraoParcelasNoCartaoCustosFinais: number;
   /** Aviso da diretoria, nos jogos, de atleta com parcela atrasada. */
   avisoDeAtrasoNosJogos: boolean;
   avisoDeAtrasoDias: number;
@@ -196,6 +202,11 @@ export function configurarBonificacao(campeonatoId: string, temporadaId: string,
 /** Define o plano de parcelas da cobrança final; tudo nulo remove o plano. */
 export function definirPlanoDePagamento(temporadaId: string, plano: { primeiraParcela: string | null; numeroParcelas: number | null; diaVencimento: number | null }): Promise<void> {
   return enviar('PATCH', `/api/temporadas/${temporadaId}/plano-de-pagamento`, plano, 'Erro ao salvar o plano de pagamento');
+}
+
+/** Ajusta, só nesta temporada, o máximo de parcelas no cartão da taxa de torneio e dos custos finais; nulo usa o padrão da associação. */
+export function definirParcelasNoCartao(temporadaId: string, parcelas: { torneio: number | null; custosFinais: number | null }): Promise<void> {
+  return enviar('PATCH', `/api/temporadas/${temporadaId}/parcelas-no-cartao`, parcelas, 'Erro ao salvar as parcelas no cartão');
 }
 
 /** Liga/desliga o aviso, aos diretores, de atleta com parcela atrasada e define a partir de quantos dias. */

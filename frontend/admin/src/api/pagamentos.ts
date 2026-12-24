@@ -1,6 +1,6 @@
 import { enviar, enviarComResposta, obter } from './http';
 
-export type NomeDoProvedor = 'Rede' | 'Stone';
+export type NomeDoProvedor = 'Rede' | 'Stone' | 'Asaas';
 
 /** As chaves de um provedor em um ambiente. Cada provedor guarda o simulador e a produção separados. */
 export interface AmbienteDoProvedor {
@@ -19,6 +19,8 @@ export interface AmbienteDoProvedor {
   clientSecret: string | null;
   pv: string | null;
   chaveSecreta: string | null;
+  /** Chave de API da Asaas (só a dica). */
+  chaveDeApi: string | null;
   descritorNaFatura: string | null;
   /** Links que ainda esperam pagamento neste provedor e ambiente. */
   linksAbertos: number;
@@ -50,8 +52,12 @@ export interface DadosDaConta {
   clientSecret?: string;
   pv?: string;
   chaveSecreta?: string;
+  chaveDeApi?: string;
   descritorNaFatura?: string;
 }
+
+/** O que a diretoria cola no painel da Asaas (Integrações > Webhooks): o token é segredo e cada consulta é auditada. */
+export interface DadosDoWebhook { url: string; token: string }
 
 export interface ResultadoDoTeste { ok: boolean; erro: string | null; producao: boolean }
 export interface ResultadoDaTroca { linksCancelados: number; linksQueNaoCancelaram: number }
@@ -68,6 +74,10 @@ export function salvarConta(associacaoId: string, provedor: NomeDoProvedor, d: D
 
 export function testarConta(associacaoId: string, provedor: NomeDoProvedor, producao: boolean): Promise<ResultadoDoTeste> {
   return enviarComResposta<ResultadoDoTeste>('POST', `${raiz(associacaoId)}/provedores/${provedor}/testar?producao=${producao}`, undefined, 'Erro ao testar a conexão');
+}
+
+export function obterWebhookDaAsaas(associacaoId: string, producao: boolean): Promise<DadosDoWebhook> {
+  return obter<DadosDoWebhook>(`${raiz(associacaoId)}/provedores/Asaas/webhook?producao=${producao}`, 'Erro ao buscar os dados dos avisos da Asaas');
 }
 
 export function definirProvedorEmUso(associacaoId: string, provedor: NomeDoProvedor | null, producao: boolean, cancelarLinksAbertos: boolean): Promise<ResultadoDaTroca> {

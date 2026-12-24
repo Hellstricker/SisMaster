@@ -62,11 +62,10 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         var formas = pedido.Formas;
         if (formas.HasFlag(FormasDePagamento.Cartao) && !associacao.PagamentoOnlineAceitaCartao) throw new DomainException("Esta associação não aceita cartão no link");
         if (formas.HasFlag(FormasDePagamento.Pix) && !associacao.PagamentoOnlineAceitaPix) throw new DomainException("Esta associação não aceita Pix no link");
-        var maxParcelas = Math.Min(associacao.PagamentoOnlineMaximoDeParcelas, provedor.ParcelasMaximas);
-        if (pedido.Parcelas < 1 || pedido.Parcelas > maxParcelas) throw new DomainException($"As parcelas do cartão devem ficar entre 1 e {maxParcelas}");
 
         // ---- itens
         var itens = new List<(Guid InscricaoId, TipoPagamento Tipo, decimal Valor)>();
+        var limitesDeParcelas = new List<int>();   // um por item: o máximo do tipo (taxa de associação, taxa de torneio ou custos finais)
         foreach (var item in pedido.Itens)
         {
             var ficha = fichas.Single(f => f.Id == item.InscricaoId);
@@ -89,6 +88,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
                 if (LimiteDaTaxa(ficha) is { } limite && limite < hoje)
                     throw new DomainException("A data limite para pagar a taxa já passou. A diretoria pode registrar o pagamento à mão");
                 itens.Add((ficha.Id, TipoPagamento.Taxa, devido.Total));
+                limitesDeParcelas.Add(ParcelasNoCartao.DaTaxa(associacao, temporada, devido));
             }
             else
             {
@@ -102,8 +102,13 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
                         ? $"Esta ficha já tem links ativos que cobrem {Moeda(emAberto)} do saldo. Cancele-os ou cobre um valor menor"
                         : $"O valor passa do saldo em aberto ({Moeda(saldo)})");
                 itens.Add((ficha.Id, TipoPagamento.Saldo, valor));
+                limitesDeParcelas.Add(ParcelasNoCartao.DosCustosFinais(associacao, temporada));
             }
         }
+
+        // ---- parcelas: o menor máximo entre os itens do pedido e o do provedor
+        var maxParcelas = Math.Min(limitesDeParcelas.Min(), provedor.ParcelasMaximas);
+        if (pedido.Parcelas < 1 || pedido.Parcelas > maxParcelas) throw new DomainException($"As parcelas do cartão devem ficar entre 1 e {maxParcelas} para o que está sendo cobrado");
 
         // ---- validade: a mais curta entre a escolhida, o máximo do provedor e a data limite da taxa
         var dias = pedido.ValidadeEmDias ?? associacao.PagamentoOnlineValidadePadraoEmDias;
@@ -117,7 +122,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         LinkCriado link;
         try
         {
-            link = await provedor.CriarLinkAsync(new PedidoDeLink(cobranca.Valor, expiraEm, cobranca.Parcelas, formas, cobranca.Descricao, null, pedido.CriadaPor ?? "sistema"), ct);
+            link = await provedor.CriarLinkAsync(new PedidoDeLink(cobranca.Valor, expiraEm, cobranca.Parcelas, formas, cobranca.Descricao, null, pedido.CriadaPor ?? "sistema", cobranca.Id.ToString()), ct);   // a referência permite achar a cobrança do sistema a partir do provedor
         }
         catch (ProvedorDePagamentoException ex)
         {
@@ -267,20 +272,31 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
     }
 
     /// <summary>O que a tela precisa para oferecer o link: se está ligado e disponível, os limites e a data limite da taxa.</summary>
-    public async Task<object> ConfiguracaoDaFichaAsync(Guid inscricaoId, CancellationToken ct)
+    public async Task<object> ConfiguracaoDaFichaAsync(Guid inscricaoId, CancellationToken ct, IReadOnlyCollection<Guid>? fichasDoLink = null)
     {
         var d = await contexto.Inscricoes.AsNoTracking().Where(i => i.Id == inscricaoId).Select(i => new
         {
-            a = i.Temporada!.Campeonato.Associacao, limite = i.Adesao != null && i.Adesao.SemCategoria ? null : i.Temporada!.DataLimiteDaTaxa
+            a = i.Temporada!.Campeonato.Associacao, t = i.Temporada!, limite = i.Adesao != null && i.Adesao.SemCategoria ? null : i.Temporada!.DataLimiteDaTaxa
         }).FirstOrDefaultAsync(ct);
         if (d is null) return new { Disponivel = false };
         var a = d.a;
         var provedor = await provedores.AtivoAsync(a.Id, ct);
+        var tetoDoProvedor = provedor?.ParcelasMaximas ?? Associacao.MaximoDeParcelasNoCartao;
+        // O máximo da taxa depende do que a ficha deve (anuidade e/ou torneio); o dos custos finais, só da temporada e da associação.
+        // Link que cobre várias fichas (equipe): vale o menor máximo entre elas, porque uma pode dever a anuidade e outra não.
+        var maximoDaTaxa = int.MaxValue;
+        foreach (var id in fichasDoLink is { Count: > 0 } ? fichasDoLink : [inscricaoId])
+        {
+            var ficha = await contexto.Inscricoes.AsNoTracking().FirstAsync(i => i.Id == id, ct);
+            var devido = await devidoDaFicha.CalcularAsync(ficha, d.t, ct);
+            maximoDaTaxa = Math.Min(maximoDaTaxa, ParcelasNoCartao.DaTaxa(a, d.t, devido));
+        }
         return new
         {
             Disponivel = provedor is not null && a.PagamentoOnlineHabilitado,
             Provedor = provedor?.Nome,
-            MaximoDeParcelas = Math.Min(a.PagamentoOnlineMaximoDeParcelas, provedor?.ParcelasMaximas ?? 12),
+            MaximoDeParcelasDaTaxa = Math.Min(maximoDaTaxa, tetoDoProvedor),
+            MaximoDeParcelasDosCustosFinais = Math.Min(ParcelasNoCartao.DosCustosFinais(a, d.t), tetoDoProvedor),
             ValidadePadraoEmDias = a.PagamentoOnlineValidadePadraoEmDias,
             ValidadeMaximaEmDias = provedor?.ValidadeMaximaEmDias ?? 15,
             a.PagamentoOnlinePessoaPodeGerar, AceitaCartao = a.PagamentoOnlineAceitaCartao, AceitaPix = a.PagamentoOnlineAceitaPix,
@@ -321,6 +337,33 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         c.MarcarCancelada();
         foreach (var i in c.Itens.Select(x => x.InscricaoId).Distinct())
             auditoria.Registrar("LinkDePagamentoCancelado", "Inscricao", i, $"Link de {Moeda(c.Valor)} cancelado por {usuario ?? "sistema"}");
+        await contexto.SaveChangesAsync(ct);
+    }
+
+    // ------------------------------------------------------------------ estornar
+
+    /// <summary>
+    /// Pede ao provedor o estorno integral de um link já pago. A baixa na ficha só é desfeita quando o provedor confirma o estorno (pelo aviso dele ou
+    /// pela consulta), o mesmo caminho do estorno feito direto no painel do provedor.
+    /// </summary>
+    public async Task EstornarAsync(Guid cobrancaId, string? motivo, string? usuario, CancellationToken ct)
+    {
+        var c = await contexto.CobrancasOnline.Include(x => x.Itens).FirstOrDefaultAsync(x => x.Id == cobrancaId, ct)
+            ?? throw new DomainException("Link não encontrado");
+        if (c.Status != StatusDaCobranca.Paga || c.IdExterno is null) throw new DomainException("Só dá para estornar um link que já foi pago");
+
+        IProvedorDePagamento provedor;
+        try { provedor = await provedores.ObterAsync(c.AssociacaoId, c.Provedor, c.Producao, ct); }
+        catch (ProvedorDePagamentoException ex) { throw new DomainException(ex.Message); }
+        if (!provedor.PermiteEstorno) throw new DomainException($"A {c.Provedor} não faz estorno pelo sistema: estorne no painel dela");
+
+        try { await provedor.EstornarAsync(c.IdExterno, new ReferenciaDaCobranca(c.Id.ToString(), c.Valor), motivo, ct); }
+        catch (ProvedorDePagamentoException ex) { throw new DomainException(ex.Message); }
+
+        c.RegistrarAtencao($"Estorno pedido à {c.Provedor} por {usuario ?? "diretoria"}. A baixa na ficha é desfeita quando o provedor confirmar");
+        c.AgendarProximaConsulta(Relogio.UtcAgora.AddMinutes(1));
+        foreach (var i in c.Itens.Select(x => x.InscricaoId).Distinct())
+            auditoria.Registrar("LinkDePagamentoEstornoPedido", "Inscricao", i, $"Estorno de {Moeda(c.Valor)} pedido à {c.Provedor} por {usuario ?? "diretoria"}" + (string.IsNullOrWhiteSpace(motivo) ? "" : $": {motivo}"));
         await contexto.SaveChangesAsync(ct);
     }
 
@@ -374,12 +417,18 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         var agora = Relogio.UtcAgora;
         if (c.IdExterno is null) { c.AgendarProximaConsulta(null); await contexto.SaveChangesAsync(ct); return; }
 
+        var intervalo = IntervaloDaConsulta;
         SituacaoDoLink situacao;
-        try { situacao = await (await provedores.ObterAsync(c.AssociacaoId, c.Provedor, c.Producao, ct)).ConsultarAsync(c.IdExterno, ct); }
+        try
+        {
+            var provedor = await provedores.ObterAsync(c.AssociacaoId, c.Provedor, c.Producao, ct);
+            intervalo = provedor.IntervaloDeConsulta;
+            situacao = await provedor.ConsultarAsync(c.IdExterno, new ReferenciaDaCobranca(c.Id.ToString(), c.Valor), ct);
+        }
         catch (ProvedorDePagamentoException ex)
         {
             log.LogWarning("Consulta da cobrança {Id} falhou: {Mensagem}", c.Id, ex.Message);
-            c.AgendarProximaConsulta(agora.Add(IntervaloDaConsulta * 2));
+            c.AgendarProximaConsulta(agora.Add(intervalo * 2));
             await contexto.SaveChangesAsync(ct);
             return;
         }
@@ -409,13 +458,13 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         // Link que passou da validade sem ser pago: expira (o provedor pode continuar dizendo "criado").
         if (c.Status == StatusDaCobranca.Criada && c.ExpiraEm < RelogioLocal.Hoje) c.MarcarExpirada();
 
-        c.AgendarProximaConsulta(ProximaConsulta(c, agora));
+        c.AgendarProximaConsulta(ProximaConsulta(c, agora, intervalo));
         await contexto.SaveChangesAsync(ct);
     }
 
-    private static DateTime? ProximaConsulta(CobrancaOnline c, DateTime agora) => c.Status switch
+    private static DateTime? ProximaConsulta(CobrancaOnline c, DateTime agora, TimeSpan intervalo) => c.Status switch
     {
-        StatusDaCobranca.Criada => agora.Add(IntervaloDaConsulta),
+        StatusDaCobranca.Criada => agora.Add(intervalo),
         // Pago: continua de olho por 30 dias, para pegar um estorno feito depois.
         StatusDaCobranca.Paga when c.PagaEm is { } paga && agora - paga < JanelaDeEstorno => agora.Add(IntervaloDaConferenciaDeEstorno),
         _ => null

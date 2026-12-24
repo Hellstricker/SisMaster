@@ -59,6 +59,11 @@ public class TemporadasController : MainController
             PlanoPrimeiraParcela = t.PlanoPrimeiraParcela?.ToString("yyyy-MM"),
             t.PlanoNumeroParcelas,
             t.PlanoDiaVencimento,
+            t.ParcelasNoCartaoTorneio,
+            t.ParcelasNoCartaoCustosFinais,
+            PadraoParcelasNoCartaoAssociacao = t.Campeonato.Associacao.PagamentoOnlineParcelasAssociacao,
+            PadraoParcelasNoCartaoTorneio = t.Campeonato.Associacao.PagamentoOnlineParcelasTorneio,
+            PadraoParcelasNoCartaoCustosFinais = t.Campeonato.Associacao.PagamentoOnlineParcelasCustosFinais,
             t.AvisoDeAtrasoNosJogos,
             t.AvisoDeAtrasoDias,
             t.IndicacaoPercentual,
@@ -172,6 +177,27 @@ public class TemporadasController : MainController
         try
         {
             t.DefinirPlanoDePagamento(primeira, corpo.NumeroParcelas, corpo.DiaVencimento);
+            await _repository.UnitOfWork.Commit();
+            return NoContent();
+        }
+        catch (SisMaster.Core.DomainObjects.DomainException ex)
+        {
+            AdicionarErro(ex.Message);
+            return CustomResponse();
+        }
+    }
+
+    public sealed record ParcelasNoCartaoRequest(int? Torneio, int? CustosFinais);
+
+    /// <summary>Ajusta, só nesta temporada, o máximo de parcelas no cartão da taxa de torneio e dos custos finais. Vazio usa o padrão da associação. Vale para links novos.</summary>
+    [HttpPatch("{id:guid}/parcelas-no-cartao")]
+    public async Task<ActionResult> DefinirParcelasNoCartao(Guid id, [FromBody] ParcelasNoCartaoRequest corpo, CancellationToken ct)
+    {
+        var t = await _repository.ObterPorIdAsync(id, ct);
+        if (t is null) return NotFound();
+        try
+        {
+            t.DefinirParcelasNoCartao(corpo.Torneio, corpo.CustosFinais);
             await _repository.UnitOfWork.Commit();
             return NoContent();
         }

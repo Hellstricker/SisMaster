@@ -241,7 +241,7 @@ public class EquipesInscritasController : MainController
     {
         var fichas = await _servico.FichasDaEquipeAsync(inscricaoDeEquipeId, ct);
         if (fichas.Count == 0) return new { Config = (object)new { Disponivel = false }, Links = (IReadOnlyList<object>)[] };
-        return new { Config = await _links.ConfiguracaoDaFichaAsync(fichas.First(), ct), Links = await _links.ListarDasFichasAsync(fichas, ct) };
+        return new { Config = await _links.ConfiguracaoDaFichaAsync(fichas.First(), ct, fichas), Links = await _links.ListarDasFichasAsync(fichas, ct) };
     });
 
     /// <summary>Um só link para a taxa de vários atletas da equipe (cada atleta é efetivado e entra no elenco quando o pagamento é confirmado).</summary>

@@ -11,6 +11,8 @@ using SisMaster.WebApps.WebApi.Domain.Participantes;
 
 namespace SisMaster.WebApps.WebApi.Controllers;
 
+public sealed record EstornarLinkRequest(string? Motivo);
+
 public sealed record GerarLinkRequest(string Tipo, decimal? Valor, int Parcelas = 1, bool Cartao = true, bool Pix = true, int? ValidadeEmDias = null, bool AvisarPorEmail = false);
 
 internal static class LinksDePagamentoAjuda
@@ -55,6 +57,19 @@ public class LinksDePagamentoController(CobrancasOnlineServico servico, IAcessoD
             if (!await servico.PertenceAFichaAsync(cobrancaId, inscricaoId, ct)) return NotFound();
             var c = await servico.AtualizarAsync(cobrancaId, ct);
             return CustomResponse(CobrancasOnlineServico.Resumo(c, RelogioLocal.Hoje));
+        }
+        catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
+    }
+
+    /// <summary>Pede ao provedor o estorno integral de um link já pago (a baixa é desfeita quando o provedor confirma).</summary>
+    [HttpPost("{cobrancaId:guid}/estornar")]
+    public async Task<ActionResult> Estornar(Guid inscricaoId, Guid cobrancaId, [FromBody] EstornarLinkRequest? corpo, CancellationToken ct)
+    {
+        try
+        {
+            if (!await servico.PertenceAFichaAsync(cobrancaId, inscricaoId, ct)) return NotFound();
+            await servico.EstornarAsync(cobrancaId, corpo?.Motivo, acesso.Id, ct);
+            return NoContent();
         }
         catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
     }

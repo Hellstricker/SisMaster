@@ -3,7 +3,13 @@ using SisMaster.WebApps.WebApi.Domain.Pagamentos;
 namespace SisMaster.WebApps.WebApi.Application.Pagamentos;
 
 /// <summary>O que o sistema pede ao provedor para criar um link. Valor fixo, em reais; a data é só o dia (hora local da associação).</summary>
-public sealed record PedidoDeLink(decimal Valor, DateOnly ExpiraEm, int Parcelas, FormasDePagamento Formas, string Descricao, string? Observacao, string CriadoPor);
+public sealed record PedidoDeLink(decimal Valor, DateOnly ExpiraEm, int Parcelas, FormasDePagamento Formas, string Descricao, string? Observacao, string CriadoPor, string? ReferenciaExterna = null);
+
+/// <summary>
+/// A cobrança do sistema vista pelo provedor: a referência (o id dela, gravado no link) e o valor total. O provedor que gera um pagamento por parcela
+/// (a Asaas) usa os dois para achar todos os pagamentos do link e saber se somam o valor cobrado.
+/// </summary>
+public sealed record ReferenciaDaCobranca(string Referencia, decimal Valor);
 
 public sealed record LinkCriado(string IdExterno, string Url);
 
@@ -39,8 +45,21 @@ public interface IProvedorDePagamento
 
     Task<SituacaoDoLink> ConsultarAsync(string idExterno, CancellationToken ct);
 
+    /// <summary>Consulta com a referência e o valor da cobrança. Os provedores de um pagamento por link ignoram a referência; a Asaas precisa dela.</summary>
+    Task<SituacaoDoLink> ConsultarAsync(string idExterno, ReferenciaDaCobranca cobranca, CancellationToken ct) => ConsultarAsync(idExterno, ct);
+
     /// <summary>Cancela um link ainda não pago.</summary>
     Task CancelarAsync(string idExterno, CancellationToken ct);
+
+    /// <summary>O sistema consegue pedir o estorno de uma cobrança paga a este provedor.</summary>
+    bool PermiteEstorno => false;
+
+    /// <summary>De quanto em quanto tempo o sistema pergunta ao provedor por uma cobrança aberta. Quem avisa por webhook (a Asaas) pergunta menos, para não gastar a cota de requisições.</summary>
+    TimeSpan IntervaloDeConsulta => TimeSpan.FromMinutes(1);
+
+    /// <summary>Pede o estorno integral de uma cobrança já paga (todas as parcelas do cartão). Só vale quando <see cref="PermiteEstorno"/>.</summary>
+    Task EstornarAsync(string idExterno, ReferenciaDaCobranca cobranca, string? motivo, CancellationToken ct) =>
+        throw new ProvedorDePagamentoException($"O provedor {Nome} não faz estorno pelo sistema: estorne no painel dele");
 }
 
 /// <summary>Traduz uma falha de rede para uma frase que a diretoria entende (o detalhe técnico fica no log).</summary>

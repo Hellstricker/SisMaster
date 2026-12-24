@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   type AmbienteDoProvedor, type ContaDoProvedor, type NomeDoProvedor, type SituacaoDosPagamentos,
-  cancelarLinksAbertos, definirProvedorEmUso, obterPagamentos, salvarConta, testarConta,
+  cancelarLinksAbertos, definirProvedorEmUso, obterPagamentos, obterWebhookDaAsaas, salvarConta, testarConta,
 } from '../../api/pagamentos';
 import base from '../Fases/Fases.module.css';
 
@@ -102,7 +102,7 @@ export default function ProvedorDePagamentoDaAssociacao({ associacaoId, aoMudar 
     <>
       <h2 className={base.titulo} style={{ fontSize: 18, marginTop: 24 }}>Provedor de pagamento (conta da associação)</h2>
       <p className={base.sub}>
-        Cada associação recebe na própria conta, na Rede ou na Stone. Cada provedor guarda as chaves do <b>simulador</b> e as de <b>produção</b>
+        Cada associação recebe na própria conta, na Rede, na Stone ou na Asaas. Cada provedor guarda as chaves do <b>simulador</b> e as de <b>produção</b>
         separadas: dá para alternar sem digitar de novo. As chaves ficam criptografadas e não voltam para a tela.
       </p>
       {!situ.protecaoDisponivel && (
@@ -152,6 +152,10 @@ export default function ProvedorDePagamentoDaAssociacao({ associacaoId, aoMudar 
         </button>
       </section>
 
+      <p className={base.info}>
+        <b>Asaas: só cartão de crédito.</b> O sistema gera um link de pagamento para cada cobrança e a pessoa paga no cartão, na página da Asaas. O Pix continua direto com a associação,
+        sem passar pela Asaas. A página da Asaas abre com o <b>máximo de parcelas já marcado</b> (o teto de cada tipo, definido no pagamento online da associação), e o dinheiro das parcelas cai mês a mês na conta.
+      </p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 14 }}>
         {situ.provedores.map(c => (
           <section key={c.provedor} className={base.card} aria-label={c.rotulo}>
@@ -225,6 +229,7 @@ function BlocoDoAmbiente({ conta, ambiente, emUso, bloqueado, associacaoId, aoMu
   conta: ContaDoProvedor; ambiente: AmbienteDoProvedor; emUso: boolean; bloqueado: boolean; associacaoId: string; aoMudar: (mensagem: string) => Promise<void>;
 }) {
   const ehRede = conta.provedor === 'Rede';
+  const ehAsaas = conta.provedor === 'Asaas';
   const producao = ambiente.producao;
   const nome = nomeDoAmbiente(producao);
   const sufixo = `${conta.provedor}-${producao ? 'p' : 's'}`;
@@ -238,7 +243,7 @@ function BlocoDoAmbiente({ conta, ambiente, emUso, bloqueado, associacaoId, aoMu
   const [resultado, setResultado] = useState('');
 
   const sujo = clientId !== '' || clientSecret !== '' || chave !== ''
-    || (ehRede ? pv !== (ambiente.pv ?? '') : descritor !== (ambiente.descritorNaFatura ?? ''));
+    || (ehRede ? pv !== (ambiente.pv ?? '') : !ehAsaas && descritor !== (ambiente.descritorNaFatura ?? ''));
   const sit = situacaoDoAmbiente(ambiente);
   const dica = (valor: string | null) => (ambiente.salvo && valor ? `Salvo: ${valor} (deixe em branco para manter)` : '');
 
@@ -247,7 +252,7 @@ function BlocoDoAmbiente({ conta, ambiente, emUso, bloqueado, associacaoId, aoMu
     try {
       await salvarConta(associacaoId, conta.provedor, ehRede
         ? { producao, clientId, clientSecret, pv }
-        : { producao, chaveSecreta: chave, descritorNaFatura: descritor });
+        : ehAsaas ? { producao, chaveDeApi: chave } : { producao, chaveSecreta: chave, descritorNaFatura: descritor });
       setClientId(''); setClientSecret(''); setChave('');
       await aoMudar(`Chaves da ${conta.rotulo} (${nome.toLowerCase()}) salvas. Agora teste a conexão.`);
     } catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível salvar.'); }
@@ -292,6 +297,15 @@ function BlocoDoAmbiente({ conta, ambiente, emUso, bloqueado, associacaoId, aoMu
             <input id={`rd-pv-${sufixo}`} className={base.input} inputMode="numeric" value={pv} onChange={e => setPv(e.target.value)} />
           </div>
         </>
+      ) : ehAsaas ? (
+        <>
+          <div className={base.field}>
+            <label htmlFor={`as-chave-${sufixo}`}>Chave de API <small>({nome.toLowerCase()})</small></label>
+            <input id={`as-chave-${sufixo}`} className={base.input} type="password" autoComplete="new-password" value={chave} onChange={e => setChave(e.target.value)} placeholder={dica(ambiente.chaveDeApi)} />
+            <p className={base.dica}>{producao ? 'Em produção a chave começa com $aact_prod_.' : 'No simulador a chave começa com $aact_hmlg_.'} Permissões necessárias: links de pagamento e cobranças (consulta e estorno). A Asaas desativa a chave depois de 3 meses sem uso.</p>
+          </div>
+          <AvisosDaAsaas associacaoId={associacaoId} producao={producao} nome={nome} salvo={ambiente.salvo} ilegivel={ambiente.ilegivel} />
+        </>
       ) : (
         <>
           <div className={base.field}>
@@ -313,6 +327,70 @@ function BlocoDoAmbiente({ conta, ambiente, emUso, bloqueado, associacaoId, aoMu
         <button className={base.btnSecondary} type="button" onClick={testar} disabled={bloqueado || !ambiente.salvo || sujo || ocupado !== null}
           title={sujo ? 'Salve as chaves antes de testar' : undefined}>{ocupado === 'testar' ? 'Testando...' : 'Testar conexão'}</button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Endereço e token que a diretoria cola em Integrações > Webhooks, no painel da Asaas do mesmo ambiente (simulador e produção são contas separadas,
+ * cada uma com o seu token). É por esse aviso que o cartão aprovado vira baixa sozinho. O token é segredo e cada consulta é auditada: por isso os
+ * dados só são buscados quando a pessoa pede, e o token fica oculto até ela mostrar ou copiar.
+ */
+function AvisosDaAsaas({ associacaoId, producao, nome, salvo, ilegivel }: { associacaoId: string; producao: boolean; nome: string; salvo: boolean; ilegivel: boolean }) {
+  const [dados, setDados] = useState<{ url: string; token: string } | null>(null);
+  const [mostrar, setMostrar] = useState(false);
+  const [buscando, setBuscando] = useState(false);
+  const [erro, setErro] = useState('');
+  const [copiado, setCopiado] = useState('');
+  const sufixo = producao ? 'p' : 's';
+  const liberado = salvo && !ilegivel;
+
+  async function buscar() {
+    setBuscando(true); setErro('');
+    try { setDados(await obterWebhookDaAsaas(associacaoId, producao)); }
+    catch (e) { setErro(e instanceof Error ? e.message : 'Não foi possível buscar os dados dos avisos.'); }
+    finally { setBuscando(false); }
+  }
+
+  async function copiar(qual: 'url' | 'token') {
+    if (!dados) return;
+    try { await navigator.clipboard.writeText(qual === 'url' ? dados.url : dados.token); setCopiado(qual === 'url' ? 'Endereço copiado.' : 'Token copiado.'); }
+    catch { setCopiado('Não foi possível copiar: selecione o texto e copie à mão.'); }
+  }
+
+  return (
+    <div role="group" aria-label={`Avisos de pagamento da Asaas — ${nome}`} style={{ border: '1px solid var(--border)', borderRadius: 8, padding: 10, marginTop: 8 }}>
+      <strong style={{ fontSize: 13 }}>Avisos de pagamento (webhook) · {nome}</strong>
+      <p className={base.dica}>
+        É por aqui que a Asaas avisa o sistema que o cartão foi aprovado, para dar baixa sozinho. Cole o endereço e o token em <b>Integrações › Webhooks</b> do painel da Asaas
+        de <b>{nome.toLowerCase()}</b> (o do simulador e o de produção são contas separadas, cada uma com o seu token), em <b>Cobranças</b>, marcando os eventos de pagamento confirmado, recusado e estornado.
+      </p>
+      {!liberado && <p className={base.dica}>{ilegivel ? 'Digite a chave de API de novo para liberar os dados dos avisos.' : 'Os dados dos avisos aparecem depois de salvar a chave de API.'}</p>}
+      {liberado && !dados && (
+        <button className={base.btnSecondary} type="button" onClick={buscar} disabled={buscando}>{buscando ? 'Buscando...' : 'Mostrar endereço e token dos avisos'}</button>
+      )}
+      {dados && (
+        <>
+          <div className={base.field}>
+            <label htmlFor={`as-url-${sufixo}`}>Endereço (URL)</label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input id={`as-url-${sufixo}`} className={base.input} readOnly value={dados.url} />
+              <button className={base.btnSecondary} type="button" onClick={() => copiar('url')}>Copiar</button>
+            </div>
+          </div>
+          <div className={base.field}>
+            <label htmlFor={`as-token-${sufixo}`}>Token de autenticação <small>(segredo)</small></label>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <input id={`as-token-${sufixo}`} className={base.input} readOnly type={mostrar ? 'text' : 'password'} value={dados.token} autoComplete="off" />
+              <button className={base.btnSecondary} type="button" onClick={() => setMostrar(m => !m)}>{mostrar ? 'Ocultar' : 'Mostrar'}</button>
+              <button className={base.btnSecondary} type="button" onClick={() => copiar('token')}>Copiar</button>
+            </div>
+          </div>
+          <p className={base.dica}>Cada consulta do token fica registrada na auditoria. Salvar outra chave de API <b>não troca</b> o token.</p>
+          {copiado && <p className={base.dica} role="status">{copiado}</p>}
+        </>
+      )}
+      {erro && <p className={base.fieldErro} role="alert">{erro}</p>}
     </div>
   );
 }

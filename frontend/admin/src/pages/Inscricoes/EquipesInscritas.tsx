@@ -17,7 +17,8 @@ import {
 } from '../../api/equipesInscritas';
 import DataInput, { dataValida, ddmmParaIso, hojeDdmm } from '../../components/DataInput/DataInput';
 import { formatarData, formatarMoeda } from '../../utils/formatacao';
-import { type ConfigDoLink, type LinkDePagamentoOnline, type StatusDoLink, atualizarLinkDePagamento, cancelarLinkDePagamento, comprovanteDe } from '../../api/inscricoes';
+import { type ConfigDoLink, type LinkDePagamentoOnline, type StatusDoLink, atualizarLinkDePagamento, cancelarLinkDePagamento, comprovanteDe, estornarLinkDePagamento } from '../../api/inscricoes';
+import { useDialogo } from '../../components/Dialogo/Dialogo';
 import Modal from './Modal';
 import { CampoComprovante, useComprovante } from './ModaisDiretoria';
 import styles from './Inscricoes.module.css';
@@ -318,7 +319,7 @@ function ModalLinkDaEquipe({ equipe, atletas, taxa, onMudou, onFechar }: {
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [copiado, setCopiado] = useState<string | null>(null);
-  const [parcelas, setParcelas] = useState(1);
+  const [parcelaEscolhida, setParcelaEscolhida] = useState<number | null>(null);   // nulo = o máximo permitido para a taxa
   const [cartao, setCartao] = useState(true);
   const [pix, setPix] = useState(true);
   const [dias, setDias] = useState(7);
@@ -333,6 +334,14 @@ function ModalLinkDaEquipe({ equipe, atletas, taxa, onMudou, onFechar }: {
   }, [equipe.id]);
 
   useEffect(() => { void carregar(); }, [carregar]);
+
+  const { pedirTexto } = useDialogo();
+
+  async function estornar(l: LinkDePagamentoOnline) {
+    const motivo = await pedirTexto({ titulo: 'Estornar no cartão', mensagem: `Estornar ${formatarMoeda(l.valor)} (todas as parcelas) no cartão da pessoa? O valor volta para ela e os atletas voltam a ficar pendentes quando a Asaas confirmar. Não dá para desfazer. Por que estornar? O motivo fica na auditoria.`, rotulo: 'Motivo', confirmar: 'Estornar agora' });
+    if (motivo === null || !motivo.trim()) return;
+    await acao(() => estornarLinkDePagamento(fichaDe(l), l.id, motivo.trim()));
+  }
 
   async function acao(fn: () => Promise<unknown>) {
     setOcupado(true); setErro('');
@@ -351,7 +360,8 @@ function ModalLinkDaEquipe({ equipe, atletas, taxa, onMudou, onFechar }: {
 
   // consultar e cancelar usam qualquer ficha coberta pelo link (a verificação é "o link cobre esta ficha")
   const fichaDe = (l: LinkDePagamentoOnline) => l.itens[0].inscricaoId;
-  const maxParcelas = config?.maximoDeParcelas ?? 1;
+  const maxParcelas = config?.maximoDeParcelasDaTaxa ?? 1;
+  const parcelas = Math.min(parcelaEscolhida ?? maxParcelas, maxParcelas);
   const maxDias = config?.validadeMaximaEmDias ?? 15;
   const limite = config?.dataLimiteDaTaxa ?? null;
 
@@ -382,7 +392,7 @@ function ModalLinkDaEquipe({ equipe, atletas, taxa, onMudou, onFechar }: {
           {cartao && (
             <div className={styles.field}>
               <label htmlFor="le-parc">Parcelas no cartão</label>
-              <select id="le-parc" className={styles.input} value={parcelas} onChange={e => setParcelas(Number(e.target.value))}>
+              <select id="le-parc" className={styles.input} value={parcelas} onChange={e => setParcelaEscolhida(Number(e.target.value))}>
                 {Array.from({ length: maxParcelas }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n === 1 ? 'À vista' : `Até ${n}x`}</option>)}
               </select>
             </div>
@@ -422,6 +432,9 @@ function ModalLinkDaEquipe({ equipe, atletas, taxa, onMudou, onFechar }: {
                   )}
                   {l.status === 'Criada' && (
                     <button type="button" className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} onClick={() => void acao(() => cancelarLinkDePagamento(fichaDe(l), l.id))} disabled={ocupado}>Cancelar</button>
+                  )}
+                  {l.status === 'Paga' && l.provedor === 'Asaas' && (
+                    <button type="button" className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} onClick={() => void estornar(l)} disabled={ocupado}>Estornar no cartão…</button>
                   )}
                 </div>
               </li>

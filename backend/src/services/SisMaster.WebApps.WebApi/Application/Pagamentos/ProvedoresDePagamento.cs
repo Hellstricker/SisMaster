@@ -10,6 +10,9 @@ namespace SisMaster.WebApps.WebApi.Application.Pagamentos;
 /// <summary>Credenciais da conta da associação na Rede. O PV (número de filiação) não é segredo, mas viaja junto.</summary>
 public sealed record CredenciaisDaRede(string? ClientId, string? ClientSecret, string? Pv);
 
+/// <summary>Credenciais da conta da associação na Asaas. O token do webhook é gerado pelo sistema e conferido no header <c>asaas-access-token</c> de cada aviso.</summary>
+public sealed record CredenciaisDaAsaas(string? ChaveDeApi, string? TokenDoWebhook);
+
 /// <summary>Credenciais da conta da associação na Stone. O texto na fatura do cartão (até 13 caracteres) não é segredo.</summary>
 public sealed record CredenciaisDaStone(string? ChaveSecreta, string? DescritorNaFatura);
 
@@ -23,10 +26,11 @@ public sealed class ProvedoresDePagamento(IConfiguration configuracao, IHttpClie
 {
     public const string Rede = "Rede";
     public const string Stone = "Stone";
+    public const string Asaas = "Asaas";
     public const string Falso = "Falso";
 
     /// <summary>Os provedores que uma associação pode escolher.</summary>
-    public static readonly IReadOnlyList<string> Disponiveis = [Rede, Stone];
+    public static readonly IReadOnlyList<string> Disponiveis = [Rede, Stone, Asaas];
 
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -87,6 +91,10 @@ public sealed class ProvedoresDePagamento(IConfiguration configuracao, IHttpClie
                 var s = JsonSerializer.Deserialize<CredenciaisDaStone>(credenciaisEmJson, Json) ?? new CredenciaisDaStone(null, null);
                 var opcoesDaStone = new OpcoesDaStone { ChaveSecreta = s.ChaveSecreta, DescritorNaFatura = s.DescritorNaFatura, BaseUrl = producao ? OpcoesDaStone.BaseUrlDeProducao : OpcoesDaStone.BaseUrlDoSimulador };
                 return new ProvedorStone(http, Options.Create(opcoesDaStone), logs.CreateLogger<ProvedorStone>()) { AssociacaoId = associacaoId };
+            case Asaas:
+                var a = JsonSerializer.Deserialize<CredenciaisDaAsaas>(credenciaisEmJson, Json) ?? new CredenciaisDaAsaas(null, null);
+                var opcoesDaAsaas = new OpcoesDaAsaas { ChaveDeApi = a.ChaveDeApi, BaseUrl = producao ? OpcoesDaAsaas.BaseUrlDeProducao : OpcoesDaAsaas.BaseUrlDoSandbox };
+                return new ProvedorAsaas(http, Options.Create(opcoesDaAsaas), logs.CreateLogger<ProvedorAsaas>()) { AssociacaoId = associacaoId };
             default:
                 throw new DomainException($"Provedor de pagamento desconhecido: {provedor}");
         }
@@ -94,6 +102,8 @@ public sealed class ProvedoresDePagamento(IConfiguration configuracao, IHttpClie
 
     public static string Serializar(CredenciaisDaRede c) => JsonSerializer.Serialize(c, Json);
     public static string Serializar(CredenciaisDaStone c) => JsonSerializer.Serialize(c, Json);
+    public static string Serializar(CredenciaisDaAsaas c) => JsonSerializer.Serialize(c, Json);
+    public static CredenciaisDaAsaas? LerDaAsaas(string json) => JsonSerializer.Deserialize<CredenciaisDaAsaas>(json, Json);
     public static CredenciaisDaRede? LerDaRede(string json) => JsonSerializer.Deserialize<CredenciaisDaRede>(json, Json);
     public static CredenciaisDaStone? LerDaStone(string json) => JsonSerializer.Deserialize<CredenciaisDaStone>(json, Json);
 }

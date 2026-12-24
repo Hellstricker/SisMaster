@@ -118,11 +118,84 @@ public class CobrancaOnlineTests
     public void Associacao_valida_os_limites_do_pagamento_online()
     {
         var a = new Associacao("Associação Teste", "AT", "BA");
-        a.Invoking(x => x.DefinirPagamentoOnline(true, 13, 7, true, true, true, true)).Should().Throw<DomainException>();
-        a.Invoking(x => x.DefinirPagamentoOnline(true, 12, 16, true, true, true, true)).Should().Throw<DomainException>();
-        a.Invoking(x => x.DefinirPagamentoOnline(true, 12, 7, true, true, false, false)).Should().Throw<DomainException>();
-        a.DefinirPagamentoOnline(true, 6, 3, false, false, true, false);
+        a.Invoking(x => x.DefinirPagamentoOnline(true, 13, 3, 7, 7, true, true, true, true)).Should().Throw<DomainException>();
+        a.Invoking(x => x.DefinirPagamentoOnline(true, 2, 0, 7, 7, true, true, true, true)).Should().Throw<DomainException>();
+        a.Invoking(x => x.DefinirPagamentoOnline(true, 2, 3, 13, 7, true, true, true, true)).Should().Throw<DomainException>();
+        a.Invoking(x => x.DefinirPagamentoOnline(true, 2, 3, 7, 16, true, true, true, true)).Should().Throw<DomainException>();
+        a.Invoking(x => x.DefinirPagamentoOnline(true, 2, 3, 7, 7, true, true, false, false)).Should().Throw<DomainException>();
+        a.DefinirPagamentoOnline(true, 2, 3, 7, 5, false, false, true, false);
         a.PagamentoOnlineHabilitado.Should().BeTrue();
-        a.PagamentoOnlineMaximoDeParcelas.Should().Be(6);
+        a.PagamentoOnlineParcelasAssociacao.Should().Be(2);
+        a.PagamentoOnlineParcelasTorneio.Should().Be(3);
+        a.PagamentoOnlineParcelasCustosFinais.Should().Be(7);
+    }
+
+    [Fact]
+    public void Associacao_nova_comeca_com_o_maximo_de_12_parcelas_nos_tres_tipos()
+    {
+        var a = new Associacao("Associação Teste", "AT", "BA");
+        a.PagamentoOnlineParcelasAssociacao.Should().Be(12);
+        a.PagamentoOnlineParcelasTorneio.Should().Be(12);
+        a.PagamentoOnlineParcelasCustosFinais.Should().Be(12);
+    }
+
+    private static Temporada NovaTemporada() => new(Guid.NewGuid(), Guid.NewGuid(), new DateOnly(2027, 12, 31), new DateTime(2027, 1, 1), new DateTime(2027, 2, 1));
+
+    private static Associacao AssociacaoComLimites(int associacao, int torneio, int custos)
+    {
+        var a = new Associacao("Associação Teste", "AT", "BA");
+        a.DefinirPagamentoOnline(true, associacao, torneio, custos, 7, true, true, true, false);
+        return a;
+    }
+
+    [Fact]
+    public void Temporada_sem_ajuste_usa_o_padrao_da_associacao_e_com_ajuste_usa_o_proprio()
+    {
+        var a = AssociacaoComLimites(2, 3, 7);
+        var t = NovaTemporada();
+        ParcelasNoCartao.DoTorneio(a, t).Should().Be(3);
+        ParcelasNoCartao.DosCustosFinais(a, t).Should().Be(7);
+
+        t.DefinirParcelasNoCartao(5, null);
+        ParcelasNoCartao.DoTorneio(a, t).Should().Be(5);
+        ParcelasNoCartao.DosCustosFinais(a, t).Should().Be(7);   // sem ajuste: acompanha a associacao
+
+        a.DefinirPagamentoOnline(true, 2, 3, 4, 7, true, true, true, false);
+        ParcelasNoCartao.DosCustosFinais(a, t).Should().Be(4);
+
+        t.DefinirParcelasNoCartao(null, null);
+        ParcelasNoCartao.DoTorneio(a, t).Should().Be(3);
+    }
+
+    [Fact]
+    public void Temporada_valida_o_ajuste_de_parcelas_no_cartao()
+    {
+        var t = NovaTemporada();
+        t.Invoking(x => x.DefinirParcelasNoCartao(0, null)).Should().Throw<DomainException>();
+        t.Invoking(x => x.DefinirParcelasNoCartao(null, 13)).Should().Throw<DomainException>();
+        t.DefinirParcelasNoCartao(12, 1);
+        t.ParcelasNoCartaoTorneio.Should().Be(12);
+        t.ParcelasNoCartaoCustosFinais.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(120, 300, 2)]   // pessoa nova num torneio de associados: anuidade + torneio, vale o menor (associacao 2, torneio 3)
+    [InlineData(0, 300, 3)]     // ja associada, ou torneio aberto: so a taxa de torneio
+    [InlineData(120, 0, 2)]     // so a anuidade (torneio sem taxa)
+    [InlineData(0, 0, 3)]       // nada a cobrar: cai no padrao do torneio
+    public void Taxa_vale_o_menor_limite_entre_anuidade_e_torneio_que_ela_cobra(int anuidade, int torneio, int esperado)
+    {
+        var a = AssociacaoComLimites(2, 3, 7);
+        ParcelasNoCartao.DaTaxa(a, NovaTemporada(), new DevidoDaFicha(anuidade, torneio, anuidade == 0)).Should().Be(esperado);
+    }
+
+    [Fact]
+    public void Limite_da_taxa_de_torneio_ajustado_na_temporada_entra_na_regra_do_menor()
+    {
+        var a = AssociacaoComLimites(4, 6, 7);
+        var t = NovaTemporada();
+        t.DefinirParcelasNoCartao(2, null);
+        ParcelasNoCartao.DaTaxa(a, t, new DevidoDaFicha(120m, 300m, false)).Should().Be(2);   // torneio da temporada (2) e menor que o da associacao (4)
+        ParcelasNoCartao.DaTaxa(a, t, new DevidoDaFicha(0m, 300m, true)).Should().Be(2);
     }
 }
