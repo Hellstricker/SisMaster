@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import BotaoInscrever from '@/components/inscricao/BotaoInscrever';
 import { obterCampeonatos, rotuloDaSituacao, type TemporadaItem } from '@/lib/api';
 
 export const metadata: Metadata = { title: 'Campeonatos' };
@@ -32,7 +33,7 @@ function Cartao({ t, grupo }: { t: TemporadaItem; grupo: 'abertas' | 'andamento'
         <Link href={`/campeonatos/${t.id}`} className="tit"><h3>{t.campeonato} <span className="muted">· {t.ano}</span></h3></Link>
         {info && <div className="muted small">{info}</div>}
       </div>
-      {grupo === 'abertas' && <Link className="btn primary" href={`/inscricao/${t.id}`}>Quero me inscrever</Link>}
+      {grupo === 'abertas' && <BotaoInscrever temporadaId={t.id} />}
       {grupo === 'andamento' && <Link className="ir small" href={`/campeonatos/${t.id}`}>Ver jogos ›</Link>}
       {grupo === 'proximos' && <Link className="ir small" href={`/campeonatos/${t.id}`}>Ver ›</Link>}
       {grupo === 'anteriores' && <span className="badge">{rotuloDaSituacao(t.status, t.inscricoesAbertasAgora)}</span>}

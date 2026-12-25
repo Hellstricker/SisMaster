@@ -121,6 +121,11 @@ test('I6: minhas inscrições com situação por categoria, ação necessária, 
     await expect(periodo.locator('.ficha', { hasText: `Min ${sufixo}` })).toHaveCount(1);
     await expect(ficha).toContainText(`Temporada ${hoje.getFullYear()}`);
     await expect(page.getByText('Falta pagar a taxa')).toHaveCount(0);
+    // quem já enviou a ficha não vê "Quero me inscrever" na lista de campeonatos, e sim o atalho para acompanhá-la
+    await page.goto('/campeonatos');
+    const cartao = page.locator(`[data-temporada="${temporada}"]`);
+    await expect(cartao.getByRole('link', { name: /Inscrição enviada/ })).toBeVisible();
+    await expect(cartao.getByRole('link', { name: 'Quero me inscrever' })).toHaveCount(0);
   });
 
   await test.step('antes da aprovação não aparece o cartão de pagamento e o acompanhamento diz que não precisa fazer nada', async () => {

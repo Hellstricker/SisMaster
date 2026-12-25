@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import BotaoInscrever from '@/components/inscricao/BotaoInscrever';
 import AtualizarSozinho from '@/components/AtualizarSozinho';
 import CartaoJogo from '@/components/CartaoDeJogo';
 import { capaDaNoticia, dataBr, diaDaSemana, diaMes, obterAssociacao, obterInicio, obterInscricoesAbertas, obterNoticias } from '@/lib/api';
@@ -109,7 +110,7 @@ export default async function Inicio() {
                   {t.categorias.map(c => c.nome).join(' · ')}
                 </p>
                 <div className="row">
-                  <Link className="btn primary" href={`/inscricao/${t.temporadaId}`}>Quero me inscrever</Link>
+                  <BotaoInscrever temporadaId={t.temporadaId} />
                   <span className="small muted">
                     {t.diasRestantes === 0 ? 'Último dia' : `Prazo: ${t.diasRestantes} ${t.diasRestantes === 1 ? 'dia' : 'dias'}`}
                   </span>

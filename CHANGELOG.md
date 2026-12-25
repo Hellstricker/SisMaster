@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.20.1 — Botão de inscrição para quem já se inscreveu
+
+Sem migration.
+
+- **Campeonatos e página inicial:** quando a conta logada já enviou a inscrição daquela temporada, o botão "Quero me inscrever" vira **Inscrição enviada · acompanhar ›** e leva ao detalhe da ficha. Ficha com todos os pedidos recusados continua permitindo nova inscrição.
+
+
 ## 2.20.0 — Associação por período no site e nos rótulos do admin
 
 Sem migration.
