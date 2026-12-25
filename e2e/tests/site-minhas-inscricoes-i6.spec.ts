@@ -115,6 +115,11 @@ test('I6: minhas inscrições com situação por categoria, ação necessária, 
     await expect(ficha).toContainText(new RegExp(`protocolo #[A-Z]+${String(hoje.getFullYear()).slice(2)}-`));
     await expect(ficha.locator('.badge').first()).toHaveText('Em análise');
     await expect(ficha.locator('.cats')).toContainText(nomes.master);
+    // a ficha fica dentro do período (o ano da associação), com a situação do vínculo no cabeçalho
+    const periodo = page.getByRole('region', { name: `Período ${hoje.getFullYear()}` });
+    await expect(periodo.locator('.periodo')).toContainText('Associação em andamento');
+    await expect(periodo.locator('.ficha', { hasText: `Min ${sufixo}` })).toHaveCount(1);
+    await expect(ficha).toContainText(`Temporada ${hoje.getFullYear()}`);
     await expect(page.getByText('Falta pagar a taxa')).toHaveCount(0);
   });
 

@@ -128,6 +128,7 @@ public class InscricaoDoParticipanteServico
         var ultima = pessoa is null ? null : await _inscricoes.ObterUltimaDaPessoaAsync(pessoa.Id, ct);
         var associacaoAtiva = pessoa is not null && await _inscricoes.ExisteAssociacaoAtivaAsync(pessoa.Id, temporada.Id, ct);
         var inscricaoAtiva = pessoa is not null && await _inscricoes.ExisteInscricaoAtivaNaTemporadaAsync(pessoa.Id, temporada.Id, ct);
+        var jaAssociadoNoPeriodo = pessoa is not null && !temporada.Aberta && await _devido.JaAssociadoAsync(pessoa.Id, temporada.PeriodoId, null, ct);
 
         return new
         {
@@ -148,6 +149,8 @@ public class InscricaoDoParticipanteServico
             // Só associação: a pessoa já tem ficha só de associação (então não pede categoria pelo site) ou alguma inscrição ativa (então não pede associação).
             AssociacaoAtiva = associacaoAtiva,
             InscricaoAtiva = inscricaoAtiva,
+            // Já associada no período (por outro campeonato): pedir só associação não faz sentido, e o site não oferece.
+            JaAssociadoNoPeriodo = jaAssociadoNoPeriodo,
             Pessoa = pessoa is null ? null : new
             {
                 pessoa.Nome,
@@ -203,7 +206,7 @@ public class InscricaoDoParticipanteServico
     public async Task<object> ListarMinhasAsync(string contaId, CancellationToken ct)
     {
         var pessoa = await _pessoas.ObterPorContaAsync(contaId, ct);
-        if (pessoa is null) return new { Inscricoes = Array.Empty<object>(), AcaoNecessaria = false };
+        if (pessoa is null) return new { Inscricoes = Array.Empty<object>(), Periodos = Array.Empty<object>(), AcaoNecessaria = false };
 
         var fichas = await _inscricoes.ListarDaPessoaAsync(pessoa.Id, ct);
         var itens = fichas.Select(i =>
@@ -219,6 +222,9 @@ public class InscricaoDoParticipanteServico
                 Campeonato = temporada?.Campeonato.Nome,
                 Ano = temporada?.Ano,
                 AssociacaoSigla = temporada?.Campeonato.Associacao.Sigla,
+                Aberta = temporada?.Aberta ?? false,
+                PeriodoId = temporada?.PeriodoId,
+                Periodo = temporada?.Periodo.Nome,
                 Situacao = SituacaoDaFicha(i),
             i.SoAssociacao,
             MotivoRecusaAssociacao = i.SoAssociacao ? i.MotivoRecusaAssociacao : null,
@@ -226,7 +232,7 @@ public class InscricaoDoParticipanteServico
             };
         }).ToList();
 
-        return new { Inscricoes = itens, AcaoNecessaria = itens.Any(x => x.Situacao == "AguardandoPagamento") };
+        return new { Inscricoes = itens, Periodos = SituacaoPorPeriodo(fichas), AcaoNecessaria = itens.Any(x => x.Situacao == "AguardandoPagamento") };
     }
 
     /// <summary>O detalhe de uma ficha da conta: pedidos com motivo de recusa e equipe, dinheiro (só leitura) e dados da ficha. Ficha de outra conta: nulo.</summary>
@@ -303,7 +309,7 @@ public class InscricaoDoParticipanteServico
     public async Task<object> MinhaContaAsync(string contaId, CancellationToken ct)
     {
         var pessoa = await _pessoas.ObterPorContaAsync(contaId, ct);
-        if (pessoa is null) return new { Pessoa = (object?)null, Autorizacoes = Array.Empty<object>(), Temporadas = Array.Empty<object>() };
+        if (pessoa is null) return new { Pessoa = (object?)null, Autorizacoes = Array.Empty<object>(), Periodos = Array.Empty<object>() };
 
         var fichas = await _inscricoes.ListarDaPessoaAsync(pessoa.Id, ct);
         var autorizacoes = fichas.Select(i =>
@@ -335,38 +341,34 @@ public class InscricaoDoParticipanteServico
                 Complementares = pessoa.Complementares()
             },
             Autorizacoes = autorizacoes,
-            Temporadas = SituacaoPorTemporada(fichas)
+            Periodos = SituacaoPorPeriodo(fichas)
         };
     }
 
     /// <summary>
-    /// Associado é por temporada: na temporada (de associados) em que algum pedido foi efetivado (taxa paga) a pessoa é Associado, desde o primeiro pagamento da taxa;
-    /// em torneio aberto ela é só "Participante" (sem vínculo);
-    /// com pedido ainda em análise ou aguardando pagamento, está "em andamento"; com todos recusados, sem vínculo.
+    /// Associado é por período (o ano da associação): a pessoa é Associado no período em que alguma ficha dela, em campeonato de associados, está efetivada
+    /// (por pedido de categoria ou só pela adesão), desde o primeiro pagamento da taxa. Com ficha ainda em análise ou aguardando pagamento está "em andamento";
+    /// com tudo recusado, "sem vínculo". Torneio aberto não cria vínculo e por isso não entra na lista.
     /// </summary>
-    public static IReadOnlyList<object> SituacaoPorTemporada(IReadOnlyList<Inscricao> fichas) =>
-        fichas.GroupBy(f => f.TemporadaId).Select(g =>
+    public static IReadOnlyList<object> SituacaoPorPeriodo(IReadOnlyList<Inscricao> fichas) =>
+        fichas.Where(f => f.Temporada is { Aberta: false }).GroupBy(f => f.Temporada!.PeriodoId).Select(g =>
         {
+            var periodo = g.First().Temporada!.Periodo;
             var pedidos = g.SelectMany(f => f.Categorias).ToList();
-            var temporada = g.Select(f => f.Temporada).FirstOrDefault(t => t is not null);
-            var efetivado = pedidos.Any(c => c.Status == StatusInscricaoCategoria.Efetivada);
-            // Associação sem categoria (ou que já foi): a taxa paga efetiva a associação mesmo sem pedido efetivado.
-            var soAssociacaoEfetivada = g.Any(f => f.AssociacaoEfetivada);
-            var associacaoEmAndamento = g.Any(f => f.SoAssociacao && f.StatusAssociacao is StatusInscricaoCategoria.Pendente or StatusInscricaoCategoria.AguardandoPagamento);
-            var aberta = temporada?.Aberta == true;
-            var associado = (efetivado || soAssociacaoEfetivada) && !aberta;
+            var associado = pedidos.Any(c => c.Status == StatusInscricaoCategoria.Efetivada) || g.Any(f => f.AssociacaoEfetivada);
+            var emAndamento = pedidos.Any(c => c.Ativa) || g.Any(f => f.SoAssociacao && f.StatusAssociacao is StatusInscricaoCategoria.Pendente or StatusInscricaoCategoria.AguardandoPagamento);
             var desde = g.SelectMany(f => f.Pagamentos).Where(p => p.Ativo && p.Tipo == TipoPagamento.Taxa).Select(p => (DateOnly?)p.Data).Min();
             return new
             {
-                TemporadaId = g.Key,
-                Campeonato = temporada?.Campeonato.Nome,
-                Ano = temporada?.Ano,
-                Aberto = aberta,
-                Situacao = associado ? "Associado" : efetivado ? "Participante" : pedidos.Any(c => c.Ativa) || associacaoEmAndamento ? "EmAndamento" : "SemVinculo",
-                Desde = efetivado || soAssociacaoEfetivada ? desde?.ToString("yyyy-MM-dd") : null,
-                Categorias = pedidos.Where(c => c.Status == StatusInscricaoCategoria.Efetivada).Select(c => c.TemporadaCategoria.Nome).OrderBy(n => n).ToList()
+                PeriodoId = g.Key,
+                Periodo = periodo.Nome,
+                Inicio = periodo.Inicio.ToString("yyyy-MM-dd"),
+                Fim = periodo.Fim.ToString("yyyy-MM-dd"),
+                Associacao = g.First().Temporada!.Campeonato.Associacao.Sigla,
+                Situacao = associado ? "Associado" : emAndamento ? "EmAndamento" : "SemVinculo",
+                Desde = associado ? desde?.ToString("yyyy-MM-dd") : null
             };
-        }).OrderByDescending(x => x.Ano).ToList<object>();
+        }).OrderByDescending(x => x.Inicio).ToList<object>();
 
     // ------------------------------------------------------------------ envio (I3)
 
@@ -398,6 +400,8 @@ public class InscricaoDoParticipanteServico
         if (soAssociacao && temporada.Aberta) throw new DomainException("Este torneio não tem associação: escolha uma categoria");
         if (soAssociacao && await _inscricoes.ExisteInscricaoAtivaNaTemporadaAsync(pessoa.Id, temporada.Id, ct))
             throw new DomainException("Você já tem uma inscrição ativa nesta temporada. Veja em Minhas inscrições");
+        if (soAssociacao && await _devido.JaAssociadoAsync(pessoa.Id, temporada.PeriodoId, null, ct))
+            throw new DomainException("Você já é associado neste período: escolha uma categoria para participar do campeonato");
         if (!soAssociacao && await _inscricoes.ExisteAssociacaoAtivaAsync(pessoa.Id, temporada.Id, ct))
             throw new DomainException("Você já tem uma inscrição de associação nesta temporada. Para participar do campeonato, fale com a diretoria");
 

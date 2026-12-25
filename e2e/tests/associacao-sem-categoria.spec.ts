@@ -96,7 +96,7 @@ test('associado sem categoria: aprova, registra a taxa e depois a diretoria incl
     await page.getByRole('button', { name: 'Registrar', exact: true }).click();
     await expect(linha).toContainText('Taxa paga');
     await expect(linha).toContainText('Efetivada');
-    await expect(linha).toContainText('Associado na temporada');
+    await expect(linha).toContainText(/Associado em /);
   });
 
   await test.step('a diretoria inclui a pessoa em uma categoria; o pedido novo fica pendente', async () => {

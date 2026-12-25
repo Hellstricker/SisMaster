@@ -280,6 +280,8 @@ input[readonly] { background: color-mix(in srgb, var(--border) 40%, var(--card))
 .tabela-rolavel td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .card .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 16px; }
 a.card.ficha { display: block; text-decoration: none; color: inherit; }
+.periodo { margin: 26px 0 6px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.periodo h2 { margin: 0; font-size: 1.15rem; }
 a.card.ficha:hover { border-color: var(--brand); }
 
 /* ---------- torneio aberto: como participar, equipe e convite ---------- */

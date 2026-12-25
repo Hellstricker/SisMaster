@@ -585,7 +585,7 @@ public class InscricaoPelaContaApiTests
         await Chamar(conta, HttpMethod.Post, "/api/participante/vinculo", Vinculo(CpfValido(_semente++)));
         await Chamar(conta, HttpMethod.Post, "/api/participante/inscricoes", Envio(c, Guid.NewGuid(), [c.CategoriaMaster, c.CategoriaHiper]));
 
-        Dados((await Chamar(conta, HttpMethod.Get, "/api/participante/conta")).Json).GetProperty("temporadas").EnumerateArray().Single()
+        Dados((await Chamar(conta, HttpMethod.Get, "/api/participante/conta")).Json).GetProperty("periodos").EnumerateArray().Single()
             .GetProperty("situacao").GetString().Should().Be("EmAndamento");
         var f = Dados((await Chamar(c.Admin, HttpMethod.Get, $"/api/temporadas/{c.TemporadaId}/inscricoes")).Json).EnumerateArray().Single();
         f.GetProperty("associadoNaTemporada").GetBoolean().Should().BeFalse();
@@ -594,11 +594,11 @@ public class InscricaoPelaContaApiTests
         await Chamar(c.Admin, HttpMethod.Patch, $"/api/inscricoes-categorias/{pedidos["Master 40+"]}/aprovar", new { });
         await Chamar(c.Admin, HttpMethod.Post, $"/api/inscricoes/{f.GetProperty("id").GetGuid()}/pagamentos/taxa", new { dataPagamento = "2026-10-09" });
 
-        var t = Dados((await Chamar(conta, HttpMethod.Get, "/api/participante/conta")).Json).GetProperty("temporadas").EnumerateArray().Single();
+        var t = Dados((await Chamar(conta, HttpMethod.Get, "/api/participante/conta")).Json).GetProperty("periodos").EnumerateArray().Single();
         t.GetProperty("situacao").GetString().Should().Be("Associado");
         t.GetProperty("desde").GetString().Should().Be("2026-10-09");
-        t.GetProperty("categorias").EnumerateArray().Select(x => x.GetString()).Should().Equal("Master 40+");
-        t.GetProperty("campeonato").GetString().Should().Be("Campeonato do Site");
+        t.GetProperty("periodo").GetString().Should().NotBeNullOrEmpty();
+        t.GetProperty("associacao").GetString().Should().NotBeNullOrEmpty();
         Dados((await Chamar(c.Admin, HttpMethod.Get, $"/api/temporadas/{c.TemporadaId}/inscricoes")).Json).EnumerateArray().Single()
             .GetProperty("associadoNaTemporada").GetBoolean().Should().BeTrue();
 
@@ -609,7 +609,7 @@ public class InscricaoPelaContaApiTests
         await Chamar(conta2, HttpMethod.Post, "/api/participante/inscricoes", Envio(c2, Guid.NewGuid(), [c2.CategoriaMaster]));
         var f2 = Dados((await Chamar(c2.Admin, HttpMethod.Get, $"/api/temporadas/{c2.TemporadaId}/inscricoes")).Json).EnumerateArray().Single();
         await Chamar(c2.Admin, HttpMethod.Patch, $"/api/inscricoes-categorias/{f2.GetProperty("categorias")[0].GetProperty("id").GetGuid()}/recusar", new { motivo = "x" });
-        Dados((await Chamar(conta2, HttpMethod.Get, "/api/participante/conta")).Json).GetProperty("temporadas").EnumerateArray().Single()
+        Dados((await Chamar(conta2, HttpMethod.Get, "/api/participante/conta")).Json).GetProperty("periodos").EnumerateArray().Single()
             .GetProperty("situacao").GetString().Should().Be("SemVinculo");
     }
 
@@ -736,11 +736,10 @@ public class InscricaoPelaContaApiTests
             await Chamar(c.Admin, HttpMethod.Post, $"/api/inscricoes/{f.GetProperty("id").GetGuid()}/pagamentos/taxa", new { dataPagamento = "2027-01-02" });
         }
 
-        var situacoes = Dados((await Chamar(conta, HttpMethod.Get, "/api/participante/conta")).Json).GetProperty("temporadas").EnumerateArray()
-            .ToDictionary(t => t.GetProperty("temporadaId").GetGuid(), t => t);
-        situacoes[aberto.TemporadaId].GetProperty("situacao").GetString().Should().Be("Participante");
-        situacoes[aberto.TemporadaId].GetProperty("aberto").GetBoolean().Should().BeTrue();
-        situacoes[fechado.TemporadaId].GetProperty("situacao").GetString().Should().Be("Associado");
+        // Só o campeonato de associados entra na lista de períodos; o torneio aberto não cria vínculo e não aparece.
+        var periodos = Dados((await Chamar(conta, HttpMethod.Get, "/api/participante/conta")).Json).GetProperty("periodos").EnumerateArray().ToList();
+        periodos.Should().ContainSingle();
+        periodos[0].GetProperty("situacao").GetString().Should().Be("Associado");
 
         var fichaAberta = Dados((await Chamar(aberto.Admin, HttpMethod.Get, $"/api/temporadas/{aberto.TemporadaId}/inscricoes")).Json).EnumerateArray().Single();
         fichaAberta.GetProperty("associadoNaTemporada").GetBoolean().Should().BeFalse();

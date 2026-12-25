@@ -545,7 +545,7 @@ export default function DetalheTemporada() {
             <label htmlFor="t-publico">Público do campeonato</label>
             <select id="t-publico" className={styles.select} value={temporada.publico} disabled={encerrada || salvando}
               onChange={e => void executar(() => definirPublico(temporada.id, e.target.value as 'Associados' | 'Aberto'),
-                e.target.value === 'Aberto' ? 'Campeonato aberto: qualquer pessoa pode se inscrever e participar não cria vínculo de associado.' : 'Só associados: a inscrição efetivada cria o vínculo de associado na temporada.')}>
+                e.target.value === 'Aberto' ? 'Campeonato aberto: qualquer pessoa pode se inscrever e participar não cria vínculo de associado.' : 'Só associados: a inscrição efetivada cria o vínculo de associado no período.')}>
               <option value="Associados">Só associados</option>
               <option value="Aberto">Aberto (qualquer pessoa)</option>
             </select>

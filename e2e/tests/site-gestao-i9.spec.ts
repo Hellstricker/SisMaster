@@ -120,8 +120,8 @@ test('I9: gestão com protocolo, origem e conta; e-mails de status; união de ca
     await expect(linha(nomePrincipal)).not.toContainText('conta ligada');
   });
 
-  await test.step('ficha da diretoria: aviso por e-mail é opcional; ficha do site não pergunta; associado é por temporada', async () => {
-    await expect(linha(nomePrincipal)).toContainText('Não associado na temporada');
+  await test.step('ficha da diretoria: aviso por e-mail é opcional; ficha do site não pergunta; associado é por período', async () => {
+    await expect(linha(nomePrincipal)).toContainText(/Não associado em /);
     await linha(nomePrincipal).getByRole('button', { name: 'Aprovar' }).click();
     await expect(page.getByLabel(/Avisar a pessoa por e-mail/)).toBeVisible();
     await page.getByRole('button', { name: 'Cancelar' }).click();

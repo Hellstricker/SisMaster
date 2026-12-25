@@ -147,11 +147,12 @@ test('I8: minha conta com dados, troca de senha e autorizações', async ({ page
     await expect(page.getByText('já tem um pedido em análise')).toBeVisible();
   });
 
-  await test.step('associação é por temporada: em andamento até a taxa, associado depois', async () => {
+  await test.step('associação é por período: em andamento até a taxa, associado depois', async () => {
     await page.getByRole('tab', { name: 'Associação' }).click();
-    const linha = page.locator('tbody tr', { hasText: `Conta ${sufixo}` });
+    const linha = page.locator('tbody tr', { hasText: String(hoje.getFullYear()) });
     await expect(linha).toContainText('Em andamento');
-    await expect(page.getByText('O vínculo vale por temporada')).toBeVisible();
+    await expect(page.getByText('uma vez por período')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Associado em' })).toBeVisible();
 
     await chamar(request, token, 'PATCH', `/api/temporadas/${temporada}/taxa-inscricao`, { taxa: 100 });
     const ficha = (dados(await chamar(request, token, 'GET', `/api/temporadas/${temporada}/inscricoes`)) as any[]).find(f => f.pessoa.nome === 'José Santana');
@@ -160,7 +161,6 @@ test('I8: minha conta com dados, troca de senha e autorizações', async ({ page
     await page.reload();
     await page.getByRole('tab', { name: 'Associação' }).click();
     await expect(linha).toContainText('Associado');
-    await expect(linha).toContainText(categoria);
     await expect(linha).toContainText('desde');
     await page.screenshot({ path: 'test-results/i8-associacao.png', fullPage: true });
     await page.getByRole('tab', { name: 'Dados pessoais' }).click();

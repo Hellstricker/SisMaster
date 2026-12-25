@@ -89,7 +89,7 @@ export default function EquipesInscritas() {
       </div>
       <h1 className={styles.titulo}>Equipes inscritas — {t.campeonato} {t.ano}</h1>
       <p className={styles.sub}>
-        Torneio <b>{t.aberta ? 'aberto' : 'de associados'}</b>: participar {t.aberta ? 'não cria vínculo de associado' : 'cria o vínculo de associado na temporada'}.
+        Torneio <b>{t.aberta ? 'aberto' : 'de associados'}</b>: participar {t.aberta ? 'não cria vínculo de associado' : 'cria o vínculo de associado no período'}.
         {t.taxaInscricao != null ? <> Taxa de <b>{formatarMoeda(t.taxaInscricao)}</b> por atleta.</> : ' A taxa de inscrição ainda não foi definida.'} Elenco de 5 a 15 atletas.
       </p>
       <div className={styles.banner + ' ' + styles.bannerOn}><span>

@@ -560,7 +560,7 @@ export default function InscricoesTemporada() {
         <div className={styles.fichaTopo}>
           <div className={styles.fichaQuem}>
             <b>{f.pessoa.nome}{f.pessoa.apelido && <span className={styles.apelido}>“{f.pessoa.apelido}”</span>}</b>
-            <span>{f.pessoa.cpf} · {f.pessoa.idade} anos · {f.torneioAberto ? 'Torneio aberto (sem vínculo)' : f.associadoNaTemporada ? 'Associado na temporada' : 'Não associado na temporada'}</span>
+            <span>{f.pessoa.cpf} · {f.pessoa.idade} anos · {f.torneioAberto ? 'Torneio aberto (sem vínculo)' : f.associadoNaTemporada ? `Associado em ${temporada?.periodoNome ?? 'no período'}` : `Não associado em ${temporada?.periodoNome ?? 'no período'}`}</span>
             {renderIndicacao(f)}
           </div>
           <span>
@@ -883,7 +883,7 @@ export default function InscricoesTemporada() {
                     {[f.pessoa.cpf, `${f.pessoa.idade} anos`, f.dados.alturaCm ? `${f.dados.alturaCm} cm` : null, f.dados.pesoKg ? `${f.dados.pesoKg} kg` : null, f.dados.posicao].filter(Boolean).join(' · ')} · enviada {formatarData(f.dataEnvio)}
                   </span>
                   <div className={styles.etiquetas}>
-                    <span className={styles.etiqueta}>{f.torneioAberto ? 'Torneio aberto (sem vínculo)' : f.associadoNaTemporada ? 'Associado na temporada' : 'Não associado na temporada'}</span>
+                    <span className={styles.etiqueta}>{f.torneioAberto ? 'Torneio aberto (sem vínculo)' : f.associadoNaTemporada ? `Associado em ${temporada?.periodoNome ?? 'no período'}` : `Não associado em ${temporada?.periodoNome ?? 'no período'}`}</span>
                     {f.origem === 'Site' && <span className={styles.etiqueta}>{`Site · #${f.protocolo}`}</span>}
                     {f.contaLigada && <span className={styles.etiqueta}>conta ligada</span>}
                     {f.ligacaoAutorizadaPara && <span className={styles.etiqueta}>ligação autorizada para {f.ligacaoAutorizadaPara}</span>}

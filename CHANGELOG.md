@@ -3,6 +3,17 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.20.0 — Associação por período no site e nos rótulos do admin
+
+Sem migration.
+
+- **Minha conta › Associação:** a aba mostra **Associado em** (por período, com a associação e as datas) e a situação: associado desde…, em andamento ou sem vínculo. Sai a lista de campeonatos.
+- **Minhas inscrições:** agrupadas por período, com o selo "Associado desde…" / "Associação em andamento"; torneios abertos em seção própria (participar não associa).
+- **Só associação:** quem já é associado no período não vê mais essa opção; o servidor também recusa. O detalhe avisa quando falta só a taxa do campeonato.
+- **Admin:** rótulos "Associado em {período}" / "Não associado em …" e textos "no período".
+- **API do participante:** `temporadas` virou `periodos` em conta e inscrições (só o site usa).
+
+
 ## 2.19.0 — Etiqueta de estorno, origem da baixa e menu Mais do Financeiro
 
 Com migration (duas colunas em `CobrancasOnline`).

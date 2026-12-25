@@ -114,7 +114,7 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
           </label>
           <label className={styles.catOpt}>
             <input type="radio" name="n-tipo" checked={soAssociacao} onChange={() => setSoAssociacao(true)} />
-            <span><b>Só associação</b> <span className={styles.catMeta}>· associada na temporada, sem jogar; paga a taxa de inscrição e o processo termina</span></span>
+            <span><b>Só associação</b> <span className={styles.catMeta}>· associada no período, sem jogar; paga a taxa de associação e o processo termina</span></span>
           </label>
         </fieldset>
       )}

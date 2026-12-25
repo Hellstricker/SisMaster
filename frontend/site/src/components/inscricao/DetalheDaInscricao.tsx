@@ -38,7 +38,7 @@ function Acompanhamento({ c, enviadaEm, taxa, associacao }: { c: Pedido; enviada
       <p className="o-que-agora"><b>O que acontece agora: </b>
         {c.status === 'Pendente' && 'a diretoria vai analisar o seu pedido. Você recebe um e-mail quando houver resposta; não precisa fazer nada.'}
         {c.status === 'AguardandoPagamento' && <>seu pedido foi aprovado. Para confirmar {associacao ? 'a associação' : 'a inscrição'} falta pagar a taxa{taxa != null ? ` de ${brl(taxa)}` : ''}: <Link href="/contato">fale com a diretoria</Link> para combinar o pagamento. Quando ela confirmar que recebeu, {associacao ? 'a associação' : 'a inscrição'} fica confirmada.</>}
-        {c.status === 'Efetivada' && (associacao ? 'sua associação nesta temporada está confirmada.' : c.equipe ? `sua inscrição está confirmada e você está na equipe ${c.equipe}.` : 'sua inscrição está confirmada. Em breve a diretoria coloca você em uma equipe.')}
+        {c.status === 'Efetivada' && (associacao ? 'sua associação neste período está confirmada.' : c.equipe ? `sua inscrição está confirmada e você está na equipe ${c.equipe}.` : 'sua inscrição está confirmada. Em breve a diretoria coloca você em uma equipe.')}
         {recusada && <>seu pedido não foi aceito. <b>Motivo:</b> {c.motivoRecusa ?? 'não informado'}. {associacao ? 'Fale com a diretoria se quiser entender o motivo.' : 'Você pode fazer uma nova inscrição, escolhendo outra categoria.'}</>}
       </p>
     </>
@@ -115,7 +115,7 @@ export default function DetalheDaInscricao({ id }: { id: string }) {
       )}
       {efetivadas.length > 0 && (
         <p className="aviso ok" role="status">
-          <b>Tudo certo!</b> {d.soAssociacao ? 'Sua associação nesta temporada está efetivada.' : <>Você está inscrito em {efetivadas.map(c => c.equipe ? `${c.nome} (equipe ${c.equipe})` : c.nome).join(', ')}.</>}
+          <b>Tudo certo!</b> {d.soAssociacao ? 'Sua associação neste período está efetivada.' : <>Você está inscrito em {efetivadas.map(c => c.equipe ? `${c.nome} (equipe ${c.equipe})` : c.nome).join(', ')}.</>}
         </p>
       )}
       {d.situacao === 'Recusada' && (
@@ -141,12 +141,15 @@ export default function DetalheDaInscricao({ id }: { id: string }) {
             <h3>Pagamento</h3>
             {(
               <>
+                {f.taxa != null && f.jaAssociadoNoPeriodo && !f.taxaPaga && (f.taxaDoTorneio ?? 0) > 0 && (
+                  <p className="aviso warn" style={{ margin: '0 0 10px' }}>Você <b>já é associado neste período</b>; falta só a taxa do campeonato.</p>
+                )}
                 {f.taxa != null ? (
                   <div className="dinheiro">
                     {(f.anuidade ?? 0) > 0 && <><span>Anuidade da associação{f.jaAssociadoNoPeriodo ? '' : ' (paga uma vez no período)'}</span><b>{brl(f.anuidade ?? 0)}</b></>}
                     {((f.taxaDoTorneio ?? 0) > 0 || (f.anuidade ?? 0) <= 0) && <><span>Taxa de inscrição</span><b>{brl(f.taxaDoTorneio ?? f.taxa)}</b></>}
                     <span>Pago</span><b className={f.pago || f.taxaPaga ? 'pago' : ''}>{brl(f.pago + (f.taxaPaga ? (f.anuidade ?? 0) : 0))}</b>
-                    <span className="tot">{f.taxaPaga ? 'Taxa quitada' : 'Taxa a pagar'}</span><span className="tot">{brl(f.taxaPaga ? 0 : f.taxa)}</span>
+                    <span className="tot">{f.taxaPaga ? 'Quitado' : 'Total a pagar'}</span><span className="tot">{brl(f.taxaPaga ? 0 : f.taxa)}</span>
                   </div>
                 ) : <p className="muted">O valor da taxa ainda será definido pela associação.</p>}
                 {f.cobrancaGerada && f.valorFinal != null && (

@@ -55,6 +55,8 @@ export interface Preparo {
   associacaoAtiva?: boolean;
   /** A pessoa já tem alguma inscrição ativa nesta temporada (então não pede só associação). */
   inscricaoAtiva?: boolean;
+  /** Já é associada no período (por outro campeonato): o site não oferece "só associação". */
+  jaAssociadoNoPeriodo?: boolean;
   pessoa: PessoaDoSite | null;
   ultimaFicha: FichaAnterior | null;
   /** O que a pessoa já informou antes (volta preenchido para ela rever). */
@@ -140,13 +142,29 @@ export interface MinhaInscricao {
   campeonato: string | null;
   ano: number | null;
   situacao: SituacaoDaFicha;
+  /** Torneio aberto: participar não cria vínculo de associado. */
+  aberta: boolean;
+  periodoId: string | null;
+  periodo: string | null;
   /** Ficha só de associação: sem categoria. */
   soAssociacao?: boolean;
   categorias: { id: string; nome: string; status: StatusDoPedido }[];
 }
 
+/** Situação da associação da pessoa em um período (o ano da associação). */
+export interface SituacaoNoPeriodo {
+  periodoId: string;
+  periodo: string;
+  inicio: string;
+  fim: string;
+  associacao: string;
+  situacao: 'Associado' | 'EmAndamento' | 'SemVinculo';
+  desde: string | null;
+}
+
 export interface MinhasInscricoes {
   inscricoes: MinhaInscricao[];
+  periodos: SituacaoNoPeriodo[];
   acaoNecessaria: boolean;
 }
 

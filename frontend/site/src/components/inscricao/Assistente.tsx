@@ -135,8 +135,8 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
   const t = preparo.temporada;
   const titulo = `${t.campeonato} · ${t.ano}`;
   const soAssociacao = modo === 'associar';
-  // Torneio aberto não tem associação; quem já tem inscrição ativa na temporada não pede só associação.
-  const podeSoAssociacao = !t.aberta && !preparo.inscricaoAtiva;
+  // Torneio aberto não tem associação; quem já tem inscrição ativa na temporada, ou já é associado no período, não pede só associação.
+  const podeSoAssociacao = !t.aberta && !preparo.inscricaoAtiva && !preparo.jaAssociadoNoPeriodo;
 
   if (!t.abertas) {
     return (
@@ -460,7 +460,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
               <dt>Autorizações</dt><dd>Dados (LGPD) ✓ · Imagem e divulgação ✓</dd>
             </dl>
             {!soAssociacao && preparo.categorias.filter(c => escolhidas.has(c.id)).flatMap(c => alertas(c).map(m => <p className="aviso warn" key={c.id}>{c.nome}: {m}. A diretoria decide se aceita.</p>))}
-            <p className="muted small">Ao enviar, a diretoria analisa o pedido. <b>Nada é cobrado agora</b>: se for aprovado, você recebe as instruções de pagamento da taxa pela associação.{soAssociacao ? ' Com a taxa paga, sua associação nesta temporada está efetivada.' : ''}</p>
+            <p className="muted small">Ao enviar, a diretoria analisa o pedido. <b>Nada é cobrado agora</b>: se for aprovado, você recebe as instruções de pagamento da taxa pela associação.{soAssociacao ? ' Com a taxa paga, sua associação neste período está efetivada.' : ''}</p>
             <div className="acoes"><button className="btn" onClick={() => setPasso(4)}>Voltar</button><button className="btn primary" onClick={enviar} disabled={ocupado}>{ocupado ? 'Enviando...' : soAssociacao ? 'Enviar pedido de associação' : 'Enviar inscrição'}</button></div>
           </>
         )}

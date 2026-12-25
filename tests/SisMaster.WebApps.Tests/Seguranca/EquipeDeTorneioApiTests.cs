@@ -151,9 +151,8 @@ public class EquipeDeTorneioApiTests
         await Chamar(c.Admin, HttpMethod.Post, $"/api/inscricoes/{fichas[3]}/pagamentos/taxa", new { dataPagamento = "2027-01-06" });
         (await elenco()).Should().Be(4);
 
-        // torneio aberto: ninguém virou associado
-        Dados((await Chamar(atletas[0].Conta, HttpMethod.Get, "/api/participante/conta")).Json).GetProperty("temporadas").EnumerateArray()
-            .Single().GetProperty("situacao").GetString().Should().Be("Participante");
+        // torneio aberto: ninguém virou associado (e torneio aberto nem aparece na lista de períodos)
+        Dados((await Chamar(atletas[0].Conta, HttpMethod.Get, "/api/participante/conta")).Json).GetProperty("periodos").GetArrayLength().Should().Be(0);
 
         // o responsável acompanha a taxa de cada atleta, sem ver CPF
         var minha = Dados((await Chamar(responsavel, HttpMethod.Get, $"/api/participante/equipes/{id}")).Json);

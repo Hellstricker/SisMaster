@@ -2,11 +2,14 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { type MinhasInscricoes as Dados, ROTULO_FICHA, ROTULO_PEDIDO, dataCurta } from '@/lib/inscricao';
+import { type MinhaInscricao, type MinhasInscricoes as Dados, type SituacaoNoPeriodo, ROTULO_FICHA, ROTULO_PEDIDO, dataCurta, isoParaBr } from '@/lib/inscricao';
 import { type MinhaEquipeItem, CLASSE_EQUIPE, ROTULO_EQUIPE } from '@/lib/equipe';
 import { chamarApi, lerSessao, type SessaoDoSite } from '@/lib/sessao';
 
-/** A lista das inscrições da conta, categoria por categoria (I6). */
+const ROTULO_PERIODO = { Associado: 'Associado', EmAndamento: 'Associação em andamento', SemVinculo: 'Sem vínculo' } as const;
+const CLASSE_PERIODO = { Associado: 'st-Efetivada', EmAndamento: 'st-Pendente', SemVinculo: 'st-Recusada' } as const;
+
+/** A lista das inscrições da conta, agrupada por período (o ano da associação) e, dentro dele, categoria por categoria (I6). */
 export default function MinhasInscricoes() {
   const [sessao, setSessao] = useState<SessaoDoSite | null | undefined>(undefined);
   const [dados, setDados] = useState<Dados | null>(null);
@@ -39,6 +42,33 @@ export default function MinhasInscricoes() {
 
   const aguardando = dados.inscricoes.filter(i => i.situacao === 'AguardandoPagamento');
 
+  // Cada ficha de campeonato de associados fica no período dela; torneio aberto não cria vínculo e vai num grupo à parte.
+  const doPeriodo = (p: SituacaoNoPeriodo) => dados.inscricoes.filter(i => !i.aberta && i.periodoId === p.periodoId);
+  const abertas = dados.inscricoes.filter(i => i.aberta);
+
+  const cartao = (i: MinhaInscricao) => (
+    <Link className={`card ficha${i.situacao === 'AguardandoPagamento' ? ' acao' : ''}`} key={i.id} href={`/minhas-inscricoes/${i.id}`} data-protocolo={i.protocolo ?? ''}>
+      <div className="linha entre">
+        <div>
+          <h3>{i.soAssociacao ? `Associação ${i.periodo ?? i.ano}` : i.campeonato}</h3>
+          <div className="muted small">
+            {i.soAssociacao ? 'só associação, sem campeonato · ' : `Temporada ${i.ano} · `}
+            {i.protocolo ? `protocolo #${i.protocolo} · ` : ''}enviada em {dataCurta(i.enviadaEm)}{i.origem === 'Diretoria' ? ' · feita pela diretoria' : ''}
+          </div>
+        </div>
+        <div style={{ textAlign: 'right' }}>
+          <span className={`badge st-${i.situacao}`}>{ROTULO_FICHA[i.situacao]}</span>
+          <div className="ir small">{i.situacao === 'AguardandoPagamento' ? 'Pagar a taxa ›' : 'Ver detalhes ›'}</div>
+        </div>
+      </div>
+      {!i.soAssociacao && (
+        <div className="cats">
+          {i.categorias.map(c => <span key={c.id}>{c.nome} <b className={`badge st-${c.status}`}>{ROTULO_PEDIDO[c.status]}</b></span>)}
+        </div>
+      )}
+    </Link>
+  );
+
   return (
     <>
       <div className="linha entre">
@@ -50,7 +80,7 @@ export default function MinhasInscricoes() {
         <p className="aviso warn" role="status">
           <b>Falta pagar a taxa</b> {aguardando.length === 1 ? 'da inscrição em ' : 'das inscrições em '}
           {aguardando.map((i, n) => (
-            <span key={i.id}>{n > 0 && (n === aguardando.length - 1 ? ' e ' : ', ')}<Link href={`/minhas-inscricoes/${i.id}`}><b>{i.campeonato} · {i.ano}</b></Link></span>
+            <span key={i.id}>{n > 0 && (n === aguardando.length - 1 ? ' e ' : ', ')}<Link href={`/minhas-inscricoes/${i.id}`}><b>{i.soAssociacao ? `Associação ${i.periodo ?? i.ano}` : `${i.campeonato} · ${i.ano}`}</b></Link></span>
           ))}
           . Abra a inscrição para ver como pagar.
         </p>
@@ -82,26 +112,25 @@ export default function MinhasInscricoes() {
           <p className="muted">Veja as temporadas com inscrições abertas.</p>
           <Link className="btn primary" href="/#ins">Ver inscrições abertas</Link>
         </div>
-      ) : dados.inscricoes.map(i => (
-        <Link className={`card ficha${i.situacao === 'AguardandoPagamento' ? ' acao' : ''}`} key={i.id} href={`/minhas-inscricoes/${i.id}`} data-protocolo={i.protocolo ?? ''}>
-          <div className="linha entre">
-            <div>
-              <h3>{i.campeonato} · {i.ano}</h3>
-              <div className="muted small">
-                {i.protocolo ? `protocolo #${i.protocolo} · ` : ''}enviada em {dataCurta(i.enviadaEm)}{i.origem === 'Diretoria' ? ' · feita pela diretoria' : ''}
+      ) : (
+        <>
+          {dados.periodos.map(p => (
+            <section key={p.periodoId} aria-label={`Período ${p.periodo}`}>
+              <div className="linha entre periodo">
+                <h2>{p.periodo} <span className="muted small">· {p.associacao} · {isoParaBr(p.inicio)} a {isoParaBr(p.fim)}</span></h2>
+                <span className={`badge ${CLASSE_PERIODO[p.situacao]}`}>{ROTULO_PERIODO[p.situacao]}{p.situacao === 'Associado' && p.desde ? ` desde ${isoParaBr(p.desde)}` : ''}</span>
               </div>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <span className={`badge st-${i.situacao}`}>{ROTULO_FICHA[i.situacao]}</span>
-              <div className="ir small">{i.situacao === 'AguardandoPagamento' ? 'Pagar a taxa ›' : 'Ver detalhes ›'}</div>
-            </div>
-          </div>
-          <div className="cats">
-            {i.soAssociacao && <span>Só associação (sem categoria)</span>}
-            {i.categorias.map(c => <span key={c.id}>{c.nome} <b className={`badge st-${c.status}`}>{ROTULO_PEDIDO[c.status]}</b></span>)}
-          </div>
-        </Link>
-      ))}
+              {doPeriodo(p).map(cartao)}
+            </section>
+          ))}
+          {abertas.length > 0 && (
+            <section aria-label="Torneios abertos">
+              <div className="linha entre periodo"><h2>Torneios abertos <span className="muted small">· participar não associa</span></h2></div>
+              {abertas.map(cartao)}
+            </section>
+          )}
+        </>
+      )}
     </>
   );
 }

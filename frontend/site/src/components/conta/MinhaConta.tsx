@@ -11,14 +11,14 @@ import ParcelasDaConta from './ParcelasDaConta';
 
 interface DadosDaConta {
   pessoa: PessoaDaConta | null;
-  temporadas: { temporadaId: string; campeonato: string | null; ano: number | null; situacao: 'Associado' | 'Participante' | 'EmAndamento' | 'SemVinculo'; aberto?: boolean; desde: string | null; categorias: string[] }[];
+  periodos: { periodoId: string; periodo: string; inicio: string; fim: string; associacao: string; situacao: 'Associado' | 'EmAndamento' | 'SemVinculo'; desde: string | null }[];
   autorizacoes: { protocolo: string | null; campeonato: string | null; ano: number | null; dados: string; imagem: string | null; versao: string | null }[];
 }
 
 type Aba = 'dados' | 'senha' | 'associacao' | 'parcelas' | 'autorizacoes';
 const ABAS: { id: Aba; nome: string }[] = [{ id: 'dados', nome: 'Dados pessoais' }, { id: 'senha', nome: 'Senha' }, { id: 'associacao', nome: 'Associação' }, { id: 'parcelas', nome: 'Parcelas' }, { id: 'autorizacoes', nome: 'Autorizações' }];
-const ROTULO_SITUACAO = { Associado: 'Associado', Participante: 'Participante (torneio aberto)', EmAndamento: 'Em andamento', SemVinculo: 'Sem vínculo' } as const;
-const CLASSE_SITUACAO = { Associado: 'st-Efetivada', Participante: 'st-Efetivada', EmAndamento: 'st-Pendente', SemVinculo: 'st-Recusada' } as const;
+const ROTULO_SITUACAO = { Associado: 'Associado', EmAndamento: 'Em andamento', SemVinculo: 'Sem vínculo' } as const;
+const CLASSE_SITUACAO = { Associado: 'st-Efetivada', EmAndamento: 'st-Pendente', SemVinculo: 'st-Recusada' } as const;
 
 /** Minha conta (I8): dados do cadastro (contato e endereço mudam na hora; nome, nascimento e sexo por pedido), troca de senha e as autorizações dadas em cada inscrição. */
 export default function MinhaConta() {
@@ -121,29 +121,32 @@ export default function MinhaConta() {
       )}
 
       {aba === 'associacao' && (
-        <section className="card" aria-label="Associação por temporada">
-          <h2>Associação por temporada</h2>
-          <p className="muted">O vínculo vale <b>por temporada</b>: você é associado na temporada em que tem uma inscrição efetivada (taxa paga). A cada temporada, uma nova inscrição. Em <b>torneios abertos</b> você participa sem se tornar associado.</p>
-          {dados.temporadas.length === 0 ? (
-            <p className="muted">Você ainda não tem inscrições. <Link href="/#ins">Ver inscrições abertas</Link></p>
+        <section className="card" aria-label="Associação">
+          <h2>Associação</h2>
+          <p className="muted">Você se associa por <b>período</b> (em geral, o ano da associação) e a taxa de associação é paga <b>uma vez por período</b>: dentro dele, você joga quantos campeonatos de associados quiser. Em <b>torneios abertos</b> você participa sem se associar.</p>
+          {dados.periodos.length === 0 ? (
+            <p className="muted">Você ainda não tem inscrições em campeonatos de associados. <Link href="/#ins">Ver inscrições abertas</Link></p>
           ) : (
-            <div className="tabela-rolavel">
-              <table>
-                <thead><tr><th>Temporada</th><th>Situação</th><th>Categorias efetivadas</th></tr></thead>
-                <tbody>
-                  {dados.temporadas.map(t => (
-                    <tr key={t.temporadaId}>
-                      <td><b>{t.campeonato} · {t.ano}</b></td>
-                      <td>
-                        <span className={`badge ${CLASSE_SITUACAO[t.situacao]}`}>{ROTULO_SITUACAO[t.situacao]}</span>
-                        {t.desde && <div className="small muted">desde {isoParaBr(t.desde)}</div>}
-                      </td>
-                      <td>{t.categorias.length > 0 ? t.categorias.join(', ') : <span className="muted">—</span>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <>
+              <h3>Associado em</h3>
+              <div className="tabela-rolavel">
+                <table>
+                  <thead><tr><th>Período</th><th>Situação</th></tr></thead>
+                  <tbody>
+                    {dados.periodos.map(p => (
+                      <tr key={p.periodoId}>
+                        <td><b>{p.periodo}</b><div className="small muted">{p.associacao} · {isoParaBr(p.inicio)} a {isoParaBr(p.fim)}</div></td>
+                        <td>
+                          <span className={`badge ${CLASSE_SITUACAO[p.situacao]}`}>{ROTULO_SITUACAO[p.situacao]}</span>
+                          {p.desde && <div className="small muted">desde {isoParaBr(p.desde)}</div>}
+                          {p.situacao === 'EmAndamento' && <div className="small muted">taxa ainda não paga ou inscrição em análise</div>}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
           <p className="small muted">Para encerrar um vínculo ou tirar uma dúvida sobre ele, fale com a diretoria: <Link href="/contato">contato</Link>.</p>
         </section>
