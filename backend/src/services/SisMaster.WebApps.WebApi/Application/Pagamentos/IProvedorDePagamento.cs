@@ -51,6 +51,9 @@ public interface IProvedorDePagamento
     /// <summary>Cancela um link ainda não pago.</summary>
     Task CancelarAsync(string idExterno, CancellationToken ct);
 
+    /// <summary>As formas que o provedor cobra por link. A Asaas só cobra cartão (o Pix é pago direto à associação); o pedido é reduzido a estas formas.</summary>
+    FormasDePagamento FormasAceitas => FormasDePagamento.Cartao | FormasDePagamento.Pix;
+
     /// <summary>O sistema consegue pedir o estorno de uma cobrança paga a este provedor.</summary>
     bool PermiteEstorno => false;
 

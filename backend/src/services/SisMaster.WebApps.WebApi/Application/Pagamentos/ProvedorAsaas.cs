@@ -53,6 +53,7 @@ public sealed class ProvedorAsaas(IHttpClientFactory fabrica, IOptions<OpcoesDaA
     public int ParcelasMaximas => 12;
     public bool Configurado => !string.IsNullOrWhiteSpace(_o.ChaveDeApi);
     public bool PermiteEstorno => true;
+    public FormasDePagamento FormasAceitas => FormasDePagamento.Cartao;
 
     /// <summary>O aviso por webhook é o caminho principal; a consulta periódica é só a rede de segurança (a cota da Asaas é de 25 mil requisições a cada 12 horas).</summary>
     public TimeSpan IntervaloDeConsulta => TimeSpan.FromMinutes(15);
@@ -97,8 +98,9 @@ public sealed class ProvedorAsaas(IHttpClientFactory fabrica, IOptions<OpcoesDaA
     }
 
     /// <summary>
-    /// Estorno integral: <c>POST /payments/{id}/refund</c> em cada pagamento confirmado do link (um por parcela do cartão). A Asaas não devolve as taxas;
-    /// o estorno do cartão pode levar dias para aparecer na fatura. Se uma parcela falhar, as já estornadas ficam estornadas e o erro diz quantas foram.
+    /// Estorno integral. Cartão parcelado (2x ou mais) só se estorna pelo parcelamento inteiro (<c>POST /installments/{id}/refund</c>): a Asaas recusa o estorno de
+    /// uma parcela isolada ("Não é possível estornar individualmente esta cobrança"). Pagamento à vista usa <c>POST /payments/{id}/refund</c>. A Asaas não devolve
+    /// as taxas; o estorno do cartão pode levar dias para aparecer na fatura. Se um dos estornos falhar, os já feitos ficam feitos e o erro diz quantos foram.
     /// </summary>
     public async Task EstornarAsync(string idExterno, ReferenciaDaCobranca cobranca, string? motivo, CancellationToken ct)
     {
@@ -106,20 +108,28 @@ public sealed class ProvedorAsaas(IHttpClientFactory fabrica, IOptions<OpcoesDaA
         if (pagos.Count == 0) throw new ProvedorDePagamentoException("A Asaas não tem pagamento confirmado deste link para estornar");
 
         var corpo = string.IsNullOrWhiteSpace(motivo) ? "{}" : JsonSerializer.Serialize(new { description = Limitar(motivo.Trim(), 200) });
+        var rotas = RotasDeEstorno(pagos);
         var feitos = 0;
-        foreach (var p in pagos)
+        foreach (var rota in rotas)
         {
-            try { using var _ = await EnviarAsync(HttpMethod.Post, $"/payments/{Uri.EscapeDataString(p.Id)}/refund", corpo, ct); }
+            // O estorno de parcelamento aceita só o valor (opcional, vazio = integral): sem descrição.
+            try { using var _ = await EnviarAsync(HttpMethod.Post, rota, rota.StartsWith("/installments/", StringComparison.Ordinal) ? "{}" : corpo, ct); }
             catch (ProvedorDePagamentoException ex) when (feitos > 0)
             {
-                throw new ProvedorDePagamentoException($"A Asaas estornou {feitos} de {pagos.Count} parcelas e recusou a seguinte: {ex.Message}. Estorne o restante no painel da Asaas", ex, ex.Status);
+                throw new ProvedorDePagamentoException($"A Asaas fez {feitos} de {rotas.Count} estornos e recusou o seguinte: {ex.Message}. Estorne o restante no painel da Asaas", ex, ex.Status);
             }
             feitos++;
         }
     }
 
-    /// <summary>Um pagamento (uma parcela do cartão) do link, como a Asaas devolve.</summary>
-    public sealed record PagamentoDoLink(string Id, string Status, decimal Valor, DateTime? PagoEmUtc)
+    /// <summary>Os endereços de estorno: um por parcelamento (cartão em 2x ou mais) e um por pagamento à vista.</summary>
+    public static IReadOnlyList<string> RotasDeEstorno(IEnumerable<PagamentoDoLink> pagos) =>
+        pagos.Where(p => !string.IsNullOrWhiteSpace(p.Parcelamento)).Select(p => $"/installments/{Uri.EscapeDataString(p.Parcelamento!)}/refund").Distinct()
+            .Concat(pagos.Where(p => string.IsNullOrWhiteSpace(p.Parcelamento)).Select(p => $"/payments/{Uri.EscapeDataString(p.Id)}/refund"))
+            .ToList();
+
+    /// <summary>Um pagamento (uma parcela do cartão) do link, como a Asaas devolve. <c>Parcelamento</c> é o id do parcelamento quando é parcela de um cartão em 2x ou mais.</summary>
+    public sealed record PagamentoDoLink(string Id, string Status, decimal Valor, DateTime? PagoEmUtc, string? Parcelamento = null)
     {
         /// <summary>Cartão confirmado já é pagamento (o dinheiro entra depois, mas a venda está feita). Contestação (chargeback) fica como paga: a diretoria decide.</summary>
         public bool Pago => Status is "CONFIRMED" or "RECEIVED" or "RECEIVED_IN_CASH" or "DUNNING_RECEIVED"
@@ -183,7 +193,7 @@ public sealed class ProvedorAsaas(IHttpClientFactory fabrica, IOptions<OpcoesDaA
                     var id = Texto(p, "id");
                     if (string.IsNullOrWhiteSpace(id)) continue;
                     var valor = p.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDecimal() : 0m;
-                    lista.Add(new PagamentoDoLink(id, (Texto(p, "status") ?? "").Trim().ToUpperInvariant(), valor, DataDoPagamento(p)));
+                    lista.Add(new PagamentoDoLink(id, (Texto(p, "status") ?? "").Trim().ToUpperInvariant(), valor, DataDoPagamento(p), Texto(p, "installment")));
                 }
             if (!(raiz.TryGetProperty("hasMore", out var mais) && mais.ValueKind == JsonValueKind.True)) break;
         }

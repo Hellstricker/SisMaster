@@ -52,7 +52,7 @@ export function ModalLinkOnline({ ficha, taxa, onMudou, onFechar }: { ficha: Fic
   const { pedirTexto } = useDialogo();
 
   async function estornar(l: LinkDePagamentoOnline) {
-    const motivo = await pedirTexto({ titulo: 'Estornar no cartão', mensagem: `Estornar ${formatarMoeda(l.valor)} (todas as parcelas) no cartão da pessoa? O valor volta para ela e a ficha volta a ficar pendente quando a Asaas confirmar. Não dá para desfazer. Por que estornar? O motivo fica na auditoria.`, rotulo: 'Motivo', confirmar: 'Estornar agora' });
+    const motivo = await pedirTexto({ titulo: 'Estornar no cartão', mensagem: `Estornar ${formatarMoeda(l.valor)} (todas as parcelas) no cartão da pessoa? O dinheiro volta para ela e não dá para desfazer. ${l.itens.some(i => i.tipo === 'Taxa') ? 'Como é taxa, o lançamento na ficha NÃO sai sozinho: depois, estorne-o em Ver / estornar pagamentos, se for o caso.' : 'Quando a Asaas confirmar, o pagamento sai do financeiro.'} Por que estornar? O motivo fica na auditoria.`, rotulo: 'Motivo', confirmar: 'Estornar agora' });
     if (motivo === null || !motivo.trim()) return;
     await acao(() => estornarLinkDePagamento(ficha.id, l.id, motivo.trim()));
   }

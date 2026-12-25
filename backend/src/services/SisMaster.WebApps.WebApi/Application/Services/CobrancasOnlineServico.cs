@@ -17,6 +17,7 @@ public sealed record ItemPedido(Guid InscricaoId, TipoPagamento Tipo, decimal? V
 
 /// <param name="ValidadeEmDias">Nulo = a validade padrão da associação.</param>
 /// <param name="Descricao">Nulo = montada pelo sistema (taxa ou saldo da temporada).</param>
+/// <param name="Parcelas">De 1 até o máximo do que está sendo cobrado. <b>0 = o máximo permitido</b> (o link automático da aprovação e dos avisos: a pessoa escolhe de 1x até esse teto na página do provedor); sem cartão, vale 1.</param>
 /// <param name="PorDiretoria">Falso quando a própria pessoa gera o link (a associação pode permitir só a diretoria).</param>
 public sealed record PedidoDeCobranca(IReadOnlyList<ItemPedido> Itens, int Parcelas, FormasDePagamento Formas, int? ValidadeEmDias,
     bool AvisarPorEmail, string? Descricao, string? CriadaPor, bool PorDiretoria);
@@ -62,6 +63,9 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         var formas = pedido.Formas;
         if (formas.HasFlag(FormasDePagamento.Cartao) && !associacao.PagamentoOnlineAceitaCartao) throw new DomainException("Esta associação não aceita cartão no link");
         if (formas.HasFlag(FormasDePagamento.Pix) && !associacao.PagamentoOnlineAceitaPix) throw new DomainException("Esta associação não aceita Pix no link");
+        // O provedor pode cobrar menos formas que a associação aceita (a Asaas só cobra cartão): a cobrança guarda só o que o link realmente oferece.
+        formas &= provedor.FormasAceitas;
+        if (formas == 0) throw new DomainException($"A {provedor.Nome} só cobra por cartão de crédito (o Pix é pago direto à associação). Ative o cartão em Pagamento online da associação");
 
         // ---- itens
         var itens = new List<(Guid InscricaoId, TipoPagamento Tipo, decimal Valor)>();
@@ -108,7 +112,8 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
 
         // ---- parcelas: o menor máximo entre os itens do pedido e o do provedor
         var maxParcelas = Math.Min(limitesDeParcelas.Min(), provedor.ParcelasMaximas);
-        if (pedido.Parcelas < 1 || pedido.Parcelas > maxParcelas) throw new DomainException($"As parcelas do cartão devem ficar entre 1 e {maxParcelas} para o que está sendo cobrado");
+        var parcelas = pedido.Parcelas == 0 ? (formas.HasFlag(FormasDePagamento.Cartao) ? maxParcelas : 1) : pedido.Parcelas;
+        if (parcelas < 1 || parcelas > maxParcelas) throw new DomainException($"As parcelas do cartão devem ficar entre 1 e {maxParcelas} para o que está sendo cobrado");
 
         // ---- validade: a mais curta entre a escolhida, o máximo do provedor e a data limite da taxa
         var dias = pedido.ValidadeEmDias ?? associacao.PagamentoOnlineValidadePadraoEmDias;
@@ -116,7 +121,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         var expiraEm = ValidadeDoLink(hoje, dias, provedor.ValidadeMaximaEmDias,
             pedido.Itens.Any(i => i.Tipo == TipoPagamento.Taxa) ? fichas.Select(LimiteDaTaxa).Min() : null);
 
-        var cobranca = new CobrancaOnline(associacao.Id, provedor.Nome, provedor.Producao, itens, pedido.Parcelas, formas, pedido.Descricao ?? DescricaoPadrao(pedido, fichas),
+        var cobranca = new CobrancaOnline(associacao.Id, provedor.Nome, provedor.Producao, itens, parcelas, formas, pedido.Descricao ?? DescricaoPadrao(pedido, fichas),
             expiraEm, pedido.CriadaPor, pedido.AvisarPorEmail, Relogio.UtcAgora);
 
         LinkCriado link;
@@ -160,7 +165,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
             if (await provedores.AtivoAsync(ficha.AssociacaoId, ct) is null)
                 throw new LinkDePagamentoNaoGeradoException("o pagamento online está ligado, mas a conta do provedor não está pronta (sem credenciais salvas para o ambiente em uso, ou a chave de proteção do servidor mudou). Confira em Pagamento da associação e salve as credenciais de novo.");
 
-            return await CriarAsync(new PedidoDeCobranca([new ItemPedido(inscricaoId, TipoPagamento.Taxa, null)], 1,
+            return await CriarAsync(new PedidoDeCobranca([new ItemPedido(inscricaoId, TipoPagamento.Taxa, null)], 0,
                 LinksDePagamentoAjudaFormas(ficha.Cartao, ficha.Pix), null, AvisarPorEmail: false, Descricao: null, CriadaPor: "sistema", PorDiretoria: true), ct);
         }
         catch (LinkDePagamentoNaoGeradoException ex)
@@ -299,7 +304,8 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
             MaximoDeParcelasDosCustosFinais = Math.Min(ParcelasNoCartao.DosCustosFinais(a, d.t), tetoDoProvedor),
             ValidadePadraoEmDias = a.PagamentoOnlineValidadePadraoEmDias,
             ValidadeMaximaEmDias = provedor?.ValidadeMaximaEmDias ?? 15,
-            a.PagamentoOnlinePessoaPodeGerar, AceitaCartao = a.PagamentoOnlineAceitaCartao, AceitaPix = a.PagamentoOnlineAceitaPix,
+            a.PagamentoOnlinePessoaPodeGerar, AceitaCartao = a.PagamentoOnlineAceitaCartao && (provedor?.FormasAceitas.HasFlag(FormasDePagamento.Cartao) ?? true),
+            AceitaPix = a.PagamentoOnlineAceitaPix && (provedor?.FormasAceitas.HasFlag(FormasDePagamento.Pix) ?? true),
             a.PagamentoOnlineBaixaAutomatica,
             DataLimiteDaTaxa = d.limite?.ToString("yyyy-MM-dd")
         };
@@ -343,8 +349,9 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
     // ------------------------------------------------------------------ estornar
 
     /// <summary>
-    /// Pede ao provedor o estorno integral de um link já pago. A baixa na ficha só é desfeita quando o provedor confirma o estorno (pelo aviso dele ou
-    /// pela consulta), o mesmo caminho do estorno feito direto no painel do provedor.
+    /// Pede ao provedor o estorno integral de um link já pago (devolve o dinheiro à pessoa). Nos custos finais, a baixa na ficha é desfeita quando o provedor
+    /// confirma o estorno (pelo aviso dele ou pela consulta). Na taxa NÃO: estornar a taxa tira o atleta da efetivação, então a diretoria estorna o lançamento
+    /// na ficha por decisão própria (Ver / estornar pagamentos).
     /// </summary>
     public async Task EstornarAsync(Guid cobrancaId, string? motivo, string? usuario, CancellationToken ct)
     {
@@ -360,7 +367,9 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         try { await provedor.EstornarAsync(c.IdExterno, new ReferenciaDaCobranca(c.Id.ToString(), c.Valor), motivo, ct); }
         catch (ProvedorDePagamentoException ex) { throw new DomainException(ex.Message); }
 
-        c.RegistrarAtencao($"Estorno pedido à {c.Provedor} por {usuario ?? "diretoria"}. A baixa na ficha é desfeita quando o provedor confirmar");
+        c.RegistrarAtencao($"Estorno pedido à {c.Provedor} por {usuario ?? "diretoria"}. " + (c.Itens.Any(x => x.Tipo == TipoPagamento.Taxa)
+            ? "A taxa não sai da ficha sozinha: estorne o lançamento na ficha (Ver / estornar pagamentos) se for o caso"
+            : "A baixa na ficha é desfeita quando o provedor confirmar"));
         c.AgendarProximaConsulta(Relogio.UtcAgora.AddMinutes(1));
         foreach (var i in c.Itens.Select(x => x.InscricaoId).Distinct())
             auditoria.Registrar("LinkDePagamentoEstornoPedido", "Inscricao", i, $"Estorno de {Moeda(c.Valor)} pedido à {c.Provedor} por {usuario ?? "diretoria"}" + (string.IsNullOrWhiteSpace(motivo) ? "" : $": {motivo}"));

@@ -3,6 +3,16 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.18.1 — Ajustes da Asaas depois do teste no sandbox
+
+Sem migration.
+
+- **Estorno de cartão parcelado:** a Asaas recusa estornar uma parcela isolada ("Não é possível estornar individualmente esta cobrança"). O botão "Estornar no cartão…" agora estorna o **parcelamento inteiro** de uma vez (1x continua estornando o pagamento).
+- **Link automático com parcelas:** o link gerado na aprovação e nos avisos por e-mail e WhatsApp sai com o **máximo de parcelas do tipo** (antes saía sempre à vista), e o e-mail diz "cartão em até Nx".
+- **E-mail e tela só com o que a Asaas cobra:** a Asaas só aceita cartão; o e-mail deixou de dizer "cartão ou Pix" e a ficha não oferece Pix para esse provedor.
+- **Estorno de taxa:** os textos explicam que a taxa não sai sozinha da ficha (estornar a taxa tira o atleta da efetivação): primeiro "Estornar no cartão…", depois "Ver / estornar pagamentos".
+- Webhook da Asaas validado no sandbox (pagamento e estorno): marque também o evento PAYMENT_REFUNDED na lista de eventos.
+
 ## 2.18.0 — Parcelas no cartão por tipo e Asaas por link de pagamento
 
 **Com migration** (colunas novas em Associações e Temporadas; os valores atuais são copiados para os três tipos).

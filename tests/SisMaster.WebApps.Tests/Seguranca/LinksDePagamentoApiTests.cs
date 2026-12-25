@@ -81,6 +81,10 @@ public class LinksDePagamentoApiTests
         var url = link.GetProperty("url").GetString()!;
         _fabrica.Emails.Enviados.Should().Contain(m => m.Para == $"{cpf}@exemplo.test" && m.Corpo.Contains(url));
 
+        // O link automático sai com o teto de parcelas do tipo (6 na configuração do teste), e não à vista; o e-mail diz isso.
+        link.GetProperty("parcelas").GetInt32().Should().Be(6);
+        _fabrica.Emails.Enviados.Should().Contain(m => m.Para == $"{cpf}@exemplo.test" && m.Corpo.Contains("cartão em até 6x"));
+
         // Gerar de novo reaproveita o link ativo da taxa
         var denovo = JsonDocument.Parse((await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/links-de-pagamento", new { tipo = "Taxa" })).Corpo).RootElement;
         denovo.GetProperty("id").GetGuid().Should().Be(link.GetProperty("id").GetGuid());

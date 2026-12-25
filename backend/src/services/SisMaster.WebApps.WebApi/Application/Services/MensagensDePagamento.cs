@@ -68,10 +68,10 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
     {
         if (ficha.TaxaPaga) return null;
         var c = await cobrancas.GarantirLinkDaTaxaAsync(ficha.Id, ct);
-        return c?.Url is null ? null : new LinkOnline(c.Url, c.Valor, c.ExpiraEm);
+        return c?.Url is null ? null : new LinkOnline(c.Url, c.Valor, c.ExpiraEm, c.Formas, c.Parcelas);
     }
 
-    private sealed record LinkOnline(string Url, decimal Valor, DateOnly ExpiraEm);
+    private sealed record LinkOnline(string Url, decimal Valor, DateOnly ExpiraEm, Domain.Pagamentos.FormasDePagamento Formas, int Parcelas);
 
     /// <summary>
     /// "Como pagar": cada forma disponível (link online, Pix da associação, link manual) num bloco curto, numeradas quando há mais de uma.
@@ -81,7 +81,13 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
     {
         var opcoes = new List<string>();
         if (online is not null)
-            opcoes.Add($"Online, com cartão ou Pix:\n{online.Url}\nValor: {Dinheiro(online.Valor)} · válido até {online.ExpiraEm:dd/MM/yyyy}");
+        {
+            // O texto diz só o que o link oferece: a Asaas, por exemplo, só cobra cartão.
+            var forma = online.Formas.HasFlag(Domain.Pagamentos.FormasDePagamento.Cartao) && online.Formas.HasFlag(Domain.Pagamentos.FormasDePagamento.Pix) ? "com cartão ou Pix"
+                : online.Formas.HasFlag(Domain.Pagamentos.FormasDePagamento.Pix) ? "com Pix" : "com cartão de crédito";
+            var parcelas = online.Formas.HasFlag(Domain.Pagamentos.FormasDePagamento.Cartao) && online.Parcelas > 1 ? $" · cartão em até {online.Parcelas}x" : "";
+            opcoes.Add($"Online, {forma}:\n{online.Url}\nValor: {Dinheiro(online.Valor)} · válido até {online.ExpiraEm:dd/MM/yyyy}{parcelas}");
+        }
         if (a?.ChavePix is not null && a.TipoChavePix is { } tipo)
         {
             var pix = $"Pix direto para a associação:\nChave Pix ({RotuloDaChave(tipo)}): {a.ChavePix}";

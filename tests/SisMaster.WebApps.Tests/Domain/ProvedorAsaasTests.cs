@@ -50,6 +50,16 @@ public class ProvedorAsaasTests
         Enumerable.Range(1, n).Select(i => ($"pay_{i}", status, valor, dia)).ToArray();
 
     [Fact]
+    public void Estorno_de_cartao_parcelado_usa_o_parcelamento_inteiro_uma_so_vez_e_o_a_vista_usa_o_pagamento()
+    {
+        var parcelado = new[] { new ProvedorAsaas.PagamentoDoLink("pay_1", "CONFIRMED", 60m, null, "ins_9"), new ProvedorAsaas.PagamentoDoLink("pay_2", "CONFIRMED", 60m, null, "ins_9") };
+        ProvedorAsaas.RotasDeEstorno(parcelado).Should().Equal("/installments/ins_9/refund");
+
+        var avista = new[] { new ProvedorAsaas.PagamentoDoLink("pay_7", "CONFIRMED", 120m, null) };
+        ProvedorAsaas.RotasDeEstorno(avista).Should().Equal("/payments/pay_7/refund");
+    }
+
+    [Fact]
     public void Sem_chave_nao_esta_configurado() => Criar(new Dublê(_ => Json(HttpStatusCode.OK, "{}")), chave: null).Configurado.Should().BeFalse();
 
     [Fact]
@@ -60,6 +70,7 @@ public class ProvedorAsaasTests
         Criar(new Dublê(_ => Json(HttpStatusCode.OK, "{}")), baseUrl: OpcoesDaAsaas.BaseUrlDeProducao).Producao.Should().BeTrue();
         sandbox.ParcelasMaximas.Should().Be(12);
         sandbox.PermiteEstorno.Should().BeTrue();
+        sandbox.FormasAceitas.Should().Be(FormasDePagamento.Cartao, "o Pix é pago direto à associação, fora da Asaas");
         sandbox.IntervaloDeConsulta.Should().BeGreaterThan(TimeSpan.FromMinutes(1), "o webhook é o caminho principal");
     }
 
@@ -210,7 +221,7 @@ public class ProvedorAsaasTests
         var falha = new Dublê(r => r.Method == HttpMethod.Get
             ? Json(HttpStatusCode.OK, Lista(false, ("pay_1", "CONFIRMED", 60m, "2026-12-23"), ("pay_2", "CONFIRMED", 60m, "2026-12-23")))
             : r.RequestUri!.AbsolutePath.Contains("pay_2") ? Json(HttpStatusCode.BadRequest, "{}") : Json(HttpStatusCode.OK, "{}"));
-        await FluentActions.Invoking(() => Criar(falha).EstornarAsync("lnk_1", Ref, null, default)).Should().ThrowAsync<ProvedorDePagamentoException>().WithMessage("*estornou 1 de 2 parcelas*");
+        await FluentActions.Invoking(() => Criar(falha).EstornarAsync("lnk_1", Ref, null, default)).Should().ThrowAsync<ProvedorDePagamentoException>().WithMessage("*fez 1 de 2 estornos*");
     }
 
     [Fact]
