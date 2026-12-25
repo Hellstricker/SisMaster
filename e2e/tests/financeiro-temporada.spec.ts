@@ -121,6 +121,14 @@ test('Financeiro da temporada: resumo, fichas, extrato e estorno', async ({ page
 
   await test.step('recalcular a cobrança de uma ficha só: mostra a conta de hoje e não deixa gravar quando nada mudou', async () => {
     await linha(nomePago).getByRole('button', { name: /Mais/ }).click();
+    // O menu usa posição fixa: precisa caber inteiro na janela, sem ser cortado pela tabela.
+    const caixa = await page.getByRole('menu').boundingBox();
+    const janela = page.viewportSize()!;
+    expect(caixa).not.toBeNull();
+    expect(caixa!.x).toBeGreaterThanOrEqual(0);
+    expect(caixa!.y).toBeGreaterThanOrEqual(0);
+    expect(caixa!.x + caixa!.width).toBeLessThanOrEqual(janela.width);
+    expect(caixa!.y + caixa!.height).toBeLessThanOrEqual(janela.height);
     await page.getByRole('menuitem', { name: 'Recalcular cobrança…' }).click();
     const dialogo = page.getByRole('dialog', { name: 'Recalcular a cobrança da ficha' });
     await expect(dialogo.getByText('Recalculada hoje')).toBeVisible();

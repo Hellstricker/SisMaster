@@ -80,6 +80,10 @@ public class CobrancaOnline : Entity
     /// <summary>Algo que a diretoria precisa olhar (por exemplo, a taxa já estava paga quando o link foi pago).</summary>
     public string? Atencao { get; private set; }
     public string? DetalheDoProvedor { get; private set; }
+    /// <summary>De onde veio a baixa: aviso do provedor (com o nome do evento), consulta automática ou consulta manual. Serve para saber se os avisos estão chegando.</summary>
+    public string? OrigemDaBaixa { get; private set; }
+    /// <summary>De onde veio a notícia do estorno (mesmas origens da baixa).</summary>
+    public string? OrigemDoEstorno { get; private set; }
 
     public IReadOnlyCollection<ItemDaCobranca> Itens => _itens.AsReadOnly();
 
@@ -143,7 +147,13 @@ public class CobrancaOnline : Entity
         PagaEm ??= pagaEmUtc;
     }
 
-    public void MarcarBaixaFeita() => BaixaFeita = true;
+    public void MarcarBaixaFeita(string? origem = null)
+    {
+        BaixaFeita = true;
+        if (origem is not null) OrigemDaBaixa = origem.Length > 100 ? origem[..100] : origem;
+    }
+
+    public void RegistrarOrigemDoEstorno(string origem) => OrigemDoEstorno = origem.Length > 100 ? origem[..100] : origem;
 
     public void MarcarCancelada()
     {

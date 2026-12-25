@@ -321,7 +321,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         Status = c.Status == StatusDaCobranca.Criada && c.ExpiraEm < hoje ? StatusDaCobranca.Expirada.ToString() : c.Status.ToString(),
         Ativa = c.Ativa(hoje),
         CriadaEm = RelogioLocal.DeUtc(c.CriadaEm), PagaEm = RelogioLocal.DeUtc(c.PagaEm),
-        c.CriadaPor, c.Atencao,
+        c.CriadaPor, c.Atencao, c.OrigemDaBaixa, c.OrigemDoEstorno,
         Itens = c.Itens.Select(i => new { i.InscricaoId, Tipo = i.Tipo.ToString(), i.Valor })
     };
 
@@ -378,15 +378,21 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
 
     // ------------------------------------------------------------------ consultar e dar baixa
 
-    /// <summary>Consulta o provedor e aplica o que mudou. Devolve a cobrança já atualizada.</summary>
-    public async Task<CobrancaOnline> AtualizarAsync(Guid cobrancaId, CancellationToken ct)
+    public const string OrigemManual = "consulta manual";
+    public const string OrigemAutomatica = "consulta automática";
+
+    /// <summary>
+    /// Consulta o provedor e aplica o que mudou. Devolve a cobrança já atualizada. <paramref name="origem"/> diz de onde veio o pedido
+    /// (consulta manual, consulta automática ou aviso do provedor com o nome do evento) e fica gravada na baixa e no estorno.
+    /// </summary>
+    public async Task<CobrancaOnline> AtualizarAsync(Guid cobrancaId, string origem, CancellationToken ct)
     {
         await Trava.WaitAsync(ct);
         try
         {
             var c = await contexto.CobrancasOnline.Include(x => x.Itens).FirstOrDefaultAsync(x => x.Id == cobrancaId, ct)
                 ?? throw new DomainException("Link não encontrado");
-            await AplicarAsync(c, ct);
+            await AplicarAsync(c, origem, ct);
             return c;
         }
         finally { Trava.Release(); }
@@ -406,7 +412,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
             {
                 contexto.ChangeTracker.Clear();   // cada link começa com o estado atual do banco
                 var c = await contexto.CobrancasOnline.Include(x => x.Itens).FirstAsync(x => x.Id == id, ct);
-                try { await AplicarAsync(c, ct); }
+                try { await AplicarAsync(c, OrigemAutomatica, ct); }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     log.LogError(ex, "Erro ao consultar a cobrança {Id}", id);
@@ -421,7 +427,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         finally { Trava.Release(); }
     }
 
-    private async Task AplicarAsync(CobrancaOnline c, CancellationToken ct)
+    private async Task AplicarAsync(CobrancaOnline c, string origem, CancellationToken ct)
     {
         var agora = Relogio.UtcAgora;
         if (c.IdExterno is null) { c.AgendarProximaConsulta(null); await contexto.SaveChangesAsync(ct); return; }
@@ -448,7 +454,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         {
             case StatusDaCobranca.Paga:
                 c.MarcarPaga(situacao.PagaEmUtc ?? agora);
-                if (!c.BaixaFeita) await DarBaixaAsync(c, ct);
+                if (!c.BaixaFeita) await DarBaixaAsync(c, origem, ct);
                 break;
 
             case StatusDaCobranca.Estornada:
@@ -456,6 +462,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
                 {
                     await EstornarBaixaAsync(c, ct);
                     c.MarcarEstornada();
+                    c.RegistrarOrigemDoEstorno(origem);
                 }
                 break;
 
@@ -480,14 +487,14 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
     };
 
     /// <summary>Lança a taxa ou o saldo de cada item que ainda não tem lançamento (idempotente: cada lançamento guarda o item de origem).</summary>
-    private async Task DarBaixaAsync(CobrancaOnline c, CancellationToken ct)
+    private async Task DarBaixaAsync(CobrancaOnline c, string origem, CancellationToken ct)
     {
         var inscricaoIds = c.Itens.Select(i => i.InscricaoId).Distinct().ToList();
         var associacaoAutomatica = await BaixaAutomaticaAsync(inscricaoIds, ct);
         if (!associacaoAutomatica)
         {
             c.RegistrarAtencao("Pago pelo provedor. A baixa automática está desligada: registre o pagamento à mão");
-            c.MarcarBaixaFeita();
+            c.MarcarBaixaFeita(origem);
             await contexto.SaveChangesAsync(ct);
             return;
         }
@@ -505,7 +512,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
                 problemas.Add(string.Join("; ", resultado.Errors.Select(e => e.ErrorMessage)));
         }
 
-        c.MarcarBaixaFeita();
+        c.MarcarBaixaFeita(origem);
         var idsDosItens = c.Itens.Select(i => i.Id).ToList();
         var aMais = await contexto.PagamentosInscricao.AsNoTracking().Where(p => p.ItemDaCobrancaId != null && idsDosItens.Contains(p.ItemDaCobrancaId.Value) && p.ExcedenteRecebido > 0m)
             .SumAsync(p => p.ExcedenteRecebido, ct);
@@ -514,8 +521,27 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         if (problemas.Count > 0)
             c.RegistrarAtencao("Pago pelo provedor, mas a baixa não coube na ficha: " + string.Join(" | ", problemas.Distinct()) + ". Confira e, se for pagamento em duplicidade, estorne no provedor");
         foreach (var i in inscricaoIds)
-            auditoria.Registrar("LinkDePagamentoPago", "Inscricao", i, $"Link de {Moeda(c.Valor)} pago ({c.Provedor}, {c.IdExterno})" + (problemas.Count > 0 ? " com pendência de baixa" : ""));
+            auditoria.Registrar("LinkDePagamentoPago", "Inscricao", i, $"Link de {Moeda(c.Valor)} pago ({c.Provedor}, {c.IdExterno})" + (problemas.Count > 0 ? " com pendência de baixa" : "") + $"; confirmado por {origem}");
         await contexto.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Fichas cuja taxa o provedor já devolveu no cartão (link estornado), mas cujo lançamento de taxa ainda está ativo na ficha: a diretoria precisa
+    /// decidir se estorna o lançamento (Ver / estornar pagamentos), o que também tira o atleta da efetivação. Some quando o lançamento é estornado.
+    /// </summary>
+    public async Task<HashSet<Guid>> FichasComEstornoNoCartaoAAcertarAsync(IReadOnlyCollection<Guid> inscricaoIds, CancellationToken ct)
+    {
+        var itens = await contexto.CobrancasOnline.AsNoTracking()
+            .Where(c => c.Status == StatusDaCobranca.Estornada)
+            .SelectMany(c => c.Itens).Where(i => i.Tipo == TipoPagamento.Taxa && inscricaoIds.Contains(i.InscricaoId))
+            .Select(i => new { i.Id, i.InscricaoId }).ToListAsync(ct);
+        if (itens.Count == 0) return [];
+        var idsDosItens = itens.Select(i => i.Id).ToList();
+        var comLancamento = await contexto.PagamentosInscricao.AsNoTracking()
+            .Where(p => p.EstornadoEm == null && p.ItemDaCobrancaId != null && idsDosItens.Contains(p.ItemDaCobrancaId.Value))
+            .Select(p => p.ItemDaCobrancaId!.Value).ToListAsync(ct);
+        var ativos = comLancamento.ToHashSet();
+        return itens.Where(i => ativos.Contains(i.Id)).Select(i => i.InscricaoId).ToHashSet();
     }
 
     /// <summary>

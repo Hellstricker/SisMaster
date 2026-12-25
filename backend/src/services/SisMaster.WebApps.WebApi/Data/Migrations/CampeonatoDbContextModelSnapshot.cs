@@ -1578,6 +1578,14 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("OrigemDaBaixa")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("OrigemDoEstorno")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTime?>("PagaEm")
                         .HasColumnType("datetime2");
 

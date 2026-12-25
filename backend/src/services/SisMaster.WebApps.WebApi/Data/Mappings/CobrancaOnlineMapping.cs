@@ -21,6 +21,8 @@ public class CobrancaOnlineMapping : IEntityTypeConfiguration<CobrancaOnline>
         builder.Property(c => c.CriadaPor).HasMaxLength(100);
         builder.Property(c => c.Atencao).HasMaxLength(300);
         builder.Property(c => c.DetalheDoProvedor).HasMaxLength(4000);
+        builder.Property(c => c.OrigemDaBaixa).HasMaxLength(100);
+        builder.Property(c => c.OrigemDoEstorno).HasMaxLength(100);
 
         builder.HasMany(c => c.Itens).WithOne().HasForeignKey(i => i.CobrancaOnlineId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(c => c.Itens).UsePropertyAccessMode(PropertyAccessMode.Field);

@@ -161,6 +161,8 @@ export interface Ficha {
   financeiro: Financeiro;
   /** Comprovantes que a pessoa enviou pelo site e a diretoria ainda não ligou a um pagamento. */
   comprovantesAConferir: number;
+  /** O provedor devolveu a taxa no cartão, mas o lançamento de taxa continua ativo na ficha: a diretoria precisa acertar. */
+  estornoNoCartaoAAcertar: boolean;
   /** Nulo quando a temporada não tem desconto por indicação. */
   indicacao: Indicacao | null;
   /** Descontos individuais dados a esta ficha. */
@@ -607,6 +609,10 @@ export interface LinkDePagamentoOnline {
   criadaPor: string | null;
   /** Algo que a diretoria precisa olhar (ex.: pago, mas a baixa não coube na ficha). */
   atencao: string | null;
+  /** De onde veio a baixa: "aviso da Asaas (PAYMENT_CONFIRMED)", "consulta automática" ou "consulta manual". */
+  origemDaBaixa: string | null;
+  /** De onde veio a notícia do estorno (mesmas origens). */
+  origemDoEstorno: string | null;
   itens: { inscricaoId: string; tipo: 'Taxa' | 'Saldo'; valor: number }[];
 }
 

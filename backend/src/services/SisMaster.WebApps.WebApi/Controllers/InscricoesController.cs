@@ -34,11 +34,13 @@ public class InscricoesController : MainController
     private readonly PeriodosServico _periodos;
     private readonly ConsentimentosServico _consentimentos;
     private readonly CobrancaDaFichaServico _cobrancaDaFicha;
+    private readonly CobrancasOnlineServico _cobrancasOnline;
 
     public InscricoesController(IMediatorHandler mediator, IInscricaoRepository repository, ITemporadaRepository temporadaRepository,
         ExportacaoDeInscricoesQuery exportacao, ImportacaoDeInscricoes importacao, UniaoDeCadastros uniao,
-        IPessoaRepository pessoas, Domain.Auditoria.IAuditoria auditoria, IDescontoIndividualRepository descontos, ComprovantesServico comprovantes, DevidoDaFichaServico devido, PeriodosServico periodos, ConsentimentosServico consentimentos, CobrancaDaFichaServico cobrancaDaFicha)
+        IPessoaRepository pessoas, Domain.Auditoria.IAuditoria auditoria, IDescontoIndividualRepository descontos, ComprovantesServico comprovantes, DevidoDaFichaServico devido, PeriodosServico periodos, ConsentimentosServico consentimentos, CobrancaDaFichaServico cobrancaDaFicha, CobrancasOnlineServico cobrancasOnline)
     {
+        _cobrancasOnline = cobrancasOnline;
         _cobrancaDaFicha = cobrancaDaFicha;
         _consentimentos = consentimentos;
         _periodos = periodos;
@@ -123,6 +125,7 @@ public class InscricoesController : MainController
         var devidos = await _devido.CalcularEmLoteAsync(fichas, temporada, ct);
         var associados = await _periodos.PessoasAssociadasDoPeriodoAsync(temporada.PeriodoId, ct);
         var aConferir = await _comprovantes.ContarAConferirAsync(fichas.Select(f => f.Id).ToList(), ct);
+        var estornoAAcertar = await _cobrancasOnline.FichasComEstornoNoCartaoAAcertarAsync(fichas.Select(f => f.Id).ToList(), ct);
         var descontosDasFichas = await _descontos.ListarPorFichasAsync(fichas.Select(f => f.Id).ToList(), ct);
         // Indicações válidas de cada indicador: o indicado já pagou a taxa e tem pedido efetivado.
         var validas = fichas.Where(f => f.IndicadoPorInscricaoId is not null && f.ContaComoIndicacao)
@@ -159,6 +162,7 @@ public class InscricoesController : MainController
             Autorizacoes = new { Dados = RelogioLocal.DeUtc(i.ConsentimentoLgpdEm), Imagem = RelogioLocal.DeUtc(i.ConsentimentoImagemEm), i.VersaoTermos },
             Financeiro = ProjetarFinanceiro(i, temporada, devidos.GetValueOrDefault(i.Id)),
             ComprovantesAConferir = aConferir.GetValueOrDefault(i.Id),
+            EstornoNoCartaoAAcertar = estornoAAcertar.Contains(i.Id),
             Descontos = (descontosDasFichas.GetValueOrDefault(i.Id) ?? []).Select(d => new { d.Id, d.Nome, d.Tipo, d.Valor, d.Teto, d.Observacao, d.CriadoEm }),
             Categorias = i.Categorias
                 .OrderBy(c => c.TemporadaCategoria.Nome)

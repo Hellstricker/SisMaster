@@ -92,6 +92,7 @@ export default function FinanceiroTemporada() {
   const [busca, setBusca] = useState('');
   const [modal, setModal] = useState<Modal | null>(null);
   const [menuAberto, setMenuAberto] = useState<string | null>(null);
+  const [menuPos, setMenuPos] = useState<{ top?: number; bottom?: number; right: number; maxHeight?: number }>({ right: 0 });
   const [aviso, setAviso] = useState<{ texto: string; erro: boolean } | null>(null);
 
   const carregar = useCallback(async () => {
@@ -116,11 +117,36 @@ export default function FinanceiroTemporada() {
     return () => clearTimeout(t);
   }, [aviso]);
 
+  // O menu "Mais" usa posição fixa, calculada pelo botão: a tabela tem rolagem própria e cortaria um menu posicionado dentro dela.
+  function abrirMenu(botao: HTMLElement, fichaId: string) {
+    if (menuAberto === fichaId) { setMenuAberto(null); return; }
+    const r = botao.getBoundingClientRect();
+    const right = window.innerWidth - r.right;
+    const abaixo = window.innerHeight - r.bottom - 12;
+    const acima = r.top - 12;
+    setMenuPos(abaixo > 260 || abaixo >= acima
+      ? { top: r.bottom + 4, right, maxHeight: abaixo }
+      : { bottom: window.innerHeight - r.top + 4, right, maxHeight: acima });
+    setMenuAberto(fichaId);
+  }
+
   useEffect(() => {
     if (menuAberto === null) return;
     const fechar = () => setMenuAberto(null);
     document.addEventListener('click', fechar);
-    return () => document.removeEventListener('click', fechar);
+    window.addEventListener('resize', fechar);
+    // Rolar a página ou a tabela fecha o menu (a posição é fixa); os primeiros instantes são ignorados por causa da rolagem do próprio clique.
+    const abriuEm = Date.now();
+    const aoRolar = (e: Event) => {
+      if (Date.now() - abriuEm < 300) return;
+      if (!(e.target instanceof Element && e.target.closest('[role="menu"]'))) fechar();
+    };
+    window.addEventListener('scroll', aoRolar, true);
+    return () => {
+      document.removeEventListener('click', fechar);
+      window.removeEventListener('resize', fechar);
+      window.removeEventListener('scroll', aoRolar, true);
+    };
   }, [menuAberto]);
 
   const taxa = temporada?.taxaInscricao ?? 0;
@@ -302,7 +328,7 @@ export default function FinanceiroTemporada() {
                     <tr key={f.id}>
                       <td className={styles.pessoa}><b>{f.pessoa.nome}{f.pessoa.apelido ? ` “${f.pessoa.apelido}”` : ''}</b><span>{f.pessoa.cpf}</span></td>
                       <td>{nomesDasCategorias(f)}</td>
-                      <td>{!(s === 'EmAberto' && atrasoDa(f) > 0) && <span className={`${styles.selo} ${ESTILO[s]}`}>{ROTULO[s]}</span>}{atrasoDa(f) > 0 && <> <span className={`${styles.selo} ${styles.stRecusada}`}>Atrasada {atrasoDa(f)} d</span></>}{f.comprovantesAConferir > 0 && <> <span className={`${styles.selo} ${styles.stAguardandoPagamento}`} title="A pessoa enviou comprovante pelo site. Registre o pagamento escolhendo o arquivo na janela de pagamento.">📎 {f.comprovantesAConferir} a conferir</span></>}</td>
+                      <td>{!(s === 'EmAberto' && atrasoDa(f) > 0) && <span className={`${styles.selo} ${ESTILO[s]}`}>{ROTULO[s]}</span>}{atrasoDa(f) > 0 && <> <span className={`${styles.selo} ${styles.stRecusada}`}>Atrasada {atrasoDa(f)} d</span></>}{f.comprovantesAConferir > 0 && <> <span className={`${styles.selo} ${styles.stAguardandoPagamento}`} title="A pessoa enviou comprovante pelo site. Registre o pagamento escolhendo o arquivo na janela de pagamento.">📎 {f.comprovantesAConferir} a conferir</span></>}{f.estornoNoCartaoAAcertar && <> <span className={`${styles.selo} ${styles.stRecusada}`} title="O provedor já devolveu a taxa no cartão, mas o lançamento continua na ficha. Para acertar, abra Ver / estornar pagamentos (isso também tira o atleta da efetivação).">Estorno no cartão: acertar a taxa</span></>}</td>
                       <td className={styles.direita}>{devido == null ? '—' : formatarMoeda(devido)}</td>
                       <td className={styles.direita}>{formatarMoeda(fin.totalPago)}</td>
                       <td className={styles.direita}>{s === 'SemCobranca' || s === 'Recusada' || s === 'Pendente' ? '—' : <b>{formatarMoeda(falta)}</b>}</td>
@@ -331,28 +357,28 @@ export default function FinanceiroTemporada() {
                               Pagamentos{fin.pagamentos.length ? ` (${fin.pagamentos.length})` : ''}
                             </button>
                           )}
-                          <span style={{ position: 'relative' }}>
+                          <span className={styles.menuWrap}>
                             <button className={`${styles.btnSecondary} ${styles.btnSm}`} aria-haspopup="menu" aria-expanded={menuAberto === f.id}
-                              onClick={e => { e.stopPropagation(); setMenuAberto(menuAberto === f.id ? null : f.id); }}>Mais ▾</button>
+                              onClick={e => { e.stopPropagation(); abrirMenu(e.currentTarget, f.id); }}>Mais ▾</button>
                             {menuAberto === f.id && (
-                              <div role="menu" style={{ position: 'absolute', right: 0, top: 32, background: 'var(--bg-card)', border: '1px solid var(--border)', borderRadius: 10, boxShadow: '0 8px 24px rgba(0,0,0,.18)', zIndex: 5, minWidth: 190, padding: 6 }}>
+                              <div className={styles.menuLista} role="menu" style={menuPos}>
                                 {(fin.parcelas?.length ?? 0) > 0 ? (
-                                  <button role="menuitem" className={styles.btnSecondary} style={{ width: '100%', textAlign: 'left', border: 0 }}
+                                  <button role="menuitem" className={styles.menuItem}
                                     onClick={() => { setMenuAberto(null); setModal({ tipo: 'parcelas', ficha: f }); }}>
                                     Parcelas ({fin.parcelas!.filter(p => p.situacao === 'Paga').length}/{fin.parcelas!.length})
                                   </button>
                                 ) : fin.cobrancaGerada && !encerrada && (fin.valorFinal ?? 0) > taxa && (
-                                  <button role="menuitem" className={styles.btnSecondary} style={{ width: '100%', textAlign: 'left', border: 0 }}
+                                  <button role="menuitem" className={styles.menuItem}
                                     onClick={() => { setMenuAberto(null); setModal({ tipo: 'plano', ficha: f }); }}>Parcelar…</button>
                                 )}
-                                <button role="menuitem" className={styles.btnSecondary} style={{ width: '100%', textAlign: 'left', border: 0 }}
+                                <button role="menuitem" className={styles.menuItem}
                                   onClick={() => { setMenuAberto(null); setModal({ tipo: 'pagamentos', ficha: f }); }}>
                                   Pagamentos{fin.pagamentos.length ? ` (${fin.pagamentos.length})` : ''}
                                 </button>
-                                <button role="menuitem" className={styles.btnSecondary} style={{ width: '100%', textAlign: 'left', border: 0 }}
+                                <button role="menuitem" className={styles.menuItem}
                                   onClick={() => navigate(`/temporadas/${temporada.id}/inscricoes`)}>Abrir em Inscrições ›</button>
                                 {fin.cobrancaGerada && (
-                                  <button role="menuitem" className={styles.btnSecondary} style={{ width: '100%', textAlign: 'left', border: 0 }}
+                                  <button role="menuitem" className={styles.menuItem}
                                     disabled={encerrada || habilitadas}
                                     title={habilitadas ? 'Desabilite as inscrições da temporada antes de recalcular cobranças.' : ''}
                                     onClick={() => setModal({ tipo: 'cobranca', ficha: f })}>Recalcular cobrança…</button>

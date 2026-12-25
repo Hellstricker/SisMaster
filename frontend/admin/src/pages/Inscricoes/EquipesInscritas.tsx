@@ -419,6 +419,8 @@ function ModalLinkDaEquipe({ equipe, atletas, taxa, onMudou, onFechar }: {
                   {l.status === 'Criada' ? ` · vale até ${l.expiraEm.split('-').reverse().join('/')}` : ''}
                   {l.pagaEm ? ` · pago em ${new Date(l.pagaEm).toLocaleDateString('pt-BR')}` : ''}
                 </div>
+                {l.origemDaBaixa && <div className={styles.mutado}>Baixa feita por {l.origemDaBaixa}</div>}
+                {l.origemDoEstorno && <div className={styles.mutado}>Estorno conhecido por {l.origemDoEstorno}</div>}
                 {l.atencao && <div className={styles.fieldErro}>{l.atencao}</div>}
                 <div className={styles.descAcoes} style={{ marginTop: 6 }}>
                   {l.ativa && l.url && (

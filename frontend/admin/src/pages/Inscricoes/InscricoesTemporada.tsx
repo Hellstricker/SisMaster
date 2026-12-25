@@ -563,7 +563,10 @@ export default function InscricoesTemporada() {
             <span>{f.pessoa.cpf} · {f.pessoa.idade} anos · {f.torneioAberto ? 'Torneio aberto (sem vínculo)' : f.associadoNaTemporada ? 'Associado na temporada' : 'Não associado na temporada'}</span>
             {renderIndicacao(f)}
           </div>
-          <span className={`${styles.selo} ${selo.estilo}`}>{selo.texto}</span>
+          <span>
+            <span className={`${styles.selo} ${selo.estilo}`}>{selo.texto}</span>
+            {f.estornoNoCartaoAAcertar && <> <span className={`${styles.selo} ${styles.stRecusada}`} title="O provedor já devolveu a taxa no cartão, mas o lançamento continua na ficha. Para acertar, abra Ver / estornar pagamentos (isso também tira o atleta da efetivação).">Estorno no cartão: acertar a taxa</span></>}
+          </span>
         </div>
 
         {f.categorias.map(c => (

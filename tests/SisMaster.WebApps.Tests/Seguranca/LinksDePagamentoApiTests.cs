@@ -105,6 +105,41 @@ public class LinksDePagamentoApiTests
     }
 
     [Fact]
+    public async Task Baixa_e_estorno_guardam_a_origem_e_a_taxa_estornada_no_cartao_fica_sinalizada_ate_a_diretoria_acertar_a_ficha()
+    {
+        if (SemBanco) return;
+        var (admin, e, ficha, _) = await FichaAprovadaAsync("LinkOrigem");
+        var link = (await Links(admin, ficha))[0];
+        var cobranca = link.GetProperty("id").GetGuid();
+        var idExterno = link.GetProperty("url").GetString()!.Split('/').Last();
+
+        async Task<JsonElement> FichaDaLista() =>
+            JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/temporadas/{e.TemporadaId}/inscricoes")).Corpo).RootElement.EnumerateArray().Single().Clone();
+        async Task<JsonElement> Atualizar() =>
+            JsonDocument.Parse((await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/links-de-pagamento/{cobranca}/atualizar")).Corpo).RootElement.Clone();
+
+        ProvedorFalso.Pagar(idExterno);
+        var paga = await Atualizar();
+        paga.GetProperty("origemDaBaixa").GetString().Should().Be("consulta manual");
+        paga.GetProperty("origemDoEstorno").ValueKind.Should().Be(JsonValueKind.Null);
+        (await FichaDaLista()).GetProperty("estornoNoCartaoAAcertar").GetBoolean().Should().BeFalse();
+
+        // O provedor devolve a taxa no cartão: a ficha continua com o lançamento (de propósito) e fica sinalizada.
+        ProvedorFalso.Estornar(idExterno);
+        var estornada = await Atualizar();
+        estornada.GetProperty("status").GetString().Should().Be("Estornada");
+        estornada.GetProperty("origemDoEstorno").GetString().Should().Be("consulta manual");
+        estornada.GetProperty("origemDaBaixa").GetString().Should().Be("consulta manual");
+        var comEtiqueta = await FichaDaLista();
+        comEtiqueta.GetProperty("estornoNoCartaoAAcertar").GetBoolean().Should().BeTrue();
+
+        // A diretoria estorna o lançamento na ficha: a etiqueta some.
+        var pagamento = comEtiqueta.GetProperty("financeiro").GetProperty("pagamentos").EnumerateArray().Single(p => !p.GetProperty("estornado").GetBoolean()).GetProperty("id").GetGuid();
+        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/pagamentos/{pagamento}/estornar", new { motivo = "devolvida no cartão" })).Status.Should().Be(HttpStatusCode.NoContent);
+        (await FichaDaLista()).GetProperty("estornoNoCartaoAAcertar").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Cancelar_o_link_libera_um_novo_e_recurso_desligado_nao_gera()
     {
         if (SemBanco) return;

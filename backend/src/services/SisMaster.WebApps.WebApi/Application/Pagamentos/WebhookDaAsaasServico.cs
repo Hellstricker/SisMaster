@@ -59,7 +59,7 @@ public sealed class WebhookDaAsaasServico(CampeonatoDbContext db, ProtetorDeSegr
                 && c.Producao == producao && ((id != Guid.Empty && c.Id == id) || (link != "" && c.IdExterno == link))).Select(c => new { c.Id }).FirstOrDefaultAsync(ct);
             if (cobranca is null) { log.LogInformation("Aviso {Evento} da Asaas (referência {Referencia}, link {Link}) de uma cobrança que este sistema não conhece (criada fora dele)", evento, referencia, link); return Resultado.Aceito; }
 
-            await cobrancas.AtualizarAsync(cobranca.Id, ct);
+            await cobrancas.AtualizarAsync(cobranca.Id, $"aviso da Asaas ({evento})", ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

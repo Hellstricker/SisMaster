@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.19.0 — Etiqueta de estorno, origem da baixa e menu Mais do Financeiro
+
+Com migration (duas colunas em `CobrancasOnline`).
+
+- **Etiqueta de estorno na ficha:** quando a Asaas já devolveu a taxa no cartão e o lançamento continua na ficha, a lista (Financeiro e Inscrições) mostra **Estorno no cartão: acertar a taxa**; some quando o lançamento é estornado.
+- **Origem da baixa:** cada baixa e cada estorno de link guardam de onde vieram (aviso da Asaas com o evento, consulta automática ou consulta manual); aparece na janela do link e na auditoria da ficha.
+- **Menu "Mais" do Financeiro:** passa a ter posição fixa (não é mais cortado pela tabela) e abre para cima quando falta espaço.
+- **Manual da diretoria:** etiqueta e origem da baixa explicadas; PDF regerado.
+
 ## 2.18.2 — Nome no estorno e manual da diretoria com a Asaas
 
 Sem migration.

@@ -145,6 +145,8 @@ export function ModalLinkOnline({ ficha, taxa, onMudou, onFechar }: { ficha: Fic
                   {l.status === 'Criada' ? ` · vale até ${dataBr(l.expiraEm)}` : ''}
                   {l.pagaEm ? ` · pago em ${new Date(l.pagaEm).toLocaleDateString('pt-BR')}` : ''}
                 </div>
+                {l.origemDaBaixa && <div className={styles.mutado}>Baixa feita por {l.origemDaBaixa}</div>}
+                {l.origemDoEstorno && <div className={styles.mutado}>Estorno conhecido por {l.origemDoEstorno}</div>}
                 {l.atencao && <div className={styles.fieldErro}>{l.atencao}</div>}
                 <div className={styles.descAcoes} style={{ marginTop: 6 }}>
                   {l.ativa && l.url && (

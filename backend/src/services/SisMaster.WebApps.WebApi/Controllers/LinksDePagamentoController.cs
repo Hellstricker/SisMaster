@@ -55,7 +55,7 @@ public class LinksDePagamentoController(CobrancasOnlineServico servico, IAcessoD
         try
         {
             if (!await servico.PertenceAFichaAsync(cobrancaId, inscricaoId, ct)) return NotFound();
-            var c = await servico.AtualizarAsync(cobrancaId, ct);
+            var c = await servico.AtualizarAsync(cobrancaId, CobrancasOnlineServico.OrigemManual, ct);
             return CustomResponse(CobrancasOnlineServico.Resumo(c, RelogioLocal.Hoje));
         }
         catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
