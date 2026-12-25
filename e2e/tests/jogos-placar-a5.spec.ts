@@ -164,6 +164,29 @@ test('A5: placar da TV com faltas, queda de rede e fim de jogo', async ({ page, 
     await expect(page.locator('#periodoLabel')).toHaveText('2º PERÍODO');
   });
 
+  await test.step('lista de jogadores (?lista=1): todos os relacionados, com pontos e faltas, atualizando ao vivo', async () => {
+    const lista = await page.context().newPage();
+    await lista.goto(`/arbitros/placar.html?partidaId=${partidaId}&lista=1`);
+    await expect(lista.locator('body')).toHaveClass(/lista/);
+    const doCasa = lista.locator(aguiasEmCasa ? '#listaCasa' : '#listaVisit');
+    const linha = (j: any) => doCasa.locator('.lin', { hasText: j.nome });
+    await expect(doCasa.locator('.lin')).toHaveCount(aguias.length);
+    await expect(linha(aguias[0]).locator('.p')).toHaveText('2');
+    await expect(linha(aguias[0]).locator('.f')).toHaveText('1');
+    await expect(linha(aguias[1]).locator('.f')).toHaveText('2');
+    await expect(linha(aguias[3]).locator('.p')).toHaveText('—');
+    await evento(aguias[0], 'Ponto3');
+    await expect(linha(aguias[0]).locator('.p')).toHaveText('5');
+    for (let i = 0; i < 3; i++) await evento(aguias[2], 'FaltaPessoal');
+    await expect(linha(aguias[2]).locator('.f')).toHaveText('5');
+    await expect(linha(aguias[2])).toHaveClass(/fora/);
+    const vp = lista.viewportSize()!;
+    const ultima = (await doCasa.locator('.lin').last().boundingBox())!;
+    expect(ultima.y + ultima.height, 'a lista cabe na tela').toBeLessThanOrEqual(vp.height);
+    await lista.screenshot({ path: 'test-results/a5-lista.png' });
+    await lista.close();
+  });
+
   await test.step('sem rede: faixa grande, placar escurecido, e volta sozinho', async () => {
     await derrubarRede();
     await expect(page.locator('.faixa-offline')).toBeVisible({ timeout: 5000 });

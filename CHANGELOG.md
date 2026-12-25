@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.21.0 — Placar com a lista de jogadores
+
+Sem migration.
+
+- **Placar com jogadores:** o endereço do placar com `&lista=1` no final mostra, embaixo do placar, todos os relacionados de cada equipe com camisa, nome, pontos e faltas. Pensado para o projetor do ginásio. Faltas em laranja com 4 e vermelho com 5 (linha esmaecida); quem está em quadra aparece com a linha mais clara. Atualiza a cada cesta, falta, substituição, desfazer e encerramento.
+- **API pública dos jogadores da partida:** passou a trazer pontos, faltas e se está em quadra; os campos antigos não mudaram.
+- **Manual da mesa:** explica o `&lista=1`.
+
+
 ## 2.20.1 — Botão de inscrição para quem já se inscreveu
 
 Sem migration.

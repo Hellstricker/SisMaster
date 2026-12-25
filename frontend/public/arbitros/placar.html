@@ -103,6 +103,43 @@
     body.transmissao .shot-wrapper { grid-area: sh; }
     body.transmissao .shot-clock { width: auto; height: auto; min-width: 4.4vw; padding: .3vw .9vw; border-radius: .6vw; font-size: 2.8vw; line-height: 1; }
     body.transmissao.fim .team.perdeu { opacity: 1; }
+    /* ── Modo lista (?lista=1): placar compacto em cima e a lista dos relacionados de cada time embaixo (projetor do ginásio) ── */
+    body.lista { display: block; overflow: hidden; }
+    body.lista .topbar, body.lista a.back, body.lista .posse-strip, body.lista .shot-label, body.lista .foul-dots { display: none !important; }
+    body.lista .main { display: grid; grid-template-columns: 1fr 19vw 1fr; height: 14vw; padding: 0 2vw; border-bottom: .15vw solid #1a2030; }
+    body.lista .team { flex-direction: row; gap: 1.6vw; justify-content: flex-start; text-align: left; }
+    body.lista .team.visit { flex-direction: row-reverse; text-align: right; }
+    body.lista .team-name { font-size: 2.4vw; letter-spacing: .1vw; line-height: 1.1; overflow-wrap: normal; }
+    body.lista .team-name.longo { font-size: 1.9vw; }
+    body.lista .team-score { font-size: 10.5vw; letter-spacing: -.4vw; }
+    body.lista .team-fouls { flex-direction: column; margin: 0; gap: .2vw; }
+    body.lista .foul-count { font-size: 3.4vw; min-width: 0; line-height: 1; }
+    body.lista .foul-count::after { content: "faltas do período"; display: block; font-size: 1.1vw; font-weight: 600; text-transform: uppercase; letter-spacing: .1vw; color: #8a96ab; }
+    body.lista .center-panel { border: 0; gap: .4vw; }
+    body.lista .period-badge { font-size: 1.9vw; padding: .15vw 1.6vw; }
+    body.lista .game-clock { font-size: 6vw; letter-spacing: 0; }
+    body.lista .shot-clock { width: auto; height: auto; min-width: 5vw; padding: 0 1vw; border-radius: .6vw; font-size: 2.6vw; line-height: 1.3; }
+    body.lista .fim-banner { font-size: 2vw; padding: .4vw; }
+    body.lista.fim .team.perdeu { opacity: 1; }
+    .listas { display: none; }
+    body.lista .listas { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+    .listas .lista { padding: .8vw 2vw 0; min-width: 0; }
+    .listas .lista + .lista { border-left: .15vw solid #1a2030; }
+    .listas .cab, .listas .lin { display: grid; grid-template-columns: 5.4vw 1fr 8vw 7vw; align-items: center; }
+    .listas .cab { font-size: 1.15vw; text-transform: uppercase; letter-spacing: .12vw; color: #8a96ab; padding: 0 1vw .3vw; border-bottom: .12vw solid #1a2030; }
+    .listas .cab .n, .listas .lin .p, .listas .lin .f { text-align: center; }
+    .listas .lin { font-size: 2.05vw; font-weight: 700; height: 2.7vw; padding: 0 1vw; border-bottom: .08vw solid #111827; }
+    .listas .lin .c { font-weight: 900; font-variant-numeric: tabular-nums; color: #94a3b8; text-align: center; }
+    .listas .lin .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: .6vw; }
+    .listas .lin .p, .listas .lin .f { font-weight: 900; font-variant-numeric: tabular-nums; }
+    .listas .lin .f { color: #f59e0b; }
+    .listas .lin .f.zero { color: #475569; font-weight: 700; }
+    .listas .lin .f.quatro { color: #fb923c; }
+    .listas .lin .f.cinco { color: #fff; background: #ef4444; border-radius: .5vw; margin: .3vw 1.2vw; line-height: 2vw; }
+    .listas .lin.fora { opacity: .45; }
+    .listas .lin.em { background: linear-gradient(90deg, rgba(255,255,255,.16), transparent); }
+    .listas .lin.em .c { color: #fff; }
+    .listas .lin.nao-jogou .p { color: #475569; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -153,6 +190,8 @@
 
 </div>
 
+<div class="listas"><div class="lista" id="listaCasa"></div><div class="lista" id="listaVisit"></div></div>
+
 <div class="fim-banner">FIM DE JOGO</div>
 <span id="statusPartida2" hidden></span>
 
@@ -162,6 +201,8 @@
   const API = ''; // mesma origem: o nginx encaminha /api e /hubs (o placar é público, sem login)
   const params = new URLSearchParams(location.search);
   const PARTIDA_ID = params.get('partidaId') || '';
+  const MODO_LISTA = params.get('lista') === '1';
+  if (MODO_LISTA) { document.body.classList.add('lista'); document.title = 'Placar — com jogadores'; }
   if (params.get('transmissao') === '1') { document.body.classList.add('transmissao'); document.title = 'Placar — transmissão'; }
 
   if (!PARTIDA_ID) {
@@ -213,10 +254,14 @@
       connection.on('EstadoAtual', state => {
         updateScore(state);
         updateClock(state.cronometro);
-        if (!nomeCasaVal || nomeCasaVal === 'CASA') loadTeamNames();
+        if (!nomeCasaVal || nomeCasaVal === 'CASA' || MODO_LISTA) loadTeamNames(); // o estado também chega ao desfazer um lançamento
       });
 
+      // Lista de jogadores: qualquer coisa que muda pontos, faltas ou quem está em quadra recarrega a lista.
+      for (const nome of ['QuadraAtualizada', 'RelacaoAtualizada']) connection.on(nome, () => { if (MODO_LISTA) loadTeamNames(); });
+
       connection.on('EventoRegistrado', ev => {
+        if (MODO_LISTA) loadTeamNames();
         document.getElementById('placarCasa').textContent = ev.placarCasa;
         document.getElementById('placarVisit').textContent = ev.placarVisitante;
         renderFoulDots('foulsHomeDots', ev.faltasCasa, 'faltasCasaCount');
@@ -241,6 +286,7 @@
         document.getElementById('placarVisit').textContent = p.placarVisitante;
         marcarFim(true, p.placarCasa, p.placarVisitante);
         document.getElementById('statusPartida').textContent = 'Encerrada';
+        if (MODO_LISTA) loadTeamNames();
       });
     }
   });
@@ -271,7 +317,36 @@
     marcarFim(state.status === 'Encerrada', state.placarCasa, state.placarVisitante);
   }
 
+  // As atualizações chegam em rajada (cesta + assistência + falta): uma só consulta por vez, a última vale.
+  let carregando = false, recarregar = false;
   async function loadTeamNames() {
+    if (carregando) { recarregar = true; return; }
+    carregando = true;
+    try {
+      await carregarJogadores();
+    } finally {
+      carregando = false;
+      if (recarregar) { recarregar = false; loadTeamNames(); }
+    }
+  }
+
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function desenharLista(elId, time) {
+    const el = document.getElementById(elId);
+    const jogadores = time?.jogadores ?? [];
+    const linhas = jogadores.map(j => {
+      const f = j.faltas ?? 0, p = j.pontos ?? 0;
+      const cls = ['lin'];
+      if (j.emQuadra) cls.push('em');
+      if (f >= 5) cls.push('fora');
+      if (!p) cls.push('nao-jogou');
+      const fc = f === 0 ? 'f zero' : f >= 5 ? 'f cinco' : f === 4 ? 'f quatro' : 'f';
+      return `<div class="${cls.join(' ')}"><div class="c">${esc(j.numero)}</div><div class="nm">${esc(j.nome)}</div><div class="p">${p || '—'}</div><div class="${fc}">${f}</div></div>`;
+    }).join('');
+    el.innerHTML = `<div class="cab"><div class="n">Nº</div><div>Jogador</div><div class="n">Pts</div><div class="n">Faltas</div></div>${linhas}`;
+  }
+
+  async function carregarJogadores() {
     try {
       const r = await fetch(`${API}/api/partidas/${PARTIDA_ID}/jogadores`);
       if (!r.ok) return;
@@ -282,6 +357,7 @@
       document.getElementById('nomeVisit').textContent = nomeVisitVal;
       document.getElementById('nomeCasa').classList.toggle('longo', nomeCasaVal.length > 16);
       document.getElementById('nomeVisit').classList.toggle('longo', nomeVisitVal.length > 16);
+      if (MODO_LISTA) { desenharLista('listaCasa', d.timeCasa); desenharLista('listaVisit', d.timeVisitante); }
     } catch {}
   }
 
