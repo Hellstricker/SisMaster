@@ -72,7 +72,7 @@ public static class DependenciesConfiguration
         services.AddScoped<Application.Services.ComprovantesServico>();
         services.AddScoped<Application.Services.ParcelasDaMinhaContaServico>();
 
-        // Pagamento online por link: cada associação tem a conta dela na Rede ou na Stone (credenciais criptografadas no banco).
+        // Pagamento online por link: cada associação tem a conta dela na Rede, na Stone ou na Asaas (credenciais criptografadas no banco).
         // Só o ambiente de dev/teste liga o provedor de mentira, por Pagamentos:Provedor=Falso.
         // IPv4 primeiro, HTTP/1.1 (sem negociar HTTP/2), prazo próprio para abrir a conexão e conexões renovadas a cada 2 minutos: uma conexão presa
         // a um endereço antigo do provedor (a Rede usa CloudFront) não pode travar a chamada até o limite total.

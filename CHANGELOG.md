@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.18.2 — Nome no estorno e manual da diretoria com a Asaas
+
+Sem migration.
+
+- **Nome de quem pediu:** o aviso do link ("Estorno pedido à Asaas por …") e a auditoria passam a trazer o **nome da conta** (ou o e-mail) no lugar do identificador, no estorno e no cancelamento de link.
+- **Tela de Pagamento online:** o texto de quando não há provedor em uso cita a Asaas junto com a Rede e a Stone.
+- **Manual da diretoria:** texto, imagens e PDF com a Asaas, os máximos de parcelas por tipo, o estorno no cartão e a ordem certa para devolver uma taxa.
+
 ## 2.18.1 — Ajustes da Asaas depois do teste no sandbox
 
 Sem migration.

@@ -124,22 +124,31 @@ Na temporada, **Financeiro da temporada** mostra o dinheiro em um só lugar:
 
 ### Pagamento online por link (cartão ou Pix)
 
-Convive com o Pix e o comprovante e fica **desligado** até a associação ligar. Cada associação tem a **própria conta** em um provedor (**Rede** ou **Stone**): as chaves são digitadas na tela da associação, guardadas criptografadas e nunca aparecem de novo.
+Convive com o Pix e o comprovante e fica **desligado** até a associação ligar. Cada associação tem a **própria conta** em um provedor (**Rede**, **Stone** ou **Asaas**): as chaves são digitadas na tela da associação, guardadas criptografadas e nunca aparecem de novo.
 
-![Pagamento da associação: chave Pix e contas nos provedores (Rede e Stone, simulador e produção)](manual/telas/07-pagamento-da-associacao.png)
-*Pagamento da associação: chave Pix e contas nos provedores (Rede e Stone, simulador e produção)*
+![Pagamento da associação: chave Pix e contas nos provedores (Rede, Stone e Asaas, simulador e produção)](manual/telas/07-pagamento-da-associacao.png)
+*Pagamento da associação: chave Pix e contas nos provedores (Rede, Stone e Asaas, simulador e produção)*
 
 ![Configuração do pagamento online (link)](manual/telas/07b-pagamento-online.png)
-*Configuração do pagamento online (link)*
+*Configuração do pagamento online (link): formas, máximo de parcelas de cada tipo, validade e baixa automática*
 
-- **Provedor de pagamento (conta da associação)**: informe as credenciais do provedor (na Rede: Client ID, Client secret e PV; na Stone: chave secreta). Cada provedor tem dois ambientes guardados lado a lado: **Simulador (testes)** e **Produção (dinheiro de verdade)**. Use **Testar conexão** para conferir as credenciais.
+![Bloco da Asaas: chave de API por ambiente e o endereço e o token dos avisos (webhook)](manual/telas/07c-pagamento-asaas.png)
+*Bloco da Asaas: chave de API por ambiente e o endereço e o token dos avisos (webhook)*
+
+- **Provedor de pagamento (conta da associação)**: informe as credenciais do provedor (na Rede: Client ID, Client secret e PV; na Stone: chave secreta; na Asaas: chave de API da conta, que começa com `$aact_hmlg_` no simulador e `$aact_prod_` em produção). Cada provedor tem dois ambientes guardados lado a lado: **Simulador (testes)** e **Produção (dinheiro de verdade)**. Use **Testar conexão** para conferir as credenciais.
 - **Provedor em uso e ambiente em uso**: escolha quem gera os novos links. Ao passar para **Produção** o sistema pede uma confirmação, porque os links cobram de verdade. No simulador a página de pagamento pode não abrir (é limitação do ambiente de testes do provedor); a página real só se confere em produção, com um link de valor pequeno.
 - **Trocar de provedor** não apaga as chaves do anterior. Se há links abertos, escolha entre **deixar vencerem sozinhos** (recomendado: quem recebeu o link ainda paga e o sistema segue acompanhando) e **cancelar agora**.
-- **Pagamento online (link)**: ligue o recurso e defina as formas (cartão/Pix), o máximo de parcelas, a validade padrão do link (1 a 15 dias), se a própria pessoa pode gerar o link no site e se a baixa é automática.
+- **Pagamento online (link)**: ligue o recurso e defina as formas (cartão/Pix), o **máximo de parcelas de cada tipo de cobrança** (de 1 a 12: **taxa de associação**, **taxa de torneio** e **custos finais**), a validade padrão do link (1 a 15 dias), se a própria pessoa pode gerar o link no site e se a baixa é automática.
 - **Gerar na ficha**: ⋯ › **Cobrança online (cartão/Pix)…**; escolha taxa ou saldo, parcelas e validade, e copie o link para enviar. Dá para consultar o pagamento na hora ou cancelar o link.
 - **Taxa de inscrição**: o link da taxa é gerado quando a mensagem de pagamento é montada (e-mail de aprovação, aviso por WhatsApp, lembrete). Há **um link ativo por ficha**, reaproveitado até vencer; para gerar outro, cancele o anterior. Em **Taxa e descontos** há a **data limite para pagar a taxa**: o link nunca passa dela e, depois dela, não sai link novo (você ainda registra o pagamento à mão).
 - **Baixa**: paga pelo link, o sistema lança o pagamento sozinho (se a baixa automática estiver ligada) e o extrato mostra a origem. A situação do link é atualizada pelo sistema de tempos em tempos ou pelo botão de atualizar. Se algo não couber (taxa já paga, por exemplo), o link mostra um aviso em vermelho para você conferir.
 - A pessoa paga na página da operadora; os dados do cartão nunca passam pelo sistema.
+
+**Parcelas no cartão.** Cada tipo tem o seu máximo na associação, e na **temporada** dá para definir outro máximo para a taxa de torneio e para os custos finais (o da associação vale quando a temporada não define). Na ficha, o seletor de parcelas respeita o máximo do que está sendo cobrado. O link que o sistema gera sozinho (aprovação, lembrete por e-mail e aviso por WhatsApp) sai com o **máximo do tipo**: a pessoa escolhe de 1x até esse máximo na página de pagamento, que **abre com o máximo já marcado**. Se a associação prefere à vista, deixe o máximo em 1x.
+
+**Asaas (só cartão).** A Asaas cobra apenas por cartão de crédito; o Pix continua sendo pago direto à associação. O dinheiro das parcelas cai na conta **mês a mês**, e a Asaas desconta uma taxa que cresce com o número de parcelas (confira a da sua conta). O bloco da Asaas em **Pagamento da associação** traz o **endereço e o token dos avisos (webhook)**, que você cadastra uma vez no painel da Asaas (Integrações, Webhooks, para Cobranças, marcando todos os eventos de cobrança, inclusive o de estorno). O aviso só serve para o sistema consultar a Asaas na hora; sem ele, a consulta automática acompanha o pagamento de tempos em tempos.
+
+**Estornar um pagamento no cartão.** No link pago pela Asaas, o botão **Estornar no cartão…** (na ficha e na equipe) pede o motivo e devolve **todas as parcelas** à pessoa; não dá para desfazer, e o estorno pode levar dias para aparecer na fatura dela. Para uma **taxa**, a ordem certa tem dois passos: **1)** Estornar no cartão (devolve o dinheiro) e **2)** em **Ver / estornar pagamentos** na ficha, estornar o lançamento (a ficha volta a pendente). O sistema não faz o passo 2 sozinho, porque estornar a taxa tira a pessoa da efetivação e da equipe. Nos **custos finais** o lançamento sai sozinho quando a Asaas confirma o estorno. Atenção: **Ver / estornar pagamentos** sozinho só acerta a ficha e **não devolve o dinheiro**; e **Desfazer aprovação** também não estorna nada.
 
 ## 2B. Torneio aberto e equipes inscritas
 

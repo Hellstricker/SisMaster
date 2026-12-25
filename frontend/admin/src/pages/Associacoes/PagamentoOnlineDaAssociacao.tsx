@@ -53,7 +53,7 @@ export default function PagamentoOnlineDaAssociacao({ associacaoId }: { associac
         O Pix manual e o envio de comprovante continuam funcionando.
       </p>
       {!cfg.disponivel && (
-        <p className={base.info}>Esta associação ainda não tem provedor de pagamento em uso. Configure a conta dela na Rede ou na Stone, acima: o recurso só liga depois disso.</p>
+        <p className={base.info}>Esta associação ainda não tem provedor de pagamento em uso. Configure a conta dela na Rede, na Stone ou na Asaas, acima: o recurso só liga depois disso.</p>
       )}
       {erro && <p className={base.erroGlobal} role="alert">{erro}</p>}
       <section className={base.card}>

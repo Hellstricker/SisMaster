@@ -61,6 +61,9 @@ public class LinksDePagamentoController(CobrancasOnlineServico servico, IAcessoD
         catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
     }
 
+    /// <summary>Quem pediu, para o texto do aviso e a auditoria: o nome da conta (ou o e-mail); o identificador só se não houver nenhum dos dois.</summary>
+    private string? QuemPediu => User.FindFirst(TiposDeClaim.Nome)?.Value ?? User.FindFirst("email")?.Value ?? acesso.Id;
+
     /// <summary>Pede ao provedor o estorno integral de um link já pago (a baixa é desfeita quando o provedor confirma).</summary>
     [HttpPost("{cobrancaId:guid}/estornar")]
     public async Task<ActionResult> Estornar(Guid inscricaoId, Guid cobrancaId, [FromBody] EstornarLinkRequest? corpo, CancellationToken ct)
@@ -68,7 +71,7 @@ public class LinksDePagamentoController(CobrancasOnlineServico servico, IAcessoD
         try
         {
             if (!await servico.PertenceAFichaAsync(cobrancaId, inscricaoId, ct)) return NotFound();
-            await servico.EstornarAsync(cobrancaId, corpo?.Motivo, acesso.Id, ct);
+            await servico.EstornarAsync(cobrancaId, corpo?.Motivo, QuemPediu, ct);
             return NoContent();
         }
         catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
@@ -80,7 +83,7 @@ public class LinksDePagamentoController(CobrancasOnlineServico servico, IAcessoD
         try
         {
             if (!await servico.PertenceAFichaAsync(cobrancaId, inscricaoId, ct)) return NotFound();
-            await servico.CancelarAsync(cobrancaId, acesso.Id, ct);
+            await servico.CancelarAsync(cobrancaId, QuemPediu, ct);
             return NoContent();
         }
         catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }

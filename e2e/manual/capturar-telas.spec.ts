@@ -48,7 +48,7 @@ const faltaram: string[] = [];
 const feitas: string[] = [];
 
 /** Abre a tela, espera assentar e salva o PNG; qualquer erro só registra a falta. */
-async function tela(page: Page, arquivo: string, preparar: () => Promise<void>, cheia = false, recorte?: { y: number; h: number }) {
+async function tela(page: Page, arquivo: string, preparar: () => Promise<void>, cheia = false, recorte?: { y?: number; h: number; ancora?: string }) {
   try {
     await preparar();
     await page.waitForLoadState('networkidle').catch(() => {});
@@ -74,7 +74,15 @@ async function tela(page: Page, arquivo: string, preparar: () => Promise<void>, 
         }
         return Math.ceil(fundo) + 24;
       });
-      const y = recorte?.y ?? 0;
+      // ancora: o recorte começa no título (ou negrito) que começa com esse texto, para não depender da altura dos blocos de cima
+      const topoDaAncora = recorte?.ancora
+        ? await page.evaluate(t => {
+            const exato = Array.from(document.querySelectorAll('*')).find(e => e.tagName !== 'OPTION' && e.children.length === 0 && (e.textContent ?? '').trim() === t);
+            const el = exato ?? Array.from(document.querySelectorAll('h2, h3, h4, b, strong')).find(e => (e.textContent ?? '').trim().startsWith(t));
+            return el ? Math.max(0, Math.floor(el.getBoundingClientRect().top + window.scrollY) - 12) : null;
+          }, recorte.ancora)
+        : null;
+      const y = topoDaAncora ?? recorte?.y ?? 0;
       const h = Math.max(300, Math.min(recorte?.h ?? 1500, total - y));
       await page.screenshot({ path: resolve(SAIDA, `${arquivo}.png`), fullPage: true, clip: { x: 0, y, width: 1280, height: h } });
     } else {
@@ -157,7 +165,8 @@ test('capturas do manual da diretoria', async ({ page, request }) => {
   await tela(page, '05-pagina-publica', ir(`/associacoes/${assoc}/pagina-publica`), true);
   await tela(page, '06-textos-legais', ir(`/associacoes/${assoc}/textos-legais`), true);
   await tela(page, '07-pagamento-da-associacao', ir(`/associacoes/${assoc}/pagamento`), true, { y: 0, h: 1560 });
-  await tela(page, '07b-pagamento-online', ir(`/associacoes/${assoc}/pagamento`), true, { y: 1570, h: 1000 });
+  await tela(page, '07b-pagamento-online', ir(`/associacoes/${assoc}/pagamento`), true, { ancora: 'Pagamento online (link)', h: 1000 });
+  await tela(page, '07c-pagamento-asaas', ir(`/associacoes/${assoc}/pagamento`), true, { ancora: 'Asaas', h: 1020 });
   await tela(page, '08-mailing', ir(`/associacoes/${assoc}/mailing`), true);
   await tela(page, '09-periodos', ir(`/associacoes/${assoc}/periodos`), true);
   await tela(page, '10-pedidos-de-correcao', ir(`/associacoes/${assoc}/pedidos-de-correcao`), true);
