@@ -508,7 +508,7 @@ public class SumulaTests
     {
         var s = Iniciada();
         var j = Casa(s);
-        for (var i = 0; i < 5; i++) s.RegistrarEvento(j[6].Id, TipoEvento.FaltaPessoal, 500);   // do banco, com 5 faltas
+        for (var i = 0; i < 5; i++) s.RegistrarEvento(j[6].Id, TipoEvento.FaltaTecnica, 500);   // do banco (só a técnica vale), com 5 faltas
         for (var i = 0; i < 5; i++) s.RegistrarEvento(j[0].Id, TipoEvento.FaltaPessoal, 500);   // em quadra, com 5 faltas
 
         var entra = () => s.RegistrarSubstituicao(j[1].Id, j[6].Id, 500);
@@ -538,8 +538,67 @@ public class SumulaTests
         s.RegistrarEvento(casa[4].Id, TipoEvento.FaltaPessoal, 200);
         s.AvancarPeriodo();                                     // prorrogação continua o 4º
         s.FaltasDeEquipeNoPeriodo(LadoTime.Casa).Should().Be(2);
-        s.RegistrarEvento(casa[5].Id, TipoEvento.FaltaPessoal, 100);
+        s.RegistrarEvento(casa[5].Id, TipoEvento.FaltaTecnica, 100);   // do banco: só a técnica vale
         s.FaltasDeEquipeNoPeriodo(LadoTime.Casa).Should().Be(3);
+    }
+
+    // ---------- quem está no banco não joga ----------
+
+    [Theory]
+    [InlineData(TipoEvento.Ponto2)]
+    [InlineData(TipoEvento.LanceLivre)]
+    [InlineData(TipoEvento.ReboteDefensivo)]
+    [InlineData(TipoEvento.Assistencia)]
+    [InlineData(TipoEvento.FaltaPessoal)]
+    [InlineData(TipoEvento.FaltaAntiDesportiva)]
+    public void Jogador_do_banco_nao_aceita_lancamento_de_jogo(TipoEvento tipo)
+    {
+        var s = Iniciada();
+        var banco = Casa(s)[6];
+
+        var lancar = () => s.RegistrarEvento(banco.Id, tipo, 500);
+
+        lancar.Should().Throw<DomainException>().WithMessage("*está no banco*");
+        s.Eventos.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Falta_tecnica_vale_para_quem_esta_no_banco()
+    {
+        var s = Iniciada();
+        var banco = Casa(s)[6];
+
+        s.RegistrarEvento(banco.Id, TipoEvento.FaltaTecnica, 500);
+
+        s.FaltasDoJogador(banco.Id).Should().Be(1);
+    }
+
+    [Fact]
+    public void Quem_entra_por_substituicao_passa_a_aceitar_lancamentos_e_quem_sai_deixa_de_aceitar()
+    {
+        var s = Iniciada();
+        var j = Casa(s);
+        s.RegistrarSubstituicao(j[0].Id, j[6].Id, 400);
+
+        s.RegistrarEvento(j[6].Id, TipoEvento.Ponto2, 380);
+        var saiu = () => s.RegistrarEvento(j[0].Id, TipoEvento.Ponto2, 380);
+
+        saiu.Should().Throw<DomainException>().WithMessage("*está no banco*");
+    }
+
+    [Fact]
+    public void Lance_guardado_sem_rede_vale_pela_quadra_do_momento_em_que_foi_tocado()
+    {
+        var s = Iniciada();
+        var j = Casa(s);
+        s.RegistrarSubstituicao(j[0].Id, j[6].Id, 400);   // j[0] saiu aos 6:40
+
+        // o toque foi aos 8:20 (antes da troca) e só chegou agora
+        s.RegistrarEvento(j[0].Id, TipoEvento.Ponto2, 500);
+        // o jogador que entrou depois não pode ter pontuado antes de entrar... mas já está em quadra agora: vale (troca lançada com atraso)
+        s.RegistrarEvento(j[6].Id, TipoEvento.Ponto2, 450);
+
+        s.Eventos.Should().HaveCount(2);
     }
 
     [Fact]

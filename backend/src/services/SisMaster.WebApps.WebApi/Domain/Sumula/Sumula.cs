@@ -250,6 +250,11 @@ public class Sumula : Entity, IAggregateRoot
         if (periodoDoEvento < Periodo.Primeiro || periodoDoEvento > PeriodoAtual)
             throw new DomainException("Período do evento inválido");
 
+        // Quem está no banco não joga: só a falta técnica pode ser dada a ele. Vale a quadra do momento do lance (lance guardado
+        // sem rede chega depois da troca) ou a de agora (troca registrada com atraso em relação ao lance).
+        if (tipo != TipoEvento.FaltaTecnica && !EstaEmQuadra(jogador, periodoDoEvento, tempoSegundos))
+            throw new DomainException($"{jogador.Nome} está no banco: registre a substituição antes de lançar para ele (só a falta técnica vale para quem está no banco)");
+
         var evento = new EventoSumula(Id, jogadorId, tipo, periodoDoEvento, tempoSegundos, eventoId, bonusDoCoringa: jogador.Coringa);
         _eventos.Add(evento);
 
@@ -293,6 +298,25 @@ public class Sumula : Entity, IAggregateRoot
             if (s.JogadorSaiId is null || quadra.Remove(s.JogadorSaiId.Value)) quadra.Add(s.JogadorEntraId);
         }
         return quadra;
+    }
+
+    /// <summary>Jogadores em quadra num instante do jogo: titulares com as substituições feitas até aquele período e tempo (o relógio corre para baixo).</summary>
+    public IReadOnlyCollection<Guid> QuadraNoMomento(Time time, Periodo periodo, int tempoSegundos)
+    {
+        var quadra = time.Jogadores.Where(j => j.Titular).Select(j => j.Id).ToHashSet();
+        foreach (var s in _substituicoes.OrderBy(s => s.Ordem))
+        {
+            var jaAconteceu = s.Periodo < periodo || (s.Periodo == periodo && s.TempoJogoSegundos >= tempoSegundos);
+            if (!jaAconteceu) continue;
+            if (s.JogadorSaiId is null || quadra.Remove(s.JogadorSaiId.Value)) quadra.Add(s.JogadorEntraId);
+        }
+        return quadra;
+    }
+
+    private bool EstaEmQuadra(Jogador jogador, Periodo periodo, int tempoSegundos)
+    {
+        var time = Times.First(t => t.Id == jogador.TimeId);
+        return QuadraNoMomento(time, periodo, tempoSegundos).Contains(jogador.Id) || QuadraDo(time).Contains(jogador.Id);
     }
 
     /// <summary>Rodízio de cada relacionado do time nos períodos normais já encerrados.</summary>

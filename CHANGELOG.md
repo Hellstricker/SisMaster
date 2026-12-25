@@ -3,6 +3,16 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.21.1 — Jogador do banco não aceita lançamento
+
+Sem migration.
+
+- **Súmula:** quem está no banco não aceita mais pontos, rebotes, assistências, roubadas, tocos, desperdícios nem faltas pessoal e antidesportiva; a mensagem pede para registrar a substituição antes. A **falta técnica** continua valendo para o banco.
+- **Rede ruim:** o servidor aceita o lance se o jogador estava em quadra no momento do toque (período e relógio) ou se está em quadra agora, então lance guardado sem rede ou troca registrada com atraso não são recusados à toa.
+- **Tela do mesário:** tocar num jogador do banco é recusado na hora, com aviso (exceto na falta técnica).
+- **Manual da mesa:** explica a regra.
+
+
 ## 2.21.0 — Placar com a lista de jogadores
 
 Sem migration.

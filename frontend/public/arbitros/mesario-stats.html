@@ -603,6 +603,7 @@
           `<span class="marca">${info?.emQuadra && !fora ? '<span class="tag-q">QUADRA</span>' : ''}${info?.capitao ? '<span class="tag-c">C</span>' : ''}${fora ? '<span class="tag-fora">FORA</span>' : ''}</span>${badgeFaltas(f)}`;
         el.onclick = () => {
           if (fora) { toast(`#${j.numero} tem 5 faltas e está fora do jogo: não aceita lançamentos`, true); return; }
+          if (noBanco(j.id)) { toast(`#${j.numero} está no banco: registre a substituição antes (só a falta técnica vale para o banco)`, true); return; }
           selectJogador(j.id, `#${j.numero} ${j.nome} (${label})`, el);
         };
         if (j.id === selectedJogadorId) el.classList.add('selected');
@@ -659,6 +660,7 @@
     const tipo = selectedTipo;
     const rotulo = `${selectedAcaoLabel} — ${selectedJogadorDesc}`;
     if (faltasDe(jogadorId) >= 5) { toast('Jogador com 5 faltas: não aceita lançamentos', true); return; }
+    if (noBanco(jogadorId)) { toast('Esse jogador está no banco: registre a substituição antes', true); cancelarConfirm(); return; }
     fecharPainel();
     // Tempo e período do TOQUE (não do envio): valem mesmo que a rede demore a voltar.
     fila.push({ id: novoId(), jogadorId, tipo, periodo: periodoAtualVal, tempo: Math.max(0, tempoRestante), rotulo });
@@ -678,6 +680,13 @@
       if (!document.getElementById('subOverlay').hidden) renderSubstituicao();
       if (!document.getElementById('rodOverlay').hidden) renderRodizio();
     } catch {}
+  }
+
+  const FALTA_TECNICA = 13;
+  /** No banco: só a falta técnica pode ser lançada para quem não está em quadra. Sem os dados da quadra, deixa o servidor decidir. */
+  function noBanco(id) {
+    const info = infoJogador(id);
+    return !!info && !info.emQuadra && selectedTipo !== FALTA_TECNICA;
   }
 
   function infoJogador(id) {

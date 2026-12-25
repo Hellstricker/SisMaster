@@ -16,7 +16,7 @@ Em **Jogos do dia** aparecem só os jogos agendados e ainda não encerrados. A l
 São duas telas, em dois celulares se possível:
 
 - **Tempo** (relógio): inicia e para o cronômetro, marca o período, o shot clock, a posse e as faltas de equipe.
-- **Estatísticas**: pontos, rebotes, assistências, roubadas, tocos, faltas e substituições, tudo com toque. Errou? **Desfazer** o último lançamento. No quinto fato de falta de um jogador o sistema bloqueia novos lances e a entrada dele em quadra.
+- **Estatísticas**: pontos, rebotes, assistências, roubadas, tocos, faltas e substituições, tudo com toque. Errou? **Desfazer** o último lançamento. No quinto fato de falta de um jogador o sistema bloqueia novos lances e a entrada dele em quadra. **Quem está no banco não aceita lançamento** (pontos, rebotes, assistências, faltas pessoais…): registre a substituição antes. A única exceção é a **falta técnica**, que pode ser dada a quem está no banco. Se um lance foi tocado antes da troca e chegou depois (rede ruim), vale a quadra do momento do toque.
 
 O **placar** para a TV ou projetor tem tela própria (texto grande, faltas em vermelho com teto de cinco), e há também uma tela **só do shot clock** (número gigante, sem mais nada), para ficar perto das cestas. Peça os endereços à diretoria. Para o projetor do ginásio há ainda o **placar com os jogadores**: o mesmo endereço do placar com `&lista=1` no final mostra, embaixo do placar, todos os relacionados de cada equipe com a camisa, o nome, os pontos e as faltas (o número fica laranja com 4 faltas e vermelho com 5, e a linha esmaece). Quem está em quadra aparece com a linha mais clara.
 
