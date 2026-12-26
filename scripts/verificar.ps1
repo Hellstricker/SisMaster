@@ -10,11 +10,13 @@
   Nao sobe o Docker. Os testes com banco usam o SQL Server do .env (se SA_PASSWORD existir) ou sao dispensados.
 .PARAMETER SemE2E
   Pula o teste ponta a ponta no navegador.
+.PARAMETER ManualFiltro
+  Com -SoManual, roda so o arquivo de capturas cujo nome contem o texto (ex.: layout-mesario ou capturar-telas). Vazio = todos.
 .PARAMETER SoManual
   Nao verifica nada: sobe o mesmo ambiente isolado, gera as capturas de tela do manual da diretoria (docs/manual/telas, com dados ficticios)
   e apaga o ambiente. Ignora build, testes, front e o teste ponta a ponta.
 #>
-param([switch]$SemDocker, [switch]$SemE2E, [switch]$SoManual)
+param([switch]$SemDocker, [switch]$SemE2E, [switch]$SoManual, [string]$ManualFiltro = '')
 
 $ErrorActionPreference = 'Stop'
 # Com NO_COLOR e FORCE_COLOR juntos (alguns terminais; o Playwright define FORCE_COLOR), o Node avisa no stderr e o script tomaria o aviso por erro.
@@ -67,7 +69,9 @@ try {
         try {
             if (-not (Test-Path 'node_modules')) { Executar 'npm' @('ci') }
             Executar 'npx' @('playwright', 'install', 'chromium')
-            Executar 'npx' @('playwright', 'test', '-c', 'manual/playwright.config.ts')
+            $argsManual = @('playwright', 'test', '-c', 'manual/playwright.config.ts')
+            if ($ManualFiltro) { $argsManual += $ManualFiltro }
+            Executar 'npx' $argsManual
         } finally { Pop-Location }
     } elseif ($stackNoAr) {
         Passo '5/6 API e front no ar (banco vazio, migrations aplicadas)'

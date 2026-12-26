@@ -214,6 +214,9 @@
     .falt.f4 { background: rgba(245,158,11,.2); color: var(--shot); }
     .falt.f5 { background: rgba(239,68,68,.25); color: var(--danger); }
     .player-item.fora { opacity: .5; cursor: not-allowed; }
+    /* técnica e desqualificante valem para o banco e para quem já está fora (vão ao treinador): não parecem bloqueados */
+    .aceita-banco .player-item.banco { opacity: 1; }
+    .aceita-banco .player-item.fora { opacity: .8; cursor: pointer; }
     .tag-fora { font-size: .55rem; font-weight: 800; padding: 1px 5px; border-radius: 3px; background: var(--danger); color: #fff; }
     .opt.bloq { opacity: .5; cursor: not-allowed; }
     .opt .motivo { margin-left: auto; font-size: .6rem; color: var(--danger); font-weight: 700; }
@@ -658,6 +661,7 @@
     selectedTipo      = tipo;
     selectedAcaoLabel = label;
     selectedJogadorId = null;
+    document.getElementById('playerPanel').classList.toggle('aceita-banco', tipo === TECNICA || tipo === DESQUALIFICANTE);
 
     document.getElementById('actionSummary').innerHTML = `<strong>${esc(label)}</strong>`;
     document.getElementById('confirmStrip').hidden = true;

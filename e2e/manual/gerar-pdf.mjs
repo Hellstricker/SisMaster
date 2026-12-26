@@ -1,5 +1,5 @@
-// Gera docs/manual-diretoria.pdf a partir de docs/manual-diretoria.md e das capturas em docs/manual/telas.
-// Uso (na pasta e2e): node manual/gerar-pdf.mjs
+// Gera os PDFs dos manuais a partir dos .md em docs/ e das capturas em docs/manual/.
+// Uso (na pasta e2e): node manual/gerar-pdf.mjs [diretoria|mesa|cola]   (sem argumento, gera os tres)
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,9 +9,23 @@ import { chromium } from '@playwright/test';
 const aqui = dirname(fileURLToPath(import.meta.url));
 const docs = resolve(aqui, '..', '..', 'docs');
 const versao = readFileSync(resolve(aqui, '..', '..', 'VERSION'), 'utf8').trim();
-const md = readFileSync(resolve(docs, 'manual-diretoria.md'), 'utf8');
-
 const slug = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const MANUAIS = {
+  diretoria: { md: 'manual-diretoria.md', pdf: 'manual-diretoria.pdf', titulo: 'Manual da diretoria', sub: 'SisMaster — área de Gestão', rodape: 'Manual da diretoria' },
+  mesa: { md: 'manual-mesa.md', pdf: 'manual-mesa.pdf', titulo: 'Manual da mesa e da arbitragem', sub: 'SisMaster — área de Árbitros (notebook, tablet e celular)', rodape: 'Manual da mesa e da arbitragem' },
+  cola: { md: 'cola-de-quadra.md', pdf: 'cola-de-quadra.pdf', titulo: 'Cola de quadra', sub: '', rodape: 'Cola de quadra', simples: true },
+};
+const pedidos = process.argv[2] ? [process.argv[2]] : Object.keys(MANUAIS);
+const navegador = await chromium.launch();
+for (const chave of pedidos) {
+  const cfg = MANUAIS[chave];
+  if (!cfg) throw new Error('Manual desconhecido: ' + chave);
+  await gerar(cfg);
+}
+await navegador.close();
+
+async function gerar(cfg) {
+const md = readFileSync(resolve(docs, cfg.md), 'utf8');
 const renderer = new marked.Renderer();
 const indice = [];
 renderer.heading = ({ tokens, depth }) => {
@@ -52,22 +66,27 @@ const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><sty
   .sumario ul { list-style: none; padding: 0; } .sumario li { margin: 4px 0; } .sumario .n2 { margin-left: 0; font-weight: 600; }
   .sumario a { color: #12355b; text-decoration: none; }
   .faltou { color: #b00020; }
+  h1.cola { font-size: 22pt; margin: 0 0 4px; }
+  .cola { font-size: 10.8pt; line-height: 1.38; }
+  .cola h2 { font-size: 13pt; margin: 10px 0 3px; }
+  .cola ul, .cola ol { margin: 2px 0; padding-left: 18px; }
+  .cola p { margin: 4px 0; }
 </style></head><body>
-<section class="capa"><h1>Manual da diretoria</h1><div class="sub">SisMaster — área de Gestão</div>
+${cfg.simples ? `<h1 class="cola">${cfg.titulo}</h1>` : `<section class="capa"><h1>${cfg.titulo}</h1><div class="sub">${cfg.sub}</div>
 <div class="meta">Versão do sistema ${versao}<br>${hoje}</div></section>
-<section class="sumario"><h2 style="margin-top:0">Sumário</h2><ul>${sumario}</ul></section>
-${corpo}
+<section class="sumario"><h2 style="margin-top:0">Sumário</h2><ul>${sumario}</ul></section>`}
+${cfg.simples ? '<div class="cola">' + corpo + '</div>' : corpo}
 </body></html>`;
 
-const navegador = await chromium.launch();
 const pagina = await navegador.newPage();
 await pagina.setContent(html, { waitUntil: 'load' });
-const saida = resolve(docs, 'manual-diretoria.pdf');
+const saida = resolve(docs, cfg.pdf);
 await pagina.pdf({
   path: saida, format: 'A4', printBackground: true, displayHeaderFooter: true,
   headerTemplate: '<div></div>',
-  footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#777">Manual da diretoria — SisMaster ' + versao + ' — página <span class="pageNumber"></span> de <span class="totalPages"></span></div>',
+  footerTemplate: '<div style="font-size:8px;width:100%;text-align:center;color:#777">' + cfg.rodape + ' — SisMaster ' + versao + ' — página <span class="pageNumber"></span> de <span class="totalPages"></span></div>',
   margin: { top: '18mm', bottom: '20mm', left: '16mm', right: '16mm' },
 });
-await navegador.close();
+await pagina.close();
 console.log('PDF gerado em', saida);
+}

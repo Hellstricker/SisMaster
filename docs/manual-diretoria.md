@@ -181,6 +181,8 @@ O jogo em si é operado pela mesa (veja o manual da mesa e da arbitragem). A dir
 
 - **Importa a súmula do FIBA LiveStats** (Tela de importação, por código do jogo), quando for o caso. A conferência bloqueia a importação se algo não bate.
 - **Reabre uma súmula encerrada** por engano, com motivo.
+- **Faltas técnicas e desqualificantes**: a técnica dada a quem está no banco durante o jogo vai ao **treinador** e não conta como falta do jogador nem da equipe (no intervalo, a mesa pode lançá-la ao jogador). A **falta desqualificante** tira o jogador do jogo e aparece como **D** na página pública do jogo, com a linha "Banco (treinador)". O sistema **ainda não suspende** automaticamente do jogo seguinte quem foi desqualificado (o regulamento da FBBM prevê); a diretoria acompanha pela súmula.
+- **Assistência, rebote, tempo em quadra e +/-**: a mesa liga a assistência à cesta e o rebote ao erro; a página pública do jogo mostra as colunas MIN e +/-.
 - **Classificação**: atualiza sozinha ao encerrar cada jogo e avança as fases. O site público mostra jogos, resultados e classificação.
 
 ## 5. Contas e acessos

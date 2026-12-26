@@ -4,7 +4,7 @@ import { defineConfig } from '@playwright/test';
 // Fica fora de tests/ para não entrar no `npm test` comum.
 export default defineConfig({
   testDir: '.',
-  testMatch: /capturar-telas\.spec\.ts/,
+  testMatch: /(capturar-telas|layout-mesario)\.spec\.ts/,
   timeout: 600_000,
   workers: 1,
   retries: 0,

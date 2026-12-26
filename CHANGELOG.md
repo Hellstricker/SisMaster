@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.23.1 — Manuais da mesa e da diretoria e conferência de layout do mesário
+
+Sem migration.
+
+- **Mesário:** na escolha do jogador para falta técnica ou desqualificante, quem está no banco deixa de aparecer esmaecido (são as faltas que valem para o banco); quem já está fora fica só um pouco mais claro.
+- **Layout conferido** em notebook (1366×768), tablet (768×1024) e celular (375×812), sem rolagem lateral nem caixa fora da tela (`e2e/manual/layout-mesario.spec.ts`, via `verificar.ps1 -SoManual -ManualFiltro layout-mesario`).
+- **Manuais:** novo `docs/manual-mesa.pdf` (com capturas, para notebook, tablet e celular) e `docs/cola-de-quadra.pdf` (uma página); manual da diretoria regerado para a 2.23 (faltas técnica e desqualificante, assistência, rebote, MIN e +/-).
+
+
 ## 2.23.0 — Técnica do banco vai ao treinador e falta desqualificante
 
 Migration: coluna `ContraTreinador` (padrão falso) em `EventosSumula`; lançamentos antigos continuam contando como antes.
