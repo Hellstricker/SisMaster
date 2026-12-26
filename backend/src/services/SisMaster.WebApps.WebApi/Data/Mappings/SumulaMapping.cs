@@ -90,6 +90,7 @@ public class EventoSumulaMapping: IEntityTypeConfiguration<EventoSumula>
         builder.Property(e => e.Periodo).HasConversion<string>().HasMaxLength(20).IsRequired();
         builder.Property(e => e.TempoJogoSegundos).IsRequired();
         builder.Property(e => e.BonusDoCoringa).IsRequired().HasDefaultValue(0);
+        builder.Property(e => e.EventoRelacionadoId);
         builder.Property(e => e.RegistradoEm).IsRequired();
 
         builder.Ignore(e => e.Notificacoes);

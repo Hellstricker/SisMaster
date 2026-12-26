@@ -111,6 +111,9 @@ a.card:hover { border-color: var(--border-input); }
 .abas a { text-decoration: none; padding: 10px 16px; color: var(--text-2); border-bottom: 3px solid transparent; margin-bottom: -2px; white-space: nowrap; }
 .abas a.on { color: var(--text); font-weight: 700; border-color: var(--brand); }
 .rolagem { overflow-x: auto; }
+td.saldo { font-weight: 800; }
+td.saldo.pos { color: var(--ok, #4ade80); }
+td.saldo.neg { color: var(--bad, #f87171); }
 table { width: 100%; border-collapse: collapse; font-size: .92rem; }
 th, td { padding: 8px 6px; text-align: center; border-bottom: 1px solid var(--border); }
 th { font-size: .75rem; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }

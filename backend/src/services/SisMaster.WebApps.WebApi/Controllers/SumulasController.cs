@@ -106,6 +106,7 @@ public class SumulasController : MainController
                 Periodo = (int)e.Periodo,
                 e.TempoJogoSegundos,
                 e.BonusDoCoringa,
+                e.EventoRelacionadoId,
                 e.RegistradoEm
             }),
             Estatisticas = estatisticas

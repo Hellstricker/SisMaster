@@ -8,18 +8,24 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: r ? `${r.jogo.casa.texto} × ${r.jogo.visitante.texto}` : 'Jogo' };
 }
 
+const minutos = (seg: number) => `${String(Math.floor(seg / 60)).padStart(2, '0')}:${String(seg % 60).padStart(2, '0')}`;
+function Saldo({ seg, saldo }: { seg: number; saldo: number }) {
+  if (!seg) return <td className="muted">—</td>;
+  return <td className={saldo > 0 ? 'saldo pos' : saldo < 0 ? 'saldo neg' : 'muted'}>{saldo > 0 ? `+${saldo}` : saldo < 0 ? `−${-saldo}` : '0'}</td>;
+}
+
 function Estatisticas({ lado, classe }: { lado: LadoDaSumula; classe: string }) {
   return (
     <div className="card" style={{ margin: 0 }}>
       <h3 className={classe}>{lado.nome}</h3>
       <div className="rolagem">
         <table>
-          <thead><tr><th className="l">#</th><th className="l">Atleta</th><th>PTS</th><th>REB</th><th>AST</th><th>ROU</th><th>TOC</th><th>F</th></tr></thead>
+          <thead><tr><th className="l">#</th><th className="l">Atleta</th><th>MIN</th><th>PTS</th><th>REB</th><th>AST</th><th>ROU</th><th>TOC</th><th>F</th><th>+/-</th></tr></thead>
           <tbody>
             {lado.jogadores.map(j => (
               <tr key={`${j.numero}-${j.nome}`}>
                 <td className="l">{j.numero}</td><td className="l">{j.nome}</td>
-                <td><b>{j.pontos}</b></td><td>{j.rebotes}</td><td>{j.assistencias}</td><td>{j.roubadas}</td><td>{j.tocos}</td><td>{j.faltas}</td>
+                <td className="muted">{j.segundos ? minutos(j.segundos) : '—'}</td><td><b>{j.pontos}</b></td><td>{j.rebotes}</td><td>{j.assistencias}</td><td>{j.roubadas}</td><td>{j.tocos}</td><td>{j.faltas}</td><Saldo seg={j.segundos} saldo={j.saldo} />
               </tr>
             ))}
           </tbody>

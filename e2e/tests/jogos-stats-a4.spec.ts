@@ -189,6 +189,9 @@ test('A4: faltas, bloqueio na 5ª falta e fila de lançamentos sem rede', async 
     await derrubarRede();
     await expect(page.locator('#semConexao')).toBeVisible({ timeout: 5000 });
     await lancar('Bandeja', 'Águias Atleta 3');
+    await expect(page.locator('#encOverlay')).toBeVisible();          // a cesta pergunta a assistência, mesmo sem rede
+    await page.locator('#encOverlay .opt', { hasText: 'Sem assistência' }).click();
+    await expect(page.locator('#encOverlay')).toBeHidden();
     await expect(page.locator('#filaAviso')).toBeVisible();
     await expect(page.locator('#nFila')).toHaveText('1');
     await page.locator('.action-btn', { hasText: 'Substituição' }).click();
@@ -215,5 +218,23 @@ test('A4: faltas, bloqueio na 5ª falta e fila de lançamentos sem rede', async 
     const eventos = sumula.eventos as any[];
     expect(eventos.length).toBe(8);
     for (const e of eventos) expect(e.tempoJogoSegundos, `evento ${e.tipo}`).toBe(600);
+  });
+
+  await test.step('cesta pergunta a assistência e erro pergunta o rebote: o lançamento fica ligado ao de origem', async () => {
+    await lancar('Bandeja', 'Águias Atleta 2');
+    await expect(page.locator('#encOverlay')).toBeVisible();
+    await page.screenshot({ path: 'test-results/a4-assistencia.png' });
+    await page.locator('#encOverlay .opt', { hasText: 'Águias Atleta 3' }).click();
+    await lancar('Erro 2pts', 'Águias Atleta 3');
+    await expect(page.locator('#encOverlay')).toBeVisible();
+    await page.screenshot({ path: 'test-results/a4-rebote.png' });
+    await page.locator('#encOverlay .opt', { hasText: 'Águias Atleta 2' }).first().click();   // rebote ofensivo
+    await expect(page.locator('#filaAviso')).toBeHidden({ timeout: 15_000 });
+    const eventos = dados(await chamar(request, token, 'GET', `/api/sumulas/${partidaId}/sumula`)).eventos as any[];
+    const porTipo = (t: string) => eventos.filter(e => e.tipo === t);
+    const cesta = porTipo('Ponto2').find(e => porTipo('Assistencia').some(a => a.eventoRelacionadoId === e.id));
+    expect(cesta, 'a assistência aponta a cesta').toBeTruthy();
+    const erro = porTipo('Erro2')[0];
+    expect(porTipo('ReboteOfensivo').some(r => r.eventoRelacionadoId === erro.id), 'o rebote aponta o erro').toBe(true);
   });
 });

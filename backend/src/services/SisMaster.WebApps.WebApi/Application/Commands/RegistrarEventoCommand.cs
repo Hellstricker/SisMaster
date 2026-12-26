@@ -18,6 +18,9 @@ public class RegistrarEventoCommand : Command
     /// <summary>Período do toque (1 a 4, 5 = prorrogação); vazio = o período atual.</summary>
     public int? Periodo { get; set; }
 
+    /// <summary>Assistência: a cesta de origem. Rebote: o arremesso errado. Vazio = lançamento solto.</summary>
+    public Guid? EventoRelacionadoId { get; set; }
+
     public override bool EhValido()
     {
         ValidationResult = new RegistrarEventoCommandValidation().Validate(this);

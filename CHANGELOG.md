@@ -3,6 +3,16 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.22.0 — Assistência e rebote ligados ao lance, tempo em quadra e +/-
+
+Migration: coluna `EventoRelacionadoId` (opcional) em `EventosSumula`.
+
+- **Mesário:** depois de uma cesta de 2 ou 3 pontos pergunta "Houve assistência?" (companheiros em quadra, ou "Sem assistência"); depois de um erro de 2, 3 ou lance livre pergunta "Quem pegou o rebote?" (ofensivo ou defensivo, ou "Sem rebote"). A assistência fica ligada à cesta e o rebote ao erro; **Desfazer** apaga primeiro a assistência ou o rebote.
+- **Servidor:** valida a ligação (assistência de outro jogador do mesmo time; rebote ofensivo do time de quem errou, defensivo do adversário; no máximo uma assistência por cesta e um rebote por erro). Os botões soltos continuam valendo, sem ligação.
+- **Site:** o box score do jogo ganha as colunas **MIN** (tempo em quadra) e **+/-** (saldo de pontos), calculadas pelas substituições e pelo relógio.
+- **Manual da mesa:** seção sobre assistência e rebote encadeados e sobre MIN e +/-.
+- Falta desqualificante e exclusão por técnicas ficaram para depois, até a ABABAS definir a edição da regra.
+
 ## 2.21.1 — Jogador do banco não aceita lançamento
 
 Sem migration.

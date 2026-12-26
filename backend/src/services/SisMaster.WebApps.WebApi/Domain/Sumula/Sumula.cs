@@ -234,7 +234,7 @@ public class Sumula : Entity, IAggregateRoot
     /// Registra um evento do jogador. <paramref name="eventoId"/> permite ao aparelho da mesa reenviar o mesmo lançamento sem duplicá-lo;
     /// <paramref name="periodo"/> é o período do toque (quando o envio atrasou por falta de rede), nunca depois do atual.
     /// </summary>
-    public EventoSumula RegistrarEvento(Guid jogadorId, TipoEvento tipo, int tempoSegundos, Guid? eventoId = null, Periodo? periodo = null)
+    public EventoSumula RegistrarEvento(Guid jogadorId, TipoEvento tipo, int tempoSegundos, Guid? eventoId = null, Periodo? periodo = null, Guid? eventoRelacionadoId = null)
     {
         if (Status == StatusSumula.EmPreparacao)
             throw new DomainException("Inicie a súmula antes de registrar eventos");
@@ -255,12 +255,52 @@ public class Sumula : Entity, IAggregateRoot
         if (tipo != TipoEvento.FaltaTecnica && !EstaEmQuadra(jogador, periodoDoEvento, tempoSegundos))
             throw new DomainException($"{jogador.Nome} está no banco: registre a substituição antes de lançar para ele (só a falta técnica vale para quem está no banco)");
 
-        var evento = new EventoSumula(Id, jogadorId, tipo, periodoDoEvento, tempoSegundos, eventoId, bonusDoCoringa: jogador.Coringa);
+        if (eventoRelacionadoId.HasValue) ValidarRelacionado(jogador, tipo, eventoRelacionadoId.Value);
+
+        var evento = new EventoSumula(Id, jogadorId, tipo, periodoDoEvento, tempoSegundos, eventoId, bonusDoCoringa: jogador.Coringa, eventoRelacionadoId: eventoRelacionadoId);
         _eventos.Add(evento);
 
         AplicarEvento(evento, jogador.TimeId, 1);
         return evento;
     }
+
+    /// <summary>
+    /// A assistência liga-se a uma cesta de campo do mesmo time (de outro jogador); o rebote, a um arremesso errado: ofensivo é do
+    /// time de quem errou, defensivo é do adversário. Cada cesta tem no máximo uma assistência e cada erro, um rebote.
+    /// </summary>
+    private void ValidarRelacionado(Jogador jogador, TipoEvento tipo, Guid relacionadoId)
+    {
+        var origem = _eventos.FirstOrDefault(e => e.Id == relacionadoId)
+            ?? throw new DomainException("O lance de origem não foi encontrado nesta súmula");
+        var origemJogador = ObterJogador(origem.JogadorId)!;
+        var mesmoTime = origemJogador.TimeId == jogador.TimeId;
+
+        switch (tipo)
+        {
+            case TipoEvento.Assistencia:
+                if (origem.Tipo is not (TipoEvento.Ponto2 or TipoEvento.Ponto3))
+                    throw new DomainException("A assistência precisa estar ligada a uma cesta de campo");
+                if (!mesmoTime || origemJogador.Id == jogador.Id)
+                    throw new DomainException("A assistência é de outro jogador do mesmo time da cesta");
+                break;
+            case TipoEvento.ReboteOfensivo:
+            case TipoEvento.ReboteDefensivo:
+                if (origem.Tipo is not (TipoEvento.Erro2 or TipoEvento.Erro3 or TipoEvento.ErroLance))
+                    throw new DomainException("O rebote precisa estar ligado a um arremesso errado");
+                if (tipo == TipoEvento.ReboteOfensivo && !mesmoTime)
+                    throw new DomainException("Rebote ofensivo é de um jogador do time de quem errou");
+                if (tipo == TipoEvento.ReboteDefensivo && mesmoTime)
+                    throw new DomainException("Rebote defensivo é de um jogador do time adversário");
+                break;
+            default:
+                throw new DomainException("Só assistência e rebote podem ser ligados a outro lance");
+        }
+
+        if (_eventos.Any(e => e.EventoRelacionadoId == relacionadoId && TipoRelacionado(e.Tipo) == TipoRelacionado(tipo)))
+            throw new DomainException(tipo == TipoEvento.Assistencia ? "Essa cesta já tem assistência" : "Esse arremesso já tem rebote");
+    }
+
+    private static int TipoRelacionado(TipoEvento tipo) => tipo == TipoEvento.Assistencia ? 1 : 2;
 
     public void DesfazerUltimoEvento()
     {
@@ -317,6 +357,52 @@ public class Sumula : Entity, IAggregateRoot
     {
         var time = Times.First(t => t.Id == jogador.TimeId);
         return QuadraNoMomento(time, periodo, tempoSegundos).Contains(jogador.Id) || QuadraDo(time).Contains(jogador.Id);
+    }
+
+    // ---------- tempo em quadra e +/- ----------
+
+    private int DuracaoDe(Periodo p) => p == Periodo.Prorrogacao ? DuracaoDaProrrogacaoSegundos : DuracaoDoQuartoSegundos;
+
+    /// <summary>Segundos corridos desde o início do jogo até (período, relógio que corre para baixo).</summary>
+    private int InstanteDoJogo(Periodo periodo, int tempoRestante)
+    {
+        var antes = 0;
+        for (var p = Periodo.Primeiro; p < periodo; p++) antes += DuracaoDe(p);
+        var duracao = DuracaoDe(periodo);
+        return antes + duracao - Math.Clamp(tempoRestante, 0, duracao);
+    }
+
+    /// <summary>
+    /// Tempo em quadra e saldo de pontos (+/-) de cada relacionado do time, pelas substituições e pelos pontos. Os titulares começam
+    /// no instante 0; quem entra, no da troca. Quem nunca esteve em quadra fica com zero segundos. Troca registrada com atraso pode
+    /// distorcer o intervalo daquele jogador.
+    /// </summary>
+    public IReadOnlyDictionary<Guid, (int Segundos, int Saldo)> EstatisticasDeQuadra(Time time)
+    {
+        var fim = InstanteDoJogo(PeriodoAtual, Status == StatusSumula.EmPreparacao ? DuracaoDe(PeriodoAtual) : CronometroSegundosRestantesAgora);
+        var intervalos = time.Jogadores.ToDictionary(j => j.Id, _ => new List<(int Ini, int Fim)>());
+        var abertos = new Dictionary<Guid, int>();
+        foreach (var j in time.Jogadores.Where(j => j.Titular)) abertos[j.Id] = 0;
+
+        foreach (var s in _substituicoes.OrderBy(s => s.Ordem))
+        {
+            var t = InstanteDoJogo(s.Periodo, s.TempoJogoSegundos);
+            if (s.JogadorSaiId is { } sai && abertos.Remove(sai, out var ini)) intervalos[sai].Add((ini, Math.Max(ini, t)));
+            if (intervalos.ContainsKey(s.JogadorEntraId)) abertos[s.JogadorEntraId] = t;
+        }
+        foreach (var (id, ini) in abertos) intervalos[id].Add((ini, Math.Max(ini, fim)));
+
+        var ids = time.Jogadores.Select(j => j.Id).ToHashSet();
+        var saldo = time.Jogadores.ToDictionary(j => j.Id, _ => 0);
+        foreach (var e in _eventos.Where(e => e.GeraEntrada))
+        {
+            var t = InstanteDoJogo(e.Periodo, e.TempoJogoSegundos);
+            var sinal = ids.Contains(e.JogadorId) ? 1 : -1;
+            foreach (var (id, lista) in intervalos)
+                if (lista.Any(i => i.Ini <= t && t < i.Fim)) saldo[id] += sinal * e.PontosGerados;
+        }
+
+        return time.Jogadores.ToDictionary(j => j.Id, j => (intervalos[j.Id].Sum(i => i.Fim - i.Ini), saldo[j.Id]));
     }
 
     /// <summary>Rodízio de cada relacionado do time nos períodos normais já encerrados.</summary>

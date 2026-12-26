@@ -234,6 +234,7 @@ public class PublicoVitrineQuery
         var casa = s.TimeDoLado(LadoTime.Casa);
         var visitante = s.TimeDoLado(LadoTime.Visitante);
         var porJogador = s.Eventos.GroupBy(e => e.JogadorId).ToDictionary(g => g.Key, g => g.ToList());
+        var quadra = s.EstatisticasDeQuadra(casa).Concat(s.EstatisticasDeQuadra(visitante)).ToDictionary(kv => kv.Key, kv => kv.Value);
 
         object Lado(Time t) => new
         {
@@ -253,7 +254,9 @@ public class PublicoVitrineQuery
                         Assistencias = ev.Count(e => e.Tipo == TipoEvento.Assistencia),
                         Roubadas = ev.Count(e => e.Tipo == TipoEvento.Roubada),
                         Tocos = ev.Count(e => e.Tipo == TipoEvento.Toco),
-                        Faltas = ev.Count(e => e.Tipo is TipoEvento.FaltaPessoal or TipoEvento.FaltaTecnica or TipoEvento.FaltaAntiDesportiva)
+                        Faltas = ev.Count(e => e.Tipo is TipoEvento.FaltaPessoal or TipoEvento.FaltaTecnica or TipoEvento.FaltaAntiDesportiva),
+                        Segundos = quadra[j.Id].Segundos,
+                        Saldo = quadra[j.Id].Saldo
                     };
                 }).ToList()
         };

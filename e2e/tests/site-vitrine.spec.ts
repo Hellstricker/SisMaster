@@ -146,6 +146,8 @@ test('V1–V4: a vitrine pública acompanha o jogo do início ao fim', async ({ 
     await expect(page.getByRole('heading', { name: 'Súmula' })).toBeVisible();
     const linha = page.locator('tr', { hasText: aguias[0].nome });
     await expect(linha).toContainText('3');   // pontos do atleta
+    await expect(page.getByRole('columnheader', { name: 'MIN' }).first()).toBeVisible();   // tempo em quadra e saldo (+/-)
+    await expect(page.getByRole('columnheader', { name: '+/-' }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: 'Abrir placar' })).toHaveAttribute('href', new RegExp(`/arbitros/placar.html\\?partidaId=${partidaId}`));
     await page.screenshot({ path: 'test-results/vitrine-jogo-ao-vivo.png', fullPage: true });
     await sem11digitos();

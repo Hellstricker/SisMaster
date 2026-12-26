@@ -16,11 +16,14 @@ public class EventoSumula : Entity
     /// <summary>Ponto extra do jogador coringa numa cesta de campo (0 ou 1). Entra no placar e nas estatísticas; sai junto se o evento for desfeito. Não é a bonificação por atleta da temporada.</summary>
     public int BonusDoCoringa { get; private set; }
 
+    /// <summary>A assistência aponta a cesta que a gerou; o rebote, o arremesso errado. Vazio = lançamento solto.</summary>
+    public Guid? EventoRelacionadoId { get; private set; }
+
     public Sumula Sumula { get; private set; } = null!;
 
     protected EventoSumula() { }
 
-    public EventoSumula(Guid sumulaId, Guid jogadorId, TipoEvento tipo, Periodo periodo, int tempoJogoSegundos, Guid? id = null, bool bonusDoCoringa = false)
+    public EventoSumula(Guid sumulaId, Guid jogadorId, TipoEvento tipo, Periodo periodo, int tempoJogoSegundos, Guid? id = null, bool bonusDoCoringa = false, Guid? eventoRelacionadoId = null)
     {
         Validacoes.ValidarSeMenorQue(tempoJogoSegundos, 0, "Tempo de jogo não pode ser negativo");
 
@@ -31,6 +34,7 @@ public class EventoSumula : Entity
         Periodo = periodo;
         TempoJogoSegundos = tempoJogoSegundos;
         BonusDoCoringa = bonusDoCoringa && tipo is TipoEvento.Ponto2 or TipoEvento.Ponto3 ? 1 : 0;
+        EventoRelacionadoId = eventoRelacionadoId;
         RegistradoEm = Relogio.UtcAgora;
     }
 

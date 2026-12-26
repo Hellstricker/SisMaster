@@ -127,7 +127,7 @@ export interface ClassificacaoPublica {
     | null;
 }
 
-export interface JogadorDaSumula { numero: string; nome: string; pontos: number; rebotes: number; assistencias: number; roubadas: number; tocos: number; faltas: number }
+export interface JogadorDaSumula { numero: string; nome: string; pontos: number; rebotes: number; assistencias: number; roubadas: number; tocos: number; faltas: number; segundos: number; saldo: number }
 export interface LadoDaSumula { nome: string; tecnico: string | null; jogadores: JogadorDaSumula[] }
 export interface JogoPublico {
   jogo: CartaoDeJogo;

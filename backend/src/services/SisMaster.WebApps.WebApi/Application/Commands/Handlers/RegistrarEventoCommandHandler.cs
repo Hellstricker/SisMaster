@@ -39,7 +39,7 @@ public class RegistrarEventoCommandHandler : IRequestHandler<RegistrarEventoComm
         {
             // O jogador precisa estar relacionado nesta súmula.
             var evento = sumula.RegistrarEvento(request.JogadorId, request.Tipo, request.TempoJogoSegundos,
-                request.EventoId, request.Periodo.HasValue ? (Periodo)request.Periodo.Value : null);
+                request.EventoId, request.Periodo.HasValue ? (Periodo)request.Periodo.Value : null, request.EventoRelacionadoId);
 
             _sumulaRepository.AdicionarEvento(evento);
             await _sumulaRepository.UnitOfWork.Commit();

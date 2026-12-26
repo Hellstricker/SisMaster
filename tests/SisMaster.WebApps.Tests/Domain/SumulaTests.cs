@@ -542,6 +542,78 @@ public class SumulaTests
         s.FaltasDeEquipeNoPeriodo(LadoTime.Casa).Should().Be(3);
     }
 
+    // ---------- assistência e rebote ligados ao lance de origem ----------
+
+    private static List<Jogador> Visitante(Sumula s) => s.TimeDoLado(LadoTime.Visitante).Jogadores.ToList();
+
+    [Fact]
+    public void Assistencia_fica_ligada_a_cesta_de_outro_jogador_do_mesmo_time()
+    {
+        var s = Iniciada();
+        var c = Casa(s);
+        var cesta = s.RegistrarEvento(c[0].Id, TipoEvento.Ponto3, 500);
+
+        var assist = s.RegistrarEvento(c[1].Id, TipoEvento.Assistencia, 500, eventoRelacionadoId: cesta.Id);
+
+        assist.EventoRelacionadoId.Should().Be(cesta.Id);
+    }
+
+    [Fact]
+    public void Assistencia_recusa_o_proprio_autor_o_outro_time_o_que_nao_e_cesta_e_a_segunda_assistencia()
+    {
+        var s = Iniciada();
+        var c = Casa(s); var v = Visitante(s);
+        var cesta = s.RegistrarEvento(c[0].Id, TipoEvento.Ponto2, 500);
+        var livre = s.RegistrarEvento(c[0].Id, TipoEvento.LanceLivre, 480);
+
+        ((Action)(() => s.RegistrarEvento(c[0].Id, TipoEvento.Assistencia, 500, eventoRelacionadoId: cesta.Id))).Should().Throw<DomainException>().WithMessage("*outro jogador*");
+        ((Action)(() => s.RegistrarEvento(v[0].Id, TipoEvento.Assistencia, 500, eventoRelacionadoId: cesta.Id))).Should().Throw<DomainException>().WithMessage("*mesmo time*");
+        ((Action)(() => s.RegistrarEvento(c[1].Id, TipoEvento.Assistencia, 500, eventoRelacionadoId: livre.Id))).Should().Throw<DomainException>().WithMessage("*cesta de campo*");
+        ((Action)(() => s.RegistrarEvento(c[1].Id, TipoEvento.Assistencia, 500, eventoRelacionadoId: Guid.NewGuid()))).Should().Throw<DomainException>().WithMessage("*não foi encontrado*");
+
+        s.RegistrarEvento(c[1].Id, TipoEvento.Assistencia, 500, eventoRelacionadoId: cesta.Id);
+        ((Action)(() => s.RegistrarEvento(c[2].Id, TipoEvento.Assistencia, 500, eventoRelacionadoId: cesta.Id))).Should().Throw<DomainException>().WithMessage("*já tem assistência*");
+    }
+
+    [Fact]
+    public void Rebote_fica_ligado_ao_arremesso_errado_ofensivo_do_time_de_quem_errou_defensivo_do_adversario()
+    {
+        var s = Iniciada();
+        var c = Casa(s); var v = Visitante(s);
+        var erro = s.RegistrarEvento(c[0].Id, TipoEvento.Erro3, 500);
+
+        ((Action)(() => s.RegistrarEvento(v[0].Id, TipoEvento.ReboteOfensivo, 500, eventoRelacionadoId: erro.Id))).Should().Throw<DomainException>().WithMessage("*time de quem errou*");
+        ((Action)(() => s.RegistrarEvento(c[1].Id, TipoEvento.ReboteDefensivo, 500, eventoRelacionadoId: erro.Id))).Should().Throw<DomainException>().WithMessage("*adversário*");
+
+        var reb = s.RegistrarEvento(v[0].Id, TipoEvento.ReboteDefensivo, 500, eventoRelacionadoId: erro.Id);
+        reb.EventoRelacionadoId.Should().Be(erro.Id);
+        ((Action)(() => s.RegistrarEvento(v[1].Id, TipoEvento.ReboteDefensivo, 500, eventoRelacionadoId: erro.Id))).Should().Throw<DomainException>().WithMessage("*já tem rebote*");
+        ((Action)(() => s.RegistrarEvento(c[1].Id, TipoEvento.Roubada, 500, eventoRelacionadoId: erro.Id))).Should().Throw<DomainException>().WithMessage("*Só assistência e rebote*");
+    }
+
+    // ---------- tempo em quadra e +/- ----------
+
+    [Fact]
+    public void Tempo_em_quadra_e_saldo_saem_das_substituicoes_e_dos_pontos()
+    {
+        var s = Iniciada();
+        var c = Casa(s); var v = Visitante(s);
+        s.RegistrarEvento(c[0].Id, TipoEvento.Ponto2, 590);        // aos 0:10: casa +2 (todos de quadra)
+        s.RegistrarSubstituicao(c[0].Id, c[6].Id, 300);            // aos 5:00: c0 sai, c6 entra
+        s.RegistrarEvento(c[1].Id, TipoEvento.Ponto3, 200);        // aos 6:40: casa +3 (sem c0)
+        s.RegistrarEvento(v[0].Id, TipoEvento.Ponto2, 100);        // aos 8:20: visitante +2
+        s.AvancarPeriodo();                                        // fim do 1º período = 10:00
+
+        var casa = s.EstatisticasDeQuadra(s.TimeDoLado(LadoTime.Casa));
+        var visit = s.EstatisticasDeQuadra(s.TimeDoLado(LadoTime.Visitante));
+
+        casa[c[0].Id].Should().Be((300, 2));      // 5 min em quadra, só o primeiro ponto
+        casa[c[6].Id].Should().Be((300, 1));      // +3 −2
+        casa[c[1].Id].Should().Be((600, 3));      // +2 +3 −2
+        casa[c[7].Id].Should().Be((0, 0));        // não jogou
+        visit[v[0].Id].Should().Be((600, -3));    // −2 −3 +2
+    }
+
     // ---------- quem está no banco não joga ----------
 
     [Theory]
