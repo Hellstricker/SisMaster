@@ -240,6 +240,7 @@ public class PublicoVitrineQuery
         {
             t.Nome,
             t.Tecnico,
+            Banco = new { Tecnicas = s.FaltasDoBanco(t).Tecnicas, Desqualificantes = s.FaltasDoBanco(t).Desqualificantes },
             Jogadores = t.Jogadores
                 .OrderBy(j => int.TryParse(j.Numero, out var n) ? n : 0).ThenBy(j => j.Numero)
                 .Select(j =>
@@ -254,7 +255,8 @@ public class PublicoVitrineQuery
                         Assistencias = ev.Count(e => e.Tipo == TipoEvento.Assistencia),
                         Roubadas = ev.Count(e => e.Tipo == TipoEvento.Roubada),
                         Tocos = ev.Count(e => e.Tipo == TipoEvento.Toco),
-                        Faltas = ev.Count(e => e.Tipo is TipoEvento.FaltaPessoal or TipoEvento.FaltaTecnica or TipoEvento.FaltaAntiDesportiva),
+                        Faltas = ev.Count(Sumula.ContaComoFalta),
+                        Desqualificado = s.Desqualificado(j.Id),
                         Segundos = quadra[j.Id].Segundos,
                         Saldo = quadra[j.Id].Saldo
                     };

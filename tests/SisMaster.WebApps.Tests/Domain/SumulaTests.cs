@@ -508,7 +508,7 @@ public class SumulaTests
     {
         var s = Iniciada();
         var j = Casa(s);
-        for (var i = 0; i < 5; i++) s.RegistrarEvento(j[6].Id, TipoEvento.FaltaTecnica, 500);   // do banco (só a técnica vale), com 5 faltas
+        for (var i = 0; i < 5; i++) s.RegistrarEvento(j[6].Id, TipoEvento.FaltaTecnica, 500, noIntervalo: true);   // do banco, no intervalo (conta ao jogador), com 5 faltas
         for (var i = 0; i < 5; i++) s.RegistrarEvento(j[0].Id, TipoEvento.FaltaPessoal, 500);   // em quadra, com 5 faltas
 
         var entra = () => s.RegistrarSubstituicao(j[1].Id, j[6].Id, 500);
@@ -538,7 +538,7 @@ public class SumulaTests
         s.RegistrarEvento(casa[4].Id, TipoEvento.FaltaPessoal, 200);
         s.AvancarPeriodo();                                     // prorrogação continua o 4º
         s.FaltasDeEquipeNoPeriodo(LadoTime.Casa).Should().Be(2);
-        s.RegistrarEvento(casa[5].Id, TipoEvento.FaltaTecnica, 100);   // do banco: só a técnica vale
+        s.RegistrarEvento(casa[5].Id, TipoEvento.FaltaTecnica, 100, noIntervalo: true);   // do banco, no intervalo: conta ao jogador e à equipe
         s.FaltasDeEquipeNoPeriodo(LadoTime.Casa).Should().Be(3);
     }
 
@@ -635,14 +635,111 @@ public class SumulaTests
     }
 
     [Fact]
-    public void Falta_tecnica_vale_para_quem_esta_no_banco()
+    public void Tecnica_de_quem_esta_no_banco_durante_o_jogo_vai_ao_treinador_e_nao_conta()
     {
         var s = Iniciada();
         var banco = Casa(s)[6];
 
-        s.RegistrarEvento(banco.Id, TipoEvento.FaltaTecnica, 500);
+        var ev = s.RegistrarEvento(banco.Id, TipoEvento.FaltaTecnica, 500);
 
+        ev.ContraTreinador.Should().BeTrue();
+        s.FaltasDoJogador(banco.Id).Should().Be(0);
+        s.FaltasDeEquipeNoPeriodo(LadoTime.Casa).Should().Be(0);
+        s.FaltasCasa.Should().Be(0);
+        s.FaltasDoBanco(s.TimeDoLado(LadoTime.Casa)).Should().Be((1, 0));
+    }
+
+    [Fact]
+    public void Tecnica_de_quem_esta_no_banco_no_intervalo_conta_ao_jogador_e_a_equipe()
+    {
+        var s = Iniciada();
+        var banco = Casa(s)[6];
+
+        var ev = s.RegistrarEvento(banco.Id, TipoEvento.FaltaTecnica, 500, noIntervalo: true);
+
+        ev.ContraTreinador.Should().BeFalse();
         s.FaltasDoJogador(banco.Id).Should().Be(1);
+        s.FaltasDeEquipeNoPeriodo(LadoTime.Casa).Should().Be(1);
+        s.FaltasDoBanco(s.TimeDoLado(LadoTime.Casa)).Should().Be((0, 0));
+    }
+
+    [Fact]
+    public void Tecnica_de_quem_esta_em_quadra_conta_mesmo_com_o_intervalo_marcado()
+    {
+        var s = Iniciada();
+        var j = Casa(s)[0];
+
+        s.RegistrarEvento(j.Id, TipoEvento.FaltaTecnica, 500).ContraTreinador.Should().BeFalse();
+        s.RegistrarEvento(j.Id, TipoEvento.FaltaTecnica, 400, noIntervalo: true).ContraTreinador.Should().BeFalse();
+        s.FaltasDoJogador(j.Id).Should().Be(2);
+    }
+
+    [Fact]
+    public void Tecnica_de_quem_ja_tem_5_faltas_vai_ao_treinador_mas_o_resto_continua_recusado()
+    {
+        var s = Iniciada();
+        var j = Casa(s)[0];
+        for (var i = 0; i < 5; i++) s.RegistrarEvento(j.Id, TipoEvento.FaltaPessoal, 500);
+
+        var ev = s.RegistrarEvento(j.Id, TipoEvento.FaltaTecnica, 400);
+
+        ev.ContraTreinador.Should().BeTrue();
+        s.FaltasDoJogador(j.Id).Should().Be(5);
+        s.FaltasDoBanco(s.TimeDoLado(LadoTime.Casa)).Tecnicas.Should().Be(1);
+        var ponto = () => s.RegistrarEvento(j.Id, TipoEvento.Ponto2, 300);
+        ponto.Should().Throw<DomainException>().WithMessage("*5 faltas*");
+    }
+
+    [Fact]
+    public void Desqualificante_em_quadra_exclui_conta_para_a_equipe_e_impede_a_entrada_e_o_resto()
+    {
+        var s = Iniciada();
+        var j = Casa(s);
+
+        var ev = s.RegistrarEvento(j[0].Id, TipoEvento.FaltaDesqualificante, 500);
+
+        ev.ContraTreinador.Should().BeFalse();
+        s.Desqualificado(j[0].Id).Should().BeTrue();
+        s.ForaDoJogo(j[0].Id).Should().BeTrue();
+        s.FaltasDoJogador(j[0].Id).Should().Be(1);
+        s.FaltasDeEquipeNoPeriodo(LadoTime.Casa).Should().Be(1);
+        var ponto = () => s.RegistrarEvento(j[0].Id, TipoEvento.Ponto2, 400);
+        ponto.Should().Throw<DomainException>().WithMessage("*desqualificado*");
+
+        s.RegistrarSubstituicao(j[0].Id, j[6].Id, 400);   // quem foi desqualificado pode sair
+        var volta = () => s.RegistrarSubstituicao(j[1].Id, j[0].Id, 300);
+        volta.Should().Throw<DomainException>().WithMessage("*desqualificado*não pode entrar*");
+    }
+
+    [Fact]
+    public void Desqualificante_de_quem_esta_no_banco_vai_ao_treinador_e_o_jogador_nao_entra()
+    {
+        var s = Iniciada();
+        var j = Casa(s);
+
+        var ev = s.RegistrarEvento(j[6].Id, TipoEvento.FaltaDesqualificante, 500);
+
+        ev.ContraTreinador.Should().BeTrue();
+        s.Desqualificado(j[6].Id).Should().BeTrue();
+        s.FaltasDoJogador(j[6].Id).Should().Be(0);
+        s.FaltasDeEquipeNoPeriodo(LadoTime.Casa).Should().Be(0);
+        s.FaltasDoBanco(s.TimeDoLado(LadoTime.Casa)).Should().Be((0, 1));
+        var entra = () => s.RegistrarSubstituicao(j[0].Id, j[6].Id, 400);
+        entra.Should().Throw<DomainException>().WithMessage("*desqualificado*");
+    }
+
+    [Fact]
+    public void Desfazer_a_falta_do_treinador_nao_mexe_nas_faltas_da_equipe()
+    {
+        var s = Iniciada();
+        var j = Casa(s);
+        s.RegistrarEvento(j[0].Id, TipoEvento.FaltaPessoal, 500);
+        s.RegistrarEvento(j[6].Id, TipoEvento.FaltaTecnica, 400);   // contra o treinador
+
+        s.DesfazerUltimoEvento();
+
+        s.FaltasCasa.Should().Be(1);
+        s.FaltasDeEquipeNoPeriodo(LadoTime.Casa).Should().Be(1);
     }
 
     [Fact]

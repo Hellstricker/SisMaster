@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.23.0 — Técnica do banco vai ao treinador e falta desqualificante
+
+Migration: coluna `ContraTreinador` (padrão falso) em `EventosSumula`; lançamentos antigos continuam contando como antes.
+
+- **Técnica de quem está no banco:** durante o jogo é lançada contra o treinador ("B") e **não conta** como falta do jogador nem da equipe, como na FIBA. O mesário escolhe "Contra o treinador · jogo" (padrão) ou "Contra o jogador · intervalo de jogo" (conta ao jogador e à equipe). Quem está em quadra recebe a técnica direto. A técnica de quem já está fora do jogo vai ao treinador sem perguntar.
+- **Falta desqualificante:** botão novo, sempre com confirmação. O jogador fica "FORA · desqualificado", não aceita lançamentos nem entra em quadra. Em quadra conta como falta de equipe; no banco vai ao treinador ("B2").
+- **Telas:** tela do mesário com a linha "Banco (treinador)"; página do jogo com **D** no desqualificado e a linha do banco; placar com a lista marca o jogador fora; a importação do FIBA LiveStats avisa quando há falta de tipo desconhecido.
+- **Manual da mesa** atualizado. Exclusão por 2 técnicas, 2 antidesportivas ou 1+1 e os tipos da edição FIBA 2026 (flagrante, disruptiva, técnica cat. 1 e 2) ficam para depois da resposta da ABABAS sobre a edição da regra.
+
 ## 2.22.0 — Assistência e rebote ligados ao lance, tempo em quadra e +/-
 
 Migration: coluna `EventoRelacionadoId` (opcional) em `EventosSumula`.

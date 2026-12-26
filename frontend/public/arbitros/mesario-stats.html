@@ -217,6 +217,14 @@
     .tag-fora { font-size: .55rem; font-weight: 800; padding: 1px 5px; border-radius: 3px; background: var(--danger); color: #fff; }
     .opt.bloq { opacity: .5; cursor: not-allowed; }
     .opt .motivo { margin-left: auto; font-size: .6rem; color: var(--danger); font-weight: 700; }
+    .opc { background: #1f2937; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 7px; cursor: pointer; }
+    .opc.padrao { border-color: var(--brand); background: rgba(249,115,22,.08); }
+    .opc b { display: block; font-size: .88rem; margin-bottom: 2px; }
+    .opc span { display: block; font-size: .7rem; color: var(--muted); line-height: 1.35; }
+    .opc span strong { color: #e6edf3; }
+    .opc.perigo { background: #b91c1c; border-color: #ef4444; color: #fff; text-align: center; }
+    .opc.voltar { text-align: center; color: var(--muted); border-style: dashed; background: transparent; }
+    .mini-faltas[hidden] { display: none; }
 
     /* ── Toast ── */
     .toast { position: fixed; bottom: 44px; left: 50%; transform: translateX(-50%) translateY(60px); background: var(--home); color: #fff; font-size: .78rem; font-weight: 600; padding: 8px 20px; border-radius: 6px; transition: transform .25s; z-index: 100; pointer-events: none; }
@@ -269,6 +277,15 @@
   </div>
 </div>
 
+<!-- Técnica ou desqualificante de quem está no banco / fora do jogo, e confirmação da desqualificante -->
+<div class="overlay" id="faltaOverlay" hidden>
+  <div class="modal-box" style="align-self:flex-end;border-radius:14px 14px 0 0;border-top:2px solid var(--brand);max-width:640px" id="faltaBox">
+    <h3 id="faltaTitulo">—</h3>
+    <div class="sub-info" id="faltaSub"></div>
+    <div id="faltaCorpo"></div>
+  </div>
+</div>
+
 <div class="overlay" id="undoOverlay" hidden>
   <div class="confirm-box">
     <p>Desfazer o último evento registrado?</p>
@@ -293,6 +310,7 @@
       <span class="mini-name"  id="nomeCasa">—</span>
       <span class="mini-score" id="placarCasa">—</span>
       <span class="mini-faltas" id="faltasCasa">Faltas no período: 0</span>
+      <span class="mini-faltas" id="bancoCasa" hidden></span>
     </div>
     <div class="mini-center">
       <span class="mini-sep">×</span>
@@ -303,6 +321,7 @@
       <span class="mini-name"  id="nomeVisit">—</span>
       <span class="mini-score" id="placarVisit">—</span>
       <span class="mini-faltas" id="faltasVisit">Faltas no período: 0</span>
+      <span class="mini-faltas" id="bancoVisit" hidden></span>
     </div>
   </div>
   <div class="topbar-role">
@@ -367,6 +386,7 @@
       <div class="cat-label"><span class="cat-dot" style="background:var(--purple)"></span>Falta Grave</div>
       <div class="action-grid">
         <button class="action-btn" onclick="selectAction(14,'Falta Anti-Desportiva')">Anti-Desportiva</button>
+        <button class="action-btn" style="border-color:var(--danger);color:#fca5a5" onclick="selectAction(16,'Falta Desqualificante')">Desqualificante</button>
       </div>
     </div>
 
@@ -478,7 +498,8 @@
   let enviando = false;
   let ultimoDoServidor = null;
   let periodoAtualVal = 1;
-  const TIPO_FALTA = [12, 13, 14];
+  const TIPO_FALTA = [12, 13, 14, 16];
+  const TECNICA = 13, DESQUALIFICANTE = 16;
 
   function lerFila() { try { return JSON.parse(localStorage.getItem(CHAVE_FILA) || '[]'); } catch { return []; } }
   function gravarFila() {
@@ -504,7 +525,7 @@
         try {
           r = await SisMasterAuth.fetch(`${API}/api/partidas/${PARTIDA_ID}/eventos`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ eventoId: it.id, jogadorId: it.jogadorId, tipo: it.tipo, periodo: it.periodo, tempoJogoSegundos: it.tempo, eventoRelacionadoId: it.relacionadoId || null })
+            body: JSON.stringify({ eventoId: it.id, jogadorId: it.jogadorId, tipo: it.tipo, periodo: it.periodo, tempoJogoSegundos: it.tempo, eventoRelacionadoId: it.relacionadoId || null, noIntervalo: !!it.noIntervalo })
           });
         } catch { break; }                       // sem rede: tenta de novo depois, o item continua na fila
         if (r.ok) { fila.shift(); gravarFila(); toast('Evento registrado!'); continue; }
@@ -526,8 +547,16 @@
   function faltasDe(id) {
     const base = infoJogador(id)?.faltas || 0;
     const k = String(id).toLowerCase();
-    return base + fila.filter(i => TIPO_FALTA.includes(i.tipo) && String(i.jogadorId).toLowerCase() === k).length;
+    return base + fila.filter(i => TIPO_FALTA.includes(i.tipo) && !i.semConta && String(i.jogadorId).toLowerCase() === k).length;
   }
+
+  /** Desqualificado: pelo servidor ou por uma desqualificante ainda na fila. */
+  function desqualificadoDe(id) {
+    const k = String(id).toLowerCase();
+    return !!infoJogador(id)?.desqualificado || fila.some(i => i.tipo === DESQUALIFICANTE && String(i.jogadorId).toLowerCase() === k);
+  }
+  /** Fora do jogo: 5 faltas ou desqualificado. */
+  function foraDe(id) { return desqualificadoDe(id) || faltasDe(id) >= 5; }
 
   function badgeFaltas(f) {
     return `<span class="falt ${f >= 5 ? 'f5' : f === 4 ? 'f4' : ''}">${f} falta${f === 1 ? '' : 's'}</span>`;
@@ -606,12 +635,12 @@
       jogadores.forEach(j => {
         const el = document.createElement('div');
         const info = infoJogador(j.id);
-        const f = faltasDe(j.id), fora = f >= 5;
+        const f = faltasDe(j.id), fora = foraDe(j.id), desq = desqualificadoDe(j.id);
         el.className = 'player-item' + (info && !info.emQuadra ? ' banco' : '') + (fora ? ' fora' : '');
         el.innerHTML = `<span class="player-num">#${j.numero}</span><span class="player-nome">${esc(j.nome)}${j.coringa ? ' ★' : ''}</span>` +
-          `<span class="marca">${info?.emQuadra && !fora ? '<span class="tag-q">QUADRA</span>' : ''}${info?.capitao ? '<span class="tag-c">C</span>' : ''}${fora ? '<span class="tag-fora">FORA</span>' : ''}</span>${badgeFaltas(f)}`;
+          `<span class="marca">${info?.emQuadra && !fora ? '<span class="tag-q">QUADRA</span>' : ''}${info?.capitao ? '<span class="tag-c">C</span>' : ''}${fora ? `<span class="tag-fora">FORA${desq ? ' · desqualificado' : ''}</span>` : ''}</span>${badgeFaltas(f)}`;
         el.onclick = () => {
-          if (fora) { toast(`#${j.numero} tem 5 faltas e está fora do jogo: não aceita lançamentos`, true); return; }
+          if (fora && selectedTipo !== TECNICA && selectedTipo !== DESQUALIFICANTE) { toast(desq ? `#${j.numero} foi desqualificado e está fora do jogo: não aceita lançamentos` : `#${j.numero} tem 5 faltas e está fora do jogo: não aceita lançamentos`, true); return; }
           if (noBanco(j.id)) { toast(`#${j.numero} está no banco: registre a substituição antes (só a falta técnica vale para o banco)`, true); return; }
           selectJogador(j.id, `#${j.numero} ${j.nome} (${label})`, el);
         };
@@ -668,18 +697,71 @@
     const jogadorId = selectedJogadorId;
     const tipo = selectedTipo;
     const rotulo = `${selectedAcaoLabel} — ${selectedJogadorDesc}`;
-    if (faltasDe(jogadorId) >= 5) { toast('Jogador com 5 faltas: não aceita lançamentos', true); return; }
+    if (tipo === TECNICA || tipo === DESQUALIFICANTE) { perguntarFalta(jogadorId, tipo, rotulo); return; }
+    if (foraDe(jogadorId)) { toast(desqualificadoDe(jogadorId) ? 'Jogador desqualificado: não aceita lançamentos' : 'Jogador com 5 faltas: não aceita lançamentos', true); return; }
     if (noBanco(jogadorId)) { toast('Esse jogador está no banco: registre a substituição antes', true); cancelarConfirm(); return; }
+    enfileirarEvento(jogadorId, tipo, rotulo, false);
+  }
+
+  /** Põe o lançamento na fila e envia. Tempo e período do TOQUE (não do envio): valem mesmo que a rede demore a voltar. */
+  function enfileirarEvento(jogadorId, tipo, rotulo, noIntervalo) {
+    const info = infoJogador(jogadorId);
+    const banco = !!info && !info.emQuadra;
+    // O servidor decide; aqui só se prevê se a falta vai ao treinador, para a contagem na tela não contar à toa.
+    const semConta = (tipo === TECNICA || tipo === DESQUALIFICANTE) && (foraDe(jogadorId) || (banco && !noIntervalo));
     fecharPainel();
-    // Tempo e período do TOQUE (não do envio): valem mesmo que a rede demore a voltar.
     const id = novoId();
-    fila.push({ id, jogadorId, tipo, periodo: periodoAtualVal, tempo: Math.max(0, tempoRestante), rotulo });
+    fila.push({ id, jogadorId, tipo, periodo: periodoAtualVal, tempo: Math.max(0, tempoRestante), rotulo, noIntervalo: !!noIntervalo, semConta });
     gravarFila();
     if (conexao.conectado()) drenarFila();
     else toast(`Sem rede: lançamento guardado (${fila.length} na fila)`);
     // Cesta de campo pergunta a assistência; arremesso errado pergunta o rebote (a resposta fica ligada a este lançamento).
     if (tipo === 1 || tipo === 2) abrirEncadeado('assist', id, jogadorId);
     else if (tipo === 4 || tipo === 5 || tipo === 6) abrirEncadeado('rebote', id, jogadorId);
+  }
+
+  // ── Técnica e desqualificante: a quem lançar (treinador no jogo; jogador no intervalo) ──
+  function perguntarFalta(jogadorId, tipo, rotulo) {
+    const info = infoJogador(jogadorId);
+    const banco = !!info && !info.emQuadra;
+    const fora = foraDe(jogadorId);
+    const todos = [...jogadoresPorTime.casa, ...jogadoresPorTime.visitante];
+    const j = todos.find(x => String(x.id).toLowerCase() === String(jogadorId).toLowerCase());
+    const quem = `#${j?.numero ?? '?'} ${j?.nome ?? ''}`;
+    const desq = tipo === DESQUALIFICANTE;
+    window.__falta = { jogadorId, tipo, rotulo };
+    const box = document.getElementById('faltaBox');
+    box.style.borderTopColor = desq ? 'var(--danger)' : 'var(--brand)';
+
+    if (tipo === TECNICA && fora) {   // já fora do jogo: a técnica vai ao treinador, sem perguntar
+      toast(`${quem} já está fora do jogo: técnica lançada contra o treinador`);
+      window.__falta = null; enfileirarEvento(jogadorId, tipo, rotulo, false); return;
+    }
+    if (tipo === TECNICA && !banco) {   // em quadra: conta ao jogador e à equipe
+      window.__falta = null; enfileirarEvento(jogadorId, tipo, rotulo, false); return;
+    }
+    document.getElementById('faltaTitulo').innerHTML = `${desq ? 'Falta Desqualificante' : 'Falta Técnica'} · ${esc(quem)}${banco ? ' <span class="tag-fora" style="background:#475569">BANCO</span>' : ''}`;
+    let corpo;
+    if (banco && !fora) {
+      document.getElementById('faltaSub').textContent = 'Ele não está em quadra. Contra quem lançar a falta?' + (desq ? ' (o jogador fica desqualificado nos dois casos)' : '');
+      corpo = `<div class="opc padrao" onclick="resolverFalta(false)"><b>Contra o treinador · jogo</b><span>É o normal durante o jogo (anotada "B"${desq ? ' / "B2"' : ''}). <strong>Não conta</strong> como falta do jogador nem da equipe.</span></div>` +
+        `<div class="opc" onclick="resolverFalta(true)"><b>Contra o jogador · intervalo de jogo</b><span>Só antes do jogo, entre quartos, no intervalo grande ou antes da prorrogação. <strong>Conta</strong> como falta dele e da equipe (no quarto seguinte).</span></div>` +
+        `<div class="opc voltar" onclick="fecharFalta()">Cancelar</div>`;
+    } else {   // desqualificante de quem está em quadra, ou de quem já está fora
+      document.getElementById('faltaSub').textContent = fora
+        ? `Ele já está fora do jogo: a falta vai contra o treinador (B2) e não conta para a equipe.`
+        : 'Ele sai do jogo agora e não volta. Conta como falta de equipe. Registre a troca por um reserva na hora.';
+      corpo = `<div class="confirma" style="display:flex;gap:7px"><div class="opc voltar" style="flex:1" onclick="fecharFalta()">Voltar</div><div class="opc perigo" style="flex:1" onclick="resolverFalta(false)"><b>Desqualificar ${esc(quem.split(' ')[0])}</b></div></div>`;
+    }
+    document.getElementById('faltaCorpo').innerHTML = corpo;
+    document.getElementById('faltaOverlay').hidden = false;
+  }
+  function fecharFalta() { document.getElementById('faltaOverlay').hidden = true; window.__falta = null; }
+  function resolverFalta(noIntervalo) {
+    const f = window.__falta;
+    fecharFalta();
+    if (!f) return;
+    enfileirarEvento(f.jogadorId, f.tipo, f.rotulo, noIntervalo);
   }
 
   // ── Lançamentos encadeados: assistência da cesta e rebote do erro ──
@@ -692,7 +774,7 @@
     return jogadoresPorTime[lado].filter(j => {
       if (exceto && String(j.id).toLowerCase() === String(exceto).toLowerCase()) return false;
       const info = infoJogador(j.id);
-      return (info ? info.emQuadra : true) && faltasDe(j.id) < 5;
+      return (info ? info.emQuadra : true) && !foraDe(j.id);
     });
   }
   function botaoEnc(j, acao) {
@@ -734,23 +816,33 @@
   }
 
   // ── Quadra, substituição e rodízio ────────────────────────────────
+  /** O que foi lançado contra o treinador de cada time (técnica B, desqualificante B2): não entra nas faltas do jogador nem da equipe. */
+  function mostrarBanco() {
+    [['bancoCasa', rodizio?.casa], ['bancoVisit', rodizio?.visitante]].forEach(([id, l]) => {
+      const el = document.getElementById(id);
+      const t = l?.banco?.tecnicas || 0, d = l?.banco?.desqualificantes || 0;
+      el.hidden = !(t + d);
+      el.textContent = `Banco (treinador): ${t + d} falta${t + d === 1 ? '' : 's'} · B ${t} · B2 ${d}`;
+    });
+  }
+
   async function loadRodizio() {
     try {
       const r = await SisMasterAuth.fetch(`${API}/api/partidas/${PARTIDA_ID}/rodizio`);
       if (!r.ok) return;
       rodizio = await r.json();
       periodoVisto = rodizio.periodo;
+      mostrarBanco();
       buildPlayerList();
       if (!document.getElementById('subOverlay').hidden) renderSubstituicao();
       if (!document.getElementById('rodOverlay').hidden) renderRodizio();
     } catch {}
   }
 
-  const FALTA_TECNICA = 13;
-  /** No banco: só a falta técnica pode ser lançada para quem não está em quadra. Sem os dados da quadra, deixa o servidor decidir. */
+  /** No banco: só técnica e desqualificante podem ser lançadas para quem não está em quadra. Sem os dados da quadra, deixa o servidor decidir. */
   function noBanco(id) {
     const info = infoJogador(id);
-    return !!info && !info.emQuadra && selectedTipo !== FALTA_TECNICA;
+    return !!info && !info.emQuadra && selectedTipo !== TECNICA && selectedTipo !== DESQUALIFICANTE;
   }
 
   function infoJogador(id) {
@@ -773,9 +865,9 @@
     document.getElementById('subLados').innerHTML = ['casa', 'visitante'].map(l =>
       `<button class="lado-btn ${subLado === l ? 'sel' : ''}" onclick="escolherLado('${l}')">${esc(nomes[l])}</button>`).join('');
     const opt = (j, tipo) => {
-      const f = faltasDe(j.id);
-      const bloq = tipo === 'entra' && f >= 5;   // com 5 faltas só pode sair
-      return `<div class="opt ${bloq ? 'bloq' : ''} ${(tipo === 'sai' ? subSai : subEntra) === j.id ? 'sel' : ''}" ${bloq ? '' : `onclick="escolher('${tipo}','${j.id}')"`}><span class="n">#${j.numero}</span>${esc(j.nome)}${j.capitao ? ' <span class="tag-c">C</span>' : ''} ${badgeFaltas(f)}${bloq ? '<span class="motivo">5 faltas: não pode entrar</span>' : ''}</div>`;
+      const f = faltasDe(j.id), desq = desqualificadoDe(j.id);
+      const bloq = tipo === 'entra' && (f >= 5 || desq);   // com 5 faltas ou desqualificado, só pode sair
+      return `<div class="opt ${bloq ? 'bloq' : ''} ${(tipo === 'sai' ? subSai : subEntra) === j.id ? 'sel' : ''}" ${bloq ? '' : `onclick="escolher('${tipo}','${j.id}')"`}><span class="n">#${j.numero}</span>${esc(j.nome)}${j.capitao ? ' <span class="tag-c">C</span>' : ''} ${badgeFaltas(f)}${bloq ? `<span class="motivo">${desq ? 'desqualificado' : '5 faltas'}: não pode entrar</span>` : ''}</div>`;
     };
     const emQuadra = lado.jogadores.filter(j => j.emQuadra);
     const completa = emQuadra.length >= 5;
@@ -795,7 +887,7 @@
   async function confirmarSubstituicao() {
     if (!subSai || !subEntra) return;
     if (!conexao.conectado()) { toast('Sem conexão: a substituição precisa da rede', true); return; }
-    if (faltasDe(subEntra) >= 5) { toast('Jogador com 5 faltas não pode entrar em quadra', true); return; }
+    if (foraDe(subEntra)) { toast(desqualificadoDe(subEntra) ? 'Jogador desqualificado não pode entrar em quadra' : 'Jogador com 5 faltas não pode entrar em quadra', true); return; }
     try {
       const r = await SisMasterAuth.fetch(`${API}/api/partidas/${PARTIDA_ID}/substituicoes`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -872,7 +964,7 @@
     Erro2: 'Erro 2pts', Erro3: 'Erro 3pts', ErroLance: 'Erro Lance Livre',
     ReboteOfensivo: 'Rebote Ofensivo', ReboteDefensivo: 'Rebote Defensivo',
     Assistencia: 'Assistência', Roubada: 'Roubada', Toco: 'Toco', Turnover: 'Turnover',
-    FaltaPessoal: 'Falta Pessoal', FaltaTecnica: 'Falta Técnica', FaltaAntiDesportiva: 'Falta Anti-Desportiva'
+    FaltaPessoal: 'Falta Pessoal', FaltaTecnica: 'Falta Técnica', FaltaAntiDesportiva: 'Falta Anti-Desportiva', FaltaDesqualificante: 'Falta Desqualificante'
   };
 
   function atualizarBarraDesfazer() {

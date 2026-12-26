@@ -338,7 +338,7 @@
       const f = j.faltas ?? 0, p = j.pontos ?? 0;
       const cls = ['lin'];
       if (j.emQuadra) cls.push('em');
-      if (f >= 5) cls.push('fora');
+      if (f >= 5 || j.fora) cls.push('fora');
       if (!p) cls.push('nao-jogou');
       const fc = f === 0 ? 'f zero' : f >= 5 ? 'f cinco' : f === 4 ? 'f quatro' : 'f';
       return `<div class="${cls.join(' ')}"><div class="c">${esc(j.numero)}</div><div class="nm">${esc(j.nome)}</div><div class="p">${p || '—'}</div><div class="${fc}">${f}</div></div>`;

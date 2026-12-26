@@ -19,11 +19,17 @@ public class EventoSumula : Entity
     /// <summary>A assistência aponta a cesta que a gerou; o rebote, o arremesso errado. Vazio = lançamento solto.</summary>
     public Guid? EventoRelacionadoId { get; private set; }
 
+    /// <summary>
+    /// Técnica ou desqualificante lançada contra o treinador (quem está no banco durante o jogo, ou jogador já excluído): fica ligada ao
+    /// jogador para consulta, mas não conta como falta dele nem da equipe. Antes da 2.23.0 não existia: tudo contava (valor padrão: falso).
+    /// </summary>
+    public bool ContraTreinador { get; private set; }
+
     public Sumula Sumula { get; private set; } = null!;
 
     protected EventoSumula() { }
 
-    public EventoSumula(Guid sumulaId, Guid jogadorId, TipoEvento tipo, Periodo periodo, int tempoJogoSegundos, Guid? id = null, bool bonusDoCoringa = false, Guid? eventoRelacionadoId = null)
+    public EventoSumula(Guid sumulaId, Guid jogadorId, TipoEvento tipo, Periodo periodo, int tempoJogoSegundos, Guid? id = null, bool bonusDoCoringa = false, Guid? eventoRelacionadoId = null, bool contraTreinador = false)
     {
         Validacoes.ValidarSeMenorQue(tempoJogoSegundos, 0, "Tempo de jogo não pode ser negativo");
 
@@ -35,6 +41,7 @@ public class EventoSumula : Entity
         TempoJogoSegundos = tempoJogoSegundos;
         BonusDoCoringa = bonusDoCoringa && tipo is TipoEvento.Ponto2 or TipoEvento.Ponto3 ? 1 : 0;
         EventoRelacionadoId = eventoRelacionadoId;
+        ContraTreinador = contraTreinador && tipo is TipoEvento.FaltaTecnica or TipoEvento.FaltaDesqualificante;
         RegistradoEm = Relogio.UtcAgora;
     }
 

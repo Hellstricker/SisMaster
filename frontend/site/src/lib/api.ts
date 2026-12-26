@@ -127,8 +127,8 @@ export interface ClassificacaoPublica {
     | null;
 }
 
-export interface JogadorDaSumula { numero: string; nome: string; pontos: number; rebotes: number; assistencias: number; roubadas: number; tocos: number; faltas: number; segundos: number; saldo: number }
-export interface LadoDaSumula { nome: string; tecnico: string | null; jogadores: JogadorDaSumula[] }
+export interface JogadorDaSumula { numero: string; nome: string; pontos: number; rebotes: number; assistencias: number; roubadas: number; tocos: number; faltas: number; desqualificado: boolean; segundos: number; saldo: number }
+export interface LadoDaSumula { nome: string; tecnico: string | null; banco: { tecnicas: number; desqualificantes: number }; jogadores: JogadorDaSumula[] }
 export interface JogoPublico {
   jogo: CartaoDeJogo;
   campeonato: { id: string; nome: string; ano: number };

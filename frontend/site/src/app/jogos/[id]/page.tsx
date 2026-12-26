@@ -25,13 +25,16 @@ function Estatisticas({ lado, classe }: { lado: LadoDaSumula; classe: string }) 
             {lado.jogadores.map(j => (
               <tr key={`${j.numero}-${j.nome}`}>
                 <td className="l">{j.numero}</td><td className="l">{j.nome}</td>
-                <td className="muted">{j.segundos ? minutos(j.segundos) : '—'}</td><td><b>{j.pontos}</b></td><td>{j.rebotes}</td><td>{j.assistencias}</td><td>{j.roubadas}</td><td>{j.tocos}</td><td>{j.faltas}</td><Saldo seg={j.segundos} saldo={j.saldo} />
+                <td className="muted">{j.segundos ? minutos(j.segundos) : '—'}</td><td><b>{j.pontos}</b></td><td>{j.rebotes}</td><td>{j.assistencias}</td><td>{j.roubadas}</td><td>{j.tocos}</td><td>{j.faltas}{j.desqualificado && <span className="desq" title="Desqualificado"> D</span>}</td><Saldo seg={j.segundos} saldo={j.saldo} />
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       {lado.tecnico && <p className="small muted" style={{ margin: '8px 0 0' }}>Técnico: {lado.tecnico}</p>}
+      {(lado.banco.tecnicas + lado.banco.desqualificantes) > 0 && (
+        <p className="small muted" style={{ margin: '8px 0 0' }}>Banco (treinador): técnica B ×{lado.banco.tecnicas} · desqualificante B2 ×{lado.banco.desqualificantes}</p>
+      )}
     </div>
   );
 }

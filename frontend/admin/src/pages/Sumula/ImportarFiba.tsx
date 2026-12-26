@@ -22,7 +22,7 @@ const ROTULO_LADO = { Casa: 'Casa', Visitante: 'Visitante' } as const;
 const PERIODO_ROTULO: Record<string, string> = { Primeiro: '1º', Segundo: '2º', Terceiro: '3º', Quarto: '4º', Prorrogacao: 'Prorrogação' };
 const TIPO_EQUIPE_ROTULO: Record<string, string> = {
   ReboteOfensivo: 'Rebote ofensivo', ReboteDefensivo: 'Rebote defensivo', Turnover: 'Turnover',
-  FaltaTecnica: 'Falta técnica', FaltaPessoal: 'Falta pessoal', FaltaAntiDesportiva: 'Falta antidesportiva',
+  FaltaTecnica: 'Falta técnica', FaltaPessoal: 'Falta pessoal', FaltaAntiDesportiva: 'Falta antidesportiva', FaltaDesqualificante: 'Falta desqualificante',
 };
 
 const mmss = (segundos: number) => `${String(Math.floor(segundos / 60)).padStart(2, '0')}:${String(segundos % 60).padStart(2, '0')}`;

@@ -52,7 +52,9 @@ public static class FibaAnalisador
         if (traducao.EventosDeEquipeIgnorados > 0)
             avisos.Add($"{traducao.EventosDeEquipeIgnorados} lance(s) de equipe (sem jogador) não entram na súmula — veja a lista abaixo");
         foreach (var (tipo, qtd) in traducao.NaoMapeados)
-            avisos.Add($"{qtd} lance(s) \"{tipo}\" sem equivalente na súmula foram ignorados");
+            avisos.Add(tipo.StartsWith("foul", StringComparison.OrdinalIgnoreCase)
+                ? $"{qtd} falta(s) \"{tipo}\" sem equivalente na súmula foram ignoradas: as faltas do jogador e da equipe podem divergir do jogo — confira antes de importar"
+                : $"{qtd} lance(s) \"{tipo}\" sem equivalente na súmula foram ignorados");
 
         return new PreviaImportacaoFiba(times, traducao.Eventos.Count, traducao.Trocas.Count,
             traducao.EventosDeEquipe, traducao.NaoMapeados, problemas, avisos);

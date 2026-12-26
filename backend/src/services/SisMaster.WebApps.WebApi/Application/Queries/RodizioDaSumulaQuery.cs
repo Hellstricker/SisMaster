@@ -49,6 +49,7 @@ public class RodizioDaSumulaQuery
                 Relacionados = time.Jogadores.Count,
                 Cumprem = rodizio.Values.Count(r => r.Cumpre(minimoQuadra, minimoFora)),
                 BonificacaoPrevista = ServicoRodizio.Bonificacao(rodizio.Values.ToList(), minimoQuadra, minimoFora, valor),
+                Banco = new { Tecnicas = sumula.FaltasDoBanco(time).Tecnicas, Desqualificantes = sumula.FaltasDoBanco(time).Desqualificantes },
                 Jogadores = time.Jogadores
                     .OrderBy(j => int.TryParse(j.Numero, out var n) ? n : 0).ThenBy(j => j.Numero)
                     .Select(j =>
@@ -62,6 +63,8 @@ public class RodizioDaSumulaQuery
                             j.Titular,
                             Capitao = time.CapitaoId == j.Id,
                             Faltas = sumula.FaltasDoJogador(j.Id),
+                            Desqualificado = sumula.Desqualificado(j.Id),
+                            Fora = sumula.ForaDoJogo(j.Id),
                             EmQuadra = quadra.Contains(j.Id),
                             Periodos = r.Periodos.Select(p => p.ToString()).ToList(),
                             r.CompletosEmQuadra,

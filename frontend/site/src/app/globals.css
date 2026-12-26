@@ -112,6 +112,7 @@ a.card:hover { border-color: var(--border-input); }
 .abas a.on { color: var(--text); font-weight: 700; border-color: var(--brand); }
 .rolagem { overflow-x: auto; }
 td.saldo { font-weight: 800; }
+.desq { color: var(--bad, #f87171); font-weight: 800; }
 td.saldo.pos { color: var(--ok, #4ade80); }
 td.saldo.neg { color: var(--bad, #f87171); }
 table { width: 100%; border-collapse: collapse; font-size: .92rem; }

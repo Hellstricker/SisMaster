@@ -16,5 +16,7 @@ public enum TipoEvento
     FaltaPessoal = 12,
     FaltaTecnica = 13,
     FaltaAntiDesportiva = 14,
-    Turnover = 15
+    Turnover = 15,
+    /// <summary>Falta desqualificante: o jogador sai do jogo na hora (vale nas duas edições da regra FIBA).</summary>
+    FaltaDesqualificante = 16
 }

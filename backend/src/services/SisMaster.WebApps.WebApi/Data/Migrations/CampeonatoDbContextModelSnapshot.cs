@@ -2348,6 +2348,9 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
+                    b.Property<bool>("ContraTreinador")
+                        .HasColumnType("bit");
+
                     b.Property<Guid?>("EventoRelacionadoId")
                         .HasColumnType("uniqueidentifier");
 

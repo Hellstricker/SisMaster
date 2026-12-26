@@ -107,6 +107,7 @@ public class SumulasController : MainController
                 e.TempoJogoSegundos,
                 e.BonusDoCoringa,
                 e.EventoRelacionadoId,
+                e.ContraTreinador,
                 e.RegistradoEm
             }),
             Estatisticas = estatisticas
@@ -276,7 +277,7 @@ public class SumulasController : MainController
 
         // Pontos e faltas de cada relacionado (placar com a lista de jogadores) e quem está em quadra agora.
         var pontosPorJogador = partida.Eventos.GroupBy(e => e.JogadorId).ToDictionary(g => g.Key, g => g.Sum(e => e.Tipo is Domain.Sumula.Enums.TipoEvento.Ponto2 or Domain.Sumula.Enums.TipoEvento.Ponto3 or Domain.Sumula.Enums.TipoEvento.LanceLivre ? e.PontosGerados : 0));
-        var faltasPorJogador = partida.Eventos.Where(e => e.Tipo is Domain.Sumula.Enums.TipoEvento.FaltaPessoal or Domain.Sumula.Enums.TipoEvento.FaltaTecnica or Domain.Sumula.Enums.TipoEvento.FaltaAntiDesportiva).GroupBy(e => e.JogadorId).ToDictionary(g => g.Key, g => g.Count());
+        var faltasPorJogador = partida.Eventos.Where(Sumula.ContaComoFalta).GroupBy(e => e.JogadorId).ToDictionary(g => g.Key, g => g.Count());
 
         object Lado(Time t)
         {
@@ -292,7 +293,7 @@ public class SumulasController : MainController
             t.CapitaoId,
             Jogadores = t.Jogadores
                 .OrderBy(j => int.TryParse(j.Numero, out var n) ? n : 0).ThenBy(j => j.Numero)
-                .Select(j => new { j.Id, j.Numero, j.Nome, j.Titular, j.Coringa, Pontos = pontosPorJogador.GetValueOrDefault(j.Id), Faltas = faltasPorJogador.GetValueOrDefault(j.Id), EmQuadra = quadra.Contains(j.Id) })
+                .Select(j => new { j.Id, j.Numero, j.Nome, j.Titular, j.Coringa, Pontos = pontosPorJogador.GetValueOrDefault(j.Id), Faltas = faltasPorJogador.GetValueOrDefault(j.Id), EmQuadra = quadra.Contains(j.Id), Desqualificado = partida.Desqualificado(j.Id), Fora = partida.ForaDoJogo(j.Id) })
             };
         }
 
@@ -336,9 +337,7 @@ public class SumulasController : MainController
                 Domain.Sumula.Enums.TipoEvento.Toco
                     => (s.pts, s.reb, s.ast, s.stl, s.blk + 1, s.fouls),
 
-                var t when t is Domain.Sumula.Enums.TipoEvento.FaltaPessoal
-                        or Domain.Sumula.Enums.TipoEvento.FaltaTecnica
-                        or Domain.Sumula.Enums.TipoEvento.FaltaAntiDesportiva
+                _ when Sumula.ContaComoFalta(ev)
                     => (s.pts, s.reb, s.ast, s.stl, s.blk, s.fouls + 1),
 
                 _ => s

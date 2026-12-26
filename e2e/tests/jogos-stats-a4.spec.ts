@@ -237,4 +237,34 @@ test('A4: faltas, bloqueio na 5ª falta e fila de lançamentos sem rede', async 
     const erro = porTipo('Erro2')[0];
     expect(porTipo('ReboteOfensivo').some(r => r.eventoRelacionadoId === erro.id), 'o rebote aponta o erro').toBe(true);
   });
+
+  await test.step('técnica de quem já está fora vai ao treinador; desqualificante tira o jogador do jogo e fica visível', async () => {
+    const bancoAguias = page.locator(aguiasEmCasa ? '#bancoCasa' : '#bancoVisit');
+    await expect(bancoAguias).toBeHidden();
+    const faltasAntes = await faltasAguias.textContent();
+
+    await lancar('Falta Técnica', 'Águias Atleta 1');   // já tem 5 faltas: vai ao treinador, sem perguntar
+    await expect(bancoAguias).toContainText('1 falta', { timeout: 15_000 });
+    await expect(linha('Águias Atleta 1')).toContainText('5 faltas');       // não passou de 5
+    await expect(faltasAguias).toHaveText(faltasAntes!);                                // nem entrou nas faltas da equipe
+
+    await lancar('Desqualificante', 'Águias Atleta 4');
+    await expect(page.locator('#faltaOverlay')).toBeVisible();                   // sempre confirma
+    await page.screenshot({ path: 'test-results/a4-desqualificante.png' });
+    await page.locator('#faltaCorpo .perigo').click();
+    await expect(linha('Águias Atleta 4').locator('.tag-fora')).toContainText('desqualificado', { timeout: 15_000 });
+    await expect(linha('Águias Atleta 4')).toHaveClass(/fora/);
+
+    await expect(page.locator('#filaAviso')).toBeHidden({ timeout: 15_000 });   // a etiqueta aparece antes do envio: espera o servidor receber
+    const eventos = dados(await chamar(request, token, 'GET', `/api/sumulas/${partidaId}/sumula`)).eventos as any[];
+    expect(eventos.filter(e => e.tipo === 'FaltaTecnica' && e.contraTreinador).length, 'técnica contra o treinador').toBe(1);
+    expect(eventos.find(e => e.tipo === 'FaltaDesqualificante')?.contraTreinador, 'desqualificante em quadra conta ao jogador').toBe(false);
+
+    const aguias = (aguiasEmCasa ? jogadoresDaMesa.timeCasa : jogadoresDaMesa.timeVisitante).jogadores as any[];
+    const r = await request.post(`/api/sumulas/${partidaId}/eventos`, {
+      data: { jogadorId: aguias.find(j => j.nome.includes('Águias Atleta 4')).id, tipo: 'Ponto2', tempoJogoSegundos: 100 }, headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(r.status()).toBe(400);
+    expect(await r.text()).toContain('desqualificado');
+  });
 });

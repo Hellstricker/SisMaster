@@ -211,10 +211,30 @@ public class Sumula : Entity, IAggregateRoot
     public const int FaltasDeEquipeExibidas = 5;
 
     private static bool EhFalta(TipoEvento tipo) =>
-        tipo is TipoEvento.FaltaPessoal or TipoEvento.FaltaTecnica or TipoEvento.FaltaAntiDesportiva;
+        tipo is TipoEvento.FaltaPessoal or TipoEvento.FaltaTecnica or TipoEvento.FaltaAntiDesportiva or TipoEvento.FaltaDesqualificante;
+
+    /// <summary>
+    /// Conta como falta do jogador e da equipe: toda falta, menos a técnica ou desqualificante lançada contra o treinador
+    /// (reserva no banco durante o jogo, ou jogador já excluído), que a FIBA anota no treinador.
+    /// </summary>
+    public static bool ContaComoFalta(EventoSumula e) => EhFalta(e.Tipo) && !e.ContraTreinador;
 
     /// <summary>Faltas do jogador no jogo todo (inclui a prorrogação).</summary>
-    public int FaltasDoJogador(Guid jogadorId) => _eventos.Count(e => e.JogadorId == jogadorId && EhFalta(e.Tipo));
+    public int FaltasDoJogador(Guid jogadorId) => _eventos.Count(e => e.JogadorId == jogadorId && ContaComoFalta(e));
+
+    /// <summary>O jogador foi desqualificado (falta desqualificante dele): sai do jogo e não volta.</summary>
+    public bool Desqualificado(Guid jogadorId) => _eventos.Any(e => e.JogadorId == jogadorId && e.Tipo == TipoEvento.FaltaDesqualificante);
+
+    /// <summary>Fora do jogo: 5 faltas ou desqualificado. Não aceita lançamento (só técnica ou desqualificante, que vão ao treinador) nem entra em quadra.</summary>
+    public bool ForaDoJogo(Guid jogadorId) => Desqualificado(jogadorId) || FaltasDoJogador(jogadorId) >= FaltasParaSerExcluido;
+
+    /// <summary>O que foi lançado contra o treinador do time (técnicas "B" e desqualificantes "B2"), sem entrar nas faltas do jogador nem da equipe.</summary>
+    public (int Tecnicas, int Desqualificantes) FaltasDoBanco(Time time)
+    {
+        var ids = time.Jogadores.Select(j => j.Id).ToHashSet();
+        var doBanco = _eventos.Where(e => e.ContraTreinador && ids.Contains(e.JogadorId)).ToList();
+        return (doBanco.Count(e => e.Tipo == TipoEvento.FaltaTecnica), doBanco.Count(e => e.Tipo == TipoEvento.FaltaDesqualificante));
+    }
 
     /// <summary>A prorrogação continua a contagem de faltas de equipe do 4º período (como na FIBA).</summary>
     private static Periodo PeriodoDeFaltas(Periodo periodo) => periodo == Periodo.Prorrogacao ? Periodo.Quarto : periodo;
@@ -224,7 +244,7 @@ public class Sumula : Entity, IAggregateRoot
     {
         var ids = TimeDoLado(lado).Jogadores.Select(j => j.Id).ToHashSet();
         var periodo = PeriodoDeFaltas(PeriodoAtual);
-        return _eventos.Count(e => EhFalta(e.Tipo) && ids.Contains(e.JogadorId) && PeriodoDeFaltas(e.Periodo) == periodo);
+        return _eventos.Count(e => ContaComoFalta(e) && ids.Contains(e.JogadorId) && PeriodoDeFaltas(e.Periodo) == periodo);
     }
 
     /// <summary>O que as telas mostram: faltas de equipe do período, no máximo 5.</summary>
@@ -234,7 +254,7 @@ public class Sumula : Entity, IAggregateRoot
     /// Registra um evento do jogador. <paramref name="eventoId"/> permite ao aparelho da mesa reenviar o mesmo lançamento sem duplicá-lo;
     /// <paramref name="periodo"/> é o período do toque (quando o envio atrasou por falta de rede), nunca depois do atual.
     /// </summary>
-    public EventoSumula RegistrarEvento(Guid jogadorId, TipoEvento tipo, int tempoSegundos, Guid? eventoId = null, Periodo? periodo = null, Guid? eventoRelacionadoId = null)
+    public EventoSumula RegistrarEvento(Guid jogadorId, TipoEvento tipo, int tempoSegundos, Guid? eventoId = null, Periodo? periodo = null, Guid? eventoRelacionadoId = null, bool noIntervalo = false)
     {
         if (Status == StatusSumula.EmPreparacao)
             throw new DomainException("Inicie a súmula antes de registrar eventos");
@@ -243,8 +263,13 @@ public class Sumula : Entity, IAggregateRoot
 
         var jogador = ObterJogador(jogadorId) ?? throw new DomainException("O jogador não está relacionado nesta súmula");
 
-        if (FaltasDoJogador(jogadorId) >= FaltasParaSerExcluido)
-            throw new DomainException($"{jogador.Nome} já tem {FaltasParaSerExcluido} faltas e está fora do jogo: não aceita novos lançamentos");
+        // Técnica e desqualificante vão ao treinador quando o jogador já está fora do jogo; qualquer outro lançamento é recusado.
+        var tecnicaOuDesqualificante = tipo is TipoEvento.FaltaTecnica or TipoEvento.FaltaDesqualificante;
+        var foraDoJogo = ForaDoJogo(jogadorId);
+        if (foraDoJogo && !tecnicaOuDesqualificante)
+            throw new DomainException(Desqualificado(jogadorId)
+                ? $"{jogador.Nome} foi desqualificado e está fora do jogo: não aceita novos lançamentos"
+                : $"{jogador.Nome} já tem {FaltasParaSerExcluido} faltas e está fora do jogo: não aceita novos lançamentos");
 
         var periodoDoEvento = periodo ?? PeriodoAtual;
         if (periodoDoEvento < Periodo.Primeiro || periodoDoEvento > PeriodoAtual)
@@ -252,12 +277,16 @@ public class Sumula : Entity, IAggregateRoot
 
         // Quem está no banco não joga: só a falta técnica pode ser dada a ele. Vale a quadra do momento do lance (lance guardado
         // sem rede chega depois da troca) ou a de agora (troca registrada com atraso em relação ao lance).
-        if (tipo != TipoEvento.FaltaTecnica && !EstaEmQuadra(jogador, periodoDoEvento, tempoSegundos))
-            throw new DomainException($"{jogador.Nome} está no banco: registre a substituição antes de lançar para ele (só a falta técnica vale para quem está no banco)");
+        var emQuadra = EstaEmQuadra(jogador, periodoDoEvento, tempoSegundos);
+        if (!tecnicaOuDesqualificante && !emQuadra)
+            throw new DomainException($"{jogador.Nome} está no banco: registre a substituição antes de lançar para ele (só a falta técnica e a desqualificante valem para quem está no banco)");
+
+        // Durante o jogo, a falta de quem está no banco (ou de quem já saiu do jogo) é do treinador; no intervalo, o reserva é jogador.
+        var contraTreinador = tecnicaOuDesqualificante && (foraDoJogo || (!emQuadra && !noIntervalo));
 
         if (eventoRelacionadoId.HasValue) ValidarRelacionado(jogador, tipo, eventoRelacionadoId.Value);
 
-        var evento = new EventoSumula(Id, jogadorId, tipo, periodoDoEvento, tempoSegundos, eventoId, bonusDoCoringa: jogador.Coringa, eventoRelacionadoId: eventoRelacionadoId);
+        var evento = new EventoSumula(Id, jogadorId, tipo, periodoDoEvento, tempoSegundos, eventoId, bonusDoCoringa: jogador.Coringa, eventoRelacionadoId: eventoRelacionadoId, contraTreinador: contraTreinador);
         _eventos.Add(evento);
 
         AplicarEvento(evento, jogador.TimeId, 1);
@@ -452,6 +481,8 @@ public class Sumula : Entity, IAggregateRoot
         }
 
         if (quadra.Contains(entra.Id)) throw new DomainException($"{entra.Nome} já está em quadra");
+        if (Desqualificado(entra.Id))
+            throw new DomainException($"{entra.Nome} foi desqualificado e não pode entrar em quadra");
         if (FaltasDoJogador(entra.Id) >= FaltasParaSerExcluido)
             throw new DomainException($"{entra.Nome} tem {FaltasParaSerExcluido} faltas e não pode entrar em quadra");
 
@@ -582,6 +613,8 @@ public class Sumula : Entity, IAggregateRoot
             case TipoEvento.FaltaPessoal:
             case TipoEvento.FaltaTecnica:
             case TipoEvento.FaltaAntiDesportiva:
+            case TipoEvento.FaltaDesqualificante:
+                if (ev.ContraTreinador) break;   // vai ao treinador: não entra nas faltas da equipe
                 if (ehCasa) FaltasCasa += fator;
                 else FaltasVisitante += fator;
                 break;

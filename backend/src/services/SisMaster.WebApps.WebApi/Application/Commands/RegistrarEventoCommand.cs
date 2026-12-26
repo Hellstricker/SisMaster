@@ -21,6 +21,9 @@ public class RegistrarEventoCommand : Command
     /// <summary>Assistência: a cesta de origem. Rebote: o arremesso errado. Vazio = lançamento solto.</summary>
     public Guid? EventoRelacionadoId { get; set; }
 
+    /// <summary>Técnica ou desqualificante de quem está no banco: verdadeiro = foi no intervalo de jogo (conta ao jogador); falso = durante o jogo (vai ao treinador).</summary>
+    public bool NoIntervalo { get; set; }
+
     public override bool EhValido()
     {
         ValidationResult = new RegistrarEventoCommandValidation().Validate(this);
