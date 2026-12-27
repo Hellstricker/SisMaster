@@ -589,7 +589,7 @@ const SITUACOES: Record<SituacaoDoDestinatario, { rotulo: string; grupo: 'recebe
   AbriuOEmail: { rotulo: 'Recebeu e abriu', grupo: 'receberam', cor: '#15803d', fundo: '#dcfce7', dica: '—' },
   NaoAbriu: { rotulo: 'Recebeu, não abriu', grupo: 'receberam', cor: '#475569', fundo: '#e2e8f0', dica: '—' },
   EnderecoInexistente: { rotulo: 'Endereço não existe', grupo: 'nao', cor: '#b91c1c', fundo: '#fee2e2', dica: 'Corrija o endereço; o Mailchimp não tenta mais' },
-  NaoEntregue: { rotulo: 'Não entregue (temporário)', grupo: 'nao', cor: '#b45309', fundo: '#fef3c7', dica: 'Caixa cheia, caixa inativa ou servidor fora do ar; pode tentar de novo' },
+  NaoEntregue: { rotulo: 'Não entregue (temporário)', grupo: 'nao', cor: '#b45309', fundo: '#fef3c7', dica: 'Pode tentar de novo' },
   Recusado: { rotulo: 'Recusado pelo Mailchimp', grupo: 'nao', cor: '#b91c1c', fundo: '#fee2e2', dica: 'Endereço barrado antes do envio' },
   Cancelou: { rotulo: 'Cancelou a inscrição', grupo: 'saiu', cor: '#4338ca', fundo: '#e0e7ff', dica: 'Não enviar mais (já está na lista de saídas)' },
 };
@@ -614,17 +614,16 @@ function depoisDe(clique: string, pedido: string): string {
   return `${dias} ${dias === 1 ? 'dia' : 'dias'} depois do clique`;
 }
 /** Detalhe de quem voltou: quantas devoluções, quando foi a última e o que o Mailchimp faz com o endereço. */
-function detalheDaDevolucao(d: Destinatario): { resumo: string; orientacao: string } | null {
+function detalheDaDevolucao(d: Destinatario): { resumo: string; curta: string; longa: string } | null {
   if (d.situacao !== 'NaoEntregue' && d.situacao !== 'EnderecoInexistente') return null;
   const partes: string[] = [];
   if (d.tentativas) partes.push(`${d.tentativas} ${d.tentativas === 1 ? 'devolução' : 'devoluções'}`);
   if (d.devolvidoEm) partes.push(`última em ${formatarDataHora(d.devolvidoEm)}`);
   const resumo = partes.join(' · ');
-  const motivo = 'O motivo exato (caixa cheia, inativa, erro do servidor) só aparece no Mailchimp: relatório da campanha › Recipient activity.';
-  if (d.noPublico === 'cleaned') return { resumo, orientacao: 'O Mailchimp já barrou este endereço e não envia mais. Corrija o e-mail e reimporte como contato novo. ' + motivo };
-  if (d.noPublico === 'unsubscribed') return { resumo, orientacao: 'Saiu da lista: não reenviar.' };
-  if (d.situacao === 'EnderecoInexistente') return { resumo, orientacao: 'O endereço não existe: peça o e-mail certo à pessoa. ' + motivo };
-  return { resumo, orientacao: 'Devolução temporária: o Mailchimp ainda pode tentar nas próximas campanhas. Se repetir, peça outro e-mail. ' + motivo };
+  if (d.noPublico === 'cleaned') return { resumo, curta: 'Mailchimp parou de enviar', longa: 'O Mailchimp já barrou este endereço e não envia mais. Corrija o e-mail e reimporte como contato novo.' };
+  if (d.noPublico === 'unsubscribed') return { resumo, curta: 'Saiu da lista: não reenviar', longa: 'A pessoa saiu da lista. Não reenviar.' };
+  if (d.situacao === 'EnderecoInexistente') return { resumo, curta: 'Peça o e-mail certo', longa: 'O endereço não existe. Peça à pessoa o e-mail certo, corrija no cadastro e reimporte como contato novo.' };
+  return { resumo, curta: 'Pode tentar de novo', longa: 'Devolução temporária (caixa cheia, caixa inativa ou servidor fora do ar): o Mailchimp ainda pode tentar nas próximas campanhas. Se repetir, peça outro e-mail.' };
 }
 
 /** Nome curto do link clicado: o último pedaço do endereço, sem parâmetros. */
@@ -715,7 +714,7 @@ function DestinatariosDaCampanha({ associacaoId, campanhaId }: { associacaoId: s
         ))}
       </div>
       <p className={base.dica} style={{ marginBottom: 10 }}>
-        “Receberam” quer dizer que o Mailchimp entregou ao servidor do destinatário; se caiu no spam, ele não vê. “Não abriu” não prova que a pessoa não leu: muitos programas de e-mail bloqueiam a contagem.
+        “Receberam” quer dizer que o Mailchimp entregou ao servidor do destinatário; se caiu no spam, ele não vê. “Não abriu” não prova que a pessoa não leu: muitos programas de e-mail bloqueiam a contagem. O motivo exato de uma devolução (caixa cheia, inativa…) só aparece no Mailchimp, em Recipient activity.
       </p>
       <div role="group" aria-label="Filtrar por situação" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
         {GRUPOS.map(([g, rotulo]) => (
@@ -761,7 +760,7 @@ function DestinatariosDaCampanha({ associacaoId, campanhaId }: { associacaoId: s
                 const det = detalheDaDevolucao(d);
                 return (
                   <tr key={d.email} style={{ borderTop: '1px solid var(--border)' }}>
-                    <td style={{ padding: '7px 8px' }}>{d.email}</td>
+                    <td style={{ padding: '7px 8px', overflowWrap: 'anywhere' }}>{d.email}</td>
                     <td style={{ padding: '7px 8px' }}>{d.nome || '—'}</td>
                     <td style={{ padding: '7px 8px' }}>
                       <span style={{ background: s.fundo, color: s.cor, borderRadius: 999, padding: '2px 10px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>{s.rotulo}</span>
@@ -773,9 +772,9 @@ function DestinatariosDaCampanha({ associacaoId, campanhaId }: { associacaoId: s
                           <b>{d.cliques} {d.cliques === 1 ? 'clique' : 'cliques'}</b>
                           <div style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
                             {d.ultimoClique ? `${d.cliques === 1 ? '' : 'último em '}${formatarDataHora(d.ultimoClique)}` : ''}
-                            {d.links && d.links.length > 0 ? <><br />{d.links.length === 1 ? 'Link: ' : 'Links: '}{d.links.map(l => nomeDoLink(l)).join(', ')}</> : null}
+                            {d.links && d.links.length > 0 ? <><br />{d.links.length === 1 ? 'Link: ' : 'Links: '}<span style={{ overflowWrap: 'anywhere' }}>{d.links.map(l => nomeDoLink(l)).join(', ')}</span></> : null}
                           </div>
-                          {d.cliqueSuspeito ? <div style={{ fontSize: 12, color: '#b45309' }}>Pode ser verificação automática do provedor (clique logo após abrir)</div> : null}
+                          {d.cliqueSuspeito ? <div style={{ fontSize: 12, color: '#b45309' }} title="Clique logo depois de abrir, ou em vários links de uma vez: pode ser verificação automática do provedor de e-mail">Possível clique automático</div> : null}
                         </>
                       ) : '—'}
                     </td>
@@ -794,8 +793,14 @@ function DestinatariosDaCampanha({ associacaoId, campanhaId }: { associacaoId: s
                         );
                       })() : '—'}
                     </td>
-                    <td style={{ padding: '7px 8px', color: 'var(--text-secondary)' }}>
-                      {det ? (<>{det.resumo ? <div style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{det.resumo}</div> : null}<div>{det.orientacao}</div></>) : s.dica}
+                    <td style={{ padding: '7px 8px', color: 'var(--text-secondary)', maxWidth: 230 }}>
+                      {det ? (
+                        <>
+                          {det.resumo ? <div style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{det.resumo}</div> : null}
+                          <div>{det.curta}</div>
+                          <details style={{ fontSize: 12 }}><summary style={{ cursor: 'pointer' }}>Saiba mais</summary><div style={{ marginTop: 2 }}>{det.longa}</div></details>
+                        </>
+                      ) : s.dica}
                     </td>
                   </tr>
                 );

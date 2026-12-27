@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.23.3 — Mailing: lista de destinatários mais enxuta
+
+Sem migration.
+
+- **Tela:** a coluna "O que fazer" mostra uma frase curta e o texto completo fica atrás de "Saiba mais"; o aviso sobre o motivo exato da devolução aparece uma vez, acima da tabela. E-mails e links compridos quebram em vez de esticar a linha.
+
+
 ## 2.23.2 — Mailing: devoluções corretas, quem clicou e cruzamento com o período
 
 Sem migration.
