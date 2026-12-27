@@ -340,19 +340,75 @@ public sealed class MailingServico(
     }
 
     /// <summary>Lista de todos a quem a campanha foi enviada, com a situação de cada um, lida do Mailchimp na hora.</summary>
-    public async Task<object> DestinatariosAsync(Guid associacaoId, Guid campanhaId, CancellationToken ct)
+    public async Task<object> DestinatariosAsync(Guid associacaoId, Guid campanhaId, Guid? periodoId, CancellationToken ct)
     {
-        var (_, conta, _) = await PronteAsync(associacaoId, ct);
+        var (_, conta, publicoId) = await PronteAsync(associacaoId, ct);
         var c = await db.CampanhasDeMailing.AsNoTracking().FirstOrDefaultAsync(x => x.Id == campanhaId && x.AssociacaoId == associacaoId, ct)
             ?? throw new DomainException("Campanha não encontrada");
         if (c.Situacao == SituacaoDaCampanha.Rascunho) throw new DomainException("Esta campanha ainda não foi disparada");
-        var lista = await mailchimp.ListarDestinatariosAsync(conta, c.IdNoMailchimp, ct);
+        var lista = await mailchimp.ListarDestinatariosAsync(conta, c.IdNoMailchimp, ct, publicoId);
+
+        // cruzamento de quem clicou com o quadro de associados do período escolhido (padrão: o período em vigor, ou o mais recente)
+        var periodos = await db.PeriodosDaAssociacao.AsNoTracking().Where(p => p.AssociacaoId == associacaoId).OrderByDescending(p => p.Inicio).ToListAsync(ct);
+        var hoje = RelogioLocal.Hoje;
+        var escolhido = periodos.FirstOrDefault(p => p.Id == periodoId)
+            ?? periodos.FirstOrDefault(p => p.Inicio <= hoje && hoje <= p.Fim) ?? periodos.FirstOrDefault();
+        var depois = await CruzarCliquesAsync(escolhido?.Id, lista, ct);
+
         return new
         {
             c.Id, c.Assunto, Situacao = c.Situacao.ToString(), c.DisparadaEm, c.DisparadaPor,
             LidoEm = RelogioLocal.Agora,
-            Destinatarios = lista.Select(d => new { d.Email, d.Nome, d.Situacao, d.Aberturas }).ToList(),
+            PeriodoId = escolhido?.Id,
+            Periodos = periodos.Select(p => new { p.Id, p.Nome, EmVigor = p.Inicio <= hoje && hoje <= p.Fim }).ToList(),
+            Destinatarios = lista.Select(d => new
+            {
+                d.Email, d.Nome, d.Situacao, d.Aberturas, d.DevolvidoEm, d.Tentativas, d.NoPublico,
+                d.Cliques, d.PrimeiroClique, d.UltimoClique, Links = d.Links ?? [], d.CliqueSuspeito,
+                DepoisDoClique = depois.GetValueOrDefault(d.Email),
+            }).ToList(),
         };
+    }
+
+    /// <summary>Para cada contato que clicou: o que fez depois do primeiro clique, no período. Sem período, ninguém é cruzado.</summary>
+    private async Task<Dictionary<string, DepoisDoClique>> CruzarCliquesAsync(Guid? periodoId, IReadOnlyList<DestinatarioDaCampanha> lista, CancellationToken ct)
+    {
+        var resultado = new Dictionary<string, DepoisDoClique>();
+        var clicaram = lista.Where(d => d.Cliques > 0 && d.PrimeiroClique is not null).ToList();
+        if (periodoId is null || clicaram.Count == 0) return resultado;
+
+        var emails = clicaram.Select(d => d.Email).Distinct().ToList();
+        var pessoas = new List<(Guid Id, string Email)>();
+        foreach (var lote in emails.Chunk(500))
+            pessoas.AddRange((await db.Pessoas.AsNoTracking().Where(p => lote.Contains(p.Email.ToLower())).Select(p => new { p.Id, p.Email }).ToListAsync(ct))
+                .Select(p => (p.Id, p.Email.ToLowerInvariant())));
+        var idsDasPessoas = pessoas.Select(p => p.Id).ToList();
+
+        var vinculos = new Dictionary<Guid, DateOnly>();
+        var fichas = new Dictionary<Guid, List<FichaParaCruzar>>();
+        foreach (var lote in idsDasPessoas.Chunk(500))
+        {
+            foreach (var v in await db.Vinculos.AsNoTracking().Where(v => v.PeriodoId == periodoId && lote.Contains(v.PessoaId)).ToListAsync(ct))
+                vinculos[v.PessoaId] = v.Desde;
+            var inscricoes = await db.Inscricoes.AsNoTracking().Include(i => i.Categorias).Include(i => i.Adesao)
+                .Where(i => lote.Contains(i.PessoaId) && db.Temporadas.Any(t => t.Id == i.TemporadaId && t.PeriodoId == periodoId))
+                .ToListAsync(ct);
+            foreach (var i in inscricoes)
+            {
+                if (!fichas.TryGetValue(i.PessoaId, out var l)) fichas[i.PessoaId] = l = [];
+                l.Add(new FichaParaCruzar(i.DataEnvio, i.Adesao?.Status, i.Categorias.Select(x => x.Status).ToList()));
+            }
+        }
+
+        var idPorEmail = pessoas.GroupBy(p => p.Email).ToDictionary(g => g.Key, g => g.First().Id);
+        foreach (var d in clicaram)
+        {
+            Guid? pessoaId = idPorEmail.TryGetValue(d.Email, out var id) ? id : null;
+            DateOnly? desde = pessoaId is { } p1 && vinculos.TryGetValue(p1, out var dv) ? dv : null;
+            var minhas = pessoaId is { } p2 && fichas.TryGetValue(p2, out var f) ? f : [];
+            resultado[d.Email] = CruzamentoDeCliques.Classificar(d.PrimeiroClique!.Value, desde, minhas);
+        }
+        return resultado;
     }
 
     public async Task<object?> ObterCampanhaAsync(Guid associacaoId, Guid campanhaId, CancellationToken ct)

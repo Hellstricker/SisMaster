@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SisMaster.Core.DomainObjects;
 using SisMaster.WebApps.WebApi.Application.Mailing;
 using SisMaster.WebApps.WebApi.Domain.Mailing;
+using SisMaster.WebApps.WebApi.Domain.Participantes;
 using Xunit;
 
 namespace SisMaster.WebApps.Tests.Domain;
@@ -392,6 +393,8 @@ public class MailingTests
     [Theory]
     [InlineData("sent", 3, false, "AbriuOEmail")]
     [InlineData("sent", 0, false, "NaoAbriu")]
+    [InlineData("hard", 0, false, "EnderecoInexistente")]
+    [InlineData("soft", 0, false, "NaoEntregue")]
     [InlineData("hardbounce", 0, false, "EnderecoInexistente")]
     [InlineData("softbounce", 0, false, "NaoEntregue")]
     [InlineData("rejected", 0, false, "Recusado")]
@@ -416,11 +419,101 @@ public class MailingTests
         var r = await Cliente(d).ListarDestinatariosAsync(Conta, "camp1", default);
 
         r.Should().HaveCount(4);
-        r.Single(x => x.Email == "abriu@x.com").Should().Be(new DestinatarioDaCampanha("abriu@x.com", "Ana", "AbriuOEmail", 2));
+        r.Single(x => x.Email == "abriu@x.com").Should().BeEquivalentTo(new { Email = "abriu@x.com", Nome = "Ana", Situacao = "AbriuOEmail", Aberturas = 2, Cliques = 0 });
         r.Single(x => x.Email == "quieto@x.com").Situacao.Should().Be("NaoAbriu");
         r.Single(x => x.Email == "erro@x.com").Situacao.Should().Be("EnderecoInexistente");
         r.Single(x => x.Email == "saiu@x.com").Situacao.Should().Be("Cancelou", "quem cancelou aparece assim mesmo tendo recebido");
         d.Pedidos.Should().Contain(x => x.Url.Contains("/reports/camp1/sent-to?count=1000&offset=0"));
+    }
+
+    [Fact]
+    public async Task Quem_voltou_traz_quando_quantas_vezes_e_se_o_mailchimp_ja_parou_de_tentar()
+    {
+        var d = new Dublê(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            if (url.Contains("/unsubscribed?")) return Json(HttpStatusCode.OK, """{"unsubscribes":[],"total_items":0}""");
+            if (url.Contains("/email-activity")) return Json(HttpStatusCode.OK, """
+                {"emails":[
+                  {"email_address":"Cheia@x.com","activity":[{"action":"bounce","timestamp":"2026-12-26T14:02:00+00:00"},{"action":"bounce","timestamp":"2026-12-26T18:30:00+00:00"},{"action":"open","timestamp":"2026-12-26T19:00:00+00:00"}]},
+                  {"email_address":"morta@x.com","activity":[{"action":"bounce","timestamp":"2026-12-26T14:05:00+00:00"}]}],"total_items":2}
+                """);
+            if (url.Contains("members?status=cleaned")) return Json(HttpStatusCode.OK, """{"members":[{"email_address":"morta@x.com"}],"total_items":1}""");
+            if (url.Contains("members?status=unsubscribed")) return Json(HttpStatusCode.OK, """{"members":[],"total_items":0}""");
+            return Json(HttpStatusCode.OK, """
+                {"sent_to":[
+                  {"email_address":"cheia@x.com","status":"soft","open_count":0},
+                  {"email_address":"morta@x.com","status":"hard","open_count":0},
+                  {"email_address":"ok@x.com","status":"sent","open_count":1}],"total_items":3}
+                """);
+        });
+
+        var r = await Cliente(d).ListarDestinatariosAsync(Conta, "camp1", default, "pub1");
+
+        var cheia = r.Single(x => x.Email == "cheia@x.com");
+        cheia.Situacao.Should().Be("NaoEntregue");
+        cheia.Tentativas.Should().Be(2, "só as devoluções contam, não a abertura");
+        cheia.DevolvidoEm.Should().Be(new DateTime(2026, 12, 26, 18, 30, 0, DateTimeKind.Utc));
+        cheia.NoPublico.Should().Be("subscribed");
+        var morta = r.Single(x => x.Email == "morta@x.com");
+        morta.Situacao.Should().Be("EnderecoInexistente");
+        morta.NoPublico.Should().Be("cleaned");
+        r.Single(x => x.Email == "ok@x.com").Tentativas.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Cliques_vem_do_relatorio_de_atividade_com_links_e_filtro_de_robos()
+    {
+        var d = new Dublê(req =>
+        {
+            var url = req.RequestUri!.ToString();
+            if (url.Contains("/unsubscribed?")) return Json(HttpStatusCode.OK, """{"unsubscribes":[],"total_items":0}""");
+            if (url.Contains("/email-activity")) return Json(HttpStatusCode.OK, """
+                {"emails":[
+                  {"email_address":"Clicou@x.com","activity":[
+                    {"action":"open","timestamp":"2026-12-20T10:00:00+00:00"},
+                    {"action":"click","timestamp":"2026-12-20T10:05:00+00:00","url":"https://site/inscrever"},
+                    {"action":"click","timestamp":"2026-12-21T09:00:00+00:00","url":"https://site/regulamento"},
+                    {"action":"click","timestamp":"2026-12-21T09:10:00+00:00","url":"https://site/inscrever"}]}],"total_items":1}
+                """);
+            return Json(HttpStatusCode.OK, """{"sent_to":[{"email_address":"clicou@x.com","status":"sent","open_count":1},{"email_address":"quieto@x.com","status":"sent","open_count":0}],"total_items":2}""");
+        });
+
+        var r = await Cliente(d).ListarDestinatariosAsync(Conta, "camp1", default);
+
+        var c = r.Single(x => x.Email == "clicou@x.com");
+        c.Cliques.Should().Be(3);
+        c.PrimeiroClique.Should().Be(new DateTime(2026, 12, 20, 10, 5, 0, DateTimeKind.Utc));
+        c.UltimoClique.Should().Be(new DateTime(2026, 12, 21, 9, 10, 0, DateTimeKind.Utc));
+        c.Links.Should().Equal("https://site/inscrever", "https://site/regulamento");
+        c.CliqueSuspeito.Should().BeFalse();
+        r.Single(x => x.Email == "quieto@x.com").Cliques.Should().Be(0);
+        d.Pedidos.Should().Contain(x => x.Url.Contains("/email-activity") && x.Url.Contains("filter_bots=true"));
+    }
+
+    [Fact]
+    public void Clique_suspeito_quando_vem_junto_da_abertura_ou_varre_varios_links_de_uma_vez()
+    {
+        var t = new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc);
+        ClienteMailchimp.ResumirAtividade(0, null, t, [(t.AddSeconds(2), "a")]).CliqueSuspeito.Should().BeTrue("clique 2 s depois de abrir");
+        ClienteMailchimp.ResumirAtividade(0, null, t, [(t.AddSeconds(1), "a"), (t.AddSeconds(2), "b")]).CliqueSuspeito.Should().BeTrue();
+        ClienteMailchimp.ResumirAtividade(0, null, t, [(t.AddMinutes(3), "a"), (t.AddMinutes(4), "b")]).CliqueSuspeito.Should().BeFalse("pessoa de verdade");
+        ClienteMailchimp.ResumirAtividade(0, null, null, [(t, "a"), (t.AddSeconds(1), "a")]).CliqueSuspeito.Should().BeFalse("o mesmo link duas vezes não é varredura");
+    }
+
+    [Fact]
+    public async Task Falha_nos_detalhes_de_devolucao_nao_derruba_a_lista()
+    {
+        var d = new Dublê(req => req.RequestUri!.ToString() switch
+        {
+            var u when u.Contains("/unsubscribed?") => Json(HttpStatusCode.OK, """{"unsubscribes":[],"total_items":0}"""),
+            var u when u.Contains("/sent-to") => Json(HttpStatusCode.OK, """{"sent_to":[{"email_address":"a@x.com","status":"soft"}],"total_items":1}"""),
+            _ => Json(HttpStatusCode.TooManyRequests, """{"status":429}"""),
+        });
+
+        var r = await Cliente(d).ListarDestinatariosAsync(Conta, "camp1", default, "pub1");
+
+        r.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Situacao = "NaoEntregue", Tentativas = 0, NoPublico = (string?)null });
     }
 
     [Fact]
@@ -442,5 +535,53 @@ public class MailingTests
         var d = new Dublê(_ => Json(HttpStatusCode.Unauthorized, "{}"));
         var acao = async () => await Cliente(d).SituacaoDoContatoAsync(Conta, "pub1", "a@x.com", default);
         await acao.Should().ThrowAsync<ErroDoMailchimp>();
+    }
+}
+
+public class CruzamentoDeCliquesTests
+{
+    private static readonly DateTime Clique = new(2026, 12, 20, 15, 0, 0, DateTimeKind.Utc);
+    private static FichaParaCruzar Ficha(TimeSpan depois, StatusInscricaoCategoria? adesao = null, params StatusInscricaoCategoria[] categorias) => new(Clique + depois, adesao, categorias);
+
+    [Fact]
+    public void Sem_cadastro_nem_ficha_nao_solicitou() =>
+        CruzamentoDeCliques.Classificar(Clique, null, []).Codigo.Should().Be("NaoSolicitou");
+
+    [Fact]
+    public void Ficha_enviada_antes_do_clique_nao_conta_como_pedido_depois() =>
+        CruzamentoDeCliques.Classificar(Clique, null, [Ficha(TimeSpan.FromDays(-2), StatusInscricaoCategoria.Pendente)]).Codigo.Should().Be("NaoSolicitou");
+
+    [Fact]
+    public void Pedido_depois_do_clique_segue_o_andamento_da_ficha()
+    {
+        CruzamentoDeCliques.Classificar(Clique, null, [Ficha(TimeSpan.FromMinutes(11), StatusInscricaoCategoria.Pendente)]).Codigo.Should().Be("EmAnalise");
+        CruzamentoDeCliques.Classificar(Clique, null, [Ficha(TimeSpan.FromHours(1), null, StatusInscricaoCategoria.AguardandoPagamento)]).Codigo.Should().Be("AguardandoPagamento");
+        CruzamentoDeCliques.Classificar(Clique, null, [Ficha(TimeSpan.FromHours(1), StatusInscricaoCategoria.Recusada)]).Codigo.Should().Be("Recusada");
+        CruzamentoDeCliques.Classificar(Clique, null, [Ficha(TimeSpan.FromHours(1), null, StatusInscricaoCategoria.Recusada, StatusInscricaoCategoria.Pendente)]).Codigo
+            .Should().Be("EmAnalise", "basta um pedido vivo");
+    }
+
+    [Fact]
+    public void Pedido_depois_do_clique_com_vinculo_no_periodo_e_associado()
+    {
+        var r = CruzamentoDeCliques.Classificar(Clique, new DateOnly(2026, 12, 21), [Ficha(TimeSpan.FromMinutes(11), null, StatusInscricaoCategoria.Efetivada)]);
+        r.Codigo.Should().Be("Associado");
+        r.PediuEm.Should().Be(Clique.AddMinutes(11));
+        r.AssociadoDesde.Should().Be(new DateOnly(2026, 12, 21));
+    }
+
+    [Fact]
+    public void Quem_ja_era_associado_antes_do_clique_fica_a_parte_mesmo_com_outra_ficha_depois()
+    {
+        CruzamentoDeCliques.Classificar(Clique, new DateOnly(2026, 12, 2), []).Codigo.Should().Be("JaEraAssociado");
+        CruzamentoDeCliques.Classificar(Clique, new DateOnly(2026, 12, 2), [Ficha(TimeSpan.FromHours(2), null, StatusInscricaoCategoria.Pendente)]).Codigo.Should().Be("JaEraAssociado");
+    }
+
+    [Fact]
+    public void Vinculo_novo_sem_ficha_depois_do_clique_conta_como_associado_sem_data_de_pedido()
+    {
+        var r = CruzamentoDeCliques.Classificar(Clique, new DateOnly(2026, 12, 20), []);
+        r.Codigo.Should().Be("Associado");
+        r.PediuEm.Should().BeNull();
     }
 }

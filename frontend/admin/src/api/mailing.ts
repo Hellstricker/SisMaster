@@ -123,8 +123,14 @@ export async function obterPrevia(a: string, d: CampanhaDados): Promise<string> 
 }
 
 export type SituacaoDoDestinatario = 'AbriuOEmail' | 'NaoAbriu' | 'EnderecoInexistente' | 'NaoEntregue' | 'Recusado' | 'Cancelou';
-export interface Destinatario { email: string; nome: string; situacao: SituacaoDoDestinatario; aberturas: number }
-export interface DestinatariosDaCampanha { id: string; assunto: string; lidoEm: string; destinatarios: Destinatario[] }
+export type SituacaoDepoisDoClique = 'Associado' | 'AguardandoPagamento' | 'EmAnalise' | 'Recusada' | 'JaEraAssociado' | 'NaoSolicitou';
+export interface DepoisDoClique { codigo: SituacaoDepoisDoClique; pediuEm?: string | null; associadoDesde?: string | null }
+export interface Destinatario {
+  email: string; nome: string; situacao: SituacaoDoDestinatario; aberturas: number; devolvidoEm?: string | null; tentativas?: number; noPublico?: string | null;
+  cliques?: number; primeiroClique?: string | null; ultimoClique?: string | null; links?: string[]; cliqueSuspeito?: boolean; depoisDoClique?: DepoisDoClique | null;
+}
+export interface PeriodoDoCruzamento { id: string; nome: string; emVigor: boolean }
+export interface DestinatariosDaCampanha { id: string; assunto: string; lidoEm: string; periodoId?: string | null; periodos: PeriodoDoCruzamento[]; destinatarios: Destinatario[] }
 
-export const listarDestinatarios = (a: string, id: string) =>
-  obter<DestinatariosDaCampanha>(`${raiz(a)}/campanhas/${id}/destinatarios`, 'Erro ao ler os destinatários');
+export const listarDestinatarios = (a: string, id: string, periodoId?: string) =>
+  obter<DestinatariosDaCampanha>(`${raiz(a)}/campanhas/${id}/destinatarios${periodoId ? `?periodoId=${periodoId}` : ''}`, 'Erro ao ler os destinatários');

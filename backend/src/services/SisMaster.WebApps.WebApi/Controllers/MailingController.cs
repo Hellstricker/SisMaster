@@ -85,8 +85,8 @@ public class MailingController(MailingServico servico, IAssociacaoRepository ass
         ExecutarAsync(associacaoId, async () => new { Id = await servico.SalvarCampanhaAsync(associacaoId, campanhaId, Dados(corpo), ct) });
 
     [HttpGet("campanhas/{campanhaId:guid}/destinatarios")]
-    public Task<ActionResult> Destinatarios(Guid associacaoId, Guid campanhaId, CancellationToken ct) =>
-        ExecutarAsync(associacaoId, async () => await servico.DestinatariosAsync(associacaoId, campanhaId, ct));
+    public Task<ActionResult> Destinatarios(Guid associacaoId, Guid campanhaId, [FromQuery] Guid? periodoId, CancellationToken ct) =>
+        ExecutarAsync(associacaoId, async () => await servico.DestinatariosAsync(associacaoId, campanhaId, periodoId, ct));
 
     [HttpPost("campanhas/{campanhaId:guid}/teste")]
     public Task<ActionResult> EnviarTeste(Guid associacaoId, Guid campanhaId, [FromBody] TesteRequest corpo, CancellationToken ct) =>

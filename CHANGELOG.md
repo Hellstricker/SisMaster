@@ -3,6 +3,16 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.23.2 — Mailing: devoluções corretas, quem clicou e cruzamento com o período
+
+Sem migration.
+
+- **Correção:** o relatório de envio do Mailchimp usa os status `hard` e `soft`, e o sistema esperava `hardbounce` e `softbounce`; por isso todo e-mail devolvido aparecia como "Recusado pelo Mailchimp". Agora aparecem "Endereço não existe" e "Não entregue (temporário)".
+- **Devolvidos:** a lista mostra quantas devoluções, quando foi a última e se o Mailchimp já parou de enviar (endereço limpo) ou o contato saiu da lista, com a orientação de cada caso. O motivo exato (caixa cheia, inativa) não é entregue pela API do Mailchimp e continua só no relatório dele.
+- **Quem clicou:** cliques, último clique e links de cada contato, filtro Clicaram, CSV com as colunas novas. Cliques automáticos que o Mailchimp identifica são descartados; os que parecem varredura do provedor vêm marcados.
+- **Cruzamento com o período:** seletor de período (o em vigor já marcado) e coluna Depois do clique: Associado, Solicitou (aguardando pagamento, em análise ou recusada), Já era associado antes ou Não solicitou, a partir do primeiro clique e pelo e-mail. Funil no alto da lista.
+
+
 ## 2.23.1 — Manuais da mesa e da diretoria e conferência de layout do mesário
 
 Sem migration.

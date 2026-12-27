@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { obterAssociacao } from '../../api/associacoes';
 import {
   type AnaliseDeContatos, type CampanhaDados, type CampanhaResumo, type DestinoDoConvite, type PublicoMailchimp,
-  type Destinatario, type ResultadoEnvioDeContatos, type SituacaoDoDestinatario, type SituacaoMailing,
+  type Destinatario, type PeriodoDoCruzamento, type SituacaoDepoisDoClique, type ResultadoEnvioDeContatos, type SituacaoDoDestinatario, type SituacaoMailing,
   analisarContatos, dispararCampanha, enviarContatos, enviarTeste, listarCampanhas, listarPublicos, obterCampanha, obterSituacao,
   atualizarSaidas, listarDestinatarios, obterPrevia, salvarCampanha, salvarConfiguracao,
 } from '../../api/mailing';
@@ -589,12 +589,50 @@ const SITUACOES: Record<SituacaoDoDestinatario, { rotulo: string; grupo: 'recebe
   AbriuOEmail: { rotulo: 'Recebeu e abriu', grupo: 'receberam', cor: '#15803d', fundo: '#dcfce7', dica: '—' },
   NaoAbriu: { rotulo: 'Recebeu, não abriu', grupo: 'receberam', cor: '#475569', fundo: '#e2e8f0', dica: '—' },
   EnderecoInexistente: { rotulo: 'Endereço não existe', grupo: 'nao', cor: '#b91c1c', fundo: '#fee2e2', dica: 'Corrija o endereço; o Mailchimp não tenta mais' },
-  NaoEntregue: { rotulo: 'Não entregue (temporário)', grupo: 'nao', cor: '#b45309', fundo: '#fef3c7', dica: 'Caixa cheia ou servidor fora do ar; pode tentar de novo' },
+  NaoEntregue: { rotulo: 'Não entregue (temporário)', grupo: 'nao', cor: '#b45309', fundo: '#fef3c7', dica: 'Caixa cheia, caixa inativa ou servidor fora do ar; pode tentar de novo' },
   Recusado: { rotulo: 'Recusado pelo Mailchimp', grupo: 'nao', cor: '#b91c1c', fundo: '#fee2e2', dica: 'Endereço barrado antes do envio' },
   Cancelou: { rotulo: 'Cancelou a inscrição', grupo: 'saiu', cor: '#4338ca', fundo: '#e0e7ff', dica: 'Não enviar mais (já está na lista de saídas)' },
 };
-type Grupo = 'todos' | 'receberam' | 'abriram' | 'nao' | 'saiu';
-const GRUPOS: [Grupo, string][] = [['todos', 'Todos'], ['receberam', 'Receberam'], ['abriram', 'Abriram'], ['nao', 'Não receberam'], ['saiu', 'Cancelaram a inscrição']];
+type Grupo = 'todos' | 'receberam' | 'abriram' | 'clicaram' | 'solicitaram' | 'naosolicitaram' | 'nao' | 'saiu';
+
+const SOLICITOU = ['Associado', 'AguardandoPagamento', 'EmAnalise', 'Recusada'];
+const DEPOIS_DO_CLIQUE: Record<SituacaoDepoisDoClique, { rotulo: string; cor: string; fundo: string }> = {
+  Associado: { rotulo: 'Associado no período', cor: '#15803d', fundo: '#dcfce7' },
+  AguardandoPagamento: { rotulo: 'Solicitou · aguardando pagamento', cor: '#b45309', fundo: '#fef3c7' },
+  EmAnalise: { rotulo: 'Solicitou · em análise', cor: '#c2410c', fundo: '#ffedd5' },
+  Recusada: { rotulo: 'Solicitou · recusada', cor: '#b91c1c', fundo: '#fee2e2' },
+  JaEraAssociado: { rotulo: 'Já era associado antes', cor: '#4338ca', fundo: '#e0e7ff' },
+  NaoSolicitou: { rotulo: 'Não solicitou', cor: '#475569', fundo: '#e2e8f0' },
+};
+
+/** “11 min depois”, “2 h depois”, “1 dia depois”: o intervalo entre o primeiro clique e o pedido. */
+function depoisDe(clique: string, pedido: string): string {
+  const min = Math.max(0, Math.round((new Date(pedido).getTime() - new Date(clique).getTime()) / 60000));
+  if (min < 60) return `${min} min depois do clique`;
+  if (min < 1440) return `${Math.round(min / 60)} h depois do clique`;
+  const dias = Math.round(min / 1440);
+  return `${dias} ${dias === 1 ? 'dia' : 'dias'} depois do clique`;
+}
+/** Detalhe de quem voltou: quantas devoluções, quando foi a última e o que o Mailchimp faz com o endereço. */
+function detalheDaDevolucao(d: Destinatario): { resumo: string; orientacao: string } | null {
+  if (d.situacao !== 'NaoEntregue' && d.situacao !== 'EnderecoInexistente') return null;
+  const partes: string[] = [];
+  if (d.tentativas) partes.push(`${d.tentativas} ${d.tentativas === 1 ? 'devolução' : 'devoluções'}`);
+  if (d.devolvidoEm) partes.push(`última em ${formatarDataHora(d.devolvidoEm)}`);
+  const resumo = partes.join(' · ');
+  const motivo = 'O motivo exato (caixa cheia, inativa, erro do servidor) só aparece no Mailchimp: relatório da campanha › Recipient activity.';
+  if (d.noPublico === 'cleaned') return { resumo, orientacao: 'O Mailchimp já barrou este endereço e não envia mais. Corrija o e-mail e reimporte como contato novo. ' + motivo };
+  if (d.noPublico === 'unsubscribed') return { resumo, orientacao: 'Saiu da lista: não reenviar.' };
+  if (d.situacao === 'EnderecoInexistente') return { resumo, orientacao: 'O endereço não existe: peça o e-mail certo à pessoa. ' + motivo };
+  return { resumo, orientacao: 'Devolução temporária: o Mailchimp ainda pode tentar nas próximas campanhas. Se repetir, peça outro e-mail. ' + motivo };
+}
+
+/** Nome curto do link clicado: o último pedaço do endereço, sem parâmetros. */
+function nomeDoLink(url: string): string {
+  try { const u = new URL(url); const parte = u.pathname.split('/').filter(Boolean).pop(); return decodeURIComponent(parte ?? u.hostname); } catch { return url; }
+}
+
+const GRUPOS: [Grupo, string][] = [['todos', 'Todos'], ['receberam', 'Receberam'], ['abriram', 'Abriram'], ['clicaram', 'Clicaram'], ['solicitaram', 'Clicaram e solicitaram'], ['naosolicitaram', 'Clicaram e não solicitaram'], ['nao', 'Não receberam'], ['saiu', 'Cancelaram a inscrição']];
 const POR_PAGINA = 15;
 
 /** Quem recebeu a campanha e a situação de cada um, lida do Mailchimp na hora (relatório de envio da campanha). */
@@ -606,12 +644,14 @@ function DestinatariosDaCampanha({ associacaoId, campanhaId }: { associacaoId: s
   const [grupo, setGrupo] = useState<Grupo>('todos');
   const [busca, setBusca] = useState('');
   const [pagina, setPagina] = useState(0);
+  const [periodos, setPeriodos] = useState<PeriodoDoCruzamento[]>([]);
+  const [periodoId, setPeriodoId] = useState<string | undefined>(undefined);
 
-  const carregar = useCallback(async () => {
+  const carregar = useCallback(async (periodo?: string) => {
     setCarregando(true); setErro('');
     try {
-      const r = await listarDestinatarios(associacaoId, campanhaId);
-      setLista(r.destinatarios); setLidoEm(r.lidoEm);
+      const r = await listarDestinatarios(associacaoId, campanhaId, periodo);
+      setLista(r.destinatarios); setLidoEm(r.lidoEm); setPeriodos(r.periodos ?? []); setPeriodoId(r.periodoId ?? undefined);
     } catch (e) { setErro(msg(e, 'Não foi possível ler os destinatários no Mailchimp.')); }
     finally { setCarregando(false); }
   }, [associacaoId, campanhaId]);
@@ -621,15 +661,29 @@ function DestinatariosDaCampanha({ associacaoId, campanhaId }: { associacaoId: s
   if (!lista) return <p className={base.info} style={{ marginTop: 10 }}>Lendo os destinatários no Mailchimp…</p>;
 
   const q = busca.trim().toLowerCase();
-  const doGrupo = (d: Destinatario, g: Grupo) => g === 'todos' || (g === 'abriram' ? d.situacao === 'AbriuOEmail' : SITUACOES[d.situacao].grupo === g);
+  const clicou = (d: Destinatario) => (d.cliques ?? 0) > 0;
+  const solicitou = (d: Destinatario) => !!d.depoisDoClique && SOLICITOU.includes(d.depoisDoClique.codigo);
+  const doGrupo = (d: Destinatario, g: Grupo) => {
+    if (g === 'todos') return true;
+    if (g === 'abriram') return d.situacao === 'AbriuOEmail';
+    if (g === 'clicaram') return clicou(d);
+    if (g === 'solicitaram') return clicou(d) && solicitou(d);
+    if (g === 'naosolicitaram') return clicou(d) && !solicitou(d);
+    return SITUACOES[d.situacao].grupo === g;
+  };
   const visiveis = lista.filter(d => doGrupo(d, grupo) && (!q || d.email.includes(q) || d.nome.toLowerCase().includes(q)));
   const ini = pagina * POR_PAGINA;
   const pagina_ = visiveis.slice(ini, ini + POR_PAGINA);
   const receberam = lista.filter(d => SITUACOES[d.situacao].grupo === 'receberam');
   const abriram = lista.filter(d => d.situacao === 'AbriuOEmail').length;
+  const clicaram = lista.filter(clicou).length;
+  const solicitaram = lista.filter(d => clicou(d) && solicitou(d)).length;
+  const associados = lista.filter(d => clicou(d) && d.depoisDoClique?.codigo === 'Associado').length;
+  const jaEram = lista.filter(d => d.depoisDoClique?.codigo === 'JaEraAssociado').length;
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—');
 
   function baixar() {
-    const linhas = [['email', 'nome', 'situacao', 'aberturas'], ...visiveis.map(d => [d.email, d.nome, SITUACOES[d.situacao].rotulo, String(d.aberturas)])];
+    const linhas = [['email', 'nome', 'situacao', 'aberturas', 'cliques', 'ultimo clique', 'links', 'clique suspeito', 'depois do clique', 'pediu em', 'devolucoes', 'ultima devolucao', 'no publico'], ...visiveis.map(d => [d.email, d.nome, SITUACOES[d.situacao].rotulo, String(d.aberturas), String(d.cliques ?? 0), d.ultimoClique ?? '', (d.links ?? []).join(' | '), d.cliqueSuspeito ? 'sim' : '', d.depoisDoClique ? DEPOIS_DO_CLIQUE[d.depoisDoClique.codigo].rotulo : '', d.depoisDoClique?.pediuEm ?? '', String(d.tentativas ?? 0), d.devolvidoEm ?? '', d.noPublico ?? ''])];
     const csv = '\ufeff' + linhas.map(l => l.map(x => `"${x.replace(/"/g, '""')}"`).join(';')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -644,6 +698,21 @@ function DestinatariosDaCampanha({ associacaoId, campanhaId }: { associacaoId: s
         <span className={base.chip}>Não receberam <b>{lista.filter(d => SITUACOES[d.situacao].grupo === 'nao').length}</b></span>
         <span className={base.chip}>Cancelaram <b>{lista.filter(d => SITUACOES[d.situacao].grupo === 'saiu').length}</b></span>
         <span className={base.chip}>Abriram <b>{abriram} ({receberam.length ? Math.round((abriram / receberam.length) * 100) : 0}%)</b></span>
+      </div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '10px 0' }} aria-label="Funil da campanha">
+        {[
+          { n: lista.length, r: 'Enviados', s: '', d: false },
+          { n: abriram, r: 'Abriram', s: pct(abriram, receberam.length), d: false },
+          { n: clicaram, r: 'Clicaram', s: `${pct(clicaram, lista.length)} dos enviados`, d: false },
+          { n: solicitaram, r: 'Solicitaram depois de clicar', s: `${pct(solicitaram, clicaram)} de quem clicou`, d: true },
+          { n: associados, r: 'Já são associados no período', s: `${solicitaram - associados} em análise, aguardando pagamento ou recusadas${jaEram ? ` · +${jaEram} já eram associados` : ''}`, d: true },
+        ].map(e => (
+          <div key={e.r} style={{ flex: 1, minWidth: 140, border: `1px solid ${e.d ? '#f97316' : 'var(--border)'}`, background: e.d ? '#fff7ed' : 'var(--bg-secondary, #f8fafc)', borderRadius: 10, padding: '10px 12px' }}>
+            <b style={{ display: 'block', fontSize: 24 }}>{e.n}</b>
+            <span style={{ fontSize: 12 }}>{e.r}</span>
+            {e.s ? <small style={{ display: 'block', fontSize: 11, color: '#0f766e', fontWeight: 600, marginTop: 2 }}>{e.s}</small> : null}
+          </div>
+        ))}
       </div>
       <p className={base.dica} style={{ marginBottom: 10 }}>
         “Receberam” quer dizer que o Mailchimp entregou ao servidor do destinatário; se caiu no spam, ele não vê. “Não abriu” não prova que a pessoa não leu: muitos programas de e-mail bloqueiam a contagem.
@@ -661,8 +730,17 @@ function DestinatariosDaCampanha({ associacaoId, campanhaId }: { associacaoId: s
         <input className={base.input} style={{ maxWidth: 320 }} type="search" placeholder="Buscar por nome ou e-mail" aria-label="Buscar destinatário"
           value={busca} onChange={e => { setBusca(e.target.value); setPagina(0); }} />
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+          {periodos.length > 0 ? (
+            <>
+              <label className={base.info} style={{ fontSize: 12 }} htmlFor="cruz-periodo">Cruzar com o período</label>
+              <select id="cruz-periodo" className={base.input} style={{ maxWidth: 170 }} value={periodoId ?? ''} disabled={carregando}
+                onChange={e => { setPagina(0); carregar(e.target.value); }}>
+                {periodos.map(p => <option key={p.id} value={p.id}>{p.nome}{p.emVigor ? ' (em vigor)' : ''}</option>)}
+              </select>
+            </>
+          ) : null}
           <span className={base.info} style={{ fontSize: 12 }}>Lida do Mailchimp em {formatarDataHora(lidoEm)}</span>
-          <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={carregar} disabled={carregando}>{carregando ? 'Atualizando…' : 'Atualizar lista'}</button>
+          <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => carregar(periodoId)} disabled={carregando}>{carregando ? 'Atualizando…' : 'Atualizar lista'}</button>
           <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={baixar} disabled={visiveis.length === 0}>Baixar CSV (o que está na tela)</button>
         </div>
       </div>
@@ -674,12 +752,13 @@ function DestinatariosDaCampanha({ associacaoId, campanhaId }: { associacaoId: s
             <thead>
               <tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}>
                 <th style={{ padding: '6px 8px' }}>E-mail</th><th style={{ padding: '6px 8px' }}>Nome</th>
-                <th style={{ padding: '6px 8px' }}>Situação</th><th style={{ padding: '6px 8px' }}>Aberturas</th><th style={{ padding: '6px 8px' }}>O que fazer</th>
+                <th style={{ padding: '6px 8px' }}>Situação</th><th style={{ padding: '6px 8px' }}>Aberturas</th><th style={{ padding: '6px 8px' }}>Cliques</th><th style={{ padding: '6px 8px' }}>Depois do clique</th><th style={{ padding: '6px 8px' }}>O que fazer</th>
               </tr>
             </thead>
             <tbody>
               {pagina_.map(d => {
                 const s = SITUACOES[d.situacao];
+                const det = detalheDaDevolucao(d);
                 return (
                   <tr key={d.email} style={{ borderTop: '1px solid var(--border)' }}>
                     <td style={{ padding: '7px 8px' }}>{d.email}</td>
@@ -688,7 +767,36 @@ function DestinatariosDaCampanha({ associacaoId, campanhaId }: { associacaoId: s
                       <span style={{ background: s.fundo, color: s.cor, borderRadius: 999, padding: '2px 10px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>{s.rotulo}</span>
                     </td>
                     <td style={{ padding: '7px 8px' }}>{d.aberturas || '—'}</td>
-                    <td style={{ padding: '7px 8px', color: 'var(--text-secondary)' }}>{s.dica}</td>
+                    <td style={{ padding: '7px 8px', minWidth: 150 }}>
+                      {clicou(d) ? (
+                        <>
+                          <b>{d.cliques} {d.cliques === 1 ? 'clique' : 'cliques'}</b>
+                          <div style={{ color: 'var(--text-secondary)', fontSize: 12 }}>
+                            {d.ultimoClique ? `${d.cliques === 1 ? '' : 'último em '}${formatarDataHora(d.ultimoClique)}` : ''}
+                            {d.links && d.links.length > 0 ? <><br />{d.links.length === 1 ? 'Link: ' : 'Links: '}{d.links.map(l => nomeDoLink(l)).join(', ')}</> : null}
+                          </div>
+                          {d.cliqueSuspeito ? <div style={{ fontSize: 12, color: '#b45309' }}>Pode ser verificação automática do provedor (clique logo após abrir)</div> : null}
+                        </>
+                      ) : '—'}
+                    </td>
+                    <td style={{ padding: '7px 8px', minWidth: 170 }}>
+                      {d.depoisDoClique ? (() => {
+                        const x = DEPOIS_DO_CLIQUE[d.depoisDoClique.codigo];
+                        return (
+                          <>
+                            <span style={{ background: x.fundo, color: x.cor, borderRadius: 999, padding: '2px 10px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>{x.rotulo}</span>
+                            <div style={{ color: 'var(--text-secondary)', fontSize: 12, marginTop: 2 }}>
+                              {d.depoisDoClique.pediuEm && d.primeiroClique ? `Pediu em ${formatarDataHora(d.depoisDoClique.pediuEm)} (${depoisDe(d.primeiroClique, d.depoisDoClique.pediuEm)})`
+                                : d.depoisDoClique.codigo === 'JaEraAssociado' ? `Vínculo desde ${d.depoisDoClique.associadoDesde?.split('-').reverse().join('/') ?? ''}, antes do clique`
+                                : d.depoisDoClique.codigo === 'NaoSolicitou' ? 'Nenhum pedido com este e-mail depois do clique' : ''}
+                            </div>
+                          </>
+                        );
+                      })() : '—'}
+                    </td>
+                    <td style={{ padding: '7px 8px', color: 'var(--text-secondary)' }}>
+                      {det ? (<>{det.resumo ? <div style={{ color: 'var(--text-primary)', fontWeight: 600 }}>{det.resumo}</div> : null}<div>{det.orientacao}</div></>) : s.dica}
+                    </td>
                   </tr>
                 );
               })}
