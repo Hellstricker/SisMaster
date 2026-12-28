@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.23.4 — Mailing: funil legível no tema escuro
+
+Sem migration.
+
+- **Tela:** os cartões do funil da campanha (enviados, abriram, clicaram, solicitaram, associados) tinham fundo claro fixo e o texto sumia no tema escuro; agora usam as cores do tema.
+
+
 ## 2.23.3 — Mailing: lista de destinatários mais enxuta
 
 Sem migration.

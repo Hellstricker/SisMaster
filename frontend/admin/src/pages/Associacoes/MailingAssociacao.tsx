@@ -706,10 +706,10 @@ function DestinatariosDaCampanha({ associacaoId, campanhaId }: { associacaoId: s
           { n: solicitaram, r: 'Solicitaram depois de clicar', s: `${pct(solicitaram, clicaram)} de quem clicou`, d: true },
           { n: associados, r: 'Já são associados no período', s: `${solicitaram - associados} em análise, aguardando pagamento ou recusadas${jaEram ? ` · +${jaEram} já eram associados` : ''}`, d: true },
         ].map(e => (
-          <div key={e.r} style={{ flex: 1, minWidth: 140, border: `1px solid ${e.d ? '#f97316' : 'var(--border)'}`, background: e.d ? '#fff7ed' : 'var(--bg-secondary, #f8fafc)', borderRadius: 10, padding: '10px 12px' }}>
-            <b style={{ display: 'block', fontSize: 24 }}>{e.n}</b>
-            <span style={{ fontSize: 12 }}>{e.r}</span>
-            {e.s ? <small style={{ display: 'block', fontSize: 11, color: '#0f766e', fontWeight: 600, marginTop: 2 }}>{e.s}</small> : null}
+          <div key={e.r} style={{ flex: 1, minWidth: 140, border: `1px solid ${e.d ? '#f97316' : 'var(--border)'}`, background: e.d ? 'rgba(249, 115, 22, 0.12)' : 'var(--bg-card)', color: 'var(--text-primary)', borderRadius: 10, padding: '10px 12px' }}>
+            <b style={{ display: 'block', fontSize: 24, color: 'var(--text-primary)' }}>{e.n}</b>
+            <span style={{ fontSize: 12, color: 'var(--text-primary)' }}>{e.r}</span>
+            {e.s ? <small style={{ display: 'block', fontSize: 11, color: 'var(--text-secondary)', fontWeight: 600, marginTop: 2 }}>{e.s}</small> : null}
           </div>
         ))}
       </div>
