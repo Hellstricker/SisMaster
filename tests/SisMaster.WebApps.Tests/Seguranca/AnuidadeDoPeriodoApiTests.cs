@@ -790,6 +790,26 @@ public class AnuidadeDoPeriodoApiTests
     }
 
     [Fact]
+    public async Task A_diretoria_nao_cria_pedido_so_de_associacao_para_quem_ja_e_associado_no_periodo()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("DirJaAssoc", 300m);
+        var a = await c.NovoAsync("Campeonato A", taxa: null);
+        var b = await c.NovoAsync("Campeonato B", taxa: 50m);
+        var ficha = await c.InscreverEAprovarAsync(a, 98911, "Ozias Ja Associado");
+        (await c.PagarAsync(ficha)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        // mesma regra do site: quem já é associado no período não pede só a associação de novo (mesmo em outra temporada)
+        var resposta = await c.Admin.PostAsJsonAsync("/api/inscricoes", new
+        {
+            temporadaId = b.Id, nome = "Ozias Ja Associado", cpf = CpfValido(98911), nascimento = "1970-05-10", sexo = "Masculino", email = "p98911@exemplo.test",
+            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
+        });
+        resposta.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await resposta.Content.ReadAsStringAsync()).Should().Contain("já é associado");
+    }
+
+    [Fact]
     public async Task Quem_so_se_associa_num_periodo_sem_anuidade_nao_tem_nada_a_pagar_pelo_torneio()
     {
         if (SemBanco) return;

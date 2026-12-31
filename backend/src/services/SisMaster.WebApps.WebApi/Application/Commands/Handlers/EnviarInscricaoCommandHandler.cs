@@ -1,6 +1,7 @@
 using FluentValidation.Results;
 using SisMaster.Core.Communications;
 using SisMaster.Core.DomainObjects;
+using SisMaster.WebApps.WebApi.Application.Services;
 using SisMaster.WebApps.WebApi.Domain.Associacao;
 using SisMaster.WebApps.WebApi.Domain.Participantes;
 using Cpf = SisMaster.WebApps.WebApi.Domain.Participantes.Cpf;
@@ -12,12 +13,15 @@ public class EnviarInscricaoCommandHandler : IRequestHandler<EnviarInscricaoComm
     private readonly ITemporadaRepository _temporadaRepository;
     private readonly IPessoaRepository _pessoaRepository;
     private readonly IInscricaoRepository _inscricaoRepository;
+    private readonly RegrasDeNovaFicha _regras;
 
     public EnviarInscricaoCommandHandler(
         ITemporadaRepository temporadaRepository,
         IPessoaRepository pessoaRepository,
-        IInscricaoRepository inscricaoRepository)
+        IInscricaoRepository inscricaoRepository,
+        RegrasDeNovaFicha regras)
     {
+        _regras = regras;
         _temporadaRepository = temporadaRepository;
         _pessoaRepository = pessoaRepository;
         _inscricaoRepository = inscricaoRepository;
@@ -67,31 +71,8 @@ public class EnviarInscricaoCommandHandler : IRequestHandler<EnviarInscricaoComm
             if (request.Complementares is { Vazio: false } complementares)
                 pessoa.DefinirComplementares(complementares, ModoDosComplementares.PreencherVazios);
 
-            if (!pessoaNova)
-            {
-                if (request.SoAssociacao && await _inscricaoRepository.ExisteInscricaoAtivaNaTemporadaAsync(pessoa.Id, temporada.Id, cancellationToken))
-                {
-                    request.ValidationResult.Errors.Add(new ValidationFailure(string.Empty,
-                        $"{pessoa.Nome} já tem inscrição ativa nesta temporada"));
-                    return request.ValidationResult;
-                }
-                if (!request.SoAssociacao && await _inscricaoRepository.ExisteAssociacaoAtivaAsync(pessoa.Id, temporada.Id, cancellationToken))
-                {
-                    request.ValidationResult.Errors.Add(new ValidationFailure(string.Empty,
-                        $"{pessoa.Nome} já tem inscrição só de associação nesta temporada. Use \"Incluir em categoria\" na ficha dela"));
-                    return request.ValidationResult;
-                }
-
-                foreach (var tc in categorias)
-                {
-                    if (await _inscricaoRepository.ExisteAtivaAsync(pessoa.Id, tc.Id, cancellationToken))
-                    {
-                        request.ValidationResult.Errors.Add(new ValidationFailure(string.Empty,
-                            $"Já existe uma inscrição ativa de {pessoa.Nome} na categoria {tc.Nome}"));
-                        return request.ValidationResult;
-                    }
-                }
-            }
+            // Mesmas regras do site (inscrição ativa, já associado), com o texto voltado à diretoria.
+            if (!pessoaNova) await _regras.ValidarAsync(pessoa, temporada, request.SoAssociacao, categorias, pelaDiretoria: true, cancellationToken);
 
             var inscricao = new Inscricao(pessoa.Id, temporada.Id, request.AlturaCm, request.PesoKg, request.Posicao,
                 request.PossuiPlanoSaude, request.NomePlanoSaude, request.ConsentimentoLgpd);

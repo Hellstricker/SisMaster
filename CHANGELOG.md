@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.23.6 — Mesmas regras de criação de ficha no site e na diretoria
+
+Sem migration.
+
+- **Correção:** o cadastro pela diretoria deixava criar um pedido só de associação para quem já é associado no período; o site já recusava. Agora os dois usam as mesmas regras (torneio aberto, inscrição ativa, já associado, pedido ativo na categoria), só com o texto adequado a cada um.
+- **Interno:** as regras ficam num serviço só (`RegrasDeNovaFicha`), primeira etapa da associação do período como cadastro próprio.
+
+
 ## 2.23.5 — Só associação deve apenas a anuidade
 
 Sem migration.

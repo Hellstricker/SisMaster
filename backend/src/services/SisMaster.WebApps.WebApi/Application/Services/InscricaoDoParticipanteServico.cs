@@ -30,13 +30,15 @@ public class InscricaoDoParticipanteServico
     private readonly IEnviadorDeEmail _email;
     private readonly ILogger<InscricaoDoParticipanteServico> _log;
     private readonly DevidoDaFichaServico _devido;
+    private readonly RegrasDeNovaFicha _regras;
     private readonly IConfiguration _config;
 
     public InscricaoDoParticipanteServico(IPessoaRepository pessoas, IInscricaoRepository inscricoes, ITemporadaRepository temporadas,
-        IEnviadorDeEmail email, ILogger<InscricaoDoParticipanteServico> log, DevidoDaFichaServico devido, IConfiguration config)
+        IEnviadorDeEmail email, ILogger<InscricaoDoParticipanteServico> log, DevidoDaFichaServico devido, IConfiguration config, RegrasDeNovaFicha regras)
     {
         _config = config;
         _devido = devido;
+        _regras = regras;
         _pessoas = pessoas;
         _inscricoes = inscricoes;
         _temporadas = temporadas;
@@ -397,22 +399,10 @@ public class InscricaoDoParticipanteServico
 
         var temporada = await _temporadas.ObterPorIdAsync(temporadaId, ct) ?? throw new DomainException("Temporada não encontrada");
         if (!InscricoesAbertas(temporada, agora)) throw new DomainException("As inscrições desta temporada não estão abertas");
-        if (soAssociacao && temporada.Aberta) throw new DomainException("Este torneio não tem associação: escolha uma categoria");
-        if (soAssociacao && await _inscricoes.ExisteInscricaoAtivaNaTemporadaAsync(pessoa.Id, temporada.Id, ct))
-            throw new DomainException("Você já tem uma inscrição ativa nesta temporada. Veja em Minhas inscrições");
-        if (soAssociacao && await _devido.JaAssociadoAsync(pessoa.Id, temporada.PeriodoId, null, ct))
-            throw new DomainException("Você já é associado neste período: escolha uma categoria para participar do campeonato");
-        if (!soAssociacao && await _inscricoes.ExisteAssociacaoAtivaAsync(pessoa.Id, temporada.Id, ct))
-            throw new DomainException("Você já tem uma inscrição de associação nesta temporada. Para participar do campeonato, fale com a diretoria");
-
         var categorias = new List<TemporadaCategoria>();
         foreach (var id in categoriaIds.Distinct())
-        {
-            var tc = temporada.Categorias.FirstOrDefault(c => c.Id == id) ?? throw new DomainException("Categoria não pertence a esta temporada");
-            if (await _inscricoes.ExisteAtivaAsync(pessoa.Id, tc.Id, ct))
-                throw new DomainException($"Você já tem um pedido ativo na categoria {tc.Nome}. Veja em Minhas inscrições");
-            categorias.Add(tc);
-        }
+            categorias.Add(temporada.Categorias.FirstOrDefault(c => c.Id == id) ?? throw new DomainException("Categoria não pertence a esta temporada"));
+        await _regras.ValidarAsync(pessoa, temporada, soAssociacao, categorias, pelaDiretoria: false, ct);
 
         var inscricao = new Inscricao(pessoa.Id, temporada.Id, ficha.AlturaCm, ficha.PesoKg, ficha.Posicao, ficha.PossuiPlanoSaude, ficha.NomePlanoSaude, aceiteDados);
         inscricao.InformarUltimoAnoBasquete(ficha.UltimoAnoBasquete);
