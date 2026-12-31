@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { chamarApi, lerSessao, type SessaoDoSite } from '@/lib/sessao';
 import { isoParaBr } from '@/lib/inscricao';
 
-interface MinhaAssociacao { status: 'Pendente' | 'AguardandoPagamento' | 'Efetivada' | 'Recusada'; origem: string; direta: boolean; desde: string | null; motivoRecusa: string | null; pago: number }
+interface MinhaAssociacao { status: 'Pendente' | 'AguardandoPagamento' | 'Efetivada' | 'Recusada'; origem: string; direta: boolean; desde: string | null; motivoRecusa: string | null; pago: number; podeGerarLink: boolean; link: { url: string; expiraEm: string; valor: number } | null }
 interface PeriodoParaAssociar {
   periodoId: string; periodo: string; associacao: string; inicio: string; fim: string; anuidade: number | null; podePedir: boolean; minha: MinhaAssociacao | null;
 }
@@ -33,6 +33,14 @@ export default function Associese() {
     setSessao(s);
     if (s) void carregar();
   }, []);
+
+  const pagar = async (periodoId: string) => {
+    setAviso(''); setEnviando(periodoId);
+    const r = await chamarApi<{ url: string }>('POST', `/api/participante/associacao/periodos/${periodoId}/link`, {});
+    setEnviando('');
+    if (!r.ok) { setAviso(r.erro); return; }
+    window.location.href = r.dados.url;
+  };
 
   const pedir = async (periodoId: string) => {
     setAviso(''); setEnviando(periodoId);
@@ -76,7 +84,17 @@ export default function Associese() {
             </div>
             {p.minha && <span className={`badge ${CLASSE[p.minha.status]}`}>{ROTULO[p.minha.status]}</span>}
           </div>
-          {p.minha?.status === 'AguardandoPagamento' && <p className="small">Seu pedido foi aprovado. Combine o pagamento de {moeda(p.anuidade ?? 0)} com a diretoria; assim que ela registrar, você fica associado(a).</p>}
+          {p.minha?.status === 'AguardandoPagamento' && (
+            <>
+              <p className="small">
+                Seu pedido foi aprovado. {p.minha.link || p.minha.podeGerarLink
+                  ? `Pague a anuidade de ${moeda(p.anuidade ?? 0)} pelo link seguro; a confirmação é automática.`
+                  : `Combine o pagamento de ${moeda(p.anuidade ?? 0)} com a diretoria; assim que ela registrar, você fica associado(a).`}
+              </p>
+              {p.minha.link && <a className="btn primary" href={p.minha.link.url}>Pagar agora</a>}
+              {!p.minha.link && p.minha.podeGerarLink && <button className="btn primary" disabled={enviando === p.periodoId} onClick={() => void pagar(p.periodoId)}>Pagar agora</button>}
+            </>
+          )}
           {p.minha?.status === 'Efetivada' && <p className="small">Você é associado(a) neste período{p.minha.desde ? ` desde ${isoParaBr(p.minha.desde)}` : ''}.</p>}
           {p.minha?.status === 'Recusada' && <p className="small">Pedido recusado{p.minha.motivoRecusa ? `: ${p.minha.motivoRecusa}` : ''}. Em caso de dúvida, fale com a diretoria.</p>}
           {p.minha?.status === 'Pendente' && <p className="small">Seu pedido está em análise pela diretoria.</p>}

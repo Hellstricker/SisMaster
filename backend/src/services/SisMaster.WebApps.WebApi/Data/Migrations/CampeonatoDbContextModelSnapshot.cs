@@ -1539,6 +1539,9 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("AssociacaoDoPeriodoId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("AssociacaoId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1620,6 +1623,8 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         .HasColumnType("decimal(10,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssociacaoDoPeriodoId");
 
                     b.HasIndex("Provedor", "IdExterno");
 
@@ -2150,6 +2155,9 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.Property<Guid>("AssociacaoDoPeriodoId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("CobrancaOnlineId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateOnly>("Data")
                         .HasColumnType("date");
 
@@ -2170,6 +2178,8 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("AssociacaoDoPeriodoId");
+
+                    b.HasIndex("CobrancaOnlineId");
 
                     b.ToTable("PagamentosDaAssociacao", (string)null);
                 });

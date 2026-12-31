@@ -63,6 +63,7 @@ public class PagamentoDaAssociacaoMapping : IEntityTypeConfiguration<PagamentoDa
         builder.HasKey(p => p.Id);
         builder.Property(p => p.Valor).HasPrecision(10, 2);
         builder.Property(p => p.MotivoEstorno).HasMaxLength(500);
+        builder.HasIndex(p => p.CobrancaOnlineId);
         builder.Ignore(p => p.Ativo);
         builder.Ignore(p => p.Notificacoes);
     }

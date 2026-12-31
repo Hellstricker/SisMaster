@@ -21,7 +21,7 @@ namespace SisMaster.WebApps.WebApi.Controllers;
 [Route("api/associacoes/{id:guid}/periodos/{periodoId:guid}/associacoes")]
 [IdEh(Recurso.Associacao)]
 [Authorize(Policy = Politicas.Gestao)]
-public class AssociacoesDoPeriodoController(CampeonatoDbContext contexto, IAuditoria auditoria) : MainController
+public class AssociacoesDoPeriodoController(CampeonatoDbContext contexto, IAuditoria auditoria, CobrancasOnlineServico cobrancas, AvisosDeAssociacao avisos, ILogger<AssociacoesDoPeriodoController> log) : MainController
 {
     public sealed record NovoPedidoRequest(string? Nome, string? Cpf, DateOnly Nascimento, Sexo Sexo, string? Email, string? Telefone, bool TelefoneWhatsapp, bool ConsentimentoLgpd);
     public sealed record RecusarRequest(string? Motivo);
@@ -55,6 +55,11 @@ public class AssociacoesDoPeriodoController(CampeonatoDbContext contexto, IAudit
         var itens = await contexto.AssociacoesDoPeriodo.AsNoTracking().Where(a => a.PeriodoId == periodoId).Include(a => a.Pagamentos).ToListAsync(ct);
         var pessoaIds = itens.Select(a => a.PessoaId).ToList();
         var pessoas = await contexto.Pessoas.AsNoTracking().Where(p => pessoaIds.Contains(p.Id)).Select(p => new { p.Id, p.Nome, Cpf = p.Cpf.Numero }).ToDictionaryAsync(p => p.Id, ct);
+        var hoje = RelogioLocal.Hoje;
+        var idsDasAssociacoes = itens.Select(a => a.Id).ToList();
+        var links = (await contexto.CobrancasOnline.AsNoTracking().Where(c => c.AssociacaoDoPeriodoId != null && idsDasAssociacoes.Contains(c.AssociacaoDoPeriodoId.Value) && c.Status == Domain.Pagamentos.StatusDaCobranca.Criada && c.ExpiraEm >= hoje).ToListAsync(ct))
+            .GroupBy(c => c.AssociacaoDoPeriodoId!.Value).ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.CriadaEm).First());
+        var provedorAtivo = await contexto.Associacoes.AsNoTracking().Where(x => x.Id == id).Select(x => x.PagamentoOnlineHabilitado).FirstOrDefaultAsync(ct);
         return CustomResponse(new
         {
             Periodo = new { periodo.Id, periodo.Nome, periodo.Anuidade },
@@ -64,6 +69,8 @@ public class AssociacoesDoPeriodoController(CampeonatoDbContext contexto, IAudit
                 Status = a.Status.ToString(), Origem = a.Origem.ToString(), a.Direta,
                 Desde = a.Desde?.ToString("yyyy-MM-dd"), a.MotivoRecusa, CriadaEm = RelogioLocal.DeUtc(a.CriadaEm),
                 Pago = a.TotalPago,
+                PodeGerarLink = provedorAtivo && a.Direta && a.Status == StatusDaAssociacao.AguardandoPagamento,
+                Link = links.TryGetValue(a.Id, out var lk) ? new { lk.Id, lk.Url, ExpiraEm = lk.ExpiraEm.ToString("yyyy-MM-dd"), lk.Valor } : null,
                 Pagamentos = a.Pagamentos.OrderBy(p => p.Data).Select(p => new { p.Id, p.Valor, Data = p.Data.ToString("yyyy-MM-dd"), p.Ativo, p.MotivoEstorno }).ToList()
             }).ToList()
         });
@@ -108,6 +115,7 @@ public class AssociacoesDoPeriodoController(CampeonatoDbContext contexto, IAudit
         a.Aprovar(anuidade);
         auditoria.Registrar("AssociacaoAprovada", "AssociacaoDoPeriodo", a.Id, $"Associação de {nome} aprovada");
         await contexto.Commit();
+        if (a.Status == StatusDaAssociacao.AguardandoPagamento) await AvisarAprovacaoAsync(a, anuidade, ct);
         return NoContent();
     });
 
@@ -118,6 +126,9 @@ public class AssociacoesDoPeriodoController(CampeonatoDbContext contexto, IAudit
         a.Recusar(corpo.Motivo ?? string.Empty);
         auditoria.Registrar("AssociacaoRecusada", "AssociacaoDoPeriodo", a.Id, $"Associação de {nome} recusada. Motivo: {a.MotivoRecusa}");
         await contexto.Commit();
+        await cobrancas.CancelarLinksAbertosDaAnuidadeAsync(a.Id, "diretoria", ct);
+        if (await contexto.Pessoas.AsNoTracking().FirstOrDefaultAsync(p => p.Id == a.PessoaId, ct) is { } pessoa)
+            await avisos.RecusadaAsync(pessoa, (await PeriodoAsync(id, periodoId, ct)).Nome, a.MotivoRecusa, ct);
         return NoContent();
     });
 
@@ -140,6 +151,7 @@ public class AssociacoesDoPeriodoController(CampeonatoDbContext contexto, IAudit
         a.DesfazerAprovacao();
         auditoria.Registrar("DesfazerAprovacaoDeAssociacao", "AssociacaoDoPeriodo", a.Id, $"Associação de {nome} voltou para Pendente. Motivo: {corpo.Motivo.Trim()}");
         await contexto.Commit();
+        await cobrancas.CancelarLinksAbertosDaAnuidadeAsync(a.Id, "diretoria", ct);
         return NoContent();
     });
 
@@ -154,8 +166,61 @@ public class AssociacoesDoPeriodoController(CampeonatoDbContext contexto, IAudit
         contexto.PagamentosDaAssociacao.Add(pagamento);   // filho novo de agregado já rastreado: Add explícito (ver nota do projeto sobre Update)
         auditoria.Registrar("PagamentoDeAssociacaoRegistrado", "AssociacaoDoPeriodo", a.Id, $"Anuidade de {nome}: R$ {valor:N2} em {data:dd/MM/yyyy}");
         await contexto.Commit();
+        await cobrancas.CancelarLinksAbertosDaAnuidadeAsync(a.Id, "diretoria", ct);   // pagou à mão: o link aberto não pode cobrar de novo
+        if (await contexto.Pessoas.AsNoTracking().FirstOrDefaultAsync(p => p.Id == a.PessoaId, ct) is { } pessoa)
+            await avisos.PagamentoConfirmadoAsync(pessoa, (await PeriodoAsync(id, periodoId, ct)).Nome, valor, ct);
         return NoContent();
     });
+
+    /// <summary>Gera (ou reaproveita) o link de pagamento online da anuidade do pedido aprovado.</summary>
+    [HttpPost("{associacaoId:guid}/link")]
+    public Task<ActionResult> GerarLink(Guid id, Guid periodoId, Guid associacaoId, CancellationToken ct) => Executar(async () =>
+    {
+        await CarregarAsync(id, periodoId, associacaoId, ct);
+        try
+        {
+            var c = await cobrancas.GarantirLinkDaAnuidadeAsync(associacaoId, porDiretoria: true, "diretoria", ct);
+            return CustomResponse(new { c.Id, c.Url, ExpiraEm = c.ExpiraEm.ToString("yyyy-MM-dd"), c.Valor });
+        }
+        catch (LinkDePagamentoNaoGeradoException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
+    });
+
+    /// <summary>Consulta agora o provedor (sem esperar a consulta automática) e dá a baixa se o link foi pago.</summary>
+    [HttpPost("{associacaoId:guid}/link/{cobrancaId:guid}/atualizar")]
+    public Task<ActionResult> AtualizarLink(Guid id, Guid periodoId, Guid associacaoId, Guid cobrancaId, CancellationToken ct) => Executar(async () =>
+    {
+        await CarregarAsync(id, periodoId, associacaoId, ct);
+        if (!await contexto.CobrancasOnline.AnyAsync(c => c.Id == cobrancaId && c.AssociacaoDoPeriodoId == associacaoId, ct)) throw new DomainException("Link não encontrado neste pedido");
+        var c = await cobrancas.AtualizarAsync(cobrancaId, CobrancasOnlineServico.OrigemManual, ct);
+        return CustomResponse(new { Status = c.Status.ToString() });
+    });
+
+    [HttpPost("{associacaoId:guid}/link/{cobrancaId:guid}/cancelar")]
+    public Task<ActionResult> CancelarLink(Guid id, Guid periodoId, Guid associacaoId, Guid cobrancaId, CancellationToken ct) => Executar(async () =>
+    {
+        await CarregarAsync(id, periodoId, associacaoId, ct);
+        if (!await contexto.CobrancasOnline.AnyAsync(c => c.Id == cobrancaId && c.AssociacaoDoPeriodoId == associacaoId, ct)) throw new DomainException("Link não encontrado neste pedido");
+        await cobrancas.CancelarAsync(cobrancaId, "diretoria", ct);
+        return NoContent();
+    });
+
+    /// <summary>Aprovado: avisa a pessoa por e-mail, com o link de pagamento online quando o provedor está pronto (sem ele, o aviso manda combinar com a diretoria).</summary>
+    private async Task AvisarAprovacaoAsync(AssociacaoDoPeriodo a, decimal anuidade, CancellationToken ct)
+    {
+        string? url = null; DateOnly? expira = null;
+        try
+        {
+            var c = await cobrancas.GarantirLinkDaAnuidadeAsync(a.Id, porDiretoria: true, "sistema", ct);
+            url = c.Url; expira = c.ExpiraEm;
+        }
+        catch (Exception ex) when (ex is DomainException or LinkDePagamentoNaoGeradoException)
+        {
+            log.LogInformation("Aprovação da associação {Id} sem link online: {Motivo}", a.Id, ex.Message);
+        }
+        var pessoa = await contexto.Pessoas.AsNoTracking().FirstAsync(p => p.Id == a.PessoaId, ct);
+        var periodo = await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.Id == a.PeriodoId).Select(p => p.Nome).FirstAsync(ct);
+        await avisos.AprovadaAsync(pessoa, periodo, anuidade, url, expira, ct);
+    }
 
     [HttpPost("{associacaoId:guid}/pagamentos/{pagamentoId:guid}/estornar")]
     public Task<ActionResult> Estornar(Guid id, Guid periodoId, Guid associacaoId, Guid pagamentoId, [FromBody] EstornoRequest corpo, CancellationToken ct) => Executar(async () =>

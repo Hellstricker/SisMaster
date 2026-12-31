@@ -1,4 +1,5 @@
 using System.Net;
+using SisMaster.WebApps.WebApi.Application.Pagamentos;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -992,6 +993,66 @@ public class AnuidadeDoPeriodoApiTests
         (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id}/pagamentos", new { data = $"{c.Ano}-06-15" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         var final = (await MeuPeriodo()).GetProperty("minha");
         (final.GetProperty("status").GetString(), final.GetProperty("pago").GetDecimal()).Should().Be(("Efetivada", 250m));
+    }
+
+    [Fact]
+    public async Task A_anuidade_do_pedido_direto_e_paga_por_link_online_com_baixa_automatica_e_avisos_por_email()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("LinkAssoc", 300m);
+        var rota = $"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}";
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.TryGetProperty("data", out var d) ? d : r; }
+        (await c.Admin.PutAsJsonAsync($"/api/associacoes/{c.AssociacaoId}/pagamento-online",
+            new { habilitado = true, parcelasAssociacao = 6, parcelasTorneio = 6, parcelasCustosFinais = 6, validadePadraoEmDias = 7, pessoaPodeGerar = true, baixaAutomatica = true, aceitaCartao = true, aceitaPix = true }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        async Task<JsonElement> Linha(string nome) =>
+            Dados(await c.Admin.GetStringAsync($"{rota}/associacoes")).GetProperty("associacoes").EnumerateArray().Single(a => a.GetProperty("nome").GetString() == nome).Clone();
+        bool Enviou(string para, string assunto) { lock (_fabrica.Emails.Enviados) return _fabrica.Emails.Enviados.Any(m => m.Para == para && m.Assunto.StartsWith(assunto)); }
+        async Task<Guid> Pedido(string nome, int semente)
+        {
+            var r = await c.Admin.PostAsJsonAsync($"{rota}/associacoes", new { nome, cpf = CpfValido(semente), nascimento = "1970-05-10", sexo = "Masculino", email = $"p{semente}@exemplo.test", telefone = "71999990000", telefoneWhatsapp = false, consentimentoLgpd = true });
+            r.StatusCode.Should().Be(HttpStatusCode.OK);
+            return Dados(await r.Content.ReadAsStringAsync()).GetProperty("id").GetGuid();
+        }
+
+        // aprovado: já sai com o link e o e-mail de aprovação o leva
+        var id = await Pedido("Ozias Link Online", 98951);
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id}/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var linha = await Linha("Ozias Link Online");
+        var link = linha.GetProperty("link");
+        var url = link.GetProperty("url").GetString()!;
+        var cobranca = link.GetProperty("id").GetGuid();
+        link.GetProperty("valor").GetDecimal().Should().Be(300m);
+        Enviou("p98951@exemplo.test", "Associação aprovada").Should().BeTrue();
+        lock (_fabrica.Emails.Enviados) _fabrica.Emails.Enviados.Last(m => m.Para == "p98951@exemplo.test" && m.Assunto.StartsWith("Associação aprovada")).Corpo.Should().Contain(url);
+
+        // gerar de novo reaproveita o mesmo link
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id}/link", new { })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Linha("Ozias Link Online")).GetProperty("link").GetProperty("id").GetGuid().Should().Be(cobranca);
+
+        // pagou no provedor: a consulta dá a baixa, uma vez só, e avisa a pessoa
+        ProvedorFalso.Pagar(url.Split('/').Last());
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id}/link/{cobranca}/atualizar", new { })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id}/link/{cobranca}/atualizar", new { })).StatusCode.Should().Be(HttpStatusCode.OK);
+        linha = await Linha("Ozias Link Online");
+        (linha.GetProperty("status").GetString(), linha.GetProperty("pago").GetDecimal(), linha.GetProperty("pagamentos").GetArrayLength()).Should().Be(("Efetivada", 300m, 1));
+        Enviou("p98951@exemplo.test", "Associação confirmada").Should().BeTrue();
+        Dados(await c.Admin.GetStringAsync($"{rota}/balanco")).GetProperty("totalReceitas").GetDecimal().Should().Be(300m);
+
+        // a pessoa gera o próprio link pelo site; pagar à mão cancela o link que estava aberto
+        var contaId = Guid.NewGuid();
+        var conta = _fabrica.ClienteCom(ApiFactory.TokenDoParticipante(contaId, $"conta.{contaId:N}@exemplo.com"));
+        (await conta.PostAsJsonAsync("/api/participante/vinculo", new { nome = "Ozias Link Pelo Site", cpf = CpfValido(98952), nascimento = "1970-05-10", sexo = "Masculino", telefone = "71999990000" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await conta.PostAsJsonAsync($"/api/participante/associacao/periodos/{c.PeriodoId}/link", new { })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "ainda não pediu");
+        (await conta.PostAsJsonAsync($"/api/participante/associacao/periodos/{c.PeriodoId}/pedido", new { aceiteDados = true })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await conta.PostAsJsonAsync($"/api/participante/associacao/periodos/{c.PeriodoId}/link", new { })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "ainda não foi aprovado");
+        var id2 = (await Linha("Ozias Link Pelo Site")).GetProperty("id").GetGuid();
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id2}/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var doSite = await conta.PostAsJsonAsync($"/api/participante/associacao/periodos/{c.PeriodoId}/link", new { });
+        doSite.StatusCode.Should().Be(HttpStatusCode.OK);
+        Dados(await doSite.Content.ReadAsStringAsync()).GetProperty("url").GetString().Should().NotBeNullOrEmpty();
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id2}/pagamentos", new { data = $"{c.Ano}-06-20" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Linha("Ozias Link Pelo Site")).GetProperty("link").ValueKind.Should().Be(JsonValueKind.Null, "o pagamento à mão cancela o link aberto");
     }
 
     [Fact]

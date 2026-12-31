@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  type AssociacaoDoPeriodo, type QuadroDoPeriodo, aprovarAssociacao, criarPedidoDeAssociacao, desfazerAprovacaoDaAssociacao, estornarPagamentoDaAssociacao,
+  type AssociacaoDoPeriodo, type QuadroDoPeriodo, aprovarAssociacao, cancelarLinkDaAssociacao, gerarLinkDaAssociacao, criarPedidoDeAssociacao, desfazerAprovacaoDaAssociacao, estornarPagamentoDaAssociacao,
   listarAssociacoesDoPeriodo, obterQuadroDoPeriodo, reabrirAssociacao, recusarAssociacao, registrarPagamentoDaAssociacao,
 } from '../../api/periodos';
 import { formatarData, formatarMoeda, aplicarMascaraCpf } from '../../utils/formatacao';
@@ -136,6 +136,14 @@ export default function AssociadosDoPeriodo() {
                       <button className={base.btnSecondary} onClick={() => { const m = window.prompt('Motivo da recusa:'); if (m) void agir(() => recusarAssociacao(id!, periodoId!, a.id, m)); }}>Recusar</button>
                     </>}
                     {a.status === 'AguardandoPagamento' && <>
+                      {a.link ? (
+                        <>
+                          <button className={base.btnSecondary} onClick={() => { void navigator.clipboard.writeText(a.link!.url); setAviso(`Link copiado (vale até ${formatarData(a.link!.expiraEm)}).`); }}>Copiar link</button>
+                          <button className={base.btnSecondary} onClick={() => agir(() => cancelarLinkDaAssociacao(id!, periodoId!, a.id, a.link!.id))}>Cancelar link</button>
+                        </>
+                      ) : a.podeGerarLink && (
+                        <button className={base.btnSecondary} onClick={() => agir(async () => { await gerarLinkDaAssociacao(id!, periodoId!, a.id); })}>Gerar link</button>
+                      )}
                       <button className={base.btnPrimary} onClick={() => agir(() => registrarPagamentoDaAssociacao(id!, periodoId!, a.id, hoje()))}>Registrar pagamento</button>
                       <button className={base.btnSecondary} onClick={() => { const m = window.prompt('Motivo para desfazer a aprovação:'); if (m) void agir(() => desfazerAprovacaoDaAssociacao(id!, periodoId!, a.id, m)); }}>Desfazer aprovação</button>
                     </>}

@@ -27,7 +27,7 @@ public sealed record PedidoDeCobranca(IReadOnlyList<ItemPedido> Itens, int Parce
 /// <see cref="IProvedorDePagamento"/>: nada aqui conhece a Rede nem a Stone. O provedor e a conta são sempre os da associação dona da cobrança.
 /// </summary>
 public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePagamento provedores, IMediatorHandler mediator,
-    IAuditoria auditoria, IPessoaRepository pessoas, ILogger<CobrancasOnlineServico> log, DevidoDaFichaServico devidoDaFicha)
+    IAuditoria auditoria, IPessoaRepository pessoas, ILogger<CobrancasOnlineServico> log, DevidoDaFichaServico devidoDaFicha, AvisosDeAssociacao avisosDeAssociacao)
 {
     // Uma consulta por vez no processo: o verificador e um clique da diretoria não podem dar baixa duas vezes no mesmo link.
     private static readonly SemaphoreSlim Trava = new(1, 1);
@@ -345,6 +345,8 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         c.MarcarCancelada();
         foreach (var i in c.Itens.Select(x => x.InscricaoId).Distinct())
             auditoria.Registrar("LinkDePagamentoCancelado", "Inscricao", i, $"Link de {Moeda(c.Valor)} cancelado por {usuario ?? "sistema"}");
+        if (c.AssociacaoDoPeriodoId is { } apCancelada)
+            auditoria.Registrar("LinkDePagamentoCancelado", "AssociacaoDoPeriodo", apCancelada, $"Link de {Moeda(c.Valor)} cancelado por {usuario ?? "sistema"}");
         await contexto.SaveChangesAsync(ct);
     }
 
@@ -369,12 +371,16 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         try { await provedor.EstornarAsync(c.IdExterno, new ReferenciaDaCobranca(c.Id.ToString(), c.Valor), motivo, ct); }
         catch (ProvedorDePagamentoException ex) { throw new DomainException(ex.Message); }
 
-        c.RegistrarAtencao($"Estorno pedido à {c.Provedor} por {usuario ?? "diretoria"}. " + (c.Itens.Any(x => x.Tipo == TipoPagamento.Taxa)
+        c.RegistrarAtencao($"Estorno pedido à {c.Provedor} por {usuario ?? "diretoria"}. " + (c.AssociacaoDoPeriodoId is not null
+            ? "O pagamento da anuidade não sai do pedido sozinho: estorne-o em Associados do período se for o caso"
+            : c.Itens.Any(x => x.Tipo == TipoPagamento.Taxa)
             ? "A taxa não sai da ficha sozinha: estorne o lançamento na ficha (Ver / estornar pagamentos) se for o caso"
             : "A baixa na ficha é desfeita quando o provedor confirmar"));
         c.AgendarProximaConsulta(Relogio.UtcAgora.AddMinutes(1));
         foreach (var i in c.Itens.Select(x => x.InscricaoId).Distinct())
             auditoria.Registrar("LinkDePagamentoEstornoPedido", "Inscricao", i, $"Estorno de {Moeda(c.Valor)} pedido à {c.Provedor} por {usuario ?? "diretoria"}" + (string.IsNullOrWhiteSpace(motivo) ? "" : $": {motivo}"));
+        if (c.AssociacaoDoPeriodoId is { } apEstorno)
+            auditoria.Registrar("LinkDePagamentoEstornoPedido", "AssociacaoDoPeriodo", apEstorno, $"Estorno de {Moeda(c.Valor)} pedido à {c.Provedor} por {usuario ?? "diretoria"}" + (string.IsNullOrWhiteSpace(motivo) ? "" : $": {motivo}"));
         await contexto.SaveChangesAsync(ct);
     }
 
@@ -491,6 +497,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
     /// <summary>Lança a taxa ou o saldo de cada item que ainda não tem lançamento (idempotente: cada lançamento guarda o item de origem).</summary>
     private async Task DarBaixaAsync(CobrancaOnline c, string origem, CancellationToken ct)
     {
+        if (c.AssociacaoDoPeriodoId is { } anuidadeDe) { await DarBaixaDaAnuidadeAsync(c, anuidadeDe, origem, ct); return; }
         var inscricaoIds = c.Itens.Select(i => i.InscricaoId).Distinct().ToList();
         var associacaoAutomatica = await BaixaAutomaticaAsync(inscricaoIds, ct);
         if (!associacaoAutomatica)
@@ -553,6 +560,11 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
     private async Task EstornarBaixaAsync(CobrancaOnline c, CancellationToken ct)
     {
         if (!c.BaixaFeita) return;
+        if (c.AssociacaoDoPeriodoId is not null)
+        {
+            c.RegistrarAtencao("Estorno do provedor: o pagamento da anuidade não sai do pedido sozinho; estorne-o em Associados do período se for o caso");
+            return;
+        }
         var avisos = new List<string>();
         foreach (var item in c.Itens)
         {
@@ -564,6 +576,99 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
             auditoria.Registrar("LinkDePagamentoEstornado", "Inscricao", ficha.Id, $"Pagamento de {Moeda(pagamento.Valor)} estornado pelo provedor ({c.Provedor})");
         }
         if (avisos.Count > 0) c.RegistrarAtencao("Estorno do provedor: " + string.Join("; ", avisos.Distinct()));
+    }
+
+    // ------------------------------------------------------------------ anuidade da associação sem campeonato (pedido direto)
+
+    /// <summary>O link ativo (aguardando pagamento e dentro da validade) da anuidade de um pedido direto, ou nulo.</summary>
+    public async Task<CobrancaOnline?> LinkAtivoDaAnuidadeAsync(Guid associacaoDoPeriodoId, CancellationToken ct)
+    {
+        var hoje = RelogioLocal.Hoje;
+        return await contexto.CobrancasOnline.AsNoTracking().Where(c => c.AssociacaoDoPeriodoId == associacaoDoPeriodoId && c.Status == StatusDaCobranca.Criada && c.ExpiraEm >= hoje)
+            .OrderByDescending(c => c.CriadaEm).FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>
+    /// Devolve o link ativo da anuidade do pedido direto ou cria um (cartão; o Pix só se o provedor cobrar). O pedido precisa estar aprovado e aguardando o pagamento.
+    /// </summary>
+    public async Task<CobrancaOnline> GarantirLinkDaAnuidadeAsync(Guid associacaoDoPeriodoId, bool porDiretoria, string? criadaPor, CancellationToken ct)
+    {
+        var a = await contexto.AssociacoesDoPeriodo.AsNoTracking().FirstOrDefaultAsync(x => x.Id == associacaoDoPeriodoId, ct) ?? throw new DomainException("Associação não encontrada");
+        if (!a.Direta || a.Status != StatusDaAssociacao.AguardandoPagamento) throw new DomainException("O link da anuidade só existe para o pedido aprovado que aguarda o pagamento");
+        var periodo = await contexto.PeriodosDaAssociacao.AsNoTracking().FirstAsync(p => p.Id == a.PeriodoId, ct);
+        if (periodo.Anuidade is not > 0m) throw new DomainException("A anuidade do período ainda não foi definida");
+        var associacao = await contexto.Associacoes.AsNoTracking().FirstAsync(x => x.Id == periodo.AssociacaoId, ct);
+        if (!associacao.PagamentoOnlineHabilitado) throw new DomainException("O pagamento online não está habilitado nesta associação");
+        if (!porDiretoria && !associacao.PagamentoOnlinePessoaPodeGerar) throw new DomainException("Nesta associação, o link de pagamento é gerado pela diretoria");
+        var provedor = await provedores.AtivoAsync(associacao.Id, ct) ?? throw new DomainException("Esta associação ainda não configurou o provedor de pagamento (menu Pagamentos da associação)");
+
+        var hoje = RelogioLocal.Hoje;
+        var ativa = await contexto.CobrancasOnline.FirstOrDefaultAsync(c => c.AssociacaoDoPeriodoId == a.Id && c.Status == StatusDaCobranca.Criada && c.ExpiraEm >= hoje
+            && c.Provedor == provedor.Nome && c.Producao == provedor.Producao, ct);
+        if (ativa is not null) return ativa;
+
+        var formas = (associacao.PagamentoOnlineAceitaCartao ? FormasDePagamento.Cartao : 0) | (associacao.PagamentoOnlineAceitaPix ? FormasDePagamento.Pix : 0);
+        formas &= provedor.FormasAceitas;
+        if (formas == 0) throw new DomainException($"A {provedor.Nome} só cobra por cartão de crédito. Ative o cartão em Pagamento online da associação");
+        var parcelas = formas.HasFlag(FormasDePagamento.Cartao) ? Math.Max(1, Math.Min(ParcelasNoCartao.DaAssociacao(associacao), provedor.ParcelasMaximas)) : 1;
+        var expiraEm = ValidadeDoLink(hoje, associacao.PagamentoOnlineValidadePadraoEmDias, provedor.ValidadeMaximaEmDias, null);
+        var nome = await contexto.Pessoas.AsNoTracking().Where(p => p.Id == a.PessoaId).Select(p => p.Nome).FirstAsync(ct);
+
+        var cobranca = CobrancaOnline.DaAnuidade(associacao.Id, a.Id, provedor.Nome, provedor.Producao, periodo.Anuidade.Value, parcelas, formas,
+            $"Anuidade {periodo.Nome} - {nome}", expiraEm, criadaPor, Relogio.UtcAgora);
+        LinkCriado link;
+        try
+        {
+            link = await provedor.CriarLinkAsync(new PedidoDeLink(cobranca.Valor, expiraEm, cobranca.Parcelas, formas, cobranca.Descricao, null, criadaPor ?? "sistema", cobranca.Id.ToString()), ct);
+        }
+        catch (ProvedorDePagamentoException ex)
+        {
+            log.LogWarning(ex, "Provedor {Provedor} não criou o link da anuidade (associação {Associacao}): {Motivo}", provedor.Nome, a.Id, ex.Message);
+            throw new LinkDePagamentoNaoGeradoException(ex.Message, ex);
+        }
+        cobranca.DefinirLink(link.IdExterno, link.Url);
+        contexto.CobrancasOnline.Add(cobranca);
+        auditoria.Registrar("LinkDePagamentoCriado", "AssociacaoDoPeriodo", a.Id, $"Link de {Moeda(cobranca.Valor)} ({provedor.Nome}) válido até {expiraEm:dd/MM/yyyy}: {cobranca.Descricao}");
+        await contexto.SaveChangesAsync(ct);
+        return cobranca;
+    }
+
+    /// <summary>Cancela os links ainda abertos da anuidade (o pagamento foi registrado à mão, o pedido foi recusado ou a aprovação foi desfeita).</summary>
+    public async Task CancelarLinksAbertosDaAnuidadeAsync(Guid associacaoDoPeriodoId, string? usuario, CancellationToken ct)
+    {
+        var ids = await contexto.CobrancasOnline.AsNoTracking().Where(c => c.AssociacaoDoPeriodoId == associacaoDoPeriodoId && c.Status == StatusDaCobranca.Criada)
+            .Select(c => c.Id).ToListAsync(ct);
+        foreach (var id in ids)
+            try { await CancelarAsync(id, usuario, ct); }
+            catch (DomainException ex) { log.LogWarning("Link {Id} da anuidade não foi cancelado: {Motivo}", id, ex.Message); }
+    }
+
+    /// <summary>O provedor confirmou o pagamento: lança o pagamento da anuidade no pedido (idempotente) e avisa a pessoa.</summary>
+    private async Task DarBaixaDaAnuidadeAsync(CobrancaOnline c, Guid associacaoDoPeriodoId, string origem, CancellationToken ct)
+    {
+        var a = await contexto.AssociacoesDoPeriodo.Include(x => x.Pagamentos).FirstOrDefaultAsync(x => x.Id == associacaoDoPeriodoId, ct);
+        var baixaAutomatica = await contexto.Associacoes.Where(x => x.Id == c.AssociacaoId).Select(x => x.PagamentoOnlineBaixaAutomatica).FirstAsync(ct);
+        if (a is null) c.RegistrarAtencao("Pago pelo provedor, mas o pedido de associação não existe mais: confira e estorne no provedor");
+        else if (!baixaAutomatica) c.RegistrarAtencao("Pago pelo provedor. A baixa automática está desligada: registre o pagamento à mão");
+        else if (a.Pagamentos.Any(p => p.CobrancaOnlineId == c.Id)) { /* já lançado */ }
+        else if (a.Status != StatusDaAssociacao.AguardandoPagamento)
+            c.RegistrarAtencao($"Pago pelo provedor, mas o pedido está {a.Status}: confira e, se for pagamento em duplicidade, estorne no provedor");
+        else
+        {
+            var data = DateOnly.FromDateTime(RelogioLocal.DeUtc(c.PagaEm ?? Relogio.UtcAgora));
+            var pagamento = a.RegistrarPagamento(c.Valor, data, c.Id);
+            contexto.PagamentosDaAssociacao.Add(pagamento);   // filho novo de agregado rastreado: Add explícito
+            auditoria.Registrar("LinkDePagamentoPago", "AssociacaoDoPeriodo", a.Id, $"Link de {Moeda(c.Valor)} pago ({c.Provedor}, {c.IdExterno}); confirmado por {origem}");
+        }
+        c.MarcarBaixaFeita(origem);
+        await contexto.SaveChangesAsync(ct);
+
+        if (a is { Status: StatusDaAssociacao.Efetivada } && baixaAutomatica && a.Pagamentos.Any(p => p.CobrancaOnlineId == c.Id))
+        {
+            var pessoa = await contexto.Pessoas.AsNoTracking().FirstOrDefaultAsync(p => p.Id == a.PessoaId, ct);
+            var periodo = await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.Id == a.PeriodoId).Select(p => p.Nome).FirstAsync(ct);
+            if (pessoa is not null) await avisosDeAssociacao.PagamentoConfirmadoAsync(pessoa, periodo, c.Valor, ct);
+        }
     }
 
     private async Task<bool> BaixaAutomaticaAsync(IReadOnlyCollection<Guid> inscricaoIds, CancellationToken ct) =>

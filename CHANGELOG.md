@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.27.0 — Link de pagamento online e e-mails da associação
+
+**Migration:** adiciona colunas opcionais em `CobrancasOnline` (pedido de associação) e em `PagamentosDaAssociacao` (link de origem). Faça o backup antes (como sempre que há migration).
+
+- **Link online da anuidade:** o pedido de associação sem campeonato, depois de aprovado, tem link de pagamento (cartão) gerado na aprovação. Na gestão: Gerar, Copiar e Cancelar link. No site (Associe-se): "Pagar agora", quando a associação permite que a pessoa gere o próprio link.
+- **Baixa automática:** o provedor confirma o pagamento e o sistema lança a anuidade no pedido, uma vez só; a pessoa passa a associada. Estorno no provedor deixa um aviso para a diretoria estornar o pagamento em Associados do período.
+- **Sem cobrança dupla:** pagamento registrado à mão, recusa ou desfazer a aprovação cancelam o link aberto.
+- **E-mails:** pedido aprovado (com o link, quando existe), recusado (com o motivo) e pagamento confirmado.
+
 ## 2.26.0 — Associe-se pelo site e contador de pedidos
 
 Sem migration.

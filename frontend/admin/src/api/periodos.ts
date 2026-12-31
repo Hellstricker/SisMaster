@@ -225,6 +225,10 @@ export interface AssociacaoDoPeriodo {
   motivoRecusa: string | null;
   pago: number;
   pagamentos: PagamentoDaAssociacaoDoPeriodo[];
+  /** Pagamento online ligado e pedido aprovado aguardando o pagamento. */
+  podeGerarLink: boolean;
+  /** Link de pagamento online aberto (aguardando o pagamento). */
+  link: { id: string; url: string; expiraEm: string; valor: number } | null;
 }
 export interface AssociacoesDoPeriodo { periodo: { id: string; nome: string; anuidade: number | null }; associacoes: AssociacaoDoPeriodo[] }
 
@@ -248,5 +252,9 @@ export const desfazerAprovacaoDaAssociacao = (a: string, p: string, id: string, 
   enviar('POST', `${rotaAssociacoes(a, p)}/${id}/desfazer-aprovacao`, { motivo }, 'Erro ao desfazer a aprovação');
 export const registrarPagamentoDaAssociacao = (a: string, p: string, id: string, data: string) =>
   enviar('POST', `${rotaAssociacoes(a, p)}/${id}/pagamentos`, { data }, 'Erro ao registrar o pagamento');
+export const gerarLinkDaAssociacao = (a: string, p: string, id: string) =>
+  enviarComResposta<{ id: string; url: string; expiraEm: string; valor: number }>('POST', `${rotaAssociacoes(a, p)}/${id}/link`, {}, 'Erro ao gerar o link de pagamento');
+export const cancelarLinkDaAssociacao = (a: string, p: string, id: string, cobrancaId: string) =>
+  enviar('POST', `${rotaAssociacoes(a, p)}/${id}/link/${cobrancaId}/cancelar`, {}, 'Erro ao cancelar o link');
 export const estornarPagamentoDaAssociacao = (a: string, p: string, id: string, pagamentoId: string, motivo: string) =>
   enviar('POST', `${rotaAssociacoes(a, p)}/${id}/pagamentos/${pagamentoId}/estornar`, { motivo }, 'Erro ao estornar o pagamento');

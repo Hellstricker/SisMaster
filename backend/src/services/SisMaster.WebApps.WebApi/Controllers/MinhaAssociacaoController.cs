@@ -21,7 +21,7 @@ namespace SisMaster.WebApps.WebApi.Controllers;
 /// </summary>
 [Route("api/participante/associacao")]
 [Authorize(Policy = Politicas.Participante)]
-public class MinhaAssociacaoController(CampeonatoDbContext contexto, IPessoaRepository pessoas, IAcessoDoUsuario acesso, IAuditoria auditoria) : MainController
+public class MinhaAssociacaoController(CampeonatoDbContext contexto, IPessoaRepository pessoas, IAcessoDoUsuario acesso, IAuditoria auditoria, CobrancasOnlineServico cobrancas) : MainController
 {
     public sealed record PedidoRequest(bool AceiteDados);
 
@@ -41,6 +41,12 @@ public class MinhaAssociacaoController(CampeonatoDbContext contexto, IPessoaRepo
         var minhas = pessoa is null
             ? new Dictionary<Guid, AssociacaoDoPeriodo>()
             : (await contexto.AssociacoesDoPeriodo.AsNoTracking().Include(a => a.Pagamentos).Where(a => a.PessoaId == pessoa.Id).ToListAsync(ct)).ToDictionary(a => a.PeriodoId);
+        var hojeLocal = RelogioLocal.Hoje;
+        var idsMinhas = minhas.Values.Select(m => m.Id).ToList();
+        var links = (await contexto.CobrancasOnline.AsNoTracking().Where(c => c.AssociacaoDoPeriodoId != null && idsMinhas.Contains(c.AssociacaoDoPeriodoId.Value)
+                && c.Status == Domain.Pagamentos.StatusDaCobranca.Criada && c.ExpiraEm >= hojeLocal).ToListAsync(ct))
+            .GroupBy(c => c.AssociacaoDoPeriodoId!.Value).ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.CriadaEm).First());
+        var online = await contexto.Associacoes.AsNoTracking().Select(a => new { a.Id, Habilitado = a.PagamentoOnlineHabilitado, PessoaPodeGerar = a.PagamentoOnlinePessoaPodeGerar }).ToDictionaryAsync(a => a.Id, ct);
         return CustomResponse(new
         {
             Vinculada = pessoa is not null,
@@ -55,11 +61,30 @@ public class MinhaAssociacaoController(CampeonatoDbContext contexto, IPessoaRepo
                     Minha = m is null ? null : new
                     {
                         Status = m.Status.ToString(), Origem = m.Origem.ToString(), m.Direta,
-                        Desde = m.Desde?.ToString("yyyy-MM-dd"), m.MotivoRecusa, Pago = m.TotalPago
+                        Desde = m.Desde?.ToString("yyyy-MM-dd"), m.MotivoRecusa, Pago = m.TotalPago,
+                        PodeGerarLink = m.Direta && m.Status == StatusDaAssociacao.AguardandoPagamento && online.TryGetValue(p.AssociacaoId, out var o) && o.Habilitado && o.PessoaPodeGerar,
+                        Link = links.TryGetValue(m.Id, out var lk) ? new { lk.Url, ExpiraEm = lk.ExpiraEm.ToString("yyyy-MM-dd"), lk.Valor } : null
                     }
                 };
             }).ToList()
         });
+    }
+
+    /// <summary>Gera (ou reaproveita) o link de pagamento online da anuidade do próprio pedido aprovado.</summary>
+    [EnableRateLimiting("vinculo")]
+    [HttpPost("periodos/{periodoId:guid}/link")]
+    public async Task<ActionResult> GerarLink(Guid periodoId, CancellationToken ct)
+    {
+        if (acesso.Id is null) return Unauthorized();
+        try
+        {
+            var pessoa = await PessoaAsync(ct) ?? throw new DomainException("Cadastro não encontrado");
+            var a = await contexto.AssociacoesDoPeriodo.AsNoTracking().FirstOrDefaultAsync(x => x.PessoaId == pessoa.Id && x.PeriodoId == periodoId, ct)
+                ?? throw new DomainException("Você ainda não tem pedido de associação neste período");
+            var c = await cobrancas.GarantirLinkDaAnuidadeAsync(a.Id, porDiretoria: false, "pessoa", ct);
+            return CustomResponse(new { c.Url, ExpiraEm = c.ExpiraEm.ToString("yyyy-MM-dd"), c.Valor });
+        }
+        catch (DomainException ex) { AdicionarErro(ex.Message); return CustomResponse(); }
     }
 
     /// <summary>Pede a associação no período. A diretoria aprova; depois a pessoa combina o pagamento da anuidade com ela.</summary>

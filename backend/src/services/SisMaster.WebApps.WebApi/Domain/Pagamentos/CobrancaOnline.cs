@@ -85,12 +85,32 @@ public class CobrancaOnline : Entity
     /// <summary>De onde veio a notícia do estorno (mesmas origens da baixa).</summary>
     public string? OrigemDoEstorno { get; private set; }
 
+    /// <summary>Quando preenchido, é a anuidade de uma associação sem campeonato (pedido direto): a cobrança não tem itens de ficha e a baixa vai para o pagamento da associação.</summary>
+    public Guid? AssociacaoDoPeriodoId { get; private set; }
+
     public IReadOnlyCollection<ItemDaCobranca> Itens => _itens.AsReadOnly();
 
     protected CobrancaOnline() { }
 
+    /// <summary>Cobrança da anuidade de um pedido direto de associação (sem ficha).</summary>
+    public static CobrancaOnline DaAnuidade(Guid associacaoId, Guid associacaoDoPeriodoId, string provedor, bool producao, decimal valor, int parcelas,
+        FormasDePagamento formas, string descricao, DateOnly expiraEm, string? criadaPor, DateTime agoraUtc)
+    {
+        Validacoes.ValidarSeMenorQue(valor, 0.01m, "O valor da anuidade deve ser maior que zero");
+        var c = new CobrancaOnline(associacaoId, provedor, producao, [], parcelas, formas, descricao, expiraEm, criadaPor, true, agoraUtc, valor);
+        c.AssociacaoDoPeriodoId = associacaoDoPeriodoId;
+        return c;
+    }
+
+    private CobrancaOnline(Guid associacaoId, string provedor, bool producao, IEnumerable<(Guid InscricaoId, TipoPagamento Tipo, decimal Valor)> itens, int parcelas,
+        FormasDePagamento formas, string descricao, DateOnly expiraEm, string? criadaPor, bool avisarPorEmail, DateTime agoraUtc, decimal valor)
+        : this(associacaoId, provedor, producao, itens, parcelas, formas, descricao, expiraEm, criadaPor, avisarPorEmail, agoraUtc, exigirItens: false)
+    {
+        Valor = valor;
+    }
+
     public CobrancaOnline(Guid associacaoId, string provedor, bool producao, IEnumerable<(Guid InscricaoId, TipoPagamento Tipo, decimal Valor)> itens, int parcelas,
-        FormasDePagamento formas, string descricao, DateOnly expiraEm, string? criadaPor, bool avisarPorEmail, DateTime agoraUtc)
+        FormasDePagamento formas, string descricao, DateOnly expiraEm, string? criadaPor, bool avisarPorEmail, DateTime agoraUtc, bool exigirItens = true)
     {
         Validacoes.ValidarSeVerdadeiro(associacaoId == Guid.Empty, "Associação da cobrança não informada");
         Validacoes.ValidarSeVazio(provedor, "Provedor de pagamento não informado");
@@ -114,7 +134,7 @@ public class CobrancaOnline : Entity
 
         foreach (var (inscricaoId, tipo, valor) in itens)
             _itens.Add(new ItemDaCobranca(Id, inscricaoId, tipo, valor));
-        Validacoes.ValidarSeVerdadeiro(_itens.Count == 0, "A cobrança precisa de ao menos um item");
+        Validacoes.ValidarSeVerdadeiro(exigirItens && _itens.Count == 0, "A cobrança precisa de ao menos um item");
         Valor = _itens.Sum(i => i.Valor);
         Validacoes.ValidarSeVerdadeiro(_itens.GroupBy(i => (i.InscricaoId, i.Tipo)).Any(g => g.Count() > 1 && g.Key.Tipo == TipoPagamento.Taxa),
             "A taxa de uma ficha só pode aparecer uma vez na cobrança");

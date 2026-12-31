@@ -28,13 +28,16 @@ public class PagamentoDaAssociacao : Entity
     public DateTime RegistradoEm { get; private set; }
     public DateTime? EstornadoEm { get; private set; }
     public string? MotivoEstorno { get; private set; }
+    /// <summary>O link de pagamento online que originou o pagamento (nulo quando a diretoria registrou à mão). Faz a baixa ser idempotente.</summary>
+    public Guid? CobrancaOnlineId { get; private set; }
     public bool Ativo => EstornadoEm is null;
 
     protected PagamentoDaAssociacao() { }
 
-    internal PagamentoDaAssociacao(Guid associacaoId, decimal valor, DateOnly data)
+    internal PagamentoDaAssociacao(Guid associacaoId, decimal valor, DateOnly data, Guid? cobrancaOnlineId = null)
     {
         AssociacaoDoPeriodoId = associacaoId;
+        CobrancaOnlineId = cobrancaOnlineId;
         Valor = Math.Round(valor, 2, MidpointRounding.AwayFromZero);
         Data = data;
         RegistradoEm = Relogio.UtcAgora;
@@ -146,12 +149,12 @@ public class AssociacaoDoPeriodo : Entity
     }
 
     /// <summary>Registra o pagamento da anuidade; a pessoa fica associada.</summary>
-    public PagamentoDaAssociacao RegistrarPagamento(decimal valor, DateOnly data)
+    public PagamentoDaAssociacao RegistrarPagamento(decimal valor, DateOnly data, Guid? cobrancaOnlineId = null)
     {
         ExigirDireta();
         if (Status != StatusDaAssociacao.AguardandoPagamento) throw new DomainException("A diretoria precisa aprovar o pedido antes de registrar o pagamento");
         if (valor <= 0m) throw new DomainException("Informe o valor pago");
-        var pagamento = new PagamentoDaAssociacao(Id, valor, data);
+        var pagamento = new PagamentoDaAssociacao(Id, valor, data, cobrancaOnlineId);
         _pagamentos.Add(pagamento);
         Efetivar(data);
         return pagamento;

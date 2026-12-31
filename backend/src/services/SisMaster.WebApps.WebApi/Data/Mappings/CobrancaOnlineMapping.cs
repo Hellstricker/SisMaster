@@ -27,6 +27,7 @@ public class CobrancaOnlineMapping : IEntityTypeConfiguration<CobrancaOnline>
         builder.HasMany(c => c.Itens).WithOne().HasForeignKey(i => i.CobrancaOnlineId).OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(c => c.Itens).UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        builder.HasIndex(c => c.AssociacaoDoPeriodoId);
         builder.HasIndex(c => new { c.Provedor, c.IdExterno });
         builder.HasIndex(c => new { c.AssociacaoId, c.Provedor, c.Status });
         builder.HasIndex(c => new { c.Status, c.ProximaConsultaEm });
