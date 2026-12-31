@@ -5,23 +5,6 @@ using SisMaster.WebApps.WebApi.Domain.Participantes;
 
 namespace SisMaster.WebApps.WebApi.Data.Mappings;
 
-public class AdesaoMapping : IEntityTypeConfiguration<Adesao>
-{
-    public void Configure(EntityTypeBuilder<Adesao> builder)
-    {
-        builder.ToTable("Adesoes");
-        builder.HasKey(a => a.Id);
-        builder.Property(a => a.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
-        builder.Property(a => a.MotivoRecusa).HasMaxLength(500);
-        builder.HasOne<Pessoa>().WithMany().HasForeignKey(a => a.PessoaId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<PeriodoDaAssociacao>().WithMany().HasForeignKey(a => a.PeriodoId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(a => a.InscricaoId).IsUnique();
-        builder.HasIndex(a => new { a.PeriodoId, a.PessoaId });
-        builder.Ignore(a => a.Efetivada);
-        builder.Ignore(a => a.Notificacoes);
-    }
-}
-
 public class AssociacaoDoPeriodoMapping : IEntityTypeConfiguration<AssociacaoDoPeriodo>
 {
     public void Configure(EntityTypeBuilder<AssociacaoDoPeriodo> builder)

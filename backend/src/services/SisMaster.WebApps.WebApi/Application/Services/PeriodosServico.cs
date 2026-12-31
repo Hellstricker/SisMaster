@@ -36,13 +36,13 @@ public class PeriodosServico(CampeonatoDbContext contexto)
     }
 
     /// <summary>
-    /// Fichas que sustentam o vínculo de associado: de temporada de associados, com algum pedido efetivado ou a adesão efetivada.
-    /// O vínculo em si é gravado à parte (<see cref="Vinculo"/>) e mantido em dia a cada gravação; estas fichas servem para detalhar origem e valores.
+    /// Fichas que sustentam a associação: de temporada de associados, com algum pedido de categoria efetivado.
+    /// A associação em si é gravada à parte (<see cref="AssociacaoDoPeriodo"/>) e mantida em dia a cada gravação; estas fichas servem para detalhar origem e valores.
     /// </summary>
     private IQueryable<Inscricao> FichasDeAssociadosDaAssociacao(Guid associacaoId) =>
         contexto.Inscricoes.AsNoTracking().Where(i => i.Temporada!.Periodo.AssociacaoId == associacaoId
             && i.Temporada!.Publico != TipoDePublico.Aberto
-            && (i.Adesao!.Status == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)));
+            && i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada));
 
     /// <summary>As pessoas associadas no período, sem precisar da associação (o período já a define).</summary>
     public async Task<HashSet<Guid>> PessoasAssociadasDoPeriodoAsync(Guid periodoId, CancellationToken ct) =>

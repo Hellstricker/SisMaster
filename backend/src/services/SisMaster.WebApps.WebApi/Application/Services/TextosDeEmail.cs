@@ -29,13 +29,11 @@ public static class TextosDeEmail
     public static string AssociacaoRecusada(string? motivo) =>
         $"O seu pedido de associação foi recusado.\n\nMotivo: {motivo}\n\nNenhum valor foi cobrado. Em caso de dúvida, fale com a diretoria da associação.";
 
-    public static string TaxaConfirmada(IReadOnlyList<string> efetivadas, bool associacaoEfetivada, string site)
+    public static string TaxaConfirmada(IReadOnlyList<string> efetivadas, string site)
     {
         var texto = efetivadas.Count > 0
             ? $"Recebemos o pagamento da taxa de inscrição. Estão efetivados: {string.Join(", ", efetivadas)}."
-            : associacaoEfetivada
-                ? "Recebemos o pagamento da taxa de inscrição. A sua associação nesta temporada está efetivada."
-                : "Recebemos o pagamento da taxa de inscrição.";
+            : "Recebemos o pagamento da taxa de inscrição.";
         return $"{texto}\n\nSe houver parcelas a pagar, você vê os valores e os vencimentos em Parcelas e pagamentos: {site}/minha-conta#parcelas";
     }
 

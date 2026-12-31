@@ -34,9 +34,6 @@ public class AvisosDeInscricao(IEnviadorDeEmail email, ILogger<AvisosDeInscricao
             TextosDeEmail.Recusada([(pedido.TemporadaCategoria.Nome, pedido.MotivoRecusa)], Site),
             ct);
 
-    public Task AssociacaoAprovadaAsync(Inscricao ficha, bool avisar, CancellationToken ct) =>
-        EnviarMontado(ficha, avisar, TipoDeAviso.Aprovacao, ct);
-
     private async Task EnviarMontado(Inscricao ficha, bool avisar, TipoDeAviso tipo, CancellationToken ct)
     {
         if (!ficha.VeioDoSite && !avisar) return;
@@ -66,16 +63,11 @@ public class AvisosDeInscricao(IEnviadorDeEmail email, ILogger<AvisosDeInscricao
         }
     }
 
-    public Task AssociacaoRecusadaAsync(Inscricao ficha, bool avisar, CancellationToken ct) =>
-        Enviar(ficha, avisar, $"Associação recusada — {Referencia(ficha)}",
-            TextosDeEmail.AssociacaoRecusada(ficha.MotivoRecusaAssociacao),
-            ct);
-
     public Task TaxaConfirmadaAsync(Inscricao ficha, bool avisar, CancellationToken ct)
     {
         var efetivadas = ficha.Categorias.Where(c => c.Status == StatusInscricaoCategoria.Efetivada).Select(c => c.TemporadaCategoria.Nome).ToList();
         return Enviar(ficha, avisar, $"Pagamento confirmado — {Referencia(ficha)}",
-            TextosDeEmail.TaxaConfirmada(efetivadas, ficha.AssociacaoEfetivada, Site),
+            TextosDeEmail.TaxaConfirmada(efetivadas, Site),
             ct);
     }
 

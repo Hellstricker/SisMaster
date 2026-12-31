@@ -6,8 +6,8 @@ using SisMaster.WebApps.WebApi.Domain.Participantes;
 namespace SisMaster.WebApps.WebApi.Data;
 
 /// <summary>
-/// Mantém a <see cref="AssociacaoDoPeriodo"/> de cada pessoa e período em dia com as fichas: depois de gravar qualquer mudança em ficha, pedido de categoria,
-/// adesão ou pagamento, refaz a associação das pessoas e períodos afetados. A pessoa é associada no período quando tem ficha em campeonato de
+/// Mantém a <see cref="AssociacaoDoPeriodo"/> de cada pessoa e período em dia com as fichas: depois de gravar qualquer mudança em ficha, pedido de categoria
+/// ou pagamento, refaz a associação das pessoas e períodos afetados. A pessoa é associada no período quando tem ficha em campeonato de
 /// associados com algum pedido efetivado, ou quando o pedido direto dela (sem ficha) está efetivado. Sem nada que a sustente, a associação some.
 /// </summary>
 internal static class SincronizacaoDeAssociacoes
@@ -36,7 +36,6 @@ internal static class SincronizacaoDeAssociacoes
                         removidas.Add((antiga, i.TemporadaId));
                     break;
                 case InscricaoCategoria c: fichas.Add(c.InscricaoId); break;
-                case Adesao a: fichas.Add(a.InscricaoId); break;
                 case PagamentoInscricao p: fichas.Add(p.InscricaoId); break;
                 // pedido direto (sem ficha): a gestão mexe na própria associação ou no pagamento dela
                 case AssociacaoDoPeriodo a when a.Direta: associacoes.Add(a.Id); break;
@@ -75,8 +74,8 @@ internal static class SincronizacaoDeAssociacoes
     }
 
     /// <summary>
-    /// Situação da associação de uma pessoa em um período, a partir das fichas dela em campeonatos de associados: efetivada se algum pedido (de categoria
-    /// ou a adesão) está efetivado; senão aguardando pagamento; senão pendente; recusada só quando o único que existe é uma adesão recusada.
+    /// Situação da associação de uma pessoa em um período, a partir das fichas dela em campeonatos de associados: efetivada se algum pedido de categoria
+    /// está efetivado; senão aguardando pagamento; senão pendente. Pedido recusado não sustenta associação.
     /// Sem nenhum pedido que a sustente, não há associação.
     /// </summary>
     internal static (StatusDaAssociacao Status, OrigemDaAssociacao Origem, DateOnly? Desde, string? Motivo)? Derivar(IReadOnlyList<Inscricao> fichas)
@@ -84,25 +83,22 @@ internal static class SincronizacaoDeAssociacoes
         var estados = new List<StatusInscricaoCategoria>();
         foreach (var f in fichas)
         {
-            if (f.Adesao is not null) estados.Add(f.Adesao.Status);
             estados.AddRange(f.Categorias.Select(c => c.Status));
         }
         StatusDaAssociacao status;
         if (estados.Contains(StatusInscricaoCategoria.Efetivada)) status = StatusDaAssociacao.Efetivada;
         else if (estados.Contains(StatusInscricaoCategoria.AguardandoPagamento)) status = StatusDaAssociacao.AguardandoPagamento;
         else if (estados.Contains(StatusInscricaoCategoria.Pendente)) status = StatusDaAssociacao.Pendente;
-        else if (fichas.Any(f => f.Adesao is { Status: StatusInscricaoCategoria.Recusada })) status = StatusDaAssociacao.Recusada;
         else return null;
 
-        var origem = fichas.Any(f => f.Categorias.Count > 0) ? OrigemDaAssociacao.Inscricao : OrigemDaAssociacao.PedidoDireto;
+        var origem = OrigemDaAssociacao.Inscricao;
         DateOnly? desde = null;
         if (status == StatusDaAssociacao.Efetivada)
         {
             var taxas = fichas.SelectMany(f => f.Pagamentos).Where(p => p.Ativo && p.Tipo == TipoPagamento.Taxa).Select(p => p.Data).ToList();
             desde = taxas.Count > 0 ? taxas.Min() : DateOnly.FromDateTime(RelogioLocal.Agora);
         }
-        var motivo = status == StatusDaAssociacao.Recusada ? fichas.Select(f => f.Adesao?.MotivoRecusa).FirstOrDefault(m => m is not null) : null;
-        return (status, origem, desde, motivo);
+        return (status, origem, desde, null);
     }
 
     /// <summary>Refaz a associação da pessoa no período (cria, atualiza ou remove). Devolve verdadeiro se algo mudou.</summary>

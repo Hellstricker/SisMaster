@@ -390,13 +390,13 @@ public sealed class MailingServico(
         {
             foreach (var v in await db.AssociadosEfetivados.AsNoTracking().Where(v => v.PeriodoId == periodoId && lote.Contains(v.PessoaId)).ToListAsync(ct))
                 vinculos[v.PessoaId] = v.Desde ?? DateOnly.FromDateTime(v.CriadaEm);
-            var inscricoes = await db.Inscricoes.AsNoTracking().Include(i => i.Categorias).Include(i => i.Adesao)
+            var inscricoes = await db.Inscricoes.AsNoTracking().Include(i => i.Categorias)
                 .Where(i => lote.Contains(i.PessoaId) && db.Temporadas.Any(t => t.Id == i.TemporadaId && t.PeriodoId == periodoId))
                 .ToListAsync(ct);
             foreach (var i in inscricoes)
             {
                 if (!fichas.TryGetValue(i.PessoaId, out var l)) fichas[i.PessoaId] = l = [];
-                l.Add(new FichaParaCruzar(i.DataEnvio, i.Adesao?.Status, i.Categorias.Select(x => x.Status).ToList()));
+                l.Add(new FichaParaCruzar(i.DataEnvio, i.Categorias.Select(x => x.Status).ToList()));
             }
         }
 

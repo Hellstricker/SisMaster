@@ -66,7 +66,6 @@ public static class DependenciesConfiguration
         services.AddScoped<SisMaster.WebApps.WebApi.Application.Services.InscricaoDeEquipeServico>();
         services.AddScoped<SisMaster.WebApps.WebApi.Application.Services.ConviteDeAtletaServico>();
         services.AddScoped<SisMaster.WebApps.WebApi.Application.Services.UniaoDeCadastros>();
-        services.AddScoped<SisMaster.WebApps.WebApi.Application.Services.ConversaoDeFichasSoAssociacao>();
         services.AddScoped<JogosDoArbitroQuery>();
         services.AddScoped<JogosDaTemporadaQuery>();
         services.AddScoped<SisMaster.WebApps.WebApi.Application.Services.ConferenciaDeAgendaServico>();

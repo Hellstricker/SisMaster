@@ -66,7 +66,7 @@ test('aviso de pagamento: Pix da associação, link da ficha e mensagem do Whats
     const temporadaCategoriaId = dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadaId}`)).categorias[0].id;
     await chamar(request, token, 'POST', '/api/inscricoes', {
       temporadaId, nome, cpf: cpfValido(Date.now() % 1_000_000 + 11), nascimento: '1975-05-10', sexo: 'Masculino', email: `aviso.${sufixo}@teste.com`,
-      telefone: '(71) 99999-0000', telefoneWhatsapp: true, consentimentoLgpd: true, temporadaCategoriaIds: [temporadaCategoriaId], soAssociacao: false,
+      telefone: '(71) 99999-0000', telefoneWhatsapp: true, consentimentoLgpd: true, temporadaCategoriaIds: [temporadaCategoriaId],
     });
   });
 

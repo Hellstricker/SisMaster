@@ -43,12 +43,6 @@ public class EnviarInscricaoCommandHandler : IRequestHandler<EnviarInscricaoComm
             if (request.PelaDiretoria) temporada.ValidarAceitaInscricaoDaDiretoria();
             else temporada.ValidarAceitaInscricoes();
 
-            if (request.SoAssociacao && temporada.Aberta)
-            {
-                request.ValidationResult.Errors.Add(new ValidationFailure(string.Empty, "Torneio aberto não tem associação: só há inscrição em categoria"));
-                return request.ValidationResult;
-            }
-
             var categorias = new List<TemporadaCategoria>();
             foreach (var id in request.TemporadaCategoriaIds.Distinct())
             {
@@ -72,14 +66,13 @@ public class EnviarInscricaoCommandHandler : IRequestHandler<EnviarInscricaoComm
                 pessoa.DefinirComplementares(complementares, ModoDosComplementares.PreencherVazios);
 
             // Mesmas regras do site (inscrição ativa, já associado), com o texto voltado à diretoria.
-            if (!pessoaNova) await _regras.ValidarAsync(pessoa, temporada, request.SoAssociacao, categorias, pelaDiretoria: true, cancellationToken);
+            if (!pessoaNova) await _regras.ValidarAsync(pessoa, temporada, categorias, pelaDiretoria: true, cancellationToken);
 
             var inscricao = new Inscricao(pessoa.Id, temporada.Id, request.AlturaCm, request.PesoKg, request.Posicao,
                 request.PossuiPlanoSaude, request.NomePlanoSaude, request.ConsentimentoLgpd);
             foreach (var tc in categorias)
                 inscricao.AdicionarCategoria(tc.Id);
             inscricao.InformarUltimoAnoBasquete(request.UltimoAnoBasquete);
-            if (request.SoAssociacao) inscricao.MarcarSoAssociacao(temporada.PeriodoId);
             if (temporada.IndicacaoHabilitada)
                 inscricao.InformarIndicacaoPorTexto(request.IndicadoPorTexto);
 

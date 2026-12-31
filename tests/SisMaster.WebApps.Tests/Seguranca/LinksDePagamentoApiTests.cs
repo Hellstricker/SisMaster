@@ -52,12 +52,23 @@ public class LinksDePagamentoApiTests
         (await Chamar(admin, HttpMethod.Post, "/api/inscricoes", new
         {
             temporadaId = e.TemporadaId, nome = "Marta Souza Rocha", cpf, nascimento = "1975-03-20", sexo = "Feminino", email = $"{cpf}@exemplo.test",
-            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
+            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = new[] { await PrimeiraCategoriaAsync(admin, e.TemporadaId) },
         })).Status.Should().Be(HttpStatusCode.NoContent);
         var fichas = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/temporadas/{e.TemporadaId}/inscricoes")).Corpo).RootElement;
         var id = fichas.EnumerateArray().Single().GetProperty("id").GetGuid();
-        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{id}/associacao/aprovar", new { avisarPorEmail = true })).Status.Should().Be(HttpStatusCode.NoContent);
+        (await AprovarAsync(admin, e, id, true)).Status.Should().Be(HttpStatusCode.NoContent);
         return (admin, e, id, cpf);
+    }
+
+    private static async Task<Guid> PrimeiraCategoriaAsync(HttpClient admin, Guid temporada) =>
+        JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/temporadas/{temporada}")).Corpo).RootElement.GetProperty("categorias").EnumerateArray().First().GetProperty("id").GetGuid();
+
+    /// <summary>Aprova o pedido de categoria da ficha (a diretoria aprova o pedido; a ficha só de associação deixou de existir).</summary>
+    private static async Task<(HttpStatusCode Status, string Corpo)> AprovarAsync(HttpClient admin, Estrutura e, Guid ficha, bool avisarPorEmail)
+    {
+        var fichas = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/temporadas/{e.TemporadaId}/inscricoes")).Corpo).RootElement;
+        var pedido = fichas.EnumerateArray().Single(f => f.GetProperty("id").GetGuid() == ficha).GetProperty("categorias").EnumerateArray().Single().GetProperty("id").GetGuid();
+        return await Chamar(admin, HttpMethod.Patch, $"/api/inscricoes-categorias/{pedido}/aprovar", new { justificativaExcecao = "Teste", avisarPorEmail });
     }
 
     private static async Task<JsonElement> Links(HttpClient admin, Guid ficha) =>
@@ -201,7 +212,7 @@ public class LinksDePagamentoApiTests
         (await Chamar(admin, HttpMethod.Post, "/api/inscricoes", new
         {
             temporadaId = e.TemporadaId, nome = "Marta Souza Rocha", cpf, nascimento = "1975-03-20", sexo = "Feminino", email = $"{cpf}@exemplo.test",
-            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
+            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = new[] { await PrimeiraCategoriaAsync(admin, e.TemporadaId) },
         })).Status.Should().Be(HttpStatusCode.NoContent);
         var fichas = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/temporadas/{e.TemporadaId}/inscricoes")).Corpo).RootElement;
         return (admin, e, fichas.EnumerateArray().Single().GetProperty("id").GetGuid(), $"{cpf}@exemplo.test");
@@ -217,7 +228,7 @@ public class LinksDePagamentoApiTests
         var (admin, e, ficha, email) = await FichaPendenteComProvedorFalhandoAsync("LinkAborta");
 
         // Vai sair e-mail com o link e o link não sai: a aprovação não acontece.
-        var recusada = await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/associacao/aprovar", new { avisarPorEmail = true });
+        var recusada = await AprovarAsync(admin, e, ficha, true);
         recusada.Status.Should().Be(HttpStatusCode.BadRequest);
         recusada.Corpo.Should().Contain("Não foi possível gerar o link de pagamento online").And.Contain("Falha simulada pelo provedor de teste")
             .And.Contain("A aprovação não foi feita e nenhum e-mail foi enviado");
@@ -226,7 +237,7 @@ public class LinksDePagamentoApiTests
 
         // Corrigido o problema, a mesma aprovação passa: prova que a tentativa anterior não gravou nada (a ficha continuava pendente).
         (await CorrigirProvedor(admin, e)).Status.Should().Be(HttpStatusCode.NoContent);
-        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/associacao/aprovar", new { avisarPorEmail = true })).Status.Should().Be(HttpStatusCode.NoContent);
+        (await AprovarAsync(admin, e, ficha, true)).Status.Should().Be(HttpStatusCode.NoContent);
         var link = (await Links(admin, ficha)).EnumerateArray().Single();
         _fabrica.Emails.Enviados.Should().Contain(m => m.Para == email && m.Corpo.Contains(link.GetProperty("url").GetString()!));
     }
@@ -238,7 +249,7 @@ public class LinksDePagamentoApiTests
         var (admin, e, ficha, email) = await FichaPendenteComProvedorFalhandoAsync("LinkAviso");
 
         // Aprovar sem avisar a pessoa: nenhuma mensagem depende do link, a aprovação segue.
-        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/associacao/aprovar", new { avisarPorEmail = false })).Status.Should().Be(HttpStatusCode.NoContent);
+        (await AprovarAsync(admin, e, ficha, false)).Status.Should().Be(HttpStatusCode.NoContent);
 
         // Lembrete por e-mail e prévia do WhatsApp (tipo 1 = lembrete da taxa): recusados, com o motivo, e nada enviado.
         var envio = await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/aviso/email", new { tipo = 1 });
@@ -341,7 +352,7 @@ public class LinksDePagamentoApiTests
     {
         if (SemBanco) return;
         var (admin, e, ficha, _) = await FichaPendenteComProvedorFalhandoAsync("LogsDeErro");
-        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/associacao/aprovar", new { avisarPorEmail = true })).Status.Should().Be(HttpStatusCode.BadRequest);
+        (await AprovarAsync(admin, e, ficha, true)).Status.Should().Be(HttpStatusCode.BadRequest);
 
         // A gravação é em segundo plano: espera o registro aparecer.
         JsonElement? grupo = null;

@@ -151,7 +151,7 @@ public class AvisoDePagamentoApiTests
         (await Chamar(admin, HttpMethod.Post, "/api/inscricoes", new
         {
             temporadaId = e.TemporadaId, nome = "Paula Mendes Lima", cpf, nascimento = "1990-05-10", sexo = "Feminino", email = $"{cpf}@exemplo.test",
-            telefone = "(71) 99999-0000", telefoneWhatsapp = true, consentimentoLgpd = true, temporadaCategoriaIds = new[] { tc }, soAssociacao = false,
+            telefone = "(71) 99999-0000", telefoneWhatsapp = true, consentimentoLgpd = true, temporadaCategoriaIds = new[] { tc },
         })).Status.Should().Be(HttpStatusCode.NoContent);
         var fichas = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/temporadas/{e.TemporadaId}/inscricoes")).Corpo).RootElement;
         var ficha = fichas.EnumerateArray().Single(f => f.GetProperty("pessoa").GetProperty("nome").GetString() == "Paula Mendes Lima");

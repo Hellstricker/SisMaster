@@ -82,8 +82,6 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
     setComp(c => ({ ...c, logradouro: c.logradouro || e.logradouro || '', bairro: c.bairro || e.bairro || '', cidade: c.cidade || e.cidade || '', uf: c.uf || e.uf || '' }));
     setCepMsg('Endereço preenchido pelo CEP: confira e complete o número.');
   }
-  // O que a pessoa quer: jogar (escolhe categorias) ou só se associar (sem categoria nem ficha esportiva).
-  const [modo, setModo] = useState<'jogar' | 'associar'>('jogar');
 
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -134,8 +132,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
 
   const t = preparo.temporada;
   const titulo = `${t.campeonato} · ${t.ano}`;
-  const soAssociacao = modo === 'associar';
-  // Torneio aberto não tem associação; quem já tem inscrição ativa na temporada, ou já é associado no período, não pede só associação.
+  // Quem só quer se associar usa a página Associe-se. Torneio aberto não tem associação; quem já tem inscrição ativa na temporada, ou já é associado no período, não vê o aviso.
   const podeSoAssociacao = !t.aberta && !preparo.inscricaoAtiva && !preparo.jaAssociadoNoPeriodo;
 
   if (!t.abertas) {
@@ -145,18 +142,6 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
         <p>{titulo}</p>
         <p className="muted">As inscrições desta temporada não estão abertas no momento.</p>
         <Link className="btn block" href="/">Voltar ao início</Link>
-      </div>
-    );
-  }
-
-  if (preparo.associacaoAtiva) {
-    return (
-      <div className="card conta centro">
-        <h1>Você já tem uma inscrição de associação</h1>
-        <p>{titulo}</p>
-        <p className="muted">Acompanhe em Minhas inscrições. Para passar a participar do campeonato, fale com a diretoria.</p>
-        <Link className="btn primary block" href="/minhas-inscricoes">Minhas inscrições</Link>
-        <Link className="btn block" href="/contato">Falar com a diretoria</Link>
       </div>
     );
   }
@@ -173,7 +158,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
       if (!r.ok) return setErro(r.erro);
       if (r.dados.situacao === 'Menor') return setBloqueio('Menor');
       if (r.dados.pessoa) setPessoa(r.dados.pessoa);
-      return setPasso(soAssociacao ? 6 : 2);
+      return setPasso(2);
     }
     if (nome.trim().length < 3) return setErro('Informe o nome completo.');
     if (!cpfValido(cpf)) return setErro('CPF inválido. Confira os 11 números.');
@@ -186,7 +171,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
     if (!r.ok) return setErro(r.erro);
     if (r.dados.situacao !== 'Vinculada' || !r.dados.pessoa) return setBloqueio(r.dados.situacao === 'Menor' ? 'Menor' : 'Bloqueada');
     setPessoa(r.dados.pessoa);
-    setPasso(soAssociacao ? 6 : 2);
+    setPasso(2);
   }
 
   // ---------- passo 2: ficha ----------
@@ -219,7 +204,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
     if (comp.contatoTelefone && ![10, 11].includes(comp.contatoTelefone.replace(/\D/g, '').length)) return setErro('Telefone de emergência incompleto: informe o DDD e o número.');
     if (comp.instagram && !/^@?[A-Za-z0-9._]{1,30}$/.test(comp.instagram.trim())) return setErro('Instagram: informe só o usuário, como @usuario.');
     const ano = Number(comp.ultimoAno);
-    if (!soAssociacao && comp.ultimoAno && (comp.ultimoAno.length !== 4 || ano < 1930 || ano > new Date().getFullYear())) return setErro(`Último ano jogando basquete: informe um ano entre 1930 e ${new Date().getFullYear()}.`);
+    if (comp.ultimoAno && (comp.ultimoAno.length !== 4 || ano < 1930 || ano > new Date().getFullYear())) return setErro(`Último ano jogando basquete: informe um ano entre 1930 e ${new Date().getFullYear()}.`);
     setPasso(4);
   }
 
@@ -231,15 +216,14 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
     const r = await chamarApi<InscricaoEnviada>('POST', '/api/participante/inscricoes', {
       temporadaId,
       codigoDeEnvio: codigoDeEnvio(temporadaId),
-      alturaCm: soAssociacao || ficha.altura.trim() === '' ? null : Number(ficha.altura),
-      pesoKg: soAssociacao || ficha.peso.trim() === '' ? null : Number(ficha.peso),
-      posicao: soAssociacao ? null : ficha.posicao || null,
-      possuiPlanoSaude: !soAssociacao && ficha.plano === 'sim',
-      nomePlanoSaude: !soAssociacao && ficha.plano === 'sim' ? ficha.nomePlano.trim() : null,
+      alturaCm: ficha.altura.trim() === '' ? null : Number(ficha.altura),
+      pesoKg: ficha.peso.trim() === '' ? null : Number(ficha.peso),
+      posicao: ficha.posicao || null,
+      possuiPlanoSaude: ficha.plano === 'sim',
+      nomePlanoSaude: ficha.plano === 'sim' ? ficha.nomePlano.trim() : null,
       aceiteDados, aceiteImagem, versaoTermos,
-      categoriaIds: soAssociacao ? [] : [...escolhidas],
-      soAssociacao,
-      indicadoPor: !soAssociacao && t.indicacaoHabilitada && indicadoPor.trim() ? indicadoPor.trim() : null,
+      categoriaIds: [...escolhidas],
+      indicadoPor: t.indicacaoHabilitada && indicadoPor.trim() ? indicadoPor.trim() : null,
       // O que ficar vazio não apaga o que já está cadastrado.
       complementares: {
         rg: comp.rg.trim() || null, instagram: comp.instagram.trim().replace(/^@/, '') || null, cep: comp.cep.replace(/\D/g, '') || null,
@@ -247,7 +231,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
         bairro: comp.bairro.trim() || null, cidade: comp.cidade.trim() || null, uf: comp.uf || null, tipoSanguineo: comp.tipoSanguineo || null,
         contatoEmergenciaNome: comp.contatoNome.trim() || null, contatoEmergenciaTelefone: comp.contatoTelefone.replace(/\D/g, '') || null,
       },
-      ultimoAnoBasquete: !soAssociacao && comp.ultimoAno ? Number(comp.ultimoAno) : null,
+      ultimoAnoBasquete: comp.ultimoAno ? Number(comp.ultimoAno) : null,
     });
     setOcupado(false);
     if (!r.ok) return setErro(r.erro);
@@ -285,8 +269,8 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
     );
   }
 
-  // Só associação pula a ficha esportiva e as categorias.
-  const ordem = soAssociacao ? [1, 6, 4, 5] : [1, 2, 3, 6, 4, 5];
+  // (o pedido só de associação fica na página Associe-se)
+  const ordem = [1, 2, 3, 6, 4, 5];
 
   return (
     <>
@@ -418,8 +402,8 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
               <div className="f"><label htmlFor="a-emerg">Contato em caso de emergência <small className="muted">(opcional)</small></label><input id="a-emerg" type="text" maxLength={100} placeholder="Nome (parentesco)" value={comp.contatoNome} onChange={e => setComp({ ...comp, contatoNome: e.target.value })} /></div>
               <div className="f"><label htmlFor="a-emerg-tel">Telefone de emergência</label><input id="a-emerg-tel" type="text" inputMode="tel" placeholder="(00) 00000-0000" value={comp.contatoTelefone} onChange={e => setComp({ ...comp, contatoTelefone: mascaraTelefone(e.target.value) })} /></div>
             </div>
-            {!soAssociacao && <div className="f"><label htmlFor="a-ano">Último ano em que jogou basquete <small className="muted">(opcional)</small></label><input id="a-ano" type="text" inputMode="numeric" maxLength={4} placeholder="AAAA" value={comp.ultimoAno} onChange={e => setComp({ ...comp, ultimoAno: e.target.value.replace(/\D/g, '').slice(0, 4) })} /></div>}
-            <div className="acoes"><button className="btn" onClick={() => setPasso(soAssociacao ? 1 : 3)}>Voltar</button><button className="btn primary" onClick={continuarComplementares}>Continuar</button></div>
+            <div className="f"><label htmlFor="a-ano">Último ano em que jogou basquete <small className="muted">(opcional)</small></label><input id="a-ano" type="text" inputMode="numeric" maxLength={4} placeholder="AAAA" value={comp.ultimoAno} onChange={e => setComp({ ...comp, ultimoAno: e.target.value.replace(/\D/g, '').slice(0, 4) })} /></div>
+            <div className="acoes"><button className="btn" onClick={() => setPasso(3)}>Voltar</button><button className="btn primary" onClick={continuarComplementares}>Continuar</button></div>
           </>
         )}
 
@@ -445,17 +429,17 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
               <dt>CPF</dt><dd>{pessoa.cpfMascarado}</dd>
               <dt>Nascimento</dt><dd>{isoParaBr(pessoa.nascimento)} ({t.ano - Number(pessoa.nascimento.slice(0, 4))} anos em {t.ano})</dd>
               <dt>Contato</dt><dd>{sessao.usuario.email}{telefone ? ` · ${telefone}` : ''}</dd>
-              {soAssociacao ? <><dt>Tipo</dt><dd>Só associação (sem categoria)</dd></> : <>
+              <>
               <dt>Ficha</dt><dd>{[ficha.altura && `${ficha.altura} cm`, ficha.peso && `${ficha.peso} kg`, ficha.posicao, ficha.plano === 'sim' ? `Plano: ${ficha.nomePlano}` : 'Sem plano de saúde'].filter(Boolean).join(' · ')}</dd>
               <dt>Categorias</dt><dd>{preparo.categorias.filter(c => escolhidas.has(c.id)).map(c => c.nome).join(', ')}</dd>
-              </>}
-              {!soAssociacao && t.indicacaoHabilitada && indicadoPor.trim() && <><dt>Indicado por</dt><dd>{indicadoPor.trim()}</dd></>}
-              <dt>Dados complementares</dt><dd>{Object.entries(comp).some(([k, v]) => v && (k !== 'ultimoAno' || !soAssociacao)) ? 'Informados (só a diretoria vê)' : 'Não informados'}</dd>
+              </>
+              {t.indicacaoHabilitada && indicadoPor.trim() && <><dt>Indicado por</dt><dd>{indicadoPor.trim()}</dd></>}
+              <dt>Dados complementares</dt><dd>{Object.entries(comp).some(([k, v]) => v && true) ? 'Informados (só a diretoria vê)' : 'Não informados'}</dd>
               <dt>Autorizações</dt><dd>Dados (LGPD) ✓ · Imagem e divulgação ✓</dd>
             </dl>
-            {!soAssociacao && preparo.categorias.filter(c => escolhidas.has(c.id)).flatMap(c => alertas(c).map(m => <p className="aviso warn" key={c.id}>{c.nome}: {m}. A diretoria decide se aceita.</p>))}
-            <p className="muted small">Ao enviar, a diretoria analisa o pedido. <b>Nada é cobrado agora</b>: se for aprovado, você recebe as instruções de pagamento da taxa pela associação.{soAssociacao ? ' Com a taxa paga, sua associação neste período está efetivada.' : ''}</p>
-            <div className="acoes"><button className="btn" onClick={() => setPasso(4)}>Voltar</button><button className="btn primary" onClick={enviar} disabled={ocupado}>{ocupado ? 'Enviando...' : soAssociacao ? 'Enviar pedido de associação' : 'Enviar inscrição'}</button></div>
+            {preparo.categorias.filter(c => escolhidas.has(c.id)).flatMap(c => alertas(c).map(m => <p className="aviso warn" key={c.id}>{c.nome}: {m}. A diretoria decide se aceita.</p>))}
+            <p className="muted small">Ao enviar, a diretoria analisa o pedido. <b>Nada é cobrado agora</b>: se for aprovado, você recebe as instruções de pagamento da taxa pela associação.</p>
+            <div className="acoes"><button className="btn" onClick={() => setPasso(4)}>Voltar</button><button className="btn primary" onClick={enviar} disabled={ocupado}>{ocupado ? 'Enviando...' : 'Enviar inscrição'}</button></div>
           </>
         )}
       </div>

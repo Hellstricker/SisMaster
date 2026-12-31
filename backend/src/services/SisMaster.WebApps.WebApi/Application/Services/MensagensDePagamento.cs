@@ -121,14 +121,11 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
         {
             case TipoDeAviso.Aprovacao:
             {
-                var aprovados = ficha.SoAssociacao
-                    ? (ficha.StatusAssociacao is StatusInscricaoCategoria.AguardandoPagamento or StatusInscricaoCategoria.Efetivada ? ["a sua associação"] : [])
-                    : ficha.Categorias.Where(c => c.Status is StatusInscricaoCategoria.AguardandoPagamento or StatusInscricaoCategoria.Efetivada)
+                var aprovados = ficha.Categorias.Where(c => c.Status is StatusInscricaoCategoria.AguardandoPagamento or StatusInscricaoCategoria.Efetivada)
                         .Select(c => c.TemporadaCategoria.Nome).ToList();
                 if (aprovados.Count == 0) throw new DomainException("Esta inscrição ainda não foi aprovada");
-                var o = ficha.SoAssociacao ? "Boa notícia: o seu pedido de associação foi aprovado!" : $"Boa notícia: o seu pedido em {string.Join(", ", aprovados)} foi aprovado!";
-                if (!ficha.SoAssociacao)
-                    o += TextosDeEmail.OutrosPedidos(
+                var o = $"Boa notícia: o seu pedido em {string.Join(", ", aprovados)} foi aprovado!";
+                o += TextosDeEmail.OutrosPedidos(
                         ficha.Categorias.Where(c => c.Status == StatusInscricaoCategoria.Pendente).Select(c => c.TemporadaCategoria.Nome).ToList(),
                         ficha.Categorias.Where(c => c.Status == StatusInscricaoCategoria.Recusada).Select(c => (c.TemporadaCategoria.Nome, c.MotivoRecusa)).ToList());
                 if (ficha.TaxaPaga) return new(tipo, $"Inscrição aprovada — {referencia}", $"{o}\n\nA taxa já estava paga: a inscrição já está efetivada.");
@@ -138,8 +135,7 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
             }
             case TipoDeAviso.LembreteDeTaxa:
                 if (ficha.TaxaPaga) throw new DomainException("A taxa desta inscrição já foi paga");
-                if (!(ficha.SoAssociacao ? ficha.StatusAssociacao == StatusInscricaoCategoria.AguardandoPagamento
-                        : ficha.Categorias.Any(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento)))
+                if (!ficha.Categorias.Any(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento))
                     throw new DomainException("Esta inscrição não está aguardando o pagamento da taxa");
                 return new(tipo, $"Lembrete de pagamento — {referencia}",
                     Com($"Passando para lembrar: ainda falta pagar a taxa de inscrição{(taxa is null ? "" : $" de {taxa}")} para efetivar a sua inscrição."));
@@ -155,7 +151,7 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
             {
                 if (!ficha.TaxaPaga) throw new DomainException("A taxa desta inscrição ainda não foi paga");
                 var efetivadas = ficha.Categorias.Where(c => c.Status == StatusInscricaoCategoria.Efetivada).Select(c => c.TemporadaCategoria.Nome).ToList();
-                return new(tipo, $"Pagamento confirmado — {referencia}", TextosDeEmail.TaxaConfirmada(efetivadas, ficha.AssociacaoEfetivada, Site));
+                return new(tipo, $"Pagamento confirmado — {referencia}", TextosDeEmail.TaxaConfirmada(efetivadas, Site));
             }
             case TipoDeAviso.InscricaoRecebida:
             {
@@ -165,12 +161,6 @@ public class MensagensDePagamento(ITemporadaRepository temporadas, IAssociacaoRe
             }
             default:
             {
-                if (ficha.SoAssociacao)
-                {
-                    if (ficha.StatusAssociacao != StatusInscricaoCategoria.Recusada) throw new DomainException("Esta inscrição não foi recusada");
-                    return new(tipo, $"Associação recusada — {referencia}",
-                        TextosDeEmail.AssociacaoRecusada(ficha.MotivoRecusaAssociacao));
-                }
                 var recusadas = ficha.Categorias.Where(c => c.Status == StatusInscricaoCategoria.Recusada).ToList();
                 if (recusadas.Count == 0) throw new DomainException("Esta inscrição não tem pedido recusado");
                 return new(tipo, $"Inscrição recusada — {referencia}",

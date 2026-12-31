@@ -232,7 +232,6 @@ public class AnuidadeDoPeriodoApiTests
             (await daAssociacao1.PeriodosDaAssociacao.AnyAsync(p => p.Id == c2.PeriodoId)).Should().BeFalse();
             (await daAssociacao1.AssociadosEfetivados.AnyAsync(v => v.PeriodoId == c1.PeriodoId)).Should().BeTrue();
             (await daAssociacao1.AssociadosEfetivados.AnyAsync(v => v.PeriodoId == c2.PeriodoId)).Should().BeFalse("o vínculo é do período de outra associação");
-            (await daAssociacao1.Adesoes.AnyAsync(a => a.PeriodoId == c2.PeriodoId)).Should().BeFalse();
             (await daAssociacao1.ConsentimentosRegistrados.AnyAsync(x => x.PeriodoId == c1.PeriodoId)).Should().BeTrue();
             (await daAssociacao1.ConsentimentosRegistrados.AnyAsync(x => x.PeriodoId == c2.PeriodoId)).Should().BeFalse();
             (await daAssociacao1.Mandatos.AnyAsync(m => m.AssociacaoId == c2.AssociacaoId)).Should().BeFalse();
@@ -759,84 +758,11 @@ public class AnuidadeDoPeriodoApiTests
     }
 
     [Fact]
-    public async Task Quem_so_se_associa_deve_apenas_a_anuidade_mesmo_quando_o_torneio_tem_taxa()
-    {
-        if (SemBanco) return;
-        var c = await NovoCenarioAsync("SoAnuid", 300m);
-        var t = await c.NovoAsync("Campeonato A", taxa: 50m);
-
-        // quem joga o torneio deve a anuidade do período mais a taxa do torneio
-        var jogador = await c.InscreverEAprovarAsync(t, 98901, "Ozias Jogador");
-        Num(jogador, "anuidadeDevida").Should().Be(300m);
-        Num(jogador, "taxaDevida").Should().Be(350m);
-
-        // quem só se associa não participa do campeonato: deve só a anuidade
-        (await c.Admin.PostAsJsonAsync("/api/inscricoes", new
-        {
-            temporadaId = t.Id, nome = "Ozias Socio Unico", cpf = CpfValido(98902), nascimento = "1970-05-10", sexo = "Masculino", email = "p98902@exemplo.test",
-            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
-        })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var socio = await c.FichaAsync(t, "Ozias Socio Unico");
-        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{socio.GetProperty("id").GetGuid()}/associacao/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        socio = await c.FichaAsync(t, "Ozias Socio Unico");
-        Num(socio, "anuidadeDevida").Should().Be(300m);
-        Num(socio, "taxaDevida").Should().Be(300m);
-
-        (await c.PagarAsync(socio)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        socio = await c.FichaAsync(t, "Ozias Socio Unico");
-        socio.GetProperty("associacao").GetProperty("status").GetString().Should().Be("Efetivada");
-        Num(socio, "totalAnuidadePaga").Should().Be(300m);
-        socio.GetProperty("financeiro").GetProperty("pagamentos")[0].GetProperty("valor").GetDecimal().Should().Be(300m);
-    }
-
-    [Fact]
-    public async Task A_diretoria_nao_cria_pedido_so_de_associacao_para_quem_ja_e_associado_no_periodo()
-    {
-        if (SemBanco) return;
-        var c = await NovoCenarioAsync("DirJaAssoc", 300m);
-        var a = await c.NovoAsync("Campeonato A", taxa: null);
-        var b = await c.NovoAsync("Campeonato B", taxa: 50m);
-        var ficha = await c.InscreverEAprovarAsync(a, 98911, "Ozias Ja Associado");
-        (await c.PagarAsync(ficha)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-
-        // mesma regra do site: quem já é associado no período não pede só a associação de novo (mesmo em outra temporada)
-        var resposta = await c.Admin.PostAsJsonAsync("/api/inscricoes", new
-        {
-            temporadaId = b.Id, nome = "Ozias Ja Associado", cpf = CpfValido(98911), nascimento = "1970-05-10", sexo = "Masculino", email = "p98911@exemplo.test",
-            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
-        });
-        resposta.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await resposta.Content.ReadAsStringAsync()).Should().Contain("já é associado");
-    }
-
-    [Fact]
-    public async Task Quem_so_se_associa_num_periodo_sem_anuidade_nao_tem_nada_a_pagar_pelo_torneio()
-    {
-        if (SemBanco) return;
-        var c = await NovoCenarioAsync("SoSemAnu", 0m);
-        var t = await c.NovoAsync("Campeonato A", taxa: 50m);
-        (await c.Admin.PostAsJsonAsync("/api/inscricoes", new
-        {
-            temporadaId = t.Id, nome = "Ozias Socio Sem", cpf = CpfValido(98903), nascimento = "1970-05-10", sexo = "Masculino", email = "p98903@exemplo.test",
-            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
-        })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var socio = await c.FichaAsync(t, "Ozias Socio Sem");
-        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{socio.GetProperty("id").GetGuid()}/associacao/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        socio = await c.FichaAsync(t, "Ozias Socio Sem");
-        Num(socio, "taxaDevida").Should().Be(0m, "a taxa do torneio é de quem participa do campeonato, não de quem só se associa");
-    }
-
-    [Fact]
-    public async Task A_associacao_do_periodo_acompanha_pedido_aprovacao_pagamento_e_recusa_e_e_refeita_na_conferencia()
+    public async Task A_associacao_do_periodo_acompanha_a_inscricao_e_e_refeita_na_conferencia()
     {
         if (SemBanco) return;
         var c = await NovoCenarioAsync("AssocPer", 300m);
         var t = await c.NovoAsync("Campeonato A", taxa: null);
-        object Pedido(int semente, string nome) => new
-        {
-            temporadaId = t.Id, nome, cpf = CpfValido(semente), nascimento = "1970-05-10", sexo = "Masculino", email = $"p{semente}@exemplo.test",
-            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
-        };
         using var escopo = _fabrica.Services.CreateScope();
         var opcoes = escopo.ServiceProvider.GetRequiredService<DbContextOptions<CampeonatoDbContext>>();
         async Task<AssociacaoDoPeriodo> Associacao(JsonElement ficha)
@@ -846,42 +772,23 @@ public class AnuidadeDoPeriodoApiTests
             return await db.AssociacoesDoPeriodo.AsNoTracking().SingleAsync(a => a.PessoaId == pessoaId && a.PeriodoId == c.PeriodoId);
         }
 
-        // pedido direto: pendente -> aprovado aguarda o pagamento -> pago, associado
-        (await c.Admin.PostAsJsonAsync("/api/inscricoes", Pedido(98921, "Ozias Direto"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var direto = await c.FichaAsync(t, "Ozias Direto");
-        var a1 = await Associacao(direto);
-        (a1.Status, a1.Origem, a1.Desde).Should().Be((StatusDaAssociacao.Pendente, OrigemDaAssociacao.PedidoDireto, (DateOnly?)null));
-        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{direto.GetProperty("id").GetGuid()}/associacao/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await Associacao(direto)).Status.Should().Be(StatusDaAssociacao.AguardandoPagamento);
-        (await c.PagarAsync(await c.FichaAsync(t, "Ozias Direto"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var pago = await Associacao(direto);
-        pago.Status.Should().Be(StatusDaAssociacao.Efetivada);
-        pago.Desde.Should().Be(new DateOnly(c.Ano, 6, 15));
-
         // inscrição em campeonato de associados: a associação nasce junto, com origem na inscrição
         var jogador = await c.InscreverEAprovarAsync(t, 98922, "Ozias Jogador Assoc");
-        var a2 = await Associacao(jogador);
-        (a2.Status, a2.Origem).Should().Be((StatusDaAssociacao.AguardandoPagamento, OrigemDaAssociacao.Inscricao));
+        var a1 = await Associacao(jogador);
+        (a1.Status, a1.Origem).Should().Be((StatusDaAssociacao.AguardandoPagamento, OrigemDaAssociacao.Inscricao));
         (await c.PagarAsync(jogador)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await Associacao(jogador)).Status.Should().Be(StatusDaAssociacao.Efetivada);
-
-        // recusa com motivo
-        (await c.Admin.PostAsJsonAsync("/api/inscricoes", Pedido(98923, "Ozias Recusado"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var recusado = await c.FichaAsync(t, "Ozias Recusado");
-        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{recusado.GetProperty("id").GetGuid()}/associacao/recusar", new { motivo = "Cadastro duplicado" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var a3 = await Associacao(recusado);
-        (a3.Status, a3.MotivoRecusa).Should().Be((StatusDaAssociacao.Recusada, "Cadastro duplicado"));
+        var pago = await Associacao(jogador);
+        pago.Status.Should().Be(StatusDaAssociacao.Efetivada);
+        pago.Desde.Should().Be(new DateOnly(c.Ano, 6, 15));
 
         // a conferência da subida da API recria o que faltar e corrige o que divergir
         await using (var db = new CampeonatoDbContext(opcoes))
         {
             db.AssociacoesDoPeriodo.RemoveRange(await db.AssociacoesDoPeriodo.Where(a => a.PeriodoId == c.PeriodoId).ToListAsync());
             await db.SaveChangesAsync();
-            (await SincronizacaoDeAssociacoes.ReconciliarTudoAsync(db, default)).Should().BeGreaterThanOrEqualTo(3);
+            (await SincronizacaoDeAssociacoes.ReconciliarTudoAsync(db, default)).Should().BeGreaterThanOrEqualTo(1);
         }
-        (await Associacao(direto)).Status.Should().Be(StatusDaAssociacao.Efetivada);
         (await Associacao(jogador)).Status.Should().Be(StatusDaAssociacao.Efetivada);
-        (await Associacao(recusado)).Status.Should().Be(StatusDaAssociacao.Recusada);
     }
 
     [Fact]
@@ -1052,84 +959,6 @@ public class AnuidadeDoPeriodoApiTests
         Dados(await doSite.Content.ReadAsStringAsync()).GetProperty("url").GetString().Should().NotBeNullOrEmpty();
         (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id2}/pagamentos", new { data = $"{c.Ano}-06-20" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await Linha("Ozias Link Pelo Site")).GetProperty("link").ValueKind.Should().Be(JsonValueKind.Null, "o pagamento à mão cancela o link aberto");
-    }
-
-    [Fact]
-    public async Task Fichas_so_associacao_antigas_viram_pedidos_diretos_sem_perder_situacao_nem_pagamento_e_sem_contar_a_anuidade_duas_vezes()
-    {
-        if (SemBanco) return;
-        var c = await NovoCenarioAsync("ConvAntigas", 300m);
-        var t = await c.NovoAsync("Campeonato Conv", taxa: null);
-        var rota = $"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}";
-        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.TryGetProperty("data", out var d) ? d : r; }
-        async Task<JsonElement> Antiga(string nome, int semente)
-        {
-            (await c.Admin.PostAsJsonAsync("/api/inscricoes", new
-            {
-                temporadaId = t.Id, nome, cpf = CpfValido(semente), nascimento = "1970-05-10", sexo = "Masculino", email = $"p{semente}@exemplo.test",
-                telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
-            })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-            return await c.FichaAsync(t, nome);
-        }
-
-        // uma ficha antiga já paga (efetivada) e outra ainda pendente
-        var paga = await Antiga("Ozias Antiga Paga", 98961);
-        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{paga.GetProperty("id").GetGuid()}/associacao/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await c.PagarAsync(await c.FichaAsync(t, "Ozias Antiga Paga"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        await Antiga("Ozias Antiga Pendente", 98962);
-        var receitaAntes = Dados(await c.Admin.GetStringAsync($"{rota}/balanco")).GetProperty("totalReceitas").GetDecimal();
-        receitaAntes.Should().Be(300m);
-
-        // a previsão não altera nada
-        var previsao = Dados(await c.Admin.GetStringAsync($"{rota}/conversao-so-associacao")).GetProperty("fichas").EnumerateArray().ToList();
-        previsao.Should().HaveCount(2);
-        previsao.Single(f => f.GetProperty("nome").GetString() == "Ozias Antiga Paga").GetProperty("pagoDeAnuidade").GetDecimal().Should().Be(300m);
-        previsao.Should().OnlyContain(f => f.GetProperty("impedimento").ValueKind == JsonValueKind.Null);
-
-        var resposta = await c.Admin.PostAsJsonAsync($"{rota}/conversao-so-associacao", new { });
-        resposta.StatusCode.Should().Be(HttpStatusCode.OK);
-        Dados(await resposta.Content.ReadAsStringAsync()).GetProperty("convertidas").GetInt32().Should().Be(2);
-
-        // viraram pedidos diretos, com a situação e o pagamento; a ficha antiga saiu
-        var linhas = Dados(await c.Admin.GetStringAsync($"{rota}/associacoes")).GetProperty("associacoes").EnumerateArray().ToList();
-        var a = linhas.Single(x => x.GetProperty("nome").GetString() == "Ozias Antiga Paga");
-        (a.GetProperty("direta").GetBoolean(), a.GetProperty("status").GetString(), a.GetProperty("pago").GetDecimal(), a.GetProperty("pagamentos").GetArrayLength()).Should().Be((true, "Efetivada", 300m, 1));
-        var b = linhas.Single(x => x.GetProperty("nome").GetString() == "Ozias Antiga Pendente");
-        (b.GetProperty("direta").GetBoolean(), b.GetProperty("status").GetString()).Should().Be((true, "Pendente"));
-        Dados(await c.Admin.GetStringAsync($"{rota}/conversao-so-associacao")).GetProperty("fichas").GetArrayLength().Should().Be(0);
-
-        // a anuidade não é contada duas vezes e a pessoa continua associada no quadro
-        Dados(await c.Admin.GetStringAsync($"{rota}/balanco")).GetProperty("totalReceitas").GetDecimal().Should().Be(300m);
-        Dados(await c.Admin.GetStringAsync($"{rota}/associados")).GetProperty("associados").EnumerateArray()
-            .Single(x => x.GetProperty("nome").GetString() == "Ozias Antiga Paga").GetProperty("origem").GetString().Should().Be("Somente associação");
-
-        // e o pedido que era pendente segue o fluxo novo
-        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{b.GetProperty("id").GetGuid()}/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-    }
-
-    [Fact]
-    public async Task A_data_limite_da_taxa_nao_vale_para_quem_so_quer_se_associar()
-    {
-        if (SemBanco) return;
-        var c = await NovoCenarioAsync("LimiteAnu", 300m);
-        (await c.Admin.PutAsJsonAsync($"/api/associacoes/{c.AssociacaoId}/pagamento-online", ConfigOnline)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var a = await c.NovoAsync("Campeonato A", taxa: null);
-        var limite = DateTime.UtcNow.AddDays(5).ToString("yyyy-MM-dd");
-        (await c.Admin.PatchAsJsonAsync($"/api/temporadas/{a.Id}/data-limite-da-taxa", new { data = limite })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-
-        var jogador = await c.InscreverEAprovarAsync(a, 97601, "Ozias Jogador");
-        (await c.Admin.PostAsJsonAsync("/api/inscricoes", new
-        {
-            temporadaId = a.Id, nome = "Ozias Socio", cpf = CpfValido(97602), nascimento = "1970-05-10", sexo = "Masculino", email = "p97602@exemplo.test",
-            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
-        })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var socio = await c.FichaAsync(a, "Ozias Socio");
-        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{socio.GetProperty("id").GetGuid()}/associacao/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
-
-        async Task<JsonElement> Config(JsonElement ficha) =>
-            Lido(await c.Admin.GetStringAsync($"/api/inscricoes/{ficha.GetProperty("id").GetGuid()}/links-de-pagamento")).GetProperty("config");
-        (await Config(jogador)).GetProperty("dataLimiteDaTaxa").GetString().Should().Be(limite);          // quem joga o torneio tem prazo
-        (await Config(socio)).GetProperty("dataLimiteDaTaxa").ValueKind.Should().Be(JsonValueKind.Null);   // quem só se associa, não
     }
 
     [Fact]

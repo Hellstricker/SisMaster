@@ -72,7 +72,7 @@ export function ModalEditarFicha({ ficha, onConfirmar, onFechar }: { ficha: Fich
 
   function confirmar() {
     if (!f.email.includes('@')) return setErro('Informe um e-mail válido.');
-    const problema = comp ? validarComplementares(comp, !ficha.soAssociacao) : '';
+    const problema = comp ? validarComplementares(comp, true) : '';
     if (problema) return setErro(problema);
     const tel = f.telefone.replace(/\D/g, '');
     if (tel && tel.length < 10) return setErro('Telefone incompleto: informe o DDD e o número.');
@@ -127,7 +127,7 @@ export function ModalEditarFicha({ ficha, onConfirmar, onFechar }: { ficha: Fich
         <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Dados complementares</summary>
         {erroComp && <p className={styles.aviso}>{erroComp}</p>}
         {!comp && !erroComp && <p className={styles.dica}>Carregando…</p>}
-        {comp && <CamposComplementares valor={comp} onChange={setComp} comBasquete={!ficha.soAssociacao} prefixo="e" />}
+        {comp && <CamposComplementares valor={comp} onChange={setComp} comBasquete prefixo="e" />}
       </details>
       <p className={styles.modalTexto} style={{ marginTop: 12 }}>
         Nome, CPF, nascimento e sexo não se editam aqui: definem a elegibilidade nas categorias. Só o Administrador corrige esses quatro (opção “Corrigir identificação”).

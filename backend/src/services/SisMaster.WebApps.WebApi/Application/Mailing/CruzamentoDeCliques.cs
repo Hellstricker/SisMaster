@@ -5,9 +5,8 @@ namespace SisMaster.WebApps.WebApi.Application.Mailing;
 
 /// <summary>Uma ficha da pessoa no período, reduzida ao que o cruzamento precisa.</summary>
 /// <param name="EnviadaEmUtc">Quando a inscrição foi enviada (UTC).</param>
-/// <param name="StatusDaAdesao">Andamento do pedido só de associação; nulo se a ficha não tem adesão.</param>
 /// <param name="StatusDasCategorias">Andamento de cada pedido de categoria da ficha.</param>
-public sealed record FichaParaCruzar(DateTime EnviadaEmUtc, StatusInscricaoCategoria? StatusDaAdesao, IReadOnlyList<StatusInscricaoCategoria> StatusDasCategorias);
+public sealed record FichaParaCruzar(DateTime EnviadaEmUtc, IReadOnlyList<StatusInscricaoCategoria> StatusDasCategorias);
 
 /// <param name="Codigo">Ver <see cref="CruzamentoDeCliques"/>.</param>
 /// <param name="PediuEm">Quando a pessoa enviou o pedido depois do clique (UTC).</param>
@@ -41,7 +40,7 @@ public static class CruzamentoDeCliques
         var pediuEm = depois[0].EnviadaEmUtc;
         if (vinculoDesde is not null) return new DepoisDoClique(Associado, pediuEm, vinculoDesde);
 
-        var status = depois.SelectMany(f => f.StatusDasCategorias.Concat(f.StatusDaAdesao is { } a ? [a] : [])).ToList();
+        var status = depois.SelectMany(f => f.StatusDasCategorias).ToList();
         if (status.Contains(StatusInscricaoCategoria.AguardandoPagamento)) return new DepoisDoClique(AguardandoPagamento, pediuEm, null);
         if (status.Contains(StatusInscricaoCategoria.Efetivada)) return new DepoisDoClique(Associado, pediuEm, null);
         if (status.Contains(StatusInscricaoCategoria.Pendente) || status.Count == 0) return new DepoisDoClique(EmAnalise, pediuEm, null);

@@ -191,18 +191,16 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
         return dataLimiteDaTaxa is { } limite && limite < validade ? limite : validade;
     }
 
-    /// <summary>A data limite da taxa da temporada vale para quem participa do campeonato; quem só quer se associar não tem data limite.</summary>
-    private static DateOnly? LimiteDaTaxa(Inscricao ficha) => ficha.SoAssociacao ? null : ficha.Temporada!.DataLimiteDaTaxa;
+    /// <summary>A data limite da taxa da temporada vale para quem participa do campeonato.</summary>
+    private static DateOnly? LimiteDaTaxa(Inscricao ficha) => ficha.Temporada!.DataLimiteDaTaxa;
 
     private static void ValidarTaxaPendente(Inscricao ficha, DevidoDaFicha devido)
     {
         if (devido.Total <= 0m) throw new DomainException(devido.JaAssociado
-            ? (ficha.SoAssociacao ? "Não há nada a cobrar: a pessoa já é associada neste período" : "Não há nada a cobrar: a pessoa já é associada neste período e o torneio não tem taxa")
-            : (ficha.SoAssociacao ? "A anuidade do período ainda não foi definida" : "A taxa de inscrição da temporada ainda não foi definida"));
+            ? "Não há nada a cobrar: a pessoa já é associada neste período e o torneio não tem taxa"
+            : "A taxa de inscrição da temporada ainda não foi definida");
         if (ficha.TaxaPaga) throw new DomainException("A taxa desta inscrição já foi paga");
-        var aprovada = ficha.SoAssociacao
-            ? ficha.StatusAssociacao == StatusInscricaoCategoria.AguardandoPagamento
-            : ficha.Categorias.Any(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento);
+        var aprovada = ficha.Categorias.Any(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento);
         if (!aprovada) throw new DomainException("A inscrição ainda não foi aprovada: o link da taxa só é gerado depois da aprovação");
     }
 
@@ -283,7 +281,7 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
     {
         var d = await contexto.Inscricoes.AsNoTracking().Where(i => i.Id == inscricaoId).Select(i => new
         {
-            a = i.Temporada!.Campeonato.Associacao, t = i.Temporada!, limite = i.Adesao != null && i.Adesao.SemCategoria ? null : i.Temporada!.DataLimiteDaTaxa
+            a = i.Temporada!.Campeonato.Associacao, t = i.Temporada!, limite = i.Temporada!.DataLimiteDaTaxa
         }).FirstOrDefaultAsync(ct);
         if (d is null) return new { Disponivel = false };
         var a = d.a;

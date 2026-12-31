@@ -541,7 +541,7 @@ public class MailingTests
 public class CruzamentoDeCliquesTests
 {
     private static readonly DateTime Clique = new(2026, 12, 20, 15, 0, 0, DateTimeKind.Utc);
-    private static FichaParaCruzar Ficha(TimeSpan depois, StatusInscricaoCategoria? adesao = null, params StatusInscricaoCategoria[] categorias) => new(Clique + depois, adesao, categorias);
+    private static FichaParaCruzar Ficha(TimeSpan depois, params StatusInscricaoCategoria[] categorias) => new(Clique + depois, categorias);
 
     [Fact]
     public void Sem_cadastro_nem_ficha_nao_solicitou() =>
@@ -555,16 +555,16 @@ public class CruzamentoDeCliquesTests
     public void Pedido_depois_do_clique_segue_o_andamento_da_ficha()
     {
         CruzamentoDeCliques.Classificar(Clique, null, [Ficha(TimeSpan.FromMinutes(11), StatusInscricaoCategoria.Pendente)]).Codigo.Should().Be("EmAnalise");
-        CruzamentoDeCliques.Classificar(Clique, null, [Ficha(TimeSpan.FromHours(1), null, StatusInscricaoCategoria.AguardandoPagamento)]).Codigo.Should().Be("AguardandoPagamento");
+        CruzamentoDeCliques.Classificar(Clique, null, [Ficha(TimeSpan.FromHours(1), StatusInscricaoCategoria.AguardandoPagamento)]).Codigo.Should().Be("AguardandoPagamento");
         CruzamentoDeCliques.Classificar(Clique, null, [Ficha(TimeSpan.FromHours(1), StatusInscricaoCategoria.Recusada)]).Codigo.Should().Be("Recusada");
-        CruzamentoDeCliques.Classificar(Clique, null, [Ficha(TimeSpan.FromHours(1), null, StatusInscricaoCategoria.Recusada, StatusInscricaoCategoria.Pendente)]).Codigo
+        CruzamentoDeCliques.Classificar(Clique, null, [Ficha(TimeSpan.FromHours(1), StatusInscricaoCategoria.Recusada, StatusInscricaoCategoria.Pendente)]).Codigo
             .Should().Be("EmAnalise", "basta um pedido vivo");
     }
 
     [Fact]
     public void Pedido_depois_do_clique_com_vinculo_no_periodo_e_associado()
     {
-        var r = CruzamentoDeCliques.Classificar(Clique, new DateOnly(2026, 12, 21), [Ficha(TimeSpan.FromMinutes(11), null, StatusInscricaoCategoria.Efetivada)]);
+        var r = CruzamentoDeCliques.Classificar(Clique, new DateOnly(2026, 12, 21), [Ficha(TimeSpan.FromMinutes(11), StatusInscricaoCategoria.Efetivada)]);
         r.Codigo.Should().Be("Associado");
         r.PediuEm.Should().Be(Clique.AddMinutes(11));
         r.AssociadoDesde.Should().Be(new DateOnly(2026, 12, 21));
@@ -574,7 +574,7 @@ public class CruzamentoDeCliquesTests
     public void Quem_ja_era_associado_antes_do_clique_fica_a_parte_mesmo_com_outra_ficha_depois()
     {
         CruzamentoDeCliques.Classificar(Clique, new DateOnly(2026, 12, 2), []).Codigo.Should().Be("JaEraAssociado");
-        CruzamentoDeCliques.Classificar(Clique, new DateOnly(2026, 12, 2), [Ficha(TimeSpan.FromHours(2), null, StatusInscricaoCategoria.Pendente)]).Codigo.Should().Be("JaEraAssociado");
+        CruzamentoDeCliques.Classificar(Clique, new DateOnly(2026, 12, 2), [Ficha(TimeSpan.FromHours(2), StatusInscricaoCategoria.Pendente)]).Codigo.Should().Be("JaEraAssociado");
     }
 
     [Fact]

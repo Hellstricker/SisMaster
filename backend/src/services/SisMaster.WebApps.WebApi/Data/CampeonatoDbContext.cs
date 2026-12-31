@@ -25,7 +25,6 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
     public DbSet<Domain.Participantes.PedidoDeCorrecaoDeDados> PedidosDeCorrecaoDeDados { get; set; }
     public DbSet<Domain.Participantes.Inscricao> Inscricoes { get; set; }
     public DbSet<Domain.Participantes.InscricaoCategoria> InscricoesCategorias { get; set; }
-    public DbSet<Domain.Participantes.Adesao> Adesoes { get; set; }
     public DbSet<Domain.Participantes.LancamentoDaFicha> LancamentosDaFicha { get; set; }
     /// <summary>Quem é associado: as associações do período efetivadas (substitui o antigo vínculo).</summary>
     public IQueryable<Domain.Participantes.AssociacaoDoPeriodo> AssociadosEfetivados => AssociacoesDoPeriodo.Where(a => a.Status == Domain.Participantes.StatusDaAssociacao.Efetivada);
@@ -189,13 +188,12 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
         // Inscrição de equipe pelo site: da temporada.
         modelBuilder.Entity<Domain.Torneio.InscricaoDeEquipe>().HasQueryFilter(i => EscopoDeAssociacoes == null || Temporadas.Any(t => t.Id == i.TemporadaId));
         modelBuilder.Entity<Domain.Torneio.ConviteDeAtleta>().HasQueryFilter(c => EscopoDeAssociacoes == null || InscricoesDeEquipe.Any(i => i.Id == c.InscricaoDeEquipeId));
-        // Período e o que depende dele: associados (vínculo, adesão, consentimento), mandato, diretoria, despesas e cobranças.
+        // Período e o que depende dele: associados (associações do período, consentimento), mandato, diretoria, despesas e cobranças.
         modelBuilder.Entity<PeriodoDaAssociacao>().HasQueryFilter(p => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(p.AssociacaoId));
         modelBuilder.Entity<Mandato>().HasQueryFilter(m => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(m.AssociacaoId));
         modelBuilder.Entity<CargoDoMandato>().HasQueryFilter(c => EscopoDeAssociacoes == null || Mandatos.Any(m => m.Id == c.MandatoId));
         modelBuilder.Entity<AssociacaoDoPeriodo>().HasQueryFilter(a => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == a.PeriodoId));
         modelBuilder.Entity<PagamentoDaAssociacao>().HasQueryFilter(p => EscopoDeAssociacoes == null || AssociacoesDoPeriodo.Any(a => a.Id == p.AssociacaoDoPeriodoId));
-        modelBuilder.Entity<Adesao>().HasQueryFilter(a => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == a.PeriodoId));
         modelBuilder.Entity<ConsentimentoRegistrado>().HasQueryFilter(c => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == c.PeriodoId));
         modelBuilder.Entity<DespesaDoPeriodo>().HasQueryFilter(d => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == d.PeriodoId));
         modelBuilder.Entity<Domain.Faturamento.ParametrosDeCobranca>().HasQueryFilter(x => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == x.PeriodoId));

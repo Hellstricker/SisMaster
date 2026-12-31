@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.30.0 — Fim da ficha “só associação” (etapa 4c)
+
+**Migration:** apaga a tabela `Adesoes`. Tem uma trava: se ainda houver ficha “só associação” sem converter, a migration para com uma mensagem e não apaga nada. **Antes de implantar**, rode “Converter fichas antigas” (versão 2.28.0) em Associados do período de cada período. Faça o backup antes (como sempre que há migration).
+
+- **Removido:** a adesão (`Adesao`), a conversão das fichas antigas, as rotas de aprovar/recusar/reabrir a associação da ficha e “Incluir em categoria”. A API de inscrição não aceita mais `soAssociacao`: quem só quer se associar usa o pedido de associação (Associados do período, ou a página Associe-se do site).
+- **Telas:** saíram o filtro “Só associação”, o aviso de conversão e os textos da ficha “só associação” no admin e no site.
+- **Manual da diretoria:** texto e PDFs atualizados.
+
 ## 2.29.0 — A associação do período substitui o vínculo (etapa 4b)
 
 **Migration:** apaga a tabela `Vinculos` (dado derivado: o que ela guardava já existe nas associações do período). Faça o backup antes (como sempre que há migration).

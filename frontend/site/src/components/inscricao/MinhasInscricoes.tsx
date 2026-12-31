@@ -50,9 +50,9 @@ export default function MinhasInscricoes() {
     <Link className={`card ficha${i.situacao === 'AguardandoPagamento' ? ' acao' : ''}`} key={i.id} href={`/minhas-inscricoes/${i.id}`} data-protocolo={i.protocolo ?? ''}>
       <div className="linha entre">
         <div>
-          <h3>{i.soAssociacao ? `Associação ${i.periodo ?? i.ano}` : i.campeonato}</h3>
+          <h3>{i.campeonato}</h3>
           <div className="muted small">
-            {i.soAssociacao ? 'só associação, sem campeonato · ' : `Temporada ${i.ano} · `}
+            {`Temporada ${i.ano} · `}
             {i.protocolo ? `protocolo #${i.protocolo} · ` : ''}enviada em {dataCurta(i.enviadaEm)}{i.origem === 'Diretoria' ? ' · feita pela diretoria' : ''}
           </div>
         </div>
@@ -61,7 +61,7 @@ export default function MinhasInscricoes() {
           <div className="ir small">{i.situacao === 'AguardandoPagamento' ? 'Pagar a taxa ›' : 'Ver detalhes ›'}</div>
         </div>
       </div>
-      {!i.soAssociacao && (
+      {(
         <div className="cats">
           {i.categorias.map(c => <span key={c.id}>{c.nome} <b className={`badge st-${c.status}`}>{ROTULO_PEDIDO[c.status]}</b></span>)}
         </div>
@@ -80,7 +80,7 @@ export default function MinhasInscricoes() {
         <p className="aviso warn" role="status">
           <b>Falta pagar a taxa</b> {aguardando.length === 1 ? 'da inscrição em ' : 'das inscrições em '}
           {aguardando.map((i, n) => (
-            <span key={i.id}>{n > 0 && (n === aguardando.length - 1 ? ' e ' : ', ')}<Link href={`/minhas-inscricoes/${i.id}`}><b>{i.soAssociacao ? `Associação ${i.periodo ?? i.ano}` : `${i.campeonato} · ${i.ano}`}</b></Link></span>
+            <span key={i.id}>{n > 0 && (n === aguardando.length - 1 ? ' e ' : ', ')}<Link href={`/minhas-inscricoes/${i.id}`}><b>{`${i.campeonato} · ${i.ano}`}</b></Link></span>
           ))}
           . Abra a inscrição para ver como pagar.
         </p>

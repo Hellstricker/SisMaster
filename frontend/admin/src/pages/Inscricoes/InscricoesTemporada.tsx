@@ -8,13 +8,7 @@ import {
   type CategoriaPedida,
   type Ficha,
   type StatusInscricao,
-  ID_ASSOCIACAO,
-  aprovarAssociacao,
   definirLinkDePagamento,
-  recusarAssociacao,
-  desfazerAprovacaoDeAssociacao,
-  reabrirAssociacao,
-  incluirEmCategoria,
   aprovarInscricao,
   listarFichasDaTemporada,
   recusarInscricao,
@@ -56,7 +50,6 @@ import { formatarData, formatarMoeda } from '../../utils/formatacao';
 import EscolhaDeCobranca from '../../components/EscolhaDeCobranca';
 import { LARGURA_CELULAR, useCelular } from '../../hooks/useCelular';
 import ModalNovaInscricao from './ModalNovaInscricao';
-import ModalIncluirEmCategoria from './ModalIncluirEmCategoria';
 import {
   ModalAprovar,
   ModalCobranca,
@@ -112,7 +105,6 @@ type Modal =
   | { tipo: 'link-online'; ficha: Ficha }
   | { tipo: 'whatsapp'; ficha: Ficha }
   | { tipo: 'aviso-email'; ficha: Ficha }
-  | { tipo: 'incluir'; ficha: Ficha }
   | { tipo: 'reabrir'; ficha: Ficha; pedido: CategoriaPedida }
   | { tipo: 'desfazer'; ficha: Ficha; pedido: CategoriaPedida }
   | { tipo: 'exportar' }
@@ -303,7 +295,7 @@ export default function InscricoesTemporada() {
     const falhas = new Map<string, string[]>();
     for (const { ficha, pedido } of alvo) {
       try {
-        await (pedido.ehAssociacao ? aprovarAssociacao(ficha.id, false) : aprovarInscricao(pedido.id));
+        await aprovarInscricao(pedido.id);
         aprovados++;
       } catch (e) {
         const motivo = e instanceof Error ? e.message : 'erro';
@@ -385,7 +377,7 @@ export default function InscricoesTemporada() {
     ? `Anuidade do período ${formatarMoeda(f.financeiro.anuidadeDevida!)}${(f.financeiro.taxaDoTorneio ?? 0) > 0 ? ` + taxa do torneio ${formatarMoeda(f.financeiro.taxaDoTorneio!)}` : ''}`
     : `Taxa de ${formatarMoeda(devidoDe(f))}`;
   const haCobranca = fichas.some(f => f.financeiro.cobrancaGerada);
-  const fichasSemCobranca = fichas.filter(f => !f.financeiro.cobrancaGerada && !f.soAssociacao && f.categorias.some(c => c.status !== 'Recusada')).length;
+  const fichasSemCobranca = fichas.filter(f => !f.financeiro.cobrancaGerada && f.categorias.some(c => c.status !== 'Recusada')).length;
 
   const descontoTexto = temporada.descontos.length === 0
     ? 'nenhum'
@@ -403,7 +395,6 @@ export default function InscricoesTemporada() {
     <select className={`${styles.select} ${styles.filtroCat}`} value={categoriaFiltro} onChange={e => escolherCategoria(e.target.value)} aria-label="Filtrar por categoria">
       <option value="todas">Todas as categorias</option>
       {temporada.categorias.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
-      {temporada.publico !== 'Aberto' && <option value={ID_ASSOCIACAO}>Só associação</option>}
     </select>
   );
   const campoBusca = <input className={`${styles.input} ${styles.busca}`} placeholder="Buscar por nome, apelido ou CPF" value={busca} onChange={e => setBusca(e.target.value)} />;
@@ -484,21 +475,12 @@ export default function InscricoesTemporada() {
                 Indicação<small>{f.indicacao.indicadoPorNome ? `indicado por ${f.indicacao.indicadoPorNome}` : f.indicacao.indicadoPorTexto ? 'conferir e vincular quem indicou' : 'vincular quem indicou'}</small>
               </button>
             )}
-            {f.soAssociacao && f.categorias.some(c => c.status !== 'Recusada') && (
-              <>
-                <div className={styles.menuSep} />
-                <div className={styles.menuGrupo}>Campeonato</div>
-                <button className={styles.menuItem} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'incluir', ficha: f }); }}>
-                  Incluir em categoria…<small>passa a participar do campeonato (só diretoria)</small>
-                </button>
-              </>
-            )}
             <div className={styles.menuSep} />
             <div className={styles.menuGrupo}>Financeiro</div>
             <button className={styles.menuItem} role="menuitem" onClick={() => { setMenuAberto(null); setModal({ tipo: 'descontos', ficha: f }); }}>
               Descontos…<small>{f.descontos.length === 0 ? 'nenhum aplicado' : `${f.descontos.length} aplicado(s)`}</small>
             </button>
-            {(fin.cobrancaGerada || (!f.soAssociacao && f.categorias.some(c => c.status !== 'Recusada'))) && (
+            {(fin.cobrancaGerada || f.categorias.some(c => c.status !== 'Recusada')) && (
               <button className={styles.menuItem} role="menuitem" disabled={encerrada || habilitadas}
                 onClick={() => { setMenuAberto(null); setModal({ tipo: 'cobranca-ficha', ficha: f }); }}>
                 {fin.cobrancaGerada ? 'Recalcular cobrança…' : 'Gerar cobrança…'}
@@ -535,7 +517,7 @@ export default function InscricoesTemporada() {
             ))}
             {f.categorias.filter(c => c.status === 'AguardandoPagamento' || c.status === 'Efetivada').map(c => (
               <button key={`d${c.id}`} className={`${styles.menuItem} ${styles.menuPerigo}`} role="menuitem" disabled={encerrada} onClick={() => { setMenuAberto(null); setModal({ tipo: 'desfazer', ficha: f, pedido: c }); }}>
-                Desfazer aprovação<small>{c.ehAssociacao ? c.nome : `${c.nome} · só sem equipe formada`}</small>
+                Desfazer aprovação<small>{`${c.nome} · só sem equipe formada`}</small>
               </button>
             ))}
           </div>
@@ -584,7 +566,7 @@ export default function InscricoesTemporada() {
             {c.justificativaExcecao && <div className={styles.catInfo}>{c.justificativaExcecao}</div>}
             {c.status === 'Pendente' && idsElegiveis.has(c.id) && (
               <label className={styles.escolha}>
-                <input type="checkbox" checked={escolhidos.has(c.id)} onChange={() => alternarEscolha(c.id)} aria-label={`Incluir ${f.pessoa.nome}${c.ehAssociacao ? "" : ` — ${c.nome}`} na aprovação em lote`} /> Incluir na aprovação em lote
+                <input type="checkbox" checked={escolhidos.has(c.id)} onChange={() => alternarEscolha(c.id)} aria-label={`Incluir ${f.pessoa.nome} — ${c.nome} na aprovação em lote`} /> Incluir na aprovação em lote
               </label>
             )}
             {c.status === 'Pendente' && (
@@ -615,7 +597,7 @@ export default function InscricoesTemporada() {
           ) : (
             <>
               <span className={styles.mutado}>
-                {todasRecusadas ? 'Histórico' : temEfetivada ? `${fin.taxaPaga ? 'Taxa paga · ' : ''}${fin.cobrancaGerada ? 'Quitada · ' : ''}${f.soAssociacao ? 'associação efetivada' : 'pronta para equipe'}` : ''}
+                {todasRecusadas ? 'Histórico' : temEfetivada ? `${fin.taxaPaga ? 'Taxa paga · ' : ''}${fin.cobrancaGerada ? 'Quitada · ' : ''}pronta para equipe` : ''}
               </span>
               {renderAcoesMenu(f)}
             </>
@@ -911,7 +893,7 @@ export default function InscricoesTemporada() {
                     {c.status === 'Pendente' && (
                       <div className={styles.catDecisao}>
                         {idsElegiveis.has(c.id) && (
-                          <input type="checkbox" className={styles.escolhaCaixa} checked={escolhidos.has(c.id)} onChange={() => alternarEscolha(c.id)} aria-label={`Incluir ${f.pessoa.nome}${c.ehAssociacao ? "" : ` — ${c.nome}`} na aprovação em lote`} />
+                          <input type="checkbox" className={styles.escolhaCaixa} checked={escolhidos.has(c.id)} onChange={() => alternarEscolha(c.id)} aria-label={`Incluir ${f.pessoa.nome} — ${c.nome} na aprovação em lote`} />
                         )}
                         <button className={`${styles.btnPrimary} ${styles.btnSm}`} onClick={() => setModal({ tipo: 'aprovar', ficha: f, pedido: c })}>Aprovar</button>
                         <button className={`${styles.btnSecondary} ${styles.btnSm} ${styles.btnPerigo}`} onClick={() => setModal({ tipo: 'recusar', ficha: f, pedido: c })}>Recusar</button>
@@ -960,7 +942,7 @@ export default function InscricoesTemporada() {
                 {!temPendente && !temAguardando && !(temEfetivada && saldoAberto) && (
                   todasRecusadas
                     ? <span className={styles.acaoNota}>Histórico</span>
-                    : temEfetivada ? <span className={styles.acaoNota}>{fin.cobrancaGerada ? 'Quitada · ' : ''}{f.soAssociacao ? 'associação efetivada' : 'pronta para equipe'}</span> : null
+                    : temEfetivada ? <span className={styles.acaoNota}>{fin.cobrancaGerada ? 'Quitada · ' : ''}pronta para equipe</span> : null
                 )}
                 {renderAcoesMenu(f)}
               </div>
@@ -991,12 +973,12 @@ export default function InscricoesTemporada() {
         <ModalAprovar nome={`${modal.ficha.pessoa.nome} — ${modal.pedido.nome}`} fichaId={modal.ficha.id} foraDoEsperado={modal.pedido.foraDoEsperado}
           avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} onFechar={() => setModal(null)}
           linkAtual={modal.ficha.linkDePagamento}
-          onConfirmar={({ justificativa, avisar, link }) => executar(() => modal.pedido.ehAssociacao ? aprovarAssociacao(modal.ficha.id, avisar, link) : aprovarInscricao(modal.pedido.id, justificativa, avisar, link),
+          onConfirmar={({ justificativa, avisar, link }) => executar(() => aprovarInscricao(modal.pedido.id, justificativa, avisar, link),
             celular ? `${modal.ficha.pessoa.nome} aprovado(a) em ${modal.pedido.nome}.` : 'Inscrição aprovada.')} />
       )}
       {modal?.tipo === 'recusar' && (
         <ModalRecusar nome={`${modal.ficha.pessoa.nome} — ${modal.pedido.nome}`} avisoDaDiretoria={modal.ficha.origem === 'Diretoria'} onFechar={() => setModal(null)}
-          onConfirmar={({ motivo, avisar }) => executar(() => modal.pedido.ehAssociacao ? recusarAssociacao(modal.ficha.id, motivo, avisar) : recusarInscricao(modal.pedido.id, motivo, avisar),
+          onConfirmar={({ motivo, avisar }) => executar(() => recusarInscricao(modal.pedido.id, motivo, avisar),
             celular ? `${modal.ficha.pessoa.nome}: ${modal.pedido.nome} recusada e mantida no histórico.` : 'Categoria recusada e mantida no histórico.')} />
       )}
       {modal?.tipo === 'taxa' && (
@@ -1056,17 +1038,13 @@ export default function InscricoesTemporada() {
         <ModalAviso ficha={modal.ficha} canal={modal.tipo === 'whatsapp' ? 'whatsapp' : 'email'} onFechar={() => setModal(null)}
           onConcluido={texto => { setModal(null); setAviso({ texto, erro: false }); }} />
       )}
-      {modal?.tipo === 'incluir' && (
-        <ModalIncluirEmCategoria ficha={modal.ficha} categorias={temporada.categorias} onFechar={() => setModal(null)}
-          onConfirmar={dados => executar(() => incluirEmCategoria(modal.ficha.id, dados), `${modal.ficha.pessoa.nome} agora participa do campeonato: aprove o pedido da categoria.`)} />
-      )}
       {modal?.tipo === 'reabrir' && (
         <ModalReabrir nome={`${modal.ficha.pessoa.nome} — ${modal.pedido.nome}`} motivoAnterior={modal.pedido.motivoRecusa} onFechar={() => setModal(null)}
-          onConfirmar={() => executar(() => modal.pedido.ehAssociacao ? reabrirAssociacao(modal.ficha.id) : reabrirPedido(modal.pedido.id), 'Pedido reaberto: está pendente.')} />
+          onConfirmar={() => executar(() => reabrirPedido(modal.pedido.id), 'Pedido reaberto: está pendente.')} />
       )}
       {modal?.tipo === 'desfazer' && (
         <ModalDesfazerAprovacao nome={`${modal.ficha.pessoa.nome} — ${modal.pedido.nome}`} onFechar={() => setModal(null)}
-          onConfirmar={motivo => executar(() => modal.pedido.ehAssociacao ? desfazerAprovacaoDeAssociacao(modal.ficha.id, motivo) : desfazerAprovacao(modal.pedido.id, motivo), 'Aprovação desfeita: o pedido voltou para pendente.')} />
+          onConfirmar={motivo => executar(() => desfazerAprovacao(modal.pedido.id, motivo), 'Aprovação desfeita: o pedido voltou para pendente.')} />
       )}
       {modal?.tipo === 'exportar' && (
         <ModalExportar temporadaId={temporada.id} ano={temporada.ano} quantidade={ordenadas.length}

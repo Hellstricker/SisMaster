@@ -26,7 +26,7 @@ import { ModalPlanoIndividual, ModalVoltarAoPlanoDaTemporada, type PlanoDeParcel
 import styles from '../Inscricoes/Inscricoes.module.css';
 
 type Situacao = 'Recusada' | 'Pendente' | 'TaxaAReceber' | 'SemCobranca' | 'EmAberto' | 'Quitada';
-type Filtro = 'todas' | 'aberto' | 'atrasadas' | 'quitada' | 'semcobranca' | 'soassoc';
+type Filtro = 'todas' | 'aberto' | 'atrasadas' | 'quitada' | 'semcobranca';
 type Aba = 'fichas' | 'equipes' | 'extrato';
 type Modal = { tipo: 'taxa' | 'saldo' | 'pagamentos' | 'parcelas' | 'plano' | 'voltarplano' | 'cobranca'; ficha: Ficha };
 
@@ -54,7 +54,7 @@ function situacaoDa(f: Ficha): Situacao {
   const fin = f.financeiro;
   if (fin.cobrancaGerada) return (fin.saldo ?? 0) > 0.004 ? 'EmAberto' : 'Quitada';
   if (!fin.taxaPaga) return ativas.some(c => c.status === 'AguardandoPagamento') ? 'TaxaAReceber' : 'Pendente';
-  return f.soAssociacao ? 'Quitada' : 'SemCobranca';
+  return 'SemCobranca';
 }
 
 /** Dias da parcela vencida mais antiga ainda em aberto (0 = nenhuma atrasada). */
@@ -190,7 +190,6 @@ export default function FinanceiroTemporada() {
         if (filtro === 'atrasadas') return atrasoDa(f) > 0;
         if (filtro === 'quitada') return s === 'Quitada';
         if (filtro === 'semcobranca') return s === 'SemCobranca';
-        if (filtro === 'soassoc') return f.soAssociacao;
         return true;
       })
       .filter(f => termo === '' || f.pessoa.nome.toLowerCase().includes(termo) || (f.pessoa.apelido ?? '').toLowerCase().includes(termo)
@@ -307,7 +306,7 @@ export default function FinanceiroTemporada() {
         <>
           <div className={styles.toolbar}>
             <div className={styles.tabs}>
-              {([['todas', 'Todas'], ['aberto', 'Em aberto'], ['atrasadas', 'Com parcela atrasada'], ['quitada', 'Quitadas'], ['semcobranca', 'Sem cobrança ainda'], ['soassoc', 'Só associação']] as [Filtro, string][]).map(([k, r]) => (
+              {([['todas', 'Todas'], ['aberto', 'Em aberto'], ['atrasadas', 'Com parcela atrasada'], ['quitada', 'Quitadas'], ['semcobranca', 'Sem cobrança ainda']] as [Filtro, string][]).map(([k, r]) => (
                 <button key={k} className={`${styles.tab} ${filtro === k ? styles.tabAtiva : ''}`} onClick={() => setFiltro(k)}>{r}</button>
               ))}
             </div>

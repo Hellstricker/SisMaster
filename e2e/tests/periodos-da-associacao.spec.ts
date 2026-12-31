@@ -96,7 +96,7 @@ test('períodos: anuidade, quadro de associados, mandato e diretoria e balanço'
     const tcId = dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadaId}`)).categorias[0].id;
     await chamar(request, token, 'POST', '/api/inscricoes', {
       temporadaId, nome, cpf: cpfValido(Date.now() % 1_000_000 + 21), nascimento: '1975-05-10', sexo: 'Masculino', email: `periodo.${sufixo}@teste.com`,
-      telefone: '(71) 99999-0000', consentimentoLgpd: true, temporadaCategoriaIds: [tcId], soAssociacao: false,
+      telefone: '(71) 99999-0000', consentimentoLgpd: true, temporadaCategoriaIds: [tcId],
     });
     const ficha = (dados(await chamar(request, token, 'GET', `/api/temporadas/${temporadaId}/inscricoes`)) as any[]).find(f => f.pessoa.nome === nome);
     await chamar(request, token, 'PATCH', `/api/inscricoes-categorias/${ficha.categorias[0].id}/aprovar`, {});

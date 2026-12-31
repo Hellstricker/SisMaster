@@ -130,20 +130,6 @@ public class Inscricao : Entity, IAggregateRoot
         PlanoMotivo = null; PlanoDefinidoPor = null; PlanoDefinidoEm = null;
     }
 
-    /// <summary>
-    /// Pedido de associação do período (ficha só de associação: a pessoa quer ser associada sem jogar; não tem categoria e o processo termina ao pagar a taxa).
-    /// Nulo nas fichas que nunca foram só de associação. O andamento e a recusa moram na adesão.
-    /// </summary>
-    public Adesao? Adesao { get; private set; }
-
-    public bool SoAssociacao => Adesao?.SemCategoria ?? false;
-
-    /// <summary>Andamento da associação (Pendente → AguardandoPagamento → Efetivada, ou Recusada). Só vale para ficha que é ou foi só de associação.</summary>
-    public StatusInscricaoCategoria StatusAssociacao => Adesao?.Status ?? StatusInscricaoCategoria.Pendente;
-
-    public DateTime? AssociacaoRecusadaEm => Adesao?.RecusadaEm;
-    public string? MotivoRecusaAssociacao => Adesao?.MotivoRecusa;
-
     public Pessoa Pessoa { get; private set; } = null!;
 
     /// <summary>A temporada da ficha (só leitura; carregada quando a consulta pede). Uma ficha só de associação não tem categoria que a ligue à temporada.</summary>
@@ -230,60 +216,6 @@ public class Inscricao : Entity, IAggregateRoot
         LinkDePagamento = l;
     }
 
-    // ---- Associação sem categoria
-
-    private Adesao ExigirSoAssociacao()
-    {
-        if (Adesao is not { SemCategoria: true } adesao) throw new DomainException("Esta inscrição não é só de associação");
-        return adesao;
-    }
-
-    /// <summary>Marca a ficha recém-criada como só de associação (sem categoria): abre a adesão da pessoa no período.</summary>
-    public void MarcarSoAssociacao(Guid periodoId)
-    {
-        if (_categorias.Count > 0)
-            throw new DomainException("Uma inscrição só de associação não tem categoria");
-        Adesao = new Adesao(Id, PessoaId, periodoId);
-    }
-
-    /// <summary>A taxa desta ficha efetivou a associação da pessoa (quando a ficha foi só de associação).</summary>
-    public bool AssociacaoEfetivada => StatusAssociacao == StatusInscricaoCategoria.Efetivada;
-
-    /// <param name="nadaADever">Não há nada a pagar nesta ficha (já é associado no período e o torneio não tem taxa): aprovar já efetiva.</param>
-    public void AprovarAssociacao(bool nadaADever = false)
-    {
-        ExigirSoAssociacao().Aprovar(TaxaPaga, nadaADever);
-    }
-
-    public void RecusarAssociacao(string motivo)
-    {
-        ExigirSoAssociacao().Recusar(motivo);
-    }
-
-    public void DesfazerAprovacaoAssociacao()
-    {
-        ExigirSoAssociacao().DesfazerAprovacao();
-    }
-
-    public void ReabrirAssociacao()
-    {
-        ExigirSoAssociacao().Reabrir();
-    }
-
-    /// <summary>
-    /// A diretoria passa a pessoa a participar do campeonato: a ficha ganha a categoria e deixa de ser "só associação".
-    /// A taxa já paga é aproveitada (a categoria aprovada já nasce efetivada).
-    /// </summary>
-    public InscricaoCategoria IncluirEmCategoria(Guid temporadaCategoriaId)
-    {
-        var adesao = ExigirSoAssociacao();
-        if (adesao.Status == StatusInscricaoCategoria.Recusada)
-            throw new DomainException("A associação foi recusada: reabra-a antes de incluir em uma categoria");
-        var ic = AdicionarCategoria(temporadaCategoriaId);
-        adesao.DeixarDeSerSoAssociacao();
-        return ic;
-    }
-
     // ---- Categorias
 
     public InscricaoCategoria AdicionarCategoria(Guid temporadaCategoriaId)
@@ -358,7 +290,6 @@ public class Inscricao : Entity, IAggregateRoot
         if (pagamento.Tipo == TipoPagamento.Taxa && !TaxaPaga)
         {
             foreach (var ic in _categorias) ic.VoltarParaAguardandoPagamento();
-            Adesao?.VoltarParaAguardandoPagamento();
         }
         return pagamento;
     }
@@ -384,19 +315,13 @@ public class Inscricao : Entity, IAggregateRoot
             throw new DomainException("A taxa desta inscrição já foi paga");
 
         var aguardando = _categorias.Where(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento).ToList();
-        if (SoAssociacao)
-        {
-            if (StatusAssociacao != StatusInscricaoCategoria.AguardandoPagamento)
-                throw new DomainException("A associação ainda não foi aprovada");
-        }
-        else if (aguardando.Count == 0)
+        if (aguardando.Count == 0)
             throw new DomainException("Nenhuma categoria aprovada aguardando pagamento nesta inscrição");
 
         var pagamento = new PagamentoInscricao(Id, TipoPagamento.Taxa, valorDevido.Value, data, anuidadeNoValor);
         _pagamentos.Add(pagamento);
         LancarPagamento(pagamento);
         foreach (var ic in aguardando) ic.Efetivar();
-        if (SoAssociacao) Adesao!.Efetivar();
         return pagamento;
     }
 
@@ -408,7 +333,6 @@ public class Inscricao : Entity, IAggregateRoot
     {
         var mudou = false;
         foreach (var ic in _categorias.Where(c => c.Status == StatusInscricaoCategoria.AguardandoPagamento)) { ic.Efetivar(); mudou = true; }
-        if (SoAssociacao && StatusAssociacao == StatusInscricaoCategoria.AguardandoPagamento) { Adesao!.Efetivar(); mudou = true; }
         return mudou;
     }
 
@@ -416,7 +340,6 @@ public class Inscricao : Entity, IAggregateRoot
     public void VoltarParaAguardandoPorFaltaDeAnuidade()
     {
         foreach (var ic in _categorias) ic.VoltarParaAguardandoPagamento();
-        Adesao?.VoltarParaAguardandoPagamento();
     }
 
     /// <summary>Registra pagamento (parcial ou total) do valor final cobrado.</summary>

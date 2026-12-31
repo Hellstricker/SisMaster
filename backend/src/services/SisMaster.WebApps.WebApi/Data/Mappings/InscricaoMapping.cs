@@ -70,17 +70,10 @@ public class InscricaoMapping : IEntityTypeConfiguration<Inscricao>
         builder.Ignore(i => i.Saldo);
         builder.Ignore(i => i.CategoriasCobradas);
 
-        builder.HasOne(i => i.Adesao).WithOne().HasForeignKey<Adesao>(a => a.InscricaoId).OnDelete(DeleteBehavior.Cascade);
-        builder.Navigation(i => i.Adesao).AutoInclude();
-        builder.Ignore(i => i.SoAssociacao);
-        builder.Ignore(i => i.StatusAssociacao);
-        builder.Ignore(i => i.AssociacaoRecusadaEm);
-        builder.Ignore(i => i.MotivoRecusaAssociacao);
         builder.Property(i => i.LinkDePagamento).HasMaxLength(Inscricao.TamanhoMaximoDoLinkDePagamento);
         builder.Property(i => i.PlanoMotivo).HasMaxLength(Inscricao.TamanhoMaximoDoMotivoDoPlano);
         builder.Property(i => i.PlanoDefinidoPor).HasMaxLength(150);
         builder.Ignore(i => i.TemPlanoIndividual);
-        builder.Ignore(i => i.AssociacaoEfetivada);
 
         builder.Property<Guid>("AssociacaoId");   // preenchida ao gravar a ficha nova; sustenta o filtro global por associação
         builder.HasIndex("AssociacaoId");

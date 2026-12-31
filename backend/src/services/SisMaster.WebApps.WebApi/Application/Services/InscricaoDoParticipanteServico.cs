@@ -128,7 +128,6 @@ public class InscricaoDoParticipanteServico
         var hoje = DateOnly.FromDateTime(agora);
         var ativas = pessoa is null ? new Dictionary<Guid, string>() : await _inscricoes.ListarCategoriasAtivasDaPessoaAsync(pessoa.Id, temporada.Id, ct);
         var ultima = pessoa is null ? null : await _inscricoes.ObterUltimaDaPessoaAsync(pessoa.Id, ct);
-        var associacaoAtiva = pessoa is not null && await _inscricoes.ExisteAssociacaoAtivaAsync(pessoa.Id, temporada.Id, ct);
         var inscricaoAtiva = pessoa is not null && await _inscricoes.ExisteInscricaoAtivaNaTemporadaAsync(pessoa.Id, temporada.Id, ct);
         var jaAssociadoNoPeriodo = pessoa is not null && !temporada.Aberta && await _devido.JaAssociadoAsync(pessoa.Id, temporada.PeriodoId, null, ct);
 
@@ -149,7 +148,6 @@ public class InscricaoDoParticipanteServico
                 temporada.Aberta
             },
             // Só associação: a pessoa já tem ficha só de associação (então não pede categoria pelo site) ou alguma inscrição ativa (então não pede associação).
-            AssociacaoAtiva = associacaoAtiva,
             InscricaoAtiva = inscricaoAtiva,
             // Já associada no período (por outro campeonato): pedir só associação não faz sentido, e o site não oferece.
             JaAssociadoNoPeriodo = jaAssociadoNoPeriodo,
@@ -183,16 +181,7 @@ public class InscricaoDoParticipanteServico
     // ------------------------------------------------------------------ minhas inscrições (I6)
 
     /// <summary>Situação resumida da ficha: Aguardando pagamento (algum pedido aprovado), Em análise, Efetivada ou Recusada (todos recusados).</summary>
-    public static string SituacaoDaFicha(Inscricao ficha) =>
-        ficha.SoAssociacao ? SituacaoDaAssociacao(ficha.StatusAssociacao) : SituacaoDaFicha(ficha.Categorias);
-
-    private static string SituacaoDaAssociacao(StatusInscricaoCategoria s) => s switch
-    {
-        StatusInscricaoCategoria.Recusada => "Recusada",
-        StatusInscricaoCategoria.AguardandoPagamento => "AguardandoPagamento",
-        StatusInscricaoCategoria.Pendente => "EmAnalise",
-        _ => "Efetivada"
-    };
+    public static string SituacaoDaFicha(Inscricao ficha) => SituacaoDaFicha(ficha.Categorias);
 
     public static string SituacaoDaFicha(IEnumerable<InscricaoCategoria> pedidos)
     {
@@ -228,8 +217,6 @@ public class InscricaoDoParticipanteServico
                 PeriodoId = temporada?.PeriodoId,
                 Periodo = temporada?.Periodo.Nome,
                 Situacao = SituacaoDaFicha(i),
-            i.SoAssociacao,
-            MotivoRecusaAssociacao = i.SoAssociacao ? i.MotivoRecusaAssociacao : null,
                 Categorias = i.Categorias.OrderBy(c => c.TemporadaCategoria.Nome).Select(c => new { c.Id, Nome = c.TemporadaCategoria.Nome, Status = c.Status.ToString() }).ToList()
             };
         }).ToList();
@@ -248,10 +235,8 @@ public class InscricaoDoParticipanteServico
         var temporada = i.Temporada;
         var devido = temporada is null ? null : await _devido.CalcularAsync(i, temporada, ct);
         var equipes = await _inscricoes.ListarEquipesDosPedidosAsync(i.Categorias.Select(c => c.Id).ToList(), ct);
-        var algumPedidoAprovado = i.SoAssociacao
-            ? i.StatusAssociacao is StatusInscricaoCategoria.AguardandoPagamento or StatusInscricaoCategoria.Efetivada
-            : i.Categorias.Any(c => c.Status is StatusInscricaoCategoria.AguardandoPagamento or StatusInscricaoCategoria.Efetivada);
-        var todosRecusados = i.SoAssociacao ? i.StatusAssociacao == StatusInscricaoCategoria.Recusada : i.Categorias.All(c => !c.Ativa);
+        var algumPedidoAprovado = i.Categorias.Any(c => c.Status is StatusInscricaoCategoria.AguardandoPagamento or StatusInscricaoCategoria.Efetivada);
+        var todosRecusados = i.Categorias.All(c => !c.Ativa);
 
         return new
         {
@@ -263,7 +248,6 @@ public class InscricaoDoParticipanteServico
             Ano = temporada?.Ano,
             TemporadaId = i.TemporadaId,
             Situacao = SituacaoDaFicha(i),
-                i.SoAssociacao,
             Categorias = i.Categorias.OrderBy(c => c.TemporadaCategoria.Nome).Select(c => new
             {
                 c.Id,
@@ -349,7 +333,7 @@ public class InscricaoDoParticipanteServico
 
     /// <summary>
     /// Associado é por período (o ano da associação): a pessoa é Associado no período em que alguma ficha dela, em campeonato de associados, está efetivada
-    /// (por pedido de categoria ou só pela adesão), desde o primeiro pagamento da taxa. Com ficha ainda em análise ou aguardando pagamento está "em andamento";
+    /// (por pedido de categoria efetivado), desde o primeiro pagamento da taxa. Com ficha ainda em análise ou aguardando pagamento está "em andamento";
     /// com tudo recusado, "sem vínculo". Torneio aberto não cria vínculo e por isso não entra na lista.
     /// </summary>
     public static IReadOnlyList<object> SituacaoPorPeriodo(IReadOnlyList<Inscricao> fichas) =>
@@ -357,8 +341,8 @@ public class InscricaoDoParticipanteServico
         {
             var periodo = g.First().Temporada!.Periodo;
             var pedidos = g.SelectMany(f => f.Categorias).ToList();
-            var associado = pedidos.Any(c => c.Status == StatusInscricaoCategoria.Efetivada) || g.Any(f => f.AssociacaoEfetivada);
-            var emAndamento = pedidos.Any(c => c.Ativa) || g.Any(f => f.SoAssociacao && f.StatusAssociacao is StatusInscricaoCategoria.Pendente or StatusInscricaoCategoria.AguardandoPagamento);
+            var associado = pedidos.Any(c => c.Status == StatusInscricaoCategoria.Efetivada);
+            var emAndamento = pedidos.Any(c => c.Ativa);
             var desde = g.SelectMany(f => f.Pagamentos).Where(p => p.Ativo && p.Tipo == TipoPagamento.Taxa).Select(p => (DateOnly?)p.Data).Min();
             return new
             {
@@ -376,13 +360,12 @@ public class InscricaoDoParticipanteServico
 
     /// <summary>Grava a inscrição (ou devolve a que já foi gravada com o mesmo código de envio) e avisa a pessoa por e-mail.</summary>
     public async Task<Inscricao> EnviarAsync(string contaId, Guid temporadaId, Guid codigoDeEnvio, FichaDoSite ficha, bool aceiteDados, bool aceiteImagem,
-        string versaoTermos, IReadOnlyCollection<Guid> categoriaIds, DateTime agora, CancellationToken ct, bool soAssociacao = false)
+        string versaoTermos, IReadOnlyCollection<Guid> categoriaIds, DateTime agora, CancellationToken ct)
     {
         if (!aceiteDados || !aceiteImagem)
             throw new DomainException("As duas autorizações (dados pessoais e uso de imagem) são necessárias para se inscrever");
         if (codigoDeEnvio == Guid.Empty) throw new DomainException("Código de envio inválido. Recarregue a página e tente de novo");
-        if (soAssociacao && categoriaIds.Count > 0) throw new DomainException("Uma inscrição só de associação não tem categoria");
-        if (!soAssociacao && categoriaIds.Count == 0) throw new DomainException("Escolha ao menos uma categoria");
+        if (categoriaIds.Count == 0) throw new DomainException("Escolha ao menos uma categoria");
 
         var pessoa = await _pessoas.ObterPorContaAsync(contaId, ct)
             ?? throw new DomainException("Confirme seus dados antes de enviar a inscrição");
@@ -402,14 +385,13 @@ public class InscricaoDoParticipanteServico
         var categorias = new List<TemporadaCategoria>();
         foreach (var id in categoriaIds.Distinct())
             categorias.Add(temporada.Categorias.FirstOrDefault(c => c.Id == id) ?? throw new DomainException("Categoria não pertence a esta temporada"));
-        await _regras.ValidarAsync(pessoa, temporada, soAssociacao, categorias, pelaDiretoria: false, ct);
+        await _regras.ValidarAsync(pessoa, temporada, categorias, pelaDiretoria: false, ct);
 
         var inscricao = new Inscricao(pessoa.Id, temporada.Id, ficha.AlturaCm, ficha.PesoKg, ficha.Posicao, ficha.PossuiPlanoSaude, ficha.NomePlanoSaude, aceiteDados);
         inscricao.InformarUltimoAnoBasquete(ficha.UltimoAnoBasquete);
         if (ficha.Complementares is { Vazio: false } complementares)
             pessoa.DefinirComplementares(complementares, ModoDosComplementares.SubstituirSeInformado);
         foreach (var tc in categorias) inscricao.AdicionarCategoria(tc.Id);
-        if (soAssociacao) inscricao.MarcarSoAssociacao(temporada.PeriodoId);
         if (temporada.IndicacaoHabilitada) inscricao.InformarIndicacaoPorTexto(ficha.IndicadoPor);
 
         var numero = await _inscricoes.ContarProtocolosAsync(temporada.Id, ct) + 1;

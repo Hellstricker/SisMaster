@@ -94,14 +94,9 @@ public class InscricaoRepository : IInscricaoRepository
     public async Task<int> ContarProtocolosAsync(Guid temporadaId, CancellationToken ct = default) =>
         await _context.Inscricoes.CountAsync(i => i.TemporadaId == temporadaId && i.Protocolo != null, ct);
 
-    public async Task<bool> ExisteAssociacaoAtivaAsync(Guid pessoaId, Guid temporadaId, CancellationToken ct = default) =>
-        await _context.Inscricoes.AnyAsync(i => i.PessoaId == pessoaId && i.TemporadaId == temporadaId
-            && i.Adesao!.SemCategoria && i.Adesao!.Status != StatusInscricaoCategoria.Recusada, ct);
-
     public async Task<bool> ExisteInscricaoAtivaNaTemporadaAsync(Guid pessoaId, Guid temporadaId, CancellationToken ct = default) =>
         await _context.Inscricoes.AnyAsync(i => i.PessoaId == pessoaId && i.TemporadaId == temporadaId
-            && ((i.Adesao!.SemCategoria && i.Adesao!.Status != StatusInscricaoCategoria.Recusada)
-                || i.Categorias.Any(c => c.Status != StatusInscricaoCategoria.Recusada)), ct);
+            && i.Categorias.Any(c => c.Status != StatusInscricaoCategoria.Recusada), ct);
 
     public async Task<bool> ExisteAtivaAsync(Guid pessoaId, Guid temporadaCategoriaId, CancellationToken ct = default) =>
         await _context.InscricoesCategorias.AnyAsync(c =>

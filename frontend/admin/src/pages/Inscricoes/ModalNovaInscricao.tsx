@@ -30,8 +30,6 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
   });
   const [complementares, setComplementares] = useState<ComplementaresForm>(COMPLEMENTARES_VAZIOS);
   const [selecionadas, setSelecionadas] = useState<string[]>(categoriasIniciais);
-  // Só associação: a pessoa se associa na temporada sem jogar (sem categoria nem dados de atleta).
-  const [soAssociacao] = useState(false);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -66,9 +64,9 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
     if (!form.email.includes('@')) { setErro('Informe um e-mail válido.'); return; }
     const digitosTel = form.telefone.replace(/\D/g, '');
     if (digitosTel && digitosTel.length < 10) { setErro('Telefone incompleto: informe o DDD e o número.'); return; }
-    if (!soAssociacao && selecionadas.length === 0) { setErro('Escolha ao menos uma categoria.'); return; }
-    if (!soAssociacao && form.possuiPlano && !form.nomePlano.trim()) { setErro('Informe o nome do plano de saúde.'); return; }
-    const problemaComplementar = validarComplementares(complementares, !soAssociacao);
+    if (selecionadas.length === 0) { setErro('Escolha ao menos uma categoria.'); return; }
+    if (form.possuiPlano && !form.nomePlano.trim()) { setErro('Informe o nome do plano de saúde.'); return; }
+    const problemaComplementar = validarComplementares(complementares, true);
     if (problemaComplementar) { setErro(problemaComplementar); return; }
     if (!form.lgpd) { setErro('O consentimento LGPD é obrigatório.'); return; }
 
@@ -84,16 +82,15 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
         telefone: form.telefone.replace(/\D/g, '') || undefined,
         telefoneWhatsapp: !!form.telefone.replace(/\D/g, '') && form.telefoneWhatsapp,
         apelido: form.apelido.trim() || undefined,
-        alturaCm: !soAssociacao && form.alturaCm ? Number(form.alturaCm) : undefined,
-        pesoKg: !soAssociacao && form.pesoKg ? Number(form.pesoKg) : undefined,
-        posicao: !soAssociacao ? form.posicao || undefined : undefined,
-        possuiPlanoSaude: !soAssociacao && form.possuiPlano,
-        nomePlanoSaude: !soAssociacao && form.possuiPlano ? form.nomePlano.trim() : undefined,
+        alturaCm: form.alturaCm ? Number(form.alturaCm) : undefined,
+        pesoKg: form.pesoKg ? Number(form.pesoKg) : undefined,
+        posicao: form.posicao || undefined,
+        possuiPlanoSaude: form.possuiPlano,
+        nomePlanoSaude: form.possuiPlano ? form.nomePlano.trim() : undefined,
         consentimentoLgpd: form.lgpd,
-        temporadaCategoriaIds: soAssociacao ? [] : selecionadas,
-        soAssociacao: soAssociacao || undefined,
-        indicadoPorTexto: comIndicacao && !soAssociacao && form.indicadoPor.trim() ? form.indicadoPor.trim() : undefined,
-        ...complementaresDaNovaInscricao(soAssociacao ? { ...complementares, ultimoAno: '' } : complementares),
+        temporadaCategoriaIds: selecionadas,
+        indicadoPorTexto: comIndicacao && form.indicadoPor.trim() ? form.indicadoPor.trim() : undefined,
+        ...complementaresDaNovaInscricao(complementares),
       });
       onEnviado();
     } catch (e) {
@@ -149,7 +146,7 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
             <span>Este telefone é WhatsApp <small>(só quem marca recebe avisos por WhatsApp)</small></span>
           </label>
         </div>
-        {!soAssociacao && <>
+        <>
         <div className={styles.field}>
           <label htmlFor="n-alt">Altura (cm)</label>
           <input id="n-alt" className={styles.input} inputMode="numeric" value={form.alturaCm}
@@ -179,10 +176,10 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
             <input id="n-nplano" className={styles.input} value={form.nomePlano} onChange={e => campo('nomePlano', e.target.value)} />
           </div>
         )}
-        </>}
+        </>
       </div>
 
-      {!soAssociacao && <fieldset className={styles.fieldset}>
+      <fieldset className={styles.fieldset}>
         <legend className={styles.legenda}>Categorias pretendidas</legend>
         {categorias.map(c => (
           <label key={c.id} className={styles.catOpt}>
@@ -202,9 +199,9 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
             Fora do esperado: {avisos.join('; ')}. A diretoria decidirá se aprova como exceção (a justificativa é dela).
           </div>
         )}
-      </fieldset>}
+      </fieldset>
 
-      {comIndicacao && !soAssociacao && (
+      {comIndicacao && (
         <div className={styles.field}>
           <label htmlFor="n-indicou">Quem indicou <span className={styles.dica}>(opcional)</span></label>
           <input id="n-indicou" className={styles.input} maxLength={150} value={form.indicadoPor} onChange={e => campo('indicadoPor', e.target.value)} placeholder="Nome de quem indicou" />
@@ -214,7 +211,7 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
 
       <details style={{ margin: '12px 0' }}>
         <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Dados complementares <span className={styles.dica}>(opcional: RG, Instagram, endereço, saúde e emergência)</span></summary>
-        <CamposComplementares valor={complementares} onChange={setComplementares} comBasquete={!soAssociacao} prefixo="n" />
+        <CamposComplementares valor={complementares} onChange={setComplementares} comBasquete prefixo="n" />
         <p className={styles.dica}>Se a pessoa já tem cadastro (mesmo CPF), só entra o que ainda não estava preenchido; para corrigir o que já existe, use “Corrigir dados” na ficha.</p>
       </details>
 

@@ -69,7 +69,7 @@ test('a renovar: aparece quem era associado no período anterior e some quando a
     const { id, tc } = temporadas[rotulo];
     await chamar(request, token, 'POST', '/api/inscricoes', {
       temporadaId: id, nome: p.nome, cpf: p.cpf, nascimento: '1975-05-10', sexo: 'Masculino', email: p.email,
-      telefone: '(71) 99999-0000', consentimentoLgpd: true, temporadaCategoriaIds: [tc], soAssociacao: false,
+      telefone: '(71) 99999-0000', consentimentoLgpd: true, temporadaCategoriaIds: [tc],
     });
     const ficha = (dados(await chamar(request, token, 'GET', `/api/temporadas/${id}/inscricoes`)) as any[]).find(f => f.pessoa.nome === p.nome);
     await chamar(request, token, 'PATCH', `/api/inscricoes-categorias/${ficha.categorias[0].id}/aprovar`, {});

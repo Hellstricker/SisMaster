@@ -154,10 +154,8 @@ public class InscricoesController : MainController
             ContaLigada = i.Pessoa.ContaId != null,
             LigacaoAutorizadaPara = i.Pessoa.EmailAutorizadoParaLigacao,
             // Associado é por temporada: quem tem pedido efetivado (taxa paga) nesta temporada.
-            AssociadoNaTemporada = !temporada.Aberta && (i.AssociacaoEfetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)),
-            i.SoAssociacao,
+            AssociadoNaTemporada = !temporada.Aberta && i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada),
             i.LinkDePagamento,
-            Associacao = i.SoAssociacao ? new { Status = i.StatusAssociacao, Motivo = i.MotivoRecusaAssociacao, RecusadaEm = i.AssociacaoRecusadaEm } : null,
             TorneioAberto = temporada.Aberta,
             Autorizacoes = new { Dados = RelogioLocal.DeUtc(i.ConsentimentoLgpdEm), Imagem = RelogioLocal.DeUtc(i.ConsentimentoImagemEm), i.VersaoTermos },
             Financeiro = ProjetarFinanceiro(i, temporada, devidos.GetValueOrDefault(i.Id)),
@@ -500,7 +498,7 @@ public class InscricoesController : MainController
     /// <summary>CSV das fichas do filtro atual. CPF, contato e dados da ficha só saem se pedidos; cada exportação é registrada.</summary>
     [HttpGet("temporadas/{temporadaId:guid}/inscricoes/exportar")]
     public async Task<IActionResult> Exportar(Guid temporadaId, [FromQuery] string? status, [FromQuery] Guid? categoriaId, [FromQuery] string? busca,
-        [FromQuery] bool soAssociacao = false, [FromQuery] bool cpf = false, [FromQuery] bool contato = false, [FromQuery] bool ficha = true, CancellationToken ct = default)
+        [FromQuery] bool cpf = false, [FromQuery] bool contato = false, [FromQuery] bool ficha = true, CancellationToken ct = default)
     {
         StatusInscricaoCategoria? situacao = null;
         if (!string.IsNullOrWhiteSpace(status) && !status.Equals("Todas", StringComparison.OrdinalIgnoreCase))
@@ -508,7 +506,7 @@ public class InscricoesController : MainController
             if (!Enum.TryParse<StatusInscricaoCategoria>(status, true, out var s)) return BadRequest("Situação inválida.");
             situacao = s;
         }
-        var arquivo = await _exportacao.ExecutarAsync(temporadaId, new FiltroDeExportacao(situacao, categoriaId, busca, soAssociacao), new ColunasDeExportacao(cpf, contato, ficha), ct);
+        var arquivo = await _exportacao.ExecutarAsync(temporadaId, new FiltroDeExportacao(situacao, categoriaId, busca), new ColunasDeExportacao(cpf, contato, ficha), ct);
         if (arquivo is null) return NotFound();
         return File(arquivo.Conteudo, "text/csv; charset=utf-8", arquivo.Nome);
     }

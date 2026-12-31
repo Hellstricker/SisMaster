@@ -6,7 +6,7 @@ using SisMaster.WebApps.WebApi.Domain.Participantes;
 
 namespace SisMaster.WebApps.WebApi.Application.Queries;
 
-public sealed record FiltroDeExportacao(StatusInscricaoCategoria? Status, Guid? TemporadaCategoriaId, string? Busca, bool SoAssociacao = false);
+public sealed record FiltroDeExportacao(StatusInscricaoCategoria? Status, Guid? TemporadaCategoriaId, string? Busca);
 
 /// <summary>CPF, contato e dados da ficha são opcionais: o padrão não leva dado pessoal além do nome.</summary>
 public sealed record ColunasDeExportacao(bool Cpf, bool Contato, bool Ficha);
@@ -45,16 +45,13 @@ public class ExportacaoDeInscricoesQuery(IInscricaoRepository fichas, ITemporada
                 && !(buscaDigitos.Length > 0 && p.Cpf.Numero.Contains(buscaDigitos)))
                 continue;
 
-            // Ficha só de associação não tem categoria: sai como uma linha "Só associação" (some quando se filtra por categoria).
             var itens = f.Categorias.OrderBy(c => c.TemporadaCategoria.Nome)
                 .Select(c => (Nome: c.TemporadaCategoria.Nome, Status: c.Status, CategoriaId: (Guid?)c.TemporadaCategoriaId)).ToList();
-            if (f.SoAssociacao) itens.Add(("Só associação", f.StatusAssociacao, null));
 
             foreach (var pedido in itens)
             {
                 if (filtro.Status is not null && pedido.Status != filtro.Status) continue;
                 if (filtro.TemporadaCategoriaId is not null && pedido.CategoriaId != filtro.TemporadaCategoriaId) continue;
-                if (filtro.SoAssociacao && pedido.CategoriaId is not null) continue;
 
                 var campos = new List<string> { Texto(p.Nome), temporada.IdadeNaReferencia(p.Nascimento).ToString(Pt), associados.Contains(p.Id) ? "Sim" : "Não" };
                 if (colunas.Cpf) campos.Add(p.Cpf.ToString());

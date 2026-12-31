@@ -24,10 +24,7 @@ public interface IInscricaoRepository : IRepository<Inscricao>
     /// <summary>A pessoa com este CPF já tem pedido ativo (não recusado) nesta categoria?</summary>
     Task<bool> ExisteAtivaPorCpfAsync(string cpfSomenteDigitos, Guid temporadaCategoriaId, CancellationToken ct = default);
 
-    /// <summary>A pessoa tem, nesta temporada, ficha só de associação não recusada?</summary>
-    Task<bool> ExisteAssociacaoAtivaAsync(Guid pessoaId, Guid temporadaId, CancellationToken ct = default);
-
-    /// <summary>A pessoa já tem inscrição ativa nesta temporada: pedido de categoria não recusado ou associação sem categoria não recusada?</summary>
+    /// <summary>A pessoa já tem inscrição ativa nesta temporada: pedido de categoria não recusado?</summary>
     Task<bool> ExisteInscricaoAtivaNaTemporadaAsync(Guid pessoaId, Guid temporadaId, CancellationToken ct = default);
 
     /// <summary>Alguma ficha da temporada já teve a cobrança gerada?</summary>

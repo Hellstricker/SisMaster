@@ -44,7 +44,6 @@ public class EnviarInscricaoCommand : Command
     public string? IndicadoPorTexto { get; set; }
 
     /// <summary>Só associação: sem categoria; a pessoa vira associada na temporada ao pagar a taxa.</summary>
-    public bool SoAssociacao { get; set; }
 
     public List<Guid> TemporadaCategoriaIds { get; set; } = [];
 
@@ -64,7 +63,6 @@ public class EnviarInscricaoCommandValidation : AbstractValidator<EnviarInscrica
         RuleFor(c => c.Cpf).NotEmpty().WithMessage("CPF é obrigatório");
         RuleFor(c => c.Email).NotEmpty().MaximumLength(150).WithMessage("E-mail inválido");
         RuleFor(c => c.ConsentimentoLgpd).Equal(true).WithMessage("O consentimento LGPD é obrigatório");
-        RuleFor(c => c.TemporadaCategoriaIds).NotEmpty().When(c => !c.SoAssociacao).WithMessage("Escolha ao menos uma categoria");
-        RuleFor(c => c.TemporadaCategoriaIds).Empty().When(c => c.SoAssociacao).WithMessage("Uma inscrição só de associação não tem categoria");
+        RuleFor(c => c.TemporadaCategoriaIds).NotEmpty().WithMessage("Escolha ao menos uma categoria");
     }
 }
