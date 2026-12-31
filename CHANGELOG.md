@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.25.0 — Pedidos diretos de associação (etapa 2)
+
+**Migration:** adiciona a coluna `Direta` em `AssociacoesDoPeriodo` e cria a tabela `PagamentosDaAssociacao`. Faça o backup antes (como sempre que há migration).
+
+- **Associados do período:** nova seção "Pedidos de associação", para quem pede só a associação, sem campeonato. A diretoria cadastra o pedido (com a autorização LGPD), aprova, recusa com motivo, desfaz a aprovação, registra o pagamento da anuidade, estorna e reabre.
+- **Quadro e balanço:** quem se associa direto aparece como "Somente associação" e a anuidade paga entra na receita do período; aprovado e ainda sem pagar, entra no "a receber".
+- **Já é associado:** quem pagou a anuidade direto não paga de novo ao se inscrever num campeonato, só a taxa do torneio.
+- **União de cadastros:** leva junto o pedido direto de associação; recusa quando os dois cadastros têm associação no mesmo período e a do duplicado já foi paga.
+
 ## 2.24.0 — Cadastro central da associação do período (etapa 1)
 
 **Migration:** cria a tabela `AssociacoesDoPeriodo`. Faça o backup antes (como sempre que há migration).

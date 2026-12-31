@@ -211,3 +211,40 @@ export const fecharContasDoPeriodo = (associacaoId: string, periodoId: string) =
 
 export const reabrirContasDoPeriodo = (associacaoId: string, periodoId: string, motivo: string) =>
   enviar('POST', `/api/associacoes/${associacaoId}/periodos/${periodoId}/reabrir-contas`, { motivo }, 'Erro ao reabrir as contas');
+
+/** Associação de uma pessoa no período. Quem pediu só a associação (direta) é gerida na tela; as demais seguem na ficha da inscrição. */
+export interface PagamentoDaAssociacaoDoPeriodo { id: string; valor: number; data: string; ativo: boolean; motivoEstorno: string | null }
+export interface AssociacaoDoPeriodo {
+  id: string; pessoaId: string; nome: string; cpf: string;
+  status: 'Pendente' | 'AguardandoPagamento' | 'Efetivada' | 'Recusada';
+  origem: 'PedidoDireto' | 'Inscricao';
+  direta: boolean;
+  desde: string | null;
+  motivoRecusa: string | null;
+  pago: number;
+  pagamentos: PagamentoDaAssociacaoDoPeriodo[];
+}
+export interface AssociacoesDoPeriodo { periodo: { id: string; nome: string; anuidade: number | null }; associacoes: AssociacaoDoPeriodo[] }
+
+export interface NovoPedidoDeAssociacao {
+  nome: string; cpf: string; nascimento: string; sexo: 'Masculino' | 'Feminino'; email: string; telefone: string; telefoneWhatsapp: boolean; consentimentoLgpd: boolean;
+}
+
+const rotaAssociacoes = (a: string, p: string) => `/api/associacoes/${a}/periodos/${p}/associacoes`;
+
+export const listarAssociacoesDoPeriodo = (a: string, p: string) =>
+  obter<AssociacoesDoPeriodo>(rotaAssociacoes(a, p), 'Erro ao carregar os pedidos de associação');
+export const criarPedidoDeAssociacao = (a: string, p: string, d: NovoPedidoDeAssociacao) =>
+  enviar('POST', rotaAssociacoes(a, p), d, 'Erro ao cadastrar o pedido');
+export const aprovarAssociacao = (a: string, p: string, id: string) =>
+  enviar('POST', `${rotaAssociacoes(a, p)}/${id}/aprovar`, {}, 'Erro ao aprovar');
+export const recusarAssociacao = (a: string, p: string, id: string, motivo: string) =>
+  enviar('POST', `${rotaAssociacoes(a, p)}/${id}/recusar`, { motivo }, 'Erro ao recusar');
+export const reabrirAssociacao = (a: string, p: string, id: string) =>
+  enviar('POST', `${rotaAssociacoes(a, p)}/${id}/reabrir`, {}, 'Erro ao reabrir');
+export const desfazerAprovacaoDaAssociacao = (a: string, p: string, id: string, motivo: string) =>
+  enviar('POST', `${rotaAssociacoes(a, p)}/${id}/desfazer-aprovacao`, { motivo }, 'Erro ao desfazer a aprovação');
+export const registrarPagamentoDaAssociacao = (a: string, p: string, id: string, data: string) =>
+  enviar('POST', `${rotaAssociacoes(a, p)}/${id}/pagamentos`, { data }, 'Erro ao registrar o pagamento');
+export const estornarPagamentoDaAssociacao = (a: string, p: string, id: string, pagamentoId: string, motivo: string) =>
+  enviar('POST', `${rotaAssociacoes(a, p)}/${id}/pagamentos/${pagamentoId}/estornar`, { motivo }, 'Erro ao estornar o pagamento');

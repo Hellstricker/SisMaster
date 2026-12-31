@@ -48,7 +48,23 @@ public class AssociacaoDoPeriodoMapping : IEntityTypeConfiguration<AssociacaoDoP
         builder.HasOne<Pessoa>().WithMany().HasForeignKey(a => a.PessoaId).OnDelete(DeleteBehavior.Cascade);   // cópia derivada das fichas: acompanha a pessoa
         builder.HasOne<PeriodoDaAssociacao>().WithMany().HasForeignKey(a => a.PeriodoId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(a => new { a.PessoaId, a.PeriodoId }).IsUnique();
+        builder.HasMany(a => a.Pagamentos).WithOne().HasForeignKey(p => p.AssociacaoDoPeriodoId).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(a => a.Pagamentos).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.Ignore(a => a.TotalPago);
         builder.Ignore(a => a.Notificacoes);
+    }
+}
+
+public class PagamentoDaAssociacaoMapping : IEntityTypeConfiguration<PagamentoDaAssociacao>
+{
+    public void Configure(EntityTypeBuilder<PagamentoDaAssociacao> builder)
+    {
+        builder.ToTable("PagamentosDaAssociacao");
+        builder.HasKey(p => p.Id);
+        builder.Property(p => p.Valor).HasPrecision(10, 2);
+        builder.Property(p => p.MotivoEstorno).HasMaxLength(500);
+        builder.Ignore(p => p.Ativo);
+        builder.Ignore(p => p.Notificacoes);
     }
 }
 

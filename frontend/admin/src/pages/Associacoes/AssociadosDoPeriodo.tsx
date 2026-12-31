@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { type QuadroDoPeriodo, obterQuadroDoPeriodo } from '../../api/periodos';
+import {
+  type AssociacaoDoPeriodo, type QuadroDoPeriodo, aprovarAssociacao, criarPedidoDeAssociacao, desfazerAprovacaoDaAssociacao, estornarPagamentoDaAssociacao,
+  listarAssociacoesDoPeriodo, obterQuadroDoPeriodo, reabrirAssociacao, recusarAssociacao, registrarPagamentoDaAssociacao,
+} from '../../api/periodos';
 import { formatarData, formatarMoeda, aplicarMascaraCpf } from '../../utils/formatacao';
 import base from '../Fases/Fases.module.css';
 
@@ -11,11 +14,25 @@ export default function AssociadosDoPeriodo() {
   const [quadro, setQuadro] = useState<QuadroDoPeriodo | null>(null);
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
+  const [pedidos, setPedidos] = useState<AssociacaoDoPeriodo[]>([]);
+  const [aviso, setAviso] = useState('');
+  const [formAberto, setFormAberto] = useState(false);
+  const [novo, setNovo] = useState({ nome: '', cpf: '', nascimento: '', sexo: 'Masculino' as 'Masculino' | 'Feminino', email: '', telefone: '', lgpd: false });
 
-  useEffect(() => {
+  const carregar = () => {
     if (!id || !periodoId) return;
     obterQuadroDoPeriodo(id, periodoId).then(setQuadro).catch(e => setErro(e instanceof Error ? e.message : 'Não foi possível carregar.'));
-  }, [id, periodoId]);
+    listarAssociacoesDoPeriodo(id, periodoId).then(r => setPedidos(r.associacoes.filter(a => a.direta))).catch(() => setPedidos([]));
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(carregar, [id, periodoId]);
+
+  const agir = async (acao: () => Promise<void>) => {
+    setAviso('');
+    try { await acao(); carregar(); } catch (e) { setAviso(e instanceof Error ? e.message : 'Não foi possível concluir.'); }
+  };
+  const hoje = () => new Date().toISOString().slice(0, 10);
+  const SITUACAO: Record<AssociacaoDoPeriodo['status'], string> = { Pendente: 'Pendente', AguardandoPagamento: 'Aguardando pagamento', Efetivada: 'Associado(a)', Recusada: 'Recusada' };
 
   const linhas = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -61,6 +78,74 @@ export default function AssociadosDoPeriodo() {
                   <td>{a.primeiroPeriodo}</td>
                   <td>{a.origem}</td>
                   <td style={{ textAlign: 'right' }}>{formatarMoeda(a.pago)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      <h2 className={base.titulo} style={{ fontSize: 18, marginTop: 24 }}>Pedidos de associação</h2>
+      <p className={base.sub}>
+        Quem pede só a associação, sem participar de campeonato. A diretoria aprova, a pessoa paga a anuidade e fica associada. Quem se inscreve em campeonato de associados segue pela ficha da inscrição.
+      </p>
+      {aviso && <p className={base.erroGlobal} role="alert">{aviso}</p>}
+      <div className={base.toolbar}>
+        <button className={base.btnSecondary} onClick={() => setFormAberto(v => !v)}>{formAberto ? 'Fechar' : 'Novo pedido'}</button>
+      </div>
+      {formAberto && (
+        <section className={base.card} data-testid="novo-pedido-associacao">
+          <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+            <input className={base.input} placeholder="Nome completo" value={novo.nome} onChange={e => setNovo({ ...novo, nome: e.target.value })} aria-label="Nome do pedido" />
+            <input className={base.input} placeholder="CPF" value={novo.cpf} onChange={e => setNovo({ ...novo, cpf: aplicarMascaraCpf(e.target.value) })} aria-label="CPF do pedido" />
+            <input className={base.input} placeholder="Nascimento (AAAA-MM-DD)" value={novo.nascimento} onChange={e => setNovo({ ...novo, nascimento: e.target.value })} aria-label="Nascimento do pedido" />
+            <select className={base.select} value={novo.sexo} onChange={e => setNovo({ ...novo, sexo: e.target.value as 'Masculino' | 'Feminino' })} aria-label="Sexo do pedido">
+              <option value="Masculino">Masculino</option><option value="Feminino">Feminino</option>
+            </select>
+            <input className={base.input} placeholder="E-mail" value={novo.email} onChange={e => setNovo({ ...novo, email: e.target.value })} aria-label="E-mail do pedido" />
+            <input className={base.input} placeholder="Telefone" value={novo.telefone} onChange={e => setNovo({ ...novo, telefone: e.target.value })} aria-label="Telefone do pedido" />
+          </div>
+          <label style={{ display: 'block', margin: '8px 0', fontSize: 13 }}>
+            <input type="checkbox" checked={novo.lgpd} onChange={e => setNovo({ ...novo, lgpd: e.target.checked })} /> A pessoa autorizou o tratamento dos dados pessoais para a associação
+          </label>
+          <button className={base.btnPrimary} onClick={() => agir(async () => {
+            await criarPedidoDeAssociacao(id!, periodoId!, { nome: novo.nome, cpf: novo.cpf, nascimento: novo.nascimento, sexo: novo.sexo, email: novo.email, telefone: novo.telefone, telefoneWhatsapp: false, consentimentoLgpd: novo.lgpd });
+            setFormAberto(false);
+            setNovo({ nome: '', cpf: '', nascimento: '', sexo: 'Masculino', email: '', telefone: '', lgpd: false });
+          })}>Cadastrar pedido</button>
+        </section>
+      )}
+      {pedidos.length === 0 ? (
+        <div className={base.vazio}>Nenhum pedido de associação sem campeonato neste período.</div>
+      ) : (
+        <section className={base.card} style={{ overflowX: 'auto' }} data-testid="pedidos-de-associacao">
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+            <thead>
+              <tr style={{ textAlign: 'left', color: 'var(--text-secondary)' }}><th>Nome</th><th>CPF</th><th>Situação</th><th style={{ textAlign: 'right' }}>Pago</th><th>Ações</th></tr>
+            </thead>
+            <tbody>
+              {pedidos.map(a => (
+                <tr key={a.id} style={{ borderTop: '1px solid var(--border)' }}>
+                  <td><b>{a.nome}</b></td>
+                  <td>{aplicarMascaraCpf(a.cpf)}</td>
+                  <td>{SITUACAO[a.status]}{a.status === 'Recusada' && a.motivoRecusa ? ` — ${a.motivoRecusa}` : ''}</td>
+                  <td style={{ textAlign: 'right' }}>{formatarMoeda(a.pago)}</td>
+                  <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    {a.status === 'Pendente' && <>
+                      <button className={base.btnPrimary} onClick={() => agir(() => aprovarAssociacao(id!, periodoId!, a.id))}>Aprovar</button>
+                      <button className={base.btnSecondary} onClick={() => { const m = window.prompt('Motivo da recusa:'); if (m) void agir(() => recusarAssociacao(id!, periodoId!, a.id, m)); }}>Recusar</button>
+                    </>}
+                    {a.status === 'AguardandoPagamento' && <>
+                      <button className={base.btnPrimary} onClick={() => agir(() => registrarPagamentoDaAssociacao(id!, periodoId!, a.id, hoje()))}>Registrar pagamento</button>
+                      <button className={base.btnSecondary} onClick={() => { const m = window.prompt('Motivo para desfazer a aprovação:'); if (m) void agir(() => desfazerAprovacaoDaAssociacao(id!, periodoId!, a.id, m)); }}>Desfazer aprovação</button>
+                    </>}
+                    {a.status === 'Efetivada' && a.pagamentos.filter(p => p.ativo).map(p => (
+                      <button key={p.id} className={base.btnSecondary} onClick={() => { const m = window.prompt('Motivo do estorno:'); if (m) void agir(() => estornarPagamentoDaAssociacao(id!, periodoId!, a.id, p.id, m)); }}>
+                        Estornar {formatarMoeda(p.valor)}
+                      </button>
+                    ))}
+                    {a.status === 'Recusada' && <button className={base.btnSecondary} onClick={() => agir(() => reabrirAssociacao(id!, periodoId!, a.id))}>Reabrir</button>}
+                  </td>
                 </tr>
               ))}
             </tbody>

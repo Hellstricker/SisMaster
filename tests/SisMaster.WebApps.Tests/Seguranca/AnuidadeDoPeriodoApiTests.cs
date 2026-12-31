@@ -885,6 +885,74 @@ public class AnuidadeDoPeriodoApiTests
     }
 
     [Fact]
+    public async Task Pedido_direto_de_associacao_sem_campeonato_e_aprovado_pago_estornado_e_conta_no_quadro_e_no_balanco()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("DiretoAssoc", 300m);
+        var t = await c.NovoAsync("Campeonato A", taxa: 50m);
+        var rota = $"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}";
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.TryGetProperty("data", out var d) ? d : r; }
+        object Pedido(string nome, int semente) => new
+        {
+            nome, cpf = CpfValido(semente), nascimento = "1970-05-10", sexo = "Masculino", email = $"p{semente}@exemplo.test",
+            telefone = "71999990000", telefoneWhatsapp = false, consentimentoLgpd = true,
+        };
+        async Task<JsonElement> Linha(string nome) =>
+            Dados(await c.Admin.GetStringAsync($"{rota}/associacoes")).GetProperty("associacoes").EnumerateArray().Single(a => a.GetProperty("nome").GetString() == nome);
+        async Task<JsonElement> Balanco() => Dados(await c.Admin.GetStringAsync($"{rota}/balanco"));
+
+        // sem o consentimento não cadastra; com ele, nasce pendente e sem ficha
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes", new { nome = "Ozias Direto Dois", cpf = CpfValido(98932), nascimento = "1970-05-10", sexo = "Masculino", email = "p98932@exemplo.test", consentimentoLgpd = false }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var criada = await c.Admin.PostAsJsonAsync($"{rota}/associacoes", Pedido("Ozias Direto Pago", 98931));
+        criada.StatusCode.Should().Be(HttpStatusCode.OK);
+        var id = Dados(await criada.Content.ReadAsStringAsync()).GetProperty("id").GetGuid();
+        var linha = await Linha("Ozias Direto Pago");
+        (linha.GetProperty("status").GetString(), linha.GetProperty("origem").GetString(), linha.GetProperty("direta").GetBoolean()).Should().Be(("Pendente", "PedidoDireto", true));
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes", Pedido("Ozias Direto Pago", 98931))).StatusCode.Should().Be(HttpStatusCode.BadRequest, "já tem pedido neste período");
+
+        // o pagamento só vem depois da aprovação
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id}/pagamentos", new { data = $"{c.Ano}-06-15" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id}/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Linha("Ozias Direto Pago")).GetProperty("status").GetString().Should().Be("AguardandoPagamento");
+        (await Balanco()).GetProperty("aReceberDetalhe").GetProperty("anuidades").GetDecimal().Should().Be(300m);
+
+        // pagou: associado, no quadro (como "Somente associação") e na receita do período
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id}/pagamentos", new { data = $"{c.Ano}-06-15" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        linha = await Linha("Ozias Direto Pago");
+        (linha.GetProperty("status").GetString(), linha.GetProperty("pago").GetDecimal(), linha.GetProperty("desde").GetString()).Should().Be(("Efetivada", 300m, $"{c.Ano}-06-15"));
+        var quadro = Dados(await c.Admin.GetStringAsync($"{rota}/associados")).GetProperty("associados").EnumerateArray().Single(a => a.GetProperty("nome").GetString() == "Ozias Direto Pago");
+        quadro.GetProperty("origem").GetString().Should().Be("Somente associação");
+        (await Balanco()).GetProperty("totalReceitas").GetDecimal().Should().Be(300m);
+
+        // já é associado: ao se inscrever no campeonato não paga a anuidade de novo, só a taxa do torneio
+        var ficha = await c.InscreverEAprovarAsync(t, 98931, "Ozias Direto Pago");
+        Num(ficha, "anuidadeDevida").Should().Be(0m);
+        Num(ficha, "taxaDevida").Should().Be(50m);
+        ficha.GetProperty("financeiro").GetProperty("jaAssociadoNoPeriodo").GetBoolean().Should().BeTrue();
+
+        // estorno: volta a aguardar o pagamento e a receita some
+        var pagamentoId = (await Linha("Ozias Direto Pago")).GetProperty("pagamentos")[0].GetProperty("id").GetGuid();
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id}/pagamentos/{pagamentoId}/estornar", new { motivo = "" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id}/pagamentos/{pagamentoId}/estornar", new { motivo = "Pagamento em duplicidade" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        linha = await Linha("Ozias Direto Pago");
+        (linha.GetProperty("status").GetString(), linha.GetProperty("pago").GetDecimal()).Should().Be(("AguardandoPagamento", 0m));
+        (await Balanco()).GetProperty("totalReceitas").GetDecimal().Should().Be(0m);
+
+        // recusa exige motivo e pode ser reaberta
+        var outra = Dados(await (await c.Admin.PostAsJsonAsync($"{rota}/associacoes", Pedido("Ozias Direto Recusado", 98933))).Content.ReadAsStringAsync()).GetProperty("id").GetGuid();
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{outra}/recusar", new { motivo = "" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{outra}/recusar", new { motivo = "Cadastro duplicado" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Linha("Ozias Direto Recusado")).GetProperty("motivoRecusa").GetString().Should().Be("Cadastro duplicado");
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{outra}/reabrir", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Linha("Ozias Direto Recusado")).GetProperty("status").GetString().Should().Be("Pendente");
+
+        // a associação que veio de inscrição em campeonato aparece na lista, mas segue na ficha (não é "direta")
+        var daFicha = await Linha("Ozias Direto Pago");
+        daFicha.GetProperty("direta").GetBoolean().Should().BeTrue("o pedido direto continua mandando enquanto não é efetivado por ficha");
+    }
+
+    [Fact]
     public async Task A_data_limite_da_taxa_nao_vale_para_quem_so_quer_se_associar()
     {
         if (SemBanco) return;

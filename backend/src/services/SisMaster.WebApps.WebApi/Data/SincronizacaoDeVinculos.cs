@@ -13,15 +13,16 @@ namespace SisMaster.WebApps.WebApi.Data;
 internal static class SincronizacaoDeVinculos
 {
     /// <summary>Fichas (e, das removidas, pessoa e temporada) que a gravação em andamento altera.</summary>
-    public sealed record Afetados(HashSet<Guid> Fichas, HashSet<(Guid PessoaId, Guid TemporadaId)> Removidas)
+    public sealed record Afetados(HashSet<Guid> Fichas, HashSet<(Guid PessoaId, Guid TemporadaId)> Removidas, HashSet<Guid> Associacoes)
     {
-        public bool Vazio => Fichas.Count == 0 && Removidas.Count == 0;
+        public bool Vazio => Fichas.Count == 0 && Removidas.Count == 0 && Associacoes.Count == 0;
     }
 
     public static Afetados Coletar(DbContext contexto)
     {
         var fichas = new HashSet<Guid>();
         var removidas = new HashSet<(Guid, Guid)>();
+        var associacoes = new HashSet<Guid>();
         foreach (var e in contexto.ChangeTracker.Entries())
         {
             if (e.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)) continue;
@@ -37,9 +38,12 @@ internal static class SincronizacaoDeVinculos
                 case InscricaoCategoria c: fichas.Add(c.InscricaoId); break;
                 case Adesao a: fichas.Add(a.InscricaoId); break;
                 case PagamentoInscricao p: fichas.Add(p.InscricaoId); break;
+                // pedido direto (sem ficha): a gestão mexe na própria associação ou no pagamento dela
+                case AssociacaoDoPeriodo a when a.Direta: associacoes.Add(a.Id); break;
+                case PagamentoDaAssociacao pa: associacoes.Add(pa.AssociacaoDoPeriodoId); break;
             }
         }
-        return new Afetados(fichas, removidas);
+        return new Afetados(fichas, removidas, associacoes);
     }
 
     public static async Task<bool> SincronizarAsync(CampeonatoDbContext db, Afetados afetados, CancellationToken ct)
@@ -56,12 +60,21 @@ internal static class SincronizacaoDeVinculos
             var periodo = await db.Temporadas.AsNoTracking().Where(t => t.Id == temporadaId).Select(t => (Guid?)t.PeriodoId).FirstOrDefaultAsync(ct);
             if (periodo is { } p) pares.Add((pessoaId, p));
         }
+        if (afetados.Associacoes.Count > 0)
+        {
+            var ids = afetados.Associacoes.ToList();
+            foreach (var a in await db.AssociacoesDoPeriodo.AsNoTracking().IgnoreQueryFilters().Where(a => ids.Contains(a.Id)).Select(a => new { a.PessoaId, a.PeriodoId }).ToListAsync(ct))
+                pares.Add((a.PessoaId, a.PeriodoId));
+        }
         if (pares.Count == 0) return false;
 
         var mudou = false;
         foreach (var (pessoaId, periodoId) in pares)
         {
             if (await AtualizarAssociacaoAsync(db, pessoaId, periodoId, ct)) mudou = true;
+            var diretaEfetivada = await db.AssociacoesDoPeriodo.AsNoTracking()
+                .Where(a => a.PessoaId == pessoaId && a.PeriodoId == periodoId && a.Direta && a.Status == StatusDaAssociacao.Efetivada)
+                .Select(a => a.Desde).ToListAsync(ct);
             var fichas = await db.Inscricoes.AsNoTracking()
                 .Where(i => i.PessoaId == pessoaId && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
                     && (i.Adesao!.Status == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)))
@@ -70,7 +83,16 @@ internal static class SincronizacaoDeVinculos
 
             if (fichas.Count == 0)
             {
-                if (vinculo is not null) { db.Vinculos.Remove(vinculo); mudou = true; }
+                // sem ficha que a sustente, só o pedido direto efetivado mantém o vínculo
+                if (diretaEfetivada.Count > 0)
+                {
+                    if (vinculo is null)
+                    {
+                        db.Vinculos.Add(new Vinculo(pessoaId, periodoId, diretaEfetivada[0] ?? DateOnly.FromDateTime(RelogioLocal.Agora), OrigemDoVinculo.Adesao));
+                        mudou = true;
+                    }
+                }
+                else if (vinculo is not null) { db.Vinculos.Remove(vinculo); mudou = true; }
                 continue;
             }
 
@@ -130,6 +152,15 @@ internal static class SincronizacaoDeVinculos
             .Include(i => i.Pagamentos).Include(i => i.Categorias).AsSplitQuery().ToListAsync(ct);
         var derivada = Derivar(fichas);
         var atual = await db.AssociacoesDoPeriodo.FirstOrDefaultAsync(a => a.PessoaId == pessoaId && a.PeriodoId == periodoId, ct);
+        if (atual is { Direta: true })
+        {
+            // o pedido direto manda; só deixa de mandar quando uma ficha efetivada o supera (a pessoa se associou pela inscrição em campeonato)
+            if (derivada is not { Status: StatusDaAssociacao.Efetivada } || atual.Status == StatusDaAssociacao.Efetivada) return false;
+            atual.PassarAContarComAsFichas();
+            var (s, o, d, m) = derivada.Value;
+            atual.Atualizar(s, o, d, m);
+            return true;
+        }
         if (derivada is null)
         {
             if (atual is null) return false;

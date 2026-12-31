@@ -64,6 +64,11 @@ public class PeriodosServico(CampeonatoDbContext contexto)
         var vinculos = (await contexto.Vinculos.AsNoTracking().Where(v => idsDosPeriodos.Contains(v.PeriodoId)).ToListAsync(ct))
             .Select(v => new { v.PessoaId, v.PeriodoId, periodosDaAssociacao[v.PeriodoId].Inicio, periodosDaAssociacao[v.PeriodoId].Nome })
             .GroupBy(v => v.PessoaId).ToDictionary(g => g.Key, g => g.OrderBy(v => v.Inicio).ToList());
+        // quem se associou direto (sem campeonato, sem ficha) também é associado do período
+        var diretas = await contexto.AssociacoesDoPeriodo.AsNoTracking().Include(a => a.Pagamentos)
+            .Where(a => a.PeriodoId == periodoId && a.Direta && a.Status == StatusDaAssociacao.Efetivada).ToListAsync(ct);
+        var nomesDiretos = diretas.Select(a => a.PessoaId).ToList();
+        var pessoasDiretas = await contexto.Pessoas.AsNoTracking().Where(p => nomesDiretos.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
         var associados = fichas.GroupBy(f => f.PessoaId).Where(g => doPeriodo.ContainsKey(g.Key)).Select(g =>
         {
             var primeiro = vinculos[g.Key][0];
@@ -81,7 +86,23 @@ public class PeriodosServico(CampeonatoDbContext contexto)
                 Pago = taxas.Sum(p => p.Valor),
                 InscricaoIds = g.Select(f => f.Id).ToList()
             };
-        }).OrderBy(a => a.Nome).ToList();
+        }).ToList();
+        foreach (var d in diretas.Where(d => associados.All(x => x.PessoaId != d.PessoaId) && doPeriodo.ContainsKey(d.PessoaId)))
+        {
+            var pessoa = pessoasDiretas[d.PessoaId];
+            var primeiro = vinculos[d.PessoaId][0];
+            associados.Add(new
+            {
+                PessoaId = d.PessoaId, Nome = pessoa.Nome, Cpf = pessoa.Cpf.Numero,
+                PrimeiroPeriodo = primeiro.Nome, Renovou = primeiro.PeriodoId != periodoId,
+                Desde = doPeriodo[d.PessoaId].Desde.ToString("yyyy-MM-dd"),
+                VinculoOrigem = doPeriodo[d.PessoaId].Origem,
+                Origem = "Somente associação",
+                Pago = d.TotalPago,
+                InscricaoIds = new List<Guid>()
+            });
+        }
+        associados = associados.OrderBy(a => a.Nome).ToList();
         // A renovar: associados do período anterior mais recente que tem quadro e que ainda não estão neste.
         var ids = associados.Select(a => a.PessoaId).ToHashSet();
         var anterior = vinculos.Values.SelectMany(v => v).Where(v => v.Inicio < periodo.Inicio).GroupBy(v => v.PeriodoId)

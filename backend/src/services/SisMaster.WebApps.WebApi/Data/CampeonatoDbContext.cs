@@ -29,6 +29,7 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
     public DbSet<Domain.Participantes.LancamentoDaFicha> LancamentosDaFicha { get; set; }
     public DbSet<Domain.Participantes.Vinculo> Vinculos { get; set; }
     public DbSet<Domain.Participantes.AssociacaoDoPeriodo> AssociacoesDoPeriodo { get; set; }
+    public DbSet<Domain.Participantes.PagamentoDaAssociacao> PagamentosDaAssociacao { get; set; }
     public DbSet<Domain.Participantes.ConsentimentoRegistrado> ConsentimentosRegistrados { get; set; }
     public DbSet<Domain.Participantes.FichaDeSaude> FichasDeSaude { get; set; }
     public DbSet<Domain.Fases.Fase> Fases { get; set; }
@@ -193,6 +194,7 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
         modelBuilder.Entity<CargoDoMandato>().HasQueryFilter(c => EscopoDeAssociacoes == null || Mandatos.Any(m => m.Id == c.MandatoId));
         modelBuilder.Entity<Vinculo>().HasQueryFilter(v => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == v.PeriodoId));
         modelBuilder.Entity<AssociacaoDoPeriodo>().HasQueryFilter(a => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == a.PeriodoId));
+        modelBuilder.Entity<PagamentoDaAssociacao>().HasQueryFilter(p => EscopoDeAssociacoes == null || AssociacoesDoPeriodo.Any(a => a.Id == p.AssociacaoDoPeriodoId));
         modelBuilder.Entity<Adesao>().HasQueryFilter(a => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == a.PeriodoId));
         modelBuilder.Entity<ConsentimentoRegistrado>().HasQueryFilter(c => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == c.PeriodoId));
         modelBuilder.Entity<DespesaDoPeriodo>().HasQueryFilter(d => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == d.PeriodoId));

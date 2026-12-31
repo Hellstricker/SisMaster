@@ -118,6 +118,8 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
     /// </summary>
     public async Task<bool> JaAssociadoAsync(Guid pessoaId, Guid periodoId, Guid? exetoFichaId, CancellationToken ct)
     {
+        // pedido direto efetivado (sem ficha): quem se associou assim já está associado, sem depender de outra ficha
+        if (await contexto.AssociacoesDoPeriodo.AsNoTracking().AnyAsync(a => a.PessoaId == pessoaId && a.PeriodoId == periodoId && a.Direta && a.Status == StatusDaAssociacao.Efetivada, ct)) return true;
         var temVinculo = await contexto.Vinculos.AsNoTracking().AnyAsync(v => v.PessoaId == pessoaId && v.PeriodoId == periodoId, ct);
         if (!temVinculo) return false;
         if (exetoFichaId is null) return true;

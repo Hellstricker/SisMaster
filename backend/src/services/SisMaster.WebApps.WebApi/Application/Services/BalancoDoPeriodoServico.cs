@@ -38,11 +38,15 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto, DevidoDaFicha
             .SumAsync(p => (decimal?)p.ExcedenteRecebido, ct) ?? 0m;
         // a anuidade é receita do período, sem campeonato: no filtro por campeonato ela não entra
         var anuidades = temporadaId is null ? pagamentos.Where(p => p.ValorAnuidade > 0m).ToList() : [];
+        // anuidade de quem se associou sem campeonato (pedido direto): é do período e não tem ficha
+        var anuidadesDiretas = temporadaId is null
+            ? await contexto.PagamentosDaAssociacao.AsNoTracking().Where(p => p.EstornadoEm == null && contexto.AssociacoesDoPeriodo.Any(a => a.Id == p.AssociacaoDoPeriodoId && a.PeriodoId == periodoId)).Select(p => p.Valor).ToListAsync(ct)
+            : [];
         var taxas = pagamentos.Where(p => p.Tipo == TipoPagamento.Taxa && p.Valor - p.ValorAnuidade > 0m).ToList();
         var saldos = pagamentos.Where(p => p.Tipo == TipoPagamento.Saldo).ToList();
         var receitas = new[]
         {
-            new { Origem = "Anuidades (associados)", Pagamentos = anuidades.Count, Valor = anuidades.Sum(p => p.ValorAnuidade) },
+            new { Origem = "Anuidades (associados)", Pagamentos = anuidades.Count + anuidadesDiretas.Count, Valor = anuidades.Sum(p => p.ValorAnuidade) + anuidadesDiretas.Sum() },
             new { Origem = "Taxas de torneio", Pagamentos = taxas.Count, Valor = taxas.Sum(p => p.Valor - p.ValorAnuidade) },
             new { Origem = "Cobrança final / parcelas", Pagamentos = saldos.Count, Valor = saldos.Sum(p => p.Valor) },
         };
@@ -78,6 +82,9 @@ public class BalancoDoPeriodoServico(CampeonatoDbContext contexto, DevidoDaFicha
             anuidadesAReceber += anuidade;
         }
         if (temporadaId is { } filtro) aguardando = aguardando.Where(i => i.TemporadaId == filtro).ToList();
+        // pedidos diretos aprovados que aguardam o pagamento da anuidade
+        if (temporadaId is null && periodo.Anuidade is > 0m)
+            anuidadesAReceber += periodo.Anuidade.Value * await contexto.AssociacoesDoPeriodo.AsNoTracking().CountAsync(a => a.PeriodoId == periodoId && a.Direta && a.Status == StatusDaAssociacao.AguardandoPagamento, ct);
         var aReceber = saldoAReceber + taxasAReceber + anuidadesAReceber;
 
         // ---- despesas
