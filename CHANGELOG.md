@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.24.0 — Cadastro central da associação do período (etapa 1)
+
+**Migration:** cria a tabela `AssociacoesDoPeriodo`. Faça o backup antes (como sempre que há migration).
+
+- **Interno:** cada pessoa passa a ter, por período, um registro de associação (pendente, aguardando pagamento, associado ou recusada, com origem e data de início). Ele é mantido em dia junto com as fichas e conferido por inteiro quando a API sobe, então os dados atuais são preenchidos sozinhos. As telas e a cobrança ainda leem o vínculo e a adesão; nas próximas etapas passam a usar este cadastro.
+- **Correção interna:** na união de cadastros, o vínculo da pessoa de origem também é refeito.
+
+
 ## 2.23.6 — Mesmas regras de criação de ficha no site e na diretoria
 
 Sem migration.

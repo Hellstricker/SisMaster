@@ -827,6 +827,64 @@ public class AnuidadeDoPeriodoApiTests
     }
 
     [Fact]
+    public async Task A_associacao_do_periodo_acompanha_pedido_aprovacao_pagamento_e_recusa_e_e_refeita_na_conferencia()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("AssocPer", 300m);
+        var t = await c.NovoAsync("Campeonato A", taxa: null);
+        object Pedido(int semente, string nome) => new
+        {
+            temporadaId = t.Id, nome, cpf = CpfValido(semente), nascimento = "1970-05-10", sexo = "Masculino", email = $"p{semente}@exemplo.test",
+            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
+        };
+        using var escopo = _fabrica.Services.CreateScope();
+        var opcoes = escopo.ServiceProvider.GetRequiredService<DbContextOptions<CampeonatoDbContext>>();
+        async Task<AssociacaoDoPeriodo> Associacao(JsonElement ficha)
+        {
+            await using var db = new CampeonatoDbContext(opcoes);
+            var pessoaId = await db.Inscricoes.AsNoTracking().Where(i => i.Id == ficha.GetProperty("id").GetGuid()).Select(i => i.PessoaId).SingleAsync();
+            return await db.AssociacoesDoPeriodo.AsNoTracking().SingleAsync(a => a.PessoaId == pessoaId && a.PeriodoId == c.PeriodoId);
+        }
+
+        // pedido direto: pendente -> aprovado aguarda o pagamento -> pago, associado
+        (await c.Admin.PostAsJsonAsync("/api/inscricoes", Pedido(98921, "Ozias Direto"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var direto = await c.FichaAsync(t, "Ozias Direto");
+        var a1 = await Associacao(direto);
+        (a1.Status, a1.Origem, a1.Desde).Should().Be((StatusDaAssociacao.Pendente, OrigemDaAssociacao.PedidoDireto, (DateOnly?)null));
+        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{direto.GetProperty("id").GetGuid()}/associacao/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Associacao(direto)).Status.Should().Be(StatusDaAssociacao.AguardandoPagamento);
+        (await c.PagarAsync(await c.FichaAsync(t, "Ozias Direto"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var pago = await Associacao(direto);
+        pago.Status.Should().Be(StatusDaAssociacao.Efetivada);
+        pago.Desde.Should().Be(new DateOnly(c.Ano, 6, 15));
+
+        // inscrição em campeonato de associados: a associação nasce junto, com origem na inscrição
+        var jogador = await c.InscreverEAprovarAsync(t, 98922, "Ozias Jogador Assoc");
+        var a2 = await Associacao(jogador);
+        (a2.Status, a2.Origem).Should().Be((StatusDaAssociacao.AguardandoPagamento, OrigemDaAssociacao.Inscricao));
+        (await c.PagarAsync(jogador)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Associacao(jogador)).Status.Should().Be(StatusDaAssociacao.Efetivada);
+
+        // recusa com motivo
+        (await c.Admin.PostAsJsonAsync("/api/inscricoes", Pedido(98923, "Ozias Recusado"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var recusado = await c.FichaAsync(t, "Ozias Recusado");
+        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{recusado.GetProperty("id").GetGuid()}/associacao/recusar", new { motivo = "Cadastro duplicado" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var a3 = await Associacao(recusado);
+        (a3.Status, a3.MotivoRecusa).Should().Be((StatusDaAssociacao.Recusada, "Cadastro duplicado"));
+
+        // a conferência da subida da API recria o que faltar e corrige o que divergir
+        await using (var db = new CampeonatoDbContext(opcoes))
+        {
+            db.AssociacoesDoPeriodo.RemoveRange(await db.AssociacoesDoPeriodo.Where(a => a.PeriodoId == c.PeriodoId).ToListAsync());
+            await db.SaveChangesAsync();
+            (await SincronizacaoDeVinculos.ReconciliarTudoAsync(db, default)).Should().BeGreaterThanOrEqualTo(3);
+        }
+        (await Associacao(direto)).Status.Should().Be(StatusDaAssociacao.Efetivada);
+        (await Associacao(jogador)).Status.Should().Be(StatusDaAssociacao.Efetivada);
+        (await Associacao(recusado)).Status.Should().Be(StatusDaAssociacao.Recusada);
+    }
+
+    [Fact]
     public async Task A_data_limite_da_taxa_nao_vale_para_quem_so_quer_se_associar()
     {
         if (SemBanco) return;

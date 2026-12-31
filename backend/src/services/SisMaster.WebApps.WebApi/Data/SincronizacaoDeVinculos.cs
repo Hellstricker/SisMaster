@@ -28,7 +28,12 @@ internal static class SincronizacaoDeVinculos
             switch (e.Entity)
             {
                 case Inscricao i when e.State == EntityState.Deleted: removidas.Add((i.PessoaId, i.TemporadaId)); break;
-                case Inscricao i: fichas.Add(i.Id); break;
+                case Inscricao i:
+                    fichas.Add(i.Id);
+                    // ficha que mudou de pessoa (união de cadastros): a pessoa de origem também precisa ser refeita
+                    if (e.State == EntityState.Modified && e.Property(nameof(Inscricao.PessoaId)).OriginalValue is Guid antiga && antiga != i.PessoaId)
+                        removidas.Add((antiga, i.TemporadaId));
+                    break;
                 case InscricaoCategoria c: fichas.Add(c.InscricaoId); break;
                 case Adesao a: fichas.Add(a.InscricaoId); break;
                 case PagamentoInscricao p: fichas.Add(p.InscricaoId); break;
@@ -56,6 +61,7 @@ internal static class SincronizacaoDeVinculos
         var mudou = false;
         foreach (var (pessoaId, periodoId) in pares)
         {
+            if (await AtualizarAssociacaoAsync(db, pessoaId, periodoId, ct)) mudou = true;
             var fichas = await db.Inscricoes.AsNoTracking()
                 .Where(i => i.PessoaId == pessoaId && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
                     && (i.Adesao!.Status == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)))
@@ -83,5 +89,76 @@ internal static class SincronizacaoDeVinculos
             }
         }
         return mudou;
+    }
+
+    /// <summary>
+    /// Situação da associação de uma pessoa em um período, a partir das fichas dela em campeonatos de associados: efetivada se algum pedido (de categoria
+    /// ou a adesão) está efetivado; senão aguardando pagamento; senão pendente; recusada só quando o único que existe é uma adesão recusada.
+    /// Sem nenhum pedido que a sustente, não há associação.
+    /// </summary>
+    internal static (StatusDaAssociacao Status, OrigemDaAssociacao Origem, DateOnly? Desde, string? Motivo)? Derivar(IReadOnlyList<Inscricao> fichas)
+    {
+        var estados = new List<StatusInscricaoCategoria>();
+        foreach (var f in fichas)
+        {
+            if (f.Adesao is not null) estados.Add(f.Adesao.Status);
+            estados.AddRange(f.Categorias.Select(c => c.Status));
+        }
+        StatusDaAssociacao status;
+        if (estados.Contains(StatusInscricaoCategoria.Efetivada)) status = StatusDaAssociacao.Efetivada;
+        else if (estados.Contains(StatusInscricaoCategoria.AguardandoPagamento)) status = StatusDaAssociacao.AguardandoPagamento;
+        else if (estados.Contains(StatusInscricaoCategoria.Pendente)) status = StatusDaAssociacao.Pendente;
+        else if (fichas.Any(f => f.Adesao is { Status: StatusInscricaoCategoria.Recusada })) status = StatusDaAssociacao.Recusada;
+        else return null;
+
+        var origem = fichas.Any(f => f.Categorias.Count > 0) ? OrigemDaAssociacao.Inscricao : OrigemDaAssociacao.PedidoDireto;
+        DateOnly? desde = null;
+        if (status == StatusDaAssociacao.Efetivada)
+        {
+            var taxas = fichas.SelectMany(f => f.Pagamentos).Where(p => p.Ativo && p.Tipo == TipoPagamento.Taxa).Select(p => p.Data).ToList();
+            desde = taxas.Count > 0 ? taxas.Min() : DateOnly.FromDateTime(RelogioLocal.Agora);
+        }
+        var motivo = status == StatusDaAssociacao.Recusada ? fichas.Select(f => f.Adesao?.MotivoRecusa).FirstOrDefault(m => m is not null) : null;
+        return (status, origem, desde, motivo);
+    }
+
+    /// <summary>Refaz a associação da pessoa no período (cria, atualiza ou remove). Devolve verdadeiro se algo mudou.</summary>
+    public static async Task<bool> AtualizarAssociacaoAsync(CampeonatoDbContext db, Guid pessoaId, Guid periodoId, CancellationToken ct)
+    {
+        var fichas = await db.Inscricoes.AsNoTracking()
+            .Where(i => i.PessoaId == pessoaId && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto)
+            .Include(i => i.Pagamentos).Include(i => i.Categorias).AsSplitQuery().ToListAsync(ct);
+        var derivada = Derivar(fichas);
+        var atual = await db.AssociacoesDoPeriodo.FirstOrDefaultAsync(a => a.PessoaId == pessoaId && a.PeriodoId == periodoId, ct);
+        if (derivada is null)
+        {
+            if (atual is null) return false;
+            db.AssociacoesDoPeriodo.Remove(atual);
+            return true;
+        }
+        var (status, origem, desde, motivo) = derivada.Value;
+        if (atual is null)
+        {
+            db.AssociacoesDoPeriodo.Add(new AssociacaoDoPeriodo(pessoaId, periodoId, status, origem, desde, motivo));
+            return true;
+        }
+        return atual.Atualizar(status, origem, desde, motivo);
+    }
+
+    /// <summary>Confere todas as associações de uma vez (na subida da API): cria as que faltam, corrige as que divergem e tira as que nada sustenta.</summary>
+    public static async Task<int> ReconciliarTudoAsync(CampeonatoDbContext db, CancellationToken ct)
+    {
+        var pares = await db.Inscricoes.AsNoTracking().IgnoreQueryFilters()
+            .Where(i => i.Temporada!.Publico != TipoDePublico.Aberto)
+            .Select(i => new { i.PessoaId, i.Temporada!.PeriodoId }).Distinct().ToListAsync(ct);
+        var conjunto = pares.Select(p => (p.PessoaId, p.PeriodoId)).ToHashSet();
+        foreach (var a in await db.AssociacoesDoPeriodo.AsNoTracking().IgnoreQueryFilters().Select(a => new { a.PessoaId, a.PeriodoId }).ToListAsync(ct))
+            conjunto.Add((a.PessoaId, a.PeriodoId));
+
+        var mudancas = 0;
+        foreach (var (pessoaId, periodoId) in conjunto)
+            if (await AtualizarAssociacaoAsync(db, pessoaId, periodoId, ct)) mudancas++;
+        if (mudancas > 0) await db.SaveChangesAsync(ct);
+        return mudancas;
     }
 }

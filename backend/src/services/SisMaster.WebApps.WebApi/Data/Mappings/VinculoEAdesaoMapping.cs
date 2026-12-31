@@ -36,6 +36,22 @@ public class VinculoMapping : IEntityTypeConfiguration<Vinculo>
     }
 }
 
+public class AssociacaoDoPeriodoMapping : IEntityTypeConfiguration<AssociacaoDoPeriodo>
+{
+    public void Configure(EntityTypeBuilder<AssociacaoDoPeriodo> builder)
+    {
+        builder.ToTable("AssociacoesDoPeriodo");
+        builder.HasKey(a => a.Id);
+        builder.Property(a => a.Status).HasConversion<string>().HasMaxLength(30).IsRequired();
+        builder.Property(a => a.Origem).HasConversion<string>().HasMaxLength(30).IsRequired();
+        builder.Property(a => a.MotivoRecusa).HasMaxLength(500);
+        builder.HasOne<Pessoa>().WithMany().HasForeignKey(a => a.PessoaId).OnDelete(DeleteBehavior.Cascade);   // cópia derivada das fichas: acompanha a pessoa
+        builder.HasOne<PeriodoDaAssociacao>().WithMany().HasForeignKey(a => a.PeriodoId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(a => new { a.PessoaId, a.PeriodoId }).IsUnique();
+        builder.Ignore(a => a.Notificacoes);
+    }
+}
+
 public class LancamentoDaFichaMapping : IEntityTypeConfiguration<LancamentoDaFicha>
 {
     public void Configure(EntityTypeBuilder<LancamentoDaFicha> builder)

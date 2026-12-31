@@ -7,6 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="SisMaster.WebApps.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\building_blocks\SisMaster.Core\SisMaster.Core.csproj" />
     <ProjectReference Include="..\..\building_blocks\SisMaster.WebApi.Core\SisMaster.WebApi.Core.csproj" />
   </ItemGroup>
