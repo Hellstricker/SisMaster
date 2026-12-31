@@ -6,11 +6,11 @@ using SisMaster.WebApps.WebApi.Domain.Participantes;
 namespace SisMaster.WebApps.WebApi.Data;
 
 /// <summary>
-/// Mantém o <see cref="Vinculo"/> de cada pessoa e período em dia com as fichas: depois de gravar qualquer mudança em ficha, pedido de categoria,
-/// adesão ou pagamento, refaz o vínculo das pessoas e períodos afetados. A regra é uma só: a pessoa é associada no período quando tem ficha
-/// em campeonato de associados com algum pedido efetivado ou com a adesão efetivada. O vínculo some quando nada mais a sustenta.
+/// Mantém a <see cref="AssociacaoDoPeriodo"/> de cada pessoa e período em dia com as fichas: depois de gravar qualquer mudança em ficha, pedido de categoria,
+/// adesão ou pagamento, refaz a associação das pessoas e períodos afetados. A pessoa é associada no período quando tem ficha em campeonato de
+/// associados com algum pedido efetivado, ou quando o pedido direto dela (sem ficha) está efetivado. Sem nada que a sustente, a associação some.
 /// </summary>
-internal static class SincronizacaoDeVinculos
+internal static class SincronizacaoDeAssociacoes
 {
     /// <summary>Fichas (e, das removidas, pessoa e temporada) que a gravação em andamento altera.</summary>
     public sealed record Afetados(HashSet<Guid> Fichas, HashSet<(Guid PessoaId, Guid TemporadaId)> Removidas, HashSet<Guid> Associacoes)
@@ -70,46 +70,7 @@ internal static class SincronizacaoDeVinculos
 
         var mudou = false;
         foreach (var (pessoaId, periodoId) in pares)
-        {
             if (await AtualizarAssociacaoAsync(db, pessoaId, periodoId, ct)) mudou = true;
-            var diretaEfetivada = await db.AssociacoesDoPeriodo.AsNoTracking()
-                .Where(a => a.PessoaId == pessoaId && a.PeriodoId == periodoId && a.Direta && a.Status == StatusDaAssociacao.Efetivada)
-                .Select(a => a.Desde).ToListAsync(ct);
-            var fichas = await db.Inscricoes.AsNoTracking()
-                .Where(i => i.PessoaId == pessoaId && i.Temporada!.PeriodoId == periodoId && i.Temporada!.Publico != TipoDePublico.Aberto
-                    && (i.Adesao!.Status == StatusInscricaoCategoria.Efetivada || i.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)))
-                .Include(i => i.Pagamentos).Include(i => i.Categorias).AsSplitQuery().ToListAsync(ct);
-            var vinculo = await db.Vinculos.FirstOrDefaultAsync(v => v.PessoaId == pessoaId && v.PeriodoId == periodoId, ct);
-
-            if (fichas.Count == 0)
-            {
-                // sem ficha que a sustente, só o pedido direto efetivado mantém o vínculo
-                if (diretaEfetivada.Count > 0)
-                {
-                    if (vinculo is null)
-                    {
-                        db.Vinculos.Add(new Vinculo(pessoaId, periodoId, diretaEfetivada[0] ?? DateOnly.FromDateTime(RelogioLocal.Agora), OrigemDoVinculo.Adesao));
-                        mudou = true;
-                    }
-                }
-                else if (vinculo is not null) { db.Vinculos.Remove(vinculo); mudou = true; }
-                continue;
-            }
-
-            var origem = fichas.Any(f => f.Categorias.Any(c => c.Status == StatusInscricaoCategoria.Efetivada)) ? OrigemDoVinculo.Categoria : OrigemDoVinculo.Adesao;
-            if (vinculo is null)
-            {
-                var taxas = fichas.SelectMany(f => f.Pagamentos).Where(p => p.Ativo && p.Tipo == TipoPagamento.Taxa).Select(p => p.Data).ToList();
-                var desde = taxas.Count > 0 ? taxas.Min() : DateOnly.FromDateTime(RelogioLocal.Agora);
-                db.Vinculos.Add(new Vinculo(pessoaId, periodoId, desde, origem));
-                mudou = true;
-            }
-            else if (vinculo.Origem != origem && vinculo.Origem != OrigemDoVinculo.Migracao)
-            {
-                vinculo.AtualizarOrigem(origem);
-                mudou = true;
-            }
-        }
         return mudou;
     }
 

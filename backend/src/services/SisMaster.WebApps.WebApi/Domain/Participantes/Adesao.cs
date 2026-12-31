@@ -5,7 +5,7 @@ namespace SisMaster.WebApps.WebApi.Domain.Participantes;
 
 /// <summary>
 /// Pedido de associação de uma pessoa em um período (a ficha "só de associação"). Nasce Pendente; a gestão aprova (aguarda a taxa ou já efetiva)
-/// ou recusa com motivo. Ao efetivar, a pessoa ganha o <see cref="Vinculo"/> do período. A ficha continua dona do dinheiro: o pagamento da taxa fica nela.
+/// ou recusa com motivo. Ao efetivar, a pessoa passa a ser associada no período (<see cref="AssociacaoDoPeriodo"/>). A ficha continua dona do dinheiro: o pagamento da taxa fica nela.
 /// </summary>
 public class Adesao : Entity
 {

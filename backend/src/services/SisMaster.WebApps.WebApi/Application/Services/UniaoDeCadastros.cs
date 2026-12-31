@@ -51,8 +51,6 @@ public class UniaoDeCadastros(IPessoaRepository pessoas, IInscricaoRepository in
         // Em duas gravações para respeitar o índice único da conta: primeiro as fichas passam e a conta é solta, depois a conta chega ao principal.
         await inscricoes.UnitOfWork.Commit();
         if (conta is not null) principal.VincularConta(conta);
-        // o vínculo que sobrou na pessoa duplicada (o das fichas já foi refeito) não pode barrar a exclusão
-        contexto.Vinculos.RemoveRange(await contexto.Vinculos.Where(v => v.PessoaId == duplicada.Id).ToListAsync(ct));
         pessoas.Remover(duplicada);
         await pessoas.UnitOfWork.Commit();
     }

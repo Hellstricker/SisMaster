@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.29.0 — A associação do período substitui o vínculo (etapa 4b)
+
+**Migration:** apaga a tabela `Vinculos` (dado derivado: o que ela guardava já existe nas associações do período). Faça o backup antes (como sempre que há migration).
+
+- **Interno:** quem é associado no período passa a ser lido direto da associação do período (as efetivadas): quadro de associados, "já é associado" na cobrança, mailing e balanço. A tabela e o código do vínculo saem; a conferência da subida da API recria qualquer associação que faltar a partir das fichas.
+- **API:** o campo `vinculoOrigem` do quadro de associados saiu (nenhuma tela o usava).
+- **Ordem de implantação:** rode a conversão das fichas "só associação" (2.28.0) em todos os períodos antes de implantar a versão que remover a Adesão (2.30.0).
+
 ## 2.28.0 — Fim da ficha "só associação" (etapa 4a)
 
 Sem migration.

@@ -61,7 +61,7 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
             ?? await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.Id == periodoId).Select(p => p.Anuidade).FirstOrDefaultAsync(ct);
         var pessoas = fichas.Select(f => f.PessoaId).Distinct().ToList();
         // Quem já é associado no período, pelo vínculo (a própria ficha incluída: para quem já pagou, o "devido" já não importa).
-        var associados = (await contexto.Vinculos.AsNoTracking()
+        var associados = (await contexto.AssociadosEfetivados.AsNoTracking()
             .Where(v => pessoas.Contains(v.PessoaId) && v.PeriodoId == periodoId)
             .Select(v => v.PessoaId).ToListAsync(ct)).ToHashSet();
         foreach (var f in fichas)
@@ -120,7 +120,7 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
     {
         // pedido direto efetivado (sem ficha): quem se associou assim já está associado, sem depender de outra ficha
         if (await contexto.AssociacoesDoPeriodo.AsNoTracking().AnyAsync(a => a.PessoaId == pessoaId && a.PeriodoId == periodoId && a.Direta && a.Status == StatusDaAssociacao.Efetivada, ct)) return true;
-        var temVinculo = await contexto.Vinculos.AsNoTracking().AnyAsync(v => v.PessoaId == pessoaId && v.PeriodoId == periodoId, ct);
+        var temVinculo = await contexto.AssociadosEfetivados.AsNoTracking().AnyAsync(v => v.PessoaId == pessoaId && v.PeriodoId == periodoId, ct);
         if (!temVinculo) return false;
         if (exetoFichaId is null) return true;
         return await contexto.Inscricoes.AsNoTracking().AnyAsync(i => i.PessoaId == pessoaId && i.Id != exetoFichaId

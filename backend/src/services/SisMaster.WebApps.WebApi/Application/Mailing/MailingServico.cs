@@ -388,8 +388,8 @@ public sealed class MailingServico(
         var fichas = new Dictionary<Guid, List<FichaParaCruzar>>();
         foreach (var lote in idsDasPessoas.Chunk(500))
         {
-            foreach (var v in await db.Vinculos.AsNoTracking().Where(v => v.PeriodoId == periodoId && lote.Contains(v.PessoaId)).ToListAsync(ct))
-                vinculos[v.PessoaId] = v.Desde;
+            foreach (var v in await db.AssociadosEfetivados.AsNoTracking().Where(v => v.PeriodoId == periodoId && lote.Contains(v.PessoaId)).ToListAsync(ct))
+                vinculos[v.PessoaId] = v.Desde ?? DateOnly.FromDateTime(v.CriadaEm);
             var inscricoes = await db.Inscricoes.AsNoTracking().Include(i => i.Categorias).Include(i => i.Adesao)
                 .Where(i => lote.Contains(i.PessoaId) && db.Temporadas.Any(t => t.Id == i.TemporadaId && t.PeriodoId == periodoId))
                 .ToListAsync(ct);

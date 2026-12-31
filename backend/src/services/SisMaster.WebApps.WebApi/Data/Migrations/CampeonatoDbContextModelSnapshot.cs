@@ -2395,36 +2395,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                     b.ToTable("Pessoas", (string)null);
                 });
 
-            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.Vinculo", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<DateOnly>("Desde")
-                        .HasColumnType("date");
-
-                    b.Property<string>("Origem")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("nvarchar(30)");
-
-                    b.Property<Guid>("PeriodoId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.Property<Guid>("PessoaId")
-                        .HasColumnType("uniqueidentifier");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("PeriodoId");
-
-                    b.HasIndex("PessoaId", "PeriodoId")
-                        .IsUnique();
-
-                    b.ToTable("Vinculos", (string)null);
-                });
-
             modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Sumula.EventoSumula", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3583,21 +3553,6 @@ namespace SisMaster.WebApps.WebApi.Data.Migrations
                         });
 
                     b.Navigation("Cpf")
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("SisMaster.WebApps.WebApi.Domain.Participantes.Vinculo", b =>
-                {
-                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Associacao.PeriodoDaAssociacao", null)
-                        .WithMany()
-                        .HasForeignKey("PeriodoId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("SisMaster.WebApps.WebApi.Domain.Participantes.Pessoa", null)
-                        .WithMany()
-                        .HasForeignKey("PessoaId")
-                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

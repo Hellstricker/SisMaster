@@ -26,7 +26,7 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<CampeonatoDbContext>();
     db.Database.Migrate();
     // Cadastro central da associação do período: confere com as fichas (cria o que falta e corrige o que divergiu).
-    var corrigidas = await SisMaster.WebApps.WebApi.Data.SincronizacaoDeVinculos.ReconciliarTudoAsync(db, default);
+    var corrigidas = await SisMaster.WebApps.WebApi.Data.SincronizacaoDeAssociacoes.ReconciliarTudoAsync(db, default);
     app.Logger.LogInformation("Associações do período conferidas: {Corrigidas} ajustadas", corrigidas);
 }
 

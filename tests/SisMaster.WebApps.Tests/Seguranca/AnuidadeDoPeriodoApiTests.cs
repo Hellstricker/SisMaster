@@ -230,8 +230,8 @@ public class AnuidadeDoPeriodoApiTests
             // período e o que depende dele: só o da própria associação
             (await daAssociacao1.PeriodosDaAssociacao.AnyAsync(p => p.Id == c1.PeriodoId)).Should().BeTrue();
             (await daAssociacao1.PeriodosDaAssociacao.AnyAsync(p => p.Id == c2.PeriodoId)).Should().BeFalse();
-            (await daAssociacao1.Vinculos.AnyAsync(v => v.PeriodoId == c1.PeriodoId)).Should().BeTrue();
-            (await daAssociacao1.Vinculos.AnyAsync(v => v.PeriodoId == c2.PeriodoId)).Should().BeFalse("o vínculo é do período de outra associação");
+            (await daAssociacao1.AssociadosEfetivados.AnyAsync(v => v.PeriodoId == c1.PeriodoId)).Should().BeTrue();
+            (await daAssociacao1.AssociadosEfetivados.AnyAsync(v => v.PeriodoId == c2.PeriodoId)).Should().BeFalse("o vínculo é do período de outra associação");
             (await daAssociacao1.Adesoes.AnyAsync(a => a.PeriodoId == c2.PeriodoId)).Should().BeFalse();
             (await daAssociacao1.ConsentimentosRegistrados.AnyAsync(x => x.PeriodoId == c1.PeriodoId)).Should().BeTrue();
             (await daAssociacao1.ConsentimentosRegistrados.AnyAsync(x => x.PeriodoId == c2.PeriodoId)).Should().BeFalse();
@@ -261,7 +261,7 @@ public class AnuidadeDoPeriodoApiTests
             (await administrador.Temporadas.AnyAsync(t => t.Id == t1.Id)).Should().BeTrue();
             (await administrador.Temporadas.AnyAsync(t => t.Id == t2.Id)).Should().BeTrue();
             (await administrador.Categorias.AnyAsync(c => c.AssociacaoId == c2.AssociacaoId)).Should().BeTrue();
-            (await administrador.Vinculos.AnyAsync(v => v.PeriodoId == c2.PeriodoId)).Should().BeTrue();
+            (await administrador.AssociadosEfetivados.AnyAsync(v => v.PeriodoId == c2.PeriodoId)).Should().BeTrue();
             (await administrador.ConsentimentosRegistrados.AnyAsync(x => x.PeriodoId == c2.PeriodoId)).Should().BeTrue();
         }
         await using (var semUsuario = new CampeonatoDbContext(opcoes))
@@ -305,11 +305,11 @@ public class AnuidadeDoPeriodoApiTests
         var depois = await conferencia.Inscricoes.AsNoTracking().Include(i => i.Categorias).Include(i => i.Pagamentos).SingleAsync(i => i.Id == fichaId);
         depois.Pagamentos.Should().BeEmpty();
         depois.Categorias.Should().OnlyContain(x => x.Status == StatusInscricaoCategoria.AguardandoPagamento);
-        (await conferencia.Vinculos.AnyAsync(v => v.PessoaId == depois.PessoaId && v.PeriodoId == c.PeriodoId)).Should().BeFalse();
+        (await conferencia.AssociadosEfetivados.AnyAsync(v => v.PessoaId == depois.PessoaId && v.PeriodoId == c.PeriodoId)).Should().BeFalse();
 
         // e sem falha, as duas coisas entram juntas
         (await c.PagarAsync(ficha)).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await conferencia.Vinculos.AnyAsync(v => v.PessoaId == depois.PessoaId && v.PeriodoId == c.PeriodoId)).Should().BeTrue();
+        (await conferencia.AssociadosEfetivados.AnyAsync(v => v.PessoaId == depois.PessoaId && v.PeriodoId == c.PeriodoId)).Should().BeTrue();
     }
 
     [Fact]
@@ -379,11 +379,11 @@ public class AnuidadeDoPeriodoApiTests
         fichaB.GetProperty("financeiro").GetProperty("jaAssociadoNoPeriodo").GetBoolean().Should().BeTrue();
         Num(fichaB, "anuidadeDevida").Should().Be(0m);
 
-        // se o vínculo não existe, a pessoa não é associada para a cobrança, mesmo com a ficha antiga (o vínculo é a fonte da verdade)
+        // se a associação do período não existe, a pessoa não é associada para a cobrança, mesmo com a ficha antiga (a associação é a fonte da verdade)
         using var escopo = _fabrica.Services.CreateScope();
         var contexto = escopo.ServiceProvider.GetRequiredService<CampeonatoDbContext>();
         var pessoaId = await contexto.Inscricoes.AsNoTracking().Where(i => i.Id == fichaB.GetProperty("id").GetGuid()).Select(i => i.PessoaId).SingleAsync();
-        await contexto.Vinculos.Where(v => v.PessoaId == pessoaId && v.PeriodoId == c.PeriodoId).ExecuteDeleteAsync();
+        await contexto.AssociacoesDoPeriodo.Where(v => v.PessoaId == pessoaId && v.PeriodoId == c.PeriodoId).ExecuteDeleteAsync();
 
         fichaB = await c.FichaAsync(b, "Vinculado Da Silva");
         fichaB.GetProperty("financeiro").GetProperty("jaAssociadoNoPeriodo").GetBoolean().Should().BeFalse();
@@ -408,7 +408,6 @@ public class AnuidadeDoPeriodoApiTests
         var associado = (await QuadroAsync()).GetProperty("associados").EnumerateArray().Single();
         associado.GetProperty("nome").GetString().Should().Be("Vinculo Da Silva");
         associado.GetProperty("desde").GetString().Should().Be($"{c.Ano}-06-15");
-        associado.GetProperty("vinculoOrigem").GetString().Should().Be("Categoria");
         var periodos = Dados(await c.Admin.GetStringAsync($"/api/associacoes/{c.AssociacaoId}/periodos"));
         periodos.EnumerateArray().Single(p => p.GetProperty("id").GetGuid() == c.PeriodoId).GetProperty("associados").GetInt32().Should().Be(1);
 
@@ -878,7 +877,7 @@ public class AnuidadeDoPeriodoApiTests
         {
             db.AssociacoesDoPeriodo.RemoveRange(await db.AssociacoesDoPeriodo.Where(a => a.PeriodoId == c.PeriodoId).ToListAsync());
             await db.SaveChangesAsync();
-            (await SincronizacaoDeVinculos.ReconciliarTudoAsync(db, default)).Should().BeGreaterThanOrEqualTo(3);
+            (await SincronizacaoDeAssociacoes.ReconciliarTudoAsync(db, default)).Should().BeGreaterThanOrEqualTo(3);
         }
         (await Associacao(direto)).Status.Should().Be(StatusDaAssociacao.Efetivada);
         (await Associacao(jogador)).Status.Should().Be(StatusDaAssociacao.Efetivada);

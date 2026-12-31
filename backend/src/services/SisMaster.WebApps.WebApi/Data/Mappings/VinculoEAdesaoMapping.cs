@@ -22,20 +22,6 @@ public class AdesaoMapping : IEntityTypeConfiguration<Adesao>
     }
 }
 
-public class VinculoMapping : IEntityTypeConfiguration<Vinculo>
-{
-    public void Configure(EntityTypeBuilder<Vinculo> builder)
-    {
-        builder.ToTable("Vinculos");
-        builder.HasKey(v => v.Id);
-        builder.Property(v => v.Origem).HasConversion<string>().HasMaxLength(30).IsRequired();
-        builder.HasOne<Pessoa>().WithMany().HasForeignKey(v => v.PessoaId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<PeriodoDaAssociacao>().WithMany().HasForeignKey(v => v.PeriodoId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(v => new { v.PessoaId, v.PeriodoId }).IsUnique();
-        builder.Ignore(v => v.Notificacoes);
-    }
-}
-
 public class AssociacaoDoPeriodoMapping : IEntityTypeConfiguration<AssociacaoDoPeriodo>
 {
     public void Configure(EntityTypeBuilder<AssociacaoDoPeriodo> builder)

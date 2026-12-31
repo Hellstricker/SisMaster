@@ -27,7 +27,8 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
     public DbSet<Domain.Participantes.InscricaoCategoria> InscricoesCategorias { get; set; }
     public DbSet<Domain.Participantes.Adesao> Adesoes { get; set; }
     public DbSet<Domain.Participantes.LancamentoDaFicha> LancamentosDaFicha { get; set; }
-    public DbSet<Domain.Participantes.Vinculo> Vinculos { get; set; }
+    /// <summary>Quem é associado: as associações do período efetivadas (substitui o antigo vínculo).</summary>
+    public IQueryable<Domain.Participantes.AssociacaoDoPeriodo> AssociadosEfetivados => AssociacoesDoPeriodo.Where(a => a.Status == Domain.Participantes.StatusDaAssociacao.Efetivada);
     public DbSet<Domain.Participantes.AssociacaoDoPeriodo> AssociacoesDoPeriodo { get; set; }
     public DbSet<Domain.Participantes.PagamentoDaAssociacao> PagamentosDaAssociacao { get; set; }
     public DbSet<Domain.Participantes.ConsentimentoRegistrado> ConsentimentosRegistrados { get; set; }
@@ -115,32 +116,32 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
             e.State = EntityState.Added;
     }
 
-    private bool _sincronizandoVinculos;
+    private bool _sincronizandoAssociacoes;
 
     /// <summary>
-    /// Depois de gravar mudanças nas fichas, refaz os vínculos de associado das pessoas afetadas (ver <see cref="SincronizacaoDeVinculos"/>).
+    /// Depois de gravar mudanças nas fichas, refaz os vínculos de associado das pessoas afetadas (ver <see cref="SincronizacaoDeAssociacoes"/>).
     /// A mudança da ficha e o ajuste do vínculo valem juntos: ou os dois são gravados, ou nenhum (uma transação só; se quem chamou já abriu
     /// uma transação, as duas gravações entram nela).
     /// </summary>
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
-        if (_sincronizandoVinculos) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (_sincronizandoAssociacoes) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
         MarcarLancamentosNovos();
         await PrepararFichasNovasAsync(cancellationToken);
-        var afetados = SincronizacaoDeVinculos.Coletar(this);
+        var afetados = SincronizacaoDeAssociacoes.Coletar(this);
         if (afetados.Vazio) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
 
         var transacaoPropria = Database.CurrentTransaction is null ? await Database.BeginTransactionAsync(cancellationToken) : null;
         try
         {
             var gravados = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
-            _sincronizandoVinculos = true;
+            _sincronizandoAssociacoes = true;
             try
             {
-                if (await SincronizacaoDeVinculos.SincronizarAsync(this, afetados, cancellationToken))
+                if (await SincronizacaoDeAssociacoes.SincronizarAsync(this, afetados, cancellationToken))
                     gravados += await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
             }
-            finally { _sincronizandoVinculos = false; }
+            finally { _sincronizandoAssociacoes = false; }
             if (transacaoPropria is not null) await transacaoPropria.CommitAsync(cancellationToken);
             return gravados;
         }
@@ -192,7 +193,6 @@ public class CampeonatoDbContext : DbContext, IUnitOfWork
         modelBuilder.Entity<PeriodoDaAssociacao>().HasQueryFilter(p => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(p.AssociacaoId));
         modelBuilder.Entity<Mandato>().HasQueryFilter(m => EscopoDeAssociacoes == null || EscopoDeAssociacoes.Contains(m.AssociacaoId));
         modelBuilder.Entity<CargoDoMandato>().HasQueryFilter(c => EscopoDeAssociacoes == null || Mandatos.Any(m => m.Id == c.MandatoId));
-        modelBuilder.Entity<Vinculo>().HasQueryFilter(v => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == v.PeriodoId));
         modelBuilder.Entity<AssociacaoDoPeriodo>().HasQueryFilter(a => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == a.PeriodoId));
         modelBuilder.Entity<PagamentoDaAssociacao>().HasQueryFilter(p => EscopoDeAssociacoes == null || AssociacoesDoPeriodo.Any(a => a.Id == p.AssociacaoDoPeriodoId));
         modelBuilder.Entity<Adesao>().HasQueryFilter(a => EscopoDeAssociacoes == null || PeriodosDaAssociacao.Any(p => p.Id == a.PeriodoId));
