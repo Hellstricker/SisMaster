@@ -31,7 +31,7 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
   const [complementares, setComplementares] = useState<ComplementaresForm>(COMPLEMENTARES_VAZIOS);
   const [selecionadas, setSelecionadas] = useState<string[]>(categoriasIniciais);
   // Só associação: a pessoa se associa na temporada sem jogar (sem categoria nem dados de atleta).
-  const [soAssociacao, setSoAssociacao] = useState(false);
+  const [soAssociacao] = useState(false);
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -106,17 +106,7 @@ export default function ModalNovaInscricao({ temporadaId, anoTemporada, categori
   return (
     <Modal titulo="Nova inscrição" largo erro={erro} salvando={salvando} rotuloConfirmar="Enviar inscrição" onConfirmar={enviar} onFechar={onFechar}>
       {!torneioAberto && (
-        <fieldset className={styles.fieldset}>
-          <legend className={styles.legenda}>O que a pessoa quer</legend>
-          <label className={styles.catOpt}>
-            <input type="radio" name="n-tipo" checked={!soAssociacao} onChange={() => setSoAssociacao(false)} />
-            <span><b>Participar do campeonato</b> <span className={styles.catMeta}>· escolhe uma ou mais categorias</span></span>
-          </label>
-          <label className={styles.catOpt}>
-            <input type="radio" name="n-tipo" checked={soAssociacao} onChange={() => setSoAssociacao(true)} />
-            <span><b>Só associação</b> <span className={styles.catMeta}>· associada no período, sem jogar; paga a taxa de associação e o processo termina</span></span>
-          </label>
-        </fieldset>
+        <p className={styles.catMeta}>Para registrar só a associação, sem campeonato, use Pedidos de associação em Associados do período.</p>
       )}
 
       <div className={styles.grid}>

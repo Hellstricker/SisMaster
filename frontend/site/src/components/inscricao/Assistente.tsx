@@ -301,13 +301,7 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
           <>
             <h1>Seus dados</h1>
             {podeSoAssociacao && (
-              <fieldset className="f" style={{ border: 0, padding: 0, margin: '0 0 12px' }}>
-                <legend><b>O que você quer fazer?</b></legend>
-                <label className="cat"><input type="radio" name="a-modo" checked={modo === 'jogar'} onChange={() => setModo('jogar')} />
-                  <span><b>Quero jogar</b><small>Escolher as categorias do campeonato.</small></span></label>
-                <label className="cat"><input type="radio" name="a-modo" checked={modo === 'associar'} onChange={() => setModo('associar')} />
-                  <span><b>Quero apenas me associar</b><small>Sem jogar. Depois da aprovação você paga a taxa de inscrição da temporada e o processo termina aí.</small></span></label>
-              </fieldset>
+              <p className="aviso info">Quer apenas se associar, sem jogar? Use a página <Link href="/associe-se">Associe-se</Link>.</p>
             )}
             {pessoa ? (
               <>

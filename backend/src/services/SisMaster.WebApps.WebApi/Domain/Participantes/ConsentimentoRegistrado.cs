@@ -31,6 +31,9 @@ public class ConsentimentoRegistrado : Entity
 
     protected ConsentimentoRegistrado() { Versao = string.Empty; }
 
+    /// <summary>A ficha em que o aceite foi dado deixou de existir (conversão da ficha "só associação"): o aceite continua valendo para a pessoa e o período.</summary>
+    internal void DesligarDaFicha() => InscricaoId = null;
+
     public ConsentimentoRegistrado(Guid pessoaId, Guid periodoId, Guid? inscricaoId, FinalidadeDoConsentimento finalidade, string versao, DateTime concedidoEm)
     {
         PessoaId = pessoaId;

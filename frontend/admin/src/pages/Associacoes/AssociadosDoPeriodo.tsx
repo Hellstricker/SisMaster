@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  type AssociacaoDoPeriodo, type QuadroDoPeriodo, aprovarAssociacao, cancelarLinkDaAssociacao, gerarLinkDaAssociacao, criarPedidoDeAssociacao, desfazerAprovacaoDaAssociacao, estornarPagamentoDaAssociacao,
+  type AssociacaoDoPeriodo, type FichaParaConverter, type QuadroDoPeriodo, converterFichasSoAssociacao, previsaoDaConversaoSoAssociacao, aprovarAssociacao, cancelarLinkDaAssociacao, gerarLinkDaAssociacao, criarPedidoDeAssociacao, desfazerAprovacaoDaAssociacao, estornarPagamentoDaAssociacao,
   listarAssociacoesDoPeriodo, obterQuadroDoPeriodo, reabrirAssociacao, recusarAssociacao, registrarPagamentoDaAssociacao,
 } from '../../api/periodos';
 import { formatarData, formatarMoeda, aplicarMascaraCpf } from '../../utils/formatacao';
@@ -17,12 +17,15 @@ export default function AssociadosDoPeriodo() {
   const [pedidos, setPedidos] = useState<AssociacaoDoPeriodo[]>([]);
   const [aviso, setAviso] = useState('');
   const [formAberto, setFormAberto] = useState(false);
+  const [antigas, setAntigas] = useState<FichaParaConverter[]>([]);
   const [novo, setNovo] = useState({ nome: '', cpf: '', nascimento: '', sexo: 'Masculino' as 'Masculino' | 'Feminino', email: '', telefone: '', lgpd: false });
 
   const carregar = () => {
     if (!id || !periodoId) return;
     obterQuadroDoPeriodo(id, periodoId).then(setQuadro).catch(e => setErro(e instanceof Error ? e.message : 'Não foi possível carregar.'));
     listarAssociacoesDoPeriodo(id, periodoId).then(r => setPedidos(r.associacoes.filter(a => a.direta))).catch(() => setPedidos([]));
+    // só o Administrador vê o aviso das fichas "só associação" antigas (a consulta é negada para os demais)
+    previsaoDaConversaoSoAssociacao(id, periodoId).then(r => setAntigas(r.fichas)).catch(() => setAntigas([]));
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(carregar, [id, periodoId]);
@@ -85,6 +88,28 @@ export default function AssociadosDoPeriodo() {
         </section>
       )}
 
+      {antigas.length > 0 && (
+        <section className={base.card} data-testid="fichas-so-associacao-antigas">
+          <b>{antigas.length} ficha{antigas.length === 1 ? '' : 's'} “só associação” antiga{antigas.length === 1 ? '' : 's'} neste período</b>
+          <p className={base.sub}>
+            Esse tipo de ficha saiu do sistema: o pedido de associação agora fica aqui, em Pedidos de associação. Converter leva situação, motivo de recusa e pagamentos de anuidade para o pedido novo, cancela links de pagamento ainda abertos e apaga a ficha antiga (a auditoria guarda nome, protocolo e valor pago). Faça o backup antes.
+          </p>
+          <ul style={{ fontSize: 13, margin: '0 0 8px', paddingLeft: 18 }}>
+            {antigas.map(f => (
+              <li key={f.inscricaoId}>
+                {f.nome}{f.protocolo ? ` (protocolo ${f.protocolo})` : ''} · {f.situacao} · anuidade paga {formatarMoeda(f.pagoDeAnuidade)}
+                {f.linksAbertos > 0 ? ` · ${f.linksAbertos} link(s) aberto(s) serão cancelados` : ''}
+                {f.impedimento ? <b> · não será convertida: {f.impedimento}</b> : null}
+              </li>
+            ))}
+          </ul>
+          <button className={base.btnPrimary} onClick={() => agir(async () => {
+            if (!window.confirm(`Converter ${antigas.filter(f => !f.impedimento).length} ficha(s) e apagar as fichas antigas? Esta ação não pode ser desfeita (só pelo backup).`)) return;
+            const r = await converterFichasSoAssociacao(id!, periodoId!);
+            setAviso(`${r.convertidas} ficha(s) convertida(s)${r.naoConvertidas.length > 0 ? `; ${r.naoConvertidas.length} não pôde(ram) ser convertida(s): veja a lista` : ''}.`);
+          })}>Converter fichas antigas</button>
+        </section>
+      )}
       <h2 className={base.titulo} style={{ fontSize: 18, marginTop: 24 }}>Pedidos de associação</h2>
       <p className={base.sub}>
         Quem pede só a associação, sem participar de campeonato. A diretoria aprova, a pessoa paga a anuidade e fica associada. Quem se inscreve em campeonato de associados segue pela ficha da inscrição.

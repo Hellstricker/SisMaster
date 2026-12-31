@@ -1056,6 +1056,59 @@ public class AnuidadeDoPeriodoApiTests
     }
 
     [Fact]
+    public async Task Fichas_so_associacao_antigas_viram_pedidos_diretos_sem_perder_situacao_nem_pagamento_e_sem_contar_a_anuidade_duas_vezes()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("ConvAntigas", 300m);
+        var t = await c.NovoAsync("Campeonato Conv", taxa: null);
+        var rota = $"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}";
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.TryGetProperty("data", out var d) ? d : r; }
+        async Task<JsonElement> Antiga(string nome, int semente)
+        {
+            (await c.Admin.PostAsJsonAsync("/api/inscricoes", new
+            {
+                temporadaId = t.Id, nome, cpf = CpfValido(semente), nascimento = "1970-05-10", sexo = "Masculino", email = $"p{semente}@exemplo.test",
+                telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
+            })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            return await c.FichaAsync(t, nome);
+        }
+
+        // uma ficha antiga já paga (efetivada) e outra ainda pendente
+        var paga = await Antiga("Ozias Antiga Paga", 98961);
+        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{paga.GetProperty("id").GetGuid()}/associacao/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await c.PagarAsync(await c.FichaAsync(t, "Ozias Antiga Paga"))).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await Antiga("Ozias Antiga Pendente", 98962);
+        var receitaAntes = Dados(await c.Admin.GetStringAsync($"{rota}/balanco")).GetProperty("totalReceitas").GetDecimal();
+        receitaAntes.Should().Be(300m);
+
+        // a previsão não altera nada
+        var previsao = Dados(await c.Admin.GetStringAsync($"{rota}/conversao-so-associacao")).GetProperty("fichas").EnumerateArray().ToList();
+        previsao.Should().HaveCount(2);
+        previsao.Single(f => f.GetProperty("nome").GetString() == "Ozias Antiga Paga").GetProperty("pagoDeAnuidade").GetDecimal().Should().Be(300m);
+        previsao.Should().OnlyContain(f => f.GetProperty("impedimento").ValueKind == JsonValueKind.Null);
+
+        var resposta = await c.Admin.PostAsJsonAsync($"{rota}/conversao-so-associacao", new { });
+        resposta.StatusCode.Should().Be(HttpStatusCode.OK);
+        Dados(await resposta.Content.ReadAsStringAsync()).GetProperty("convertidas").GetInt32().Should().Be(2);
+
+        // viraram pedidos diretos, com a situação e o pagamento; a ficha antiga saiu
+        var linhas = Dados(await c.Admin.GetStringAsync($"{rota}/associacoes")).GetProperty("associacoes").EnumerateArray().ToList();
+        var a = linhas.Single(x => x.GetProperty("nome").GetString() == "Ozias Antiga Paga");
+        (a.GetProperty("direta").GetBoolean(), a.GetProperty("status").GetString(), a.GetProperty("pago").GetDecimal(), a.GetProperty("pagamentos").GetArrayLength()).Should().Be((true, "Efetivada", 300m, 1));
+        var b = linhas.Single(x => x.GetProperty("nome").GetString() == "Ozias Antiga Pendente");
+        (b.GetProperty("direta").GetBoolean(), b.GetProperty("status").GetString()).Should().Be((true, "Pendente"));
+        Dados(await c.Admin.GetStringAsync($"{rota}/conversao-so-associacao")).GetProperty("fichas").GetArrayLength().Should().Be(0);
+
+        // a anuidade não é contada duas vezes e a pessoa continua associada no quadro
+        Dados(await c.Admin.GetStringAsync($"{rota}/balanco")).GetProperty("totalReceitas").GetDecimal().Should().Be(300m);
+        Dados(await c.Admin.GetStringAsync($"{rota}/associados")).GetProperty("associados").EnumerateArray()
+            .Single(x => x.GetProperty("nome").GetString() == "Ozias Antiga Paga").GetProperty("origem").GetString().Should().Be("Somente associação");
+
+        // e o pedido que era pendente segue o fluxo novo
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{b.GetProperty("id").GetGuid()}/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
     public async Task A_data_limite_da_taxa_nao_vale_para_quem_so_quer_se_associar()
     {
         if (SemBanco) return;

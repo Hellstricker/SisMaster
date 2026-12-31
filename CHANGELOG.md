@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.28.0 — Fim da ficha "só associação" (etapa 4a)
+
+Sem migration.
+
+- **Telas:** a opção "Só associação" saiu do formulário de nova inscrição da diretoria e do assistente de inscrição do site. No lugar, um aviso aponta para Pedidos de associação (gestão) e Associe-se (site).
+- **Conversão das fichas antigas:** em Associados do período, o Administrador vê as fichas "só associação" que ainda existem no período e pode convertê-las em pedidos diretos de associação, depois de conferir a lista. A conversão leva a situação, o motivo de recusa e os pagamentos de anuidade, cancela links de pagamento ainda abertos, mantém o aceite de dados da pessoa e apaga a ficha antiga (a auditoria guarda nome, protocolo, situação e valor pago). Não converte quem já tem pedido direto ou inscrição em campeonato no período: essas ficam listadas com o motivo. Faça o backup antes de converter.
+- **Interno:** a API ainda aceita criar uma ficha "só associação" (navegador antigo aberto); o código da Adesão e do Vínculo sai nas próximas versões (4b e 4c).
+
 ## 2.27.0 — Link de pagamento online e e-mails da associação
 
 **Migration:** adiciona colunas opcionais em `CobrancasOnline` (pedido de associação) e em `PagamentosDaAssociacao` (link de origem). Faça o backup antes (como sempre que há migration).

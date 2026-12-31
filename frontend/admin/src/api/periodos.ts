@@ -258,3 +258,12 @@ export const cancelarLinkDaAssociacao = (a: string, p: string, id: string, cobra
   enviar('POST', `${rotaAssociacoes(a, p)}/${id}/link/${cobrancaId}/cancelar`, {}, 'Erro ao cancelar o link');
 export const estornarPagamentoDaAssociacao = (a: string, p: string, id: string, pagamentoId: string, motivo: string) =>
   enviar('POST', `${rotaAssociacoes(a, p)}/${id}/pagamentos/${pagamentoId}/estornar`, { motivo }, 'Erro ao estornar o pagamento');
+
+/** Conversão única das fichas "só associação" antigas em pedidos diretos (só o Administrador). */
+export interface FichaParaConverter { inscricaoId: string; nome: string; protocolo: string | null; situacao: string; pagoDeAnuidade: number; linksAbertos: number; impedimento: string | null }
+export interface ResultadoDaConversao { convertidas: number; naoConvertidas: FichaParaConverter[] }
+
+export const previsaoDaConversaoSoAssociacao = (a: string, p: string) =>
+  obter<{ fichas: FichaParaConverter[] }>(`/api/associacoes/${a}/periodos/${p}/conversao-so-associacao`, 'Erro ao consultar as fichas antigas');
+export const converterFichasSoAssociacao = (a: string, p: string) =>
+  enviarComResposta<ResultadoDaConversao>('POST', `/api/associacoes/${a}/periodos/${p}/conversao-so-associacao`, {}, 'Erro ao converter as fichas antigas');

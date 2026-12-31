@@ -105,6 +105,17 @@ public class AssociacaoDoPeriodo : Entity
     /// <summary>A pessoa se efetivou por uma ficha (inscrição em campeonato) enquanto o pedido direto ainda não: a ficha passa a mandar.</summary>
     internal void PassarAContarComAsFichas() => Direta = false;
 
+    /// <summary>Conversão da ficha "só associação" antiga: o registro passa a mandar sozinho (pedido direto), mantendo situação e data.</summary>
+    internal void ConverterEmPedidoDireto() { Direta = true; Origem = OrigemDaAssociacao.PedidoDireto; }
+
+    /// <summary>Leva para o registro um pagamento de anuidade que estava na ficha antiga; não muda a situação (ela já veio da ficha).</summary>
+    internal PagamentoDaAssociacao AdicionarPagamentoConvertido(decimal valor, DateOnly data)
+    {
+        var pagamento = new PagamentoDaAssociacao(Id, valor, data);
+        _pagamentos.Add(pagamento);
+        return pagamento;
+    }
+
     /// <summary>União de cadastros: o pedido direto passa para a pessoa principal.</summary>
     public void ReatribuirPara(Guid pessoaId) => PessoaId = pessoaId;
 

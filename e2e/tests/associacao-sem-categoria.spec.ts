@@ -84,11 +84,11 @@ test('associado sem categoria: aprova, registra a taxa e depois a diretoria incl
     await expect(linha).toContainText('Pendente');
   });
 
-  await test.step('"Nova inscrição" oferece a opção Só associação e esconde as categorias', async () => {
+  await test.step('"Nova inscrição" não oferece mais "Só associação": aponta para Pedidos de associação', async () => {
     await page.getByRole('button', { name: /Nova inscrição/ }).first().click();
     await expect(page.getByText('Categorias pretendidas')).toBeVisible();
-    await page.getByLabel(/Só associação/).check();
-    await expect(page.getByText('Categorias pretendidas')).toHaveCount(0);
+    await expect(page.getByLabel(/Só associação/)).toHaveCount(0);
+    await expect(page.getByText(/use Pedidos de associação/)).toBeVisible();
     await page.getByRole('button', { name: 'Cancelar' }).click();
   });
 
