@@ -184,7 +184,7 @@ export default function PeriodosDaAssociacao() {
             {p.contasFechadas && <span className={base.chip}>Contas fechadas</span>}
             {p.mandatoId ? <span className={base.chip}>{p.mandatoNome}</span> : <span className={base.chip}>Gestão não definida</span>}
             <span className={base.acoes}>
-              <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => navigate(`/associacoes/${id}/periodos/${p.id}/associados`)}>Associados ({p.associados})</button>
+              <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => navigate(`/associacoes/${id}/periodos/${p.id}/associados`)}>Associados ({p.associados}){p.pedidosDeAssociacaoPendentes > 0 && <span className={base.chip} style={{ marginLeft: 6 }} title="Pedidos de associação esperando análise" data-testid="pedidos-pendentes">{p.pedidosDeAssociacaoPendentes} pendente{p.pedidosDeAssociacaoPendentes === 1 ? "" : "s"}</span>}</button>
               <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => navigate(`/associacoes/${id}/periodos/${p.id}/balanco`)}>Balanço</button>
               <button className={`${base.btnSecondary} ${base.btnSm}`} onClick={() => editar(p)} disabled={p.contasFechadas} title={p.contasFechadas ? 'Reabra as contas (no Balanço) para editar o período' : undefined}>Editar</button>
             </span>

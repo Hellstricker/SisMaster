@@ -13,6 +13,8 @@ export interface PeriodoDaAssociacao {
   anuidade: number | null;
   temporadas: number;
   associados: number;
+  /** Pedidos de associação sem campeonato esperando a análise da diretoria. */
+  pedidosDeAssociacaoPendentes: number;
   situacao: SituacaoDoPeriodo;
   /** Contas fechadas pela gestão: despesas, comprovantes e o período não mudam até reabrir. */
   contasFechadas: boolean;

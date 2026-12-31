@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.26.0 — Associe-se pelo site e contador de pedidos
+
+Sem migration.
+
+- **Site:** nova página "Associe-se" (e item no menu da conta). A pessoa com cadastro pede a associação de um período sem participar de campeonato, depois de autorizar o tratamento dos dados, e acompanha a situação: em análise, aprovado aguardando pagamento, associado ou recusado (com o motivo). O pagamento da anuidade é combinado com a diretoria, que o registra na tela de gestão (o link de pagamento online vem na próxima versão).
+- **Gestão:** o card de cada período mostra quantos pedidos de associação sem campeonato esperam análise.
+
 ## 2.25.0 — Pedidos diretos de associação (etapa 2)
 
 **Migration:** adiciona a coluna `Direta` em `AssociacoesDoPeriodo` e cria a tabela `PagamentosDaAssociacao`. Faça o backup antes (como sempre que há migration).

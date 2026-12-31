@@ -910,6 +910,9 @@ public class AnuidadeDoPeriodoApiTests
         var linha = await Linha("Ozias Direto Pago");
         (linha.GetProperty("status").GetString(), linha.GetProperty("origem").GetString(), linha.GetProperty("direta").GetBoolean()).Should().Be(("Pendente", "PedidoDireto", true));
         (await c.Admin.PostAsJsonAsync($"{rota}/associacoes", Pedido("Ozias Direto Pago", 98931))).StatusCode.Should().Be(HttpStatusCode.BadRequest, "já tem pedido neste período");
+        // o card do período mostra quantos pedidos esperam análise
+        JsonDocument.Parse(await c.Admin.GetStringAsync($"/api/associacoes/{c.AssociacaoId}/periodos")).RootElement.EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == c.PeriodoId)
+            .GetProperty("pedidosDeAssociacaoPendentes").GetInt32().Should().Be(1);
 
         // o pagamento só vem depois da aprovação
         (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id}/pagamentos", new { data = $"{c.Ano}-06-15" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -950,6 +953,45 @@ public class AnuidadeDoPeriodoApiTests
         // a associação que veio de inscrição em campeonato aparece na lista, mas segue na ficha (não é "direta")
         var daFicha = await Linha("Ozias Direto Pago");
         daFicha.GetProperty("direta").GetBoolean().Should().BeTrue("o pedido direto continua mandando enquanto não é efetivado por ficha");
+    }
+
+    [Fact]
+    public async Task Pelo_site_a_pessoa_pede_a_associacao_sem_campeonato_e_acompanha_a_situacao()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("SiteAssoc", 250m);
+        var rota = $"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}";
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.TryGetProperty("data", out var d) ? d : r; }
+        var contaId = Guid.NewGuid();
+        var email = $"conta.{contaId:N}@exemplo.com";
+        var conta = _fabrica.ClienteCom(ApiFactory.TokenDoParticipante(contaId, email));
+        async Task<JsonElement> MeuPeriodo() =>
+            Dados(await conta.GetStringAsync("/api/participante/associacao/periodos")).GetProperty("periodos").EnumerateArray().Single(p => p.GetProperty("periodoId").GetGuid() == c.PeriodoId);
+
+        // sem cadastro ligado, não dá para pedir
+        Dados(await conta.GetStringAsync("/api/participante/associacao/periodos")).GetProperty("vinculada").GetBoolean().Should().BeFalse();
+        (await conta.PostAsJsonAsync($"/api/participante/associacao/periodos/{c.PeriodoId}/pedido", new { aceiteDados = true })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        // liga a conta ao cadastro pelo CPF e pede
+        (await conta.PostAsJsonAsync("/api/participante/vinculo", new { nome = "Ozias Pelo Site", cpf = CpfValido(98941), nascimento = "1970-05-10", sexo = "Masculino", telefone = "71999990000" }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        var antes = await MeuPeriodo();
+        (antes.GetProperty("anuidade").GetDecimal(), antes.GetProperty("podePedir").GetBoolean()).Should().Be((250m, true));
+        (await conta.PostAsJsonAsync($"/api/participante/associacao/periodos/{c.PeriodoId}/pedido", new { aceiteDados = false })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await conta.PostAsJsonAsync($"/api/participante/associacao/periodos/{c.PeriodoId}/pedido", new { aceiteDados = true })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await conta.PostAsJsonAsync($"/api/participante/associacao/periodos/{c.PeriodoId}/pedido", new { aceiteDados = true })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "já pediu");
+
+        var depois = await MeuPeriodo();
+        (depois.GetProperty("podePedir").GetBoolean(), depois.GetProperty("minha").GetProperty("status").GetString()).Should().Be((false, "Pendente"));
+
+        // a diretoria vê o pedido, aprova e registra o pagamento; a pessoa vê a mudança
+        var linha = Dados(await c.Admin.GetStringAsync($"{rota}/associacoes")).GetProperty("associacoes").EnumerateArray().Single(a => a.GetProperty("nome").GetString() == "Ozias Pelo Site");
+        var id = linha.GetProperty("id").GetGuid();
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id}/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await MeuPeriodo()).GetProperty("minha").GetProperty("status").GetString().Should().Be("AguardandoPagamento");
+        (await c.Admin.PostAsJsonAsync($"{rota}/associacoes/{id}/pagamentos", new { data = $"{c.Ano}-06-15" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var final = (await MeuPeriodo()).GetProperty("minha");
+        (final.GetProperty("status").GetString(), final.GetProperty("pago").GetDecimal()).Should().Be(("Efetivada", 250m));
     }
 
     [Fact]

@@ -19,6 +19,8 @@ public class PeriodosServico(CampeonatoDbContext contexto)
         var idsDosPeriodos = periodos.Select(p => p.Id).ToList();
         var associados = await contexto.Vinculos.AsNoTracking().Where(v => idsDosPeriodos.Contains(v.PeriodoId))
             .GroupBy(v => v.PeriodoId).Select(g => new { Id = g.Key, Quantos = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Quantos, ct);
+        var pedidosPendentes = await contexto.AssociacoesDoPeriodo.AsNoTracking().Where(a => idsDosPeriodos.Contains(a.PeriodoId) && a.Direta && a.Status == StatusDaAssociacao.Pendente)
+            .GroupBy(a => a.PeriodoId).Select(g => new { Id = g.Key, Quantos = g.Count() }).ToDictionaryAsync(x => x.Id, x => x.Quantos, ct);
         return periodos.Select(p => (object)new
         {
             p.Id, p.Nome,
@@ -28,6 +30,7 @@ public class PeriodosServico(CampeonatoDbContext contexto)
             p.ContasFechadas, ContasFechadasEm = RelogioLocal.DeUtc(p.ContasFechadasEm),
             Temporadas = contagem.GetValueOrDefault(p.Id),
             Associados = associados.GetValueOrDefault(p.Id),
+            PedidosDeAssociacaoPendentes = pedidosPendentes.GetValueOrDefault(p.Id),
             Situacao = hoje < p.Inicio ? "Futuro" : hoje > p.Fim ? "Encerrado" : "EmAndamento"
         }).ToList();
     }

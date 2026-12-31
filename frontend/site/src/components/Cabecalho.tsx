@@ -14,7 +14,7 @@ const LINKS_DO_SITE: [string, string][] = [
 ];
 
 /** Páginas que só fazem sentido com a pessoa conectada: ao sair da conta (aqui ou em outra aba), voltam para o início. */
-const PAGINAS_DA_CONTA = ['/minha-conta', '/minhas-inscricoes', '/inscricao', '/convites'];
+const PAGINAS_DA_CONTA = ['/minha-conta', '/minhas-inscricoes', '/associe-se', '/inscricao', '/convites'];
 const ehDaConta = (caminho: string) => PAGINAS_DA_CONTA.some(p => caminho === p || caminho.startsWith(p + '/'));
 
 /**
@@ -123,6 +123,7 @@ export default function Cabecalho({ sigla }: { sigla: string }) {
                   <div className="pop" id="menu-da-pessoa">
                     <div className="qm"><b>{sessao.usuario.nome}</b></div>
                     <ItemDoMenu href="/minhas-inscricoes" caminho={caminho} aoEscolher={() => setMenuDaPessoa(false)}>Minhas inscrições {aviso}</ItemDoMenu>
+                    <ItemDoMenu href="/associe-se" caminho={caminho} aoEscolher={() => setMenuDaPessoa(false)}>Associe-se</ItemDoMenu>
                     <ItemDoMenu href="/minha-conta#parcelas" caminho={caminho} aoEscolher={() => setMenuDaPessoa(false)}>Parcelas e pagamentos</ItemDoMenu>
                     <ItemDoMenu href="/minha-conta" caminho={caminho} aoEscolher={() => setMenuDaPessoa(false)}>Minha conta</ItemDoMenu>
                     <hr />
@@ -144,6 +145,7 @@ export default function Cabecalho({ sigla }: { sigla: string }) {
               <>
                 <p className="grupo">Minha área</p>
                 <ItemDoMenu href="/minhas-inscricoes" caminho={caminho} aoEscolher={() => setMenuDoCelular(false)}>Minhas inscrições {aviso}</ItemDoMenu>
+                <ItemDoMenu href="/associe-se" caminho={caminho} aoEscolher={() => setMenuDoCelular(false)}>Associe-se</ItemDoMenu>
                 <ItemDoMenu href="/minha-conta#parcelas" caminho={caminho} aoEscolher={() => setMenuDoCelular(false)}>Parcelas e pagamentos</ItemDoMenu>
                 <ItemDoMenu href="/minha-conta" caminho={caminho} aoEscolher={() => setMenuDoCelular(false)}>Minha conta</ItemDoMenu>
               </>
