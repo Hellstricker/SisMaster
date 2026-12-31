@@ -46,7 +46,7 @@ test('associado sem categoria: aprova, registra a taxa e depois a diretoria incl
   const nome = `Associada Só ${sufixo}`;
   let temporadaId = '';
 
-  await test.step('monta a temporada (taxa R$ 120,00) e o pedido só de associação', async () => {
+  await test.step('monta a temporada (anuidade do período R$ 120,00) e o pedido só de associação', async () => {
     await chamar(request, token, 'POST', '/api/associacoes', { nome: `Associação Só ${sufixo}`, sigla: 'SOAS', uf: 'BA' });
     const assoc = (dados(await chamar(request, token, 'GET', '/api/associacoes')) as any[]).find(a => a.nome === `Associação Só ${sufixo}`).id;
     await chamar(request, token, 'POST', `/api/associacoes/${assoc}/categorias`, {
@@ -60,7 +60,11 @@ test('associado sem categoria: aprova, registra a taxa e depois a diretoria incl
     });
     temporadaId = dados(await chamar(request, token, 'GET', `/api/campeonatos/${campeonato}`)).temporadas[0].id;
     await chamar(request, token, 'POST', `/api/temporadas/${temporadaId}/categorias`, { categoriaId });
-    await chamar(request, token, 'PATCH', `/api/temporadas/${temporadaId}/taxa-inscricao`, { taxa: 120 });
+    // quem só se associa deve a anuidade do período (a taxa do torneio é de quem participa do campeonato)
+    const periodos = dados(await chamar(request, token, 'GET', `/api/associacoes/${assoc}/periodos`)) as any[];
+    await chamar(request, token, 'PUT', `/api/associacoes/${assoc}/periodos/${periodos[0].id}`, {
+      nome: periodos[0].nome, inicio: periodos[0].inicio, fim: periodos[0].fim, anuidade: 120,
+    });
     await chamar(request, token, 'POST', '/api/inscricoes', {
       temporadaId, nome, cpf: cpfValido(Date.now() % 1_000_000), nascimento: '1975-05-10', sexo: 'Masculino', email: `so.${sufixo}@teste.com`,
       telefone: '71999990000', consentimentoLgpd: true, temporadaCategoriaIds: [], soAssociacao: true,

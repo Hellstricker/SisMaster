@@ -162,7 +162,7 @@ public class AssociacaoSemCategoriaApiTests
         var e = await DadosDeTeste.CriarAsync(admin, "SoAssociacao");
         var tc = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/temporadas/{e.TemporadaId}")).Corpo).RootElement
             .GetProperty("categorias").EnumerateArray().First().GetProperty("id").GetGuid();
-        (await Chamar(admin, HttpMethod.Patch, $"/api/temporadas/{e.TemporadaId}/taxa-inscricao", new { taxa = 120 })).Status.Should().Be(HttpStatusCode.NoContent);
+        await DadosDeTeste.DefinirAnuidadeAsync(admin, e.AssociacaoId, 120m);   // quem só se associa deve a anuidade do período
 
         var cpf = CpfUnico();
         // Pedido sem categoria

@@ -33,7 +33,7 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
 
     public async Task<DevidoDaFicha> CalcularAsync(Inscricao ficha, Temporada temporada, CancellationToken ct)
     {
-        var torneio = temporada.TaxaInscricao ?? 0m;
+        var torneio = TaxaDoTorneioDaFicha(ficha, temporada);
         var anuidade = 0m;
         var jaAssociado = false;
         if (temporada.Publico != TipoDePublico.Aberto)
@@ -50,11 +50,10 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
     /// <summary>O devido de várias fichas da mesma temporada, com uma consulta só para saber quem já é associado no período.</summary>
     public async Task<Dictionary<Guid, DevidoDaFicha>> CalcularEmLoteAsync(IReadOnlyCollection<Inscricao> fichas, Temporada temporada, CancellationToken ct)
     {
-        var torneio = temporada.TaxaInscricao ?? 0m;
         var resultado = new Dictionary<Guid, DevidoDaFicha>(fichas.Count);
         if (temporada.Publico == TipoDePublico.Aberto)
         {
-            foreach (var f in fichas) resultado[f.Id] = new DevidoDaFicha(0m, torneio, false);
+            foreach (var f in fichas) resultado[f.Id] = new DevidoDaFicha(0m, TaxaDoTorneioDaFicha(f, temporada), false);
             return resultado;
         }
         var periodoId = temporada.PeriodoId;
@@ -68,10 +67,14 @@ public class DevidoDaFichaServico(CampeonatoDbContext contexto)
         foreach (var f in fichas)
         {
             var ja = associados.Contains(f.PessoaId);
-            resultado[f.Id] = new DevidoDaFicha(anuidade is > 0m && !ja ? anuidade.Value : 0m, torneio, ja);
+            resultado[f.Id] = new DevidoDaFicha(anuidade is > 0m && !ja ? anuidade.Value : 0m, TaxaDoTorneioDaFicha(f, temporada), ja);
         }
         return resultado;
     }
+
+    /// <summary>A taxa do torneio é de quem participa do campeonato: a ficha só de associação (sem categoria) deve apenas a anuidade do período.</summary>
+    private static decimal TaxaDoTorneioDaFicha(Inscricao ficha, Temporada temporada) =>
+        ficha.SoAssociacao ? 0m : temporada.TaxaInscricao ?? 0m;
 
     /// <summary>
     /// Depois de a pessoa se associar no período, as outras fichas dela aprovadas e ainda sem pagar que ficaram sem nada a dever são efetivadas

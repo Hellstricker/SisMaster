@@ -19,6 +19,16 @@ public static class DadosDeTeste
         return string.IsNullOrWhiteSpace(texto) ? default : JsonDocument.Parse(texto).RootElement.Clone();
     }
 
+    /// <summary>Define a anuidade do período da associação (o do ano da temporada, que nasce sozinho junto com ela).</summary>
+    public static async Task DefinirAnuidadeAsync(HttpClient admin, Guid associacaoId, decimal anuidade)
+    {
+        var lista = await Enviar(admin, HttpMethod.Get, $"/api/associacoes/{associacaoId}/periodos");
+        if (lista.ValueKind == JsonValueKind.Object && lista.TryGetProperty("data", out var dados)) lista = dados;
+        var periodo = lista.EnumerateArray().First();
+        await Enviar(admin, HttpMethod.Put, $"/api/associacoes/{associacaoId}/periodos/{periodo.GetProperty("id").GetGuid()}",
+            new { nome = periodo.GetProperty("nome").GetString(), inicio = periodo.GetProperty("inicio").GetString(), fim = periodo.GetProperty("fim").GetString(), anuidade });
+    }
+
     /// <summary>Associação -> categoria -> campeonato -> temporada -> 2 equipes -> fase -> tabela de jogos -> jogo agendado para hoje.</summary>
     public static async Task<Estrutura> CriarAsync(HttpClient admin, string nome)
     {

@@ -196,7 +196,9 @@ public class CobrancasOnlineServico(CampeonatoDbContext contexto, ProvedoresDePa
 
     private static void ValidarTaxaPendente(Inscricao ficha, DevidoDaFicha devido)
     {
-        if (devido.Total <= 0m) throw new DomainException(devido.JaAssociado ? "Não há nada a cobrar: a pessoa já é associada neste período e o torneio não tem taxa" : "A taxa de inscrição da temporada ainda não foi definida");
+        if (devido.Total <= 0m) throw new DomainException(devido.JaAssociado
+            ? (ficha.SoAssociacao ? "Não há nada a cobrar: a pessoa já é associada neste período" : "Não há nada a cobrar: a pessoa já é associada neste período e o torneio não tem taxa")
+            : (ficha.SoAssociacao ? "A anuidade do período ainda não foi definida" : "A taxa de inscrição da temporada ainda não foi definida"));
         if (ficha.TaxaPaga) throw new DomainException("A taxa desta inscrição já foi paga");
         var aprovada = ficha.SoAssociacao
             ? ficha.StatusAssociacao == StatusInscricaoCategoria.AguardandoPagamento

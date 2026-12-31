@@ -45,7 +45,7 @@ public class LinksDePagamentoApiTests
     {
         var admin = _fabrica.ClienteCom(ApiFactory.Token("Administrador"));
         var e = await DadosDeTeste.CriarAsync(admin, nome);
-        (await Chamar(admin, HttpMethod.Patch, $"/api/temporadas/{e.TemporadaId}/taxa-inscricao", new { taxa = 120 })).Status.Should().Be(HttpStatusCode.NoContent);
+        await DadosDeTeste.DefinirAnuidadeAsync(admin, e.AssociacaoId, 120m);   // quem só se associa deve a anuidade do período, não a taxa do torneio
         if (ligar) (await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{e.AssociacaoId}/pagamento-online", Config)).Status.Should().Be(HttpStatusCode.NoContent);
 
         var cpf = CpfUnico();
@@ -193,7 +193,7 @@ public class LinksDePagamentoApiTests
     {
         var admin = _fabrica.ClienteCom(ApiFactory.Token("Administrador"));
         var e = await DadosDeTeste.CriarAsync(admin, nome);
-        (await Chamar(admin, HttpMethod.Patch, $"/api/temporadas/{e.TemporadaId}/taxa-inscricao", new { taxa = 120 })).Status.Should().Be(HttpStatusCode.NoContent);
+        await DadosDeTeste.DefinirAnuidadeAsync(admin, e.AssociacaoId, 120m);
         (await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{e.AssociacaoId}/pagamento-online", Config)).Status.Should().Be(HttpStatusCode.NoContent);
         (await Chamar(admin, HttpMethod.Patch, $"/api/campeonatos/{e.CampeonatoId}", new { nome = $"Campeonato {Marcador}" })).Status.Should().Be(HttpStatusCode.NoContent);
 
@@ -306,23 +306,22 @@ public class LinksDePagamentoApiTests
         (await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{e.AssociacaoId}/pagamento-online", Cfg(2, 0, 7))).Status.Should().Be(HttpStatusCode.BadRequest);
         (await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{e.AssociacaoId}/pagamento-online", Cfg(2, 3, 13))).Status.Should().Be(HttpStatusCode.BadRequest);
 
-        // A ficha de teste só deve a taxa de torneio (o período não tem anuidade): vale o padrão do torneio da associação.
+        // A ficha de teste é só de associação: deve apenas a anuidade do período, então vale o máximo da associação.
         (await Chamar(admin, HttpMethod.Put, $"/api/associacoes/{e.AssociacaoId}/pagamento-online", Cfg(2, 3, 7))).Status.Should().Be(HttpStatusCode.NoContent);
-        (await MaximoDaTaxa()).Should().Be(3);
-        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/links-de-pagamento", new { tipo = "Taxa", parcelas = 4 })).Status.Should().Be(HttpStatusCode.BadRequest);
+        (await MaximoDaTaxa()).Should().Be(2);
+        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/links-de-pagamento", new { tipo = "Taxa", parcelas = 3 })).Status.Should().Be(HttpStatusCode.BadRequest);
 
-        // A temporada ajusta só o torneio; vazio volta ao padrão da associação.
+        // O ajuste de parcelas do torneio na temporada não vale para quem só se associa (o máximo continua o da associação).
         (await Chamar(admin, HttpMethod.Patch, $"/api/temporadas/{e.TemporadaId}/parcelas-no-cartao", new { torneio = 13, custosFinais = (int?)null })).Status.Should().Be(HttpStatusCode.BadRequest);
-        (await Chamar(admin, HttpMethod.Patch, $"/api/temporadas/{e.TemporadaId}/parcelas-no-cartao", new { torneio = 2, custosFinais = (int?)null })).Status.Should().Be(HttpStatusCode.NoContent);
+        (await Chamar(admin, HttpMethod.Patch, $"/api/temporadas/{e.TemporadaId}/parcelas-no-cartao", new { torneio = 1, custosFinais = (int?)null })).Status.Should().Be(HttpStatusCode.NoContent);
         (await MaximoDaTaxa()).Should().Be(2);
         var temporada = JsonDocument.Parse((await Chamar(admin, HttpMethod.Get, $"/api/temporadas/{e.TemporadaId}")).Corpo).RootElement;
-        temporada.GetProperty("parcelasNoCartaoTorneio").GetInt32().Should().Be(2);
+        temporada.GetProperty("parcelasNoCartaoTorneio").GetInt32().Should().Be(1);
         temporada.GetProperty("padraoParcelasNoCartaoTorneio").GetInt32().Should().Be(3);
-        (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/links-de-pagamento", new { tipo = "Taxa", parcelas = 3 })).Status.Should().Be(HttpStatusCode.BadRequest);
         (await Chamar(admin, HttpMethod.Post, $"/api/inscricoes/{ficha}/links-de-pagamento", new { tipo = "Taxa", parcelas = 2 })).Status.Should().Be(HttpStatusCode.OK);
 
         (await Chamar(admin, HttpMethod.Patch, $"/api/temporadas/{e.TemporadaId}/parcelas-no-cartao", new { torneio = (int?)null, custosFinais = (int?)null })).Status.Should().Be(HttpStatusCode.NoContent);
-        (await MaximoDaTaxa()).Should().Be(3);
+        (await MaximoDaTaxa()).Should().Be(2);
     }
 
     [Fact]

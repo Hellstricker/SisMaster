@@ -3,6 +3,14 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.23.5 — Só associação deve apenas a anuidade
+
+Sem migration.
+
+- **Correção:** quem pedia só a associação (sem categoria) devia a anuidade do período mais a taxa de inscrição do torneio da temporada. Agora a taxa do torneio é só de quem participa do campeonato: o pedido só de associação deve apenas a anuidade, no valor, no link de pagamento e no registro manual da taxa.
+- **Mensagem:** sem anuidade definida no período, o aviso diz que falta a anuidade (e não a taxa da temporada).
+
+
 ## 2.23.4 — Mailing: funil legível no tema escuro
 
 Sem migration.

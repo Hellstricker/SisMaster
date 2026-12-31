@@ -759,6 +759,54 @@ public class AnuidadeDoPeriodoApiTests
     }
 
     [Fact]
+    public async Task Quem_so_se_associa_deve_apenas_a_anuidade_mesmo_quando_o_torneio_tem_taxa()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("SoAnuid", 300m);
+        var t = await c.NovoAsync("Campeonato A", taxa: 50m);
+
+        // quem joga o torneio deve a anuidade do período mais a taxa do torneio
+        var jogador = await c.InscreverEAprovarAsync(t, 98901, "Ozias Jogador");
+        Num(jogador, "anuidadeDevida").Should().Be(300m);
+        Num(jogador, "taxaDevida").Should().Be(350m);
+
+        // quem só se associa não participa do campeonato: deve só a anuidade
+        (await c.Admin.PostAsJsonAsync("/api/inscricoes", new
+        {
+            temporadaId = t.Id, nome = "Ozias Socio Unico", cpf = CpfValido(98902), nascimento = "1970-05-10", sexo = "Masculino", email = "p98902@exemplo.test",
+            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
+        })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var socio = await c.FichaAsync(t, "Ozias Socio Unico");
+        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{socio.GetProperty("id").GetGuid()}/associacao/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        socio = await c.FichaAsync(t, "Ozias Socio Unico");
+        Num(socio, "anuidadeDevida").Should().Be(300m);
+        Num(socio, "taxaDevida").Should().Be(300m);
+
+        (await c.PagarAsync(socio)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        socio = await c.FichaAsync(t, "Ozias Socio Unico");
+        socio.GetProperty("associacao").GetProperty("status").GetString().Should().Be("Efetivada");
+        Num(socio, "totalAnuidadePaga").Should().Be(300m);
+        socio.GetProperty("financeiro").GetProperty("pagamentos")[0].GetProperty("valor").GetDecimal().Should().Be(300m);
+    }
+
+    [Fact]
+    public async Task Quem_so_se_associa_num_periodo_sem_anuidade_nao_tem_nada_a_pagar_pelo_torneio()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("SoSemAnu", 0m);
+        var t = await c.NovoAsync("Campeonato A", taxa: 50m);
+        (await c.Admin.PostAsJsonAsync("/api/inscricoes", new
+        {
+            temporadaId = t.Id, nome = "Ozias Socio Sem", cpf = CpfValido(98903), nascimento = "1970-05-10", sexo = "Masculino", email = "p98903@exemplo.test",
+            telefone = "71999990000", consentimentoLgpd = true, temporadaCategoriaIds = Array.Empty<Guid>(), soAssociacao = true,
+        })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var socio = await c.FichaAsync(t, "Ozias Socio Sem");
+        (await c.Admin.PostAsJsonAsync($"/api/inscricoes/{socio.GetProperty("id").GetGuid()}/associacao/aprovar", new { })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        socio = await c.FichaAsync(t, "Ozias Socio Sem");
+        Num(socio, "taxaDevida").Should().Be(0m, "a taxa do torneio é de quem participa do campeonato, não de quem só se associa");
+    }
+
+    [Fact]
     public async Task A_data_limite_da_taxa_nao_vale_para_quem_so_quer_se_associar()
     {
         if (SemBanco) return;
