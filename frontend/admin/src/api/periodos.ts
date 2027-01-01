@@ -22,6 +22,8 @@ export interface PeriodoDaAssociacao {
   /** Gestão (mandato) do período; nulo = gestão ainda não definida. */
   mandatoId: string | null;
   mandatoNome: string | null;
+  /** Escondido da página "Associe-se" do site (quem já tem pedido continua vendo a situação). */
+  ocultoNoAssocieSe: boolean;
 }
 
 export interface DadosDoPeriodo {
@@ -30,6 +32,7 @@ export interface DadosDoPeriodo {
   fim: string;
   anuidade: number | null;
   mandatoId?: string | null;
+  ocultoNoAssocieSe?: boolean;
 }
 
 export const listarPeriodos = (associacaoId: string) =>

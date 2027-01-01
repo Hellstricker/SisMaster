@@ -3,6 +3,15 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.30.1 — Ocultar período da página Associe-se, menu e aviso de inscrição
+
+**Migration:** acrescenta a coluna `OcultoNoAssocieSe` em `PeriodosDaAssociacao` (padrão: não oculto; nenhum período atual muda). Faça o backup antes (como sempre que há migration).
+
+- **Período:** nova opção “Ocultar da página Associe-se” em Editar período (Associação > Períodos). O período oculto some da página Associe-se do site e não aceita pedido de associação pelo site; quem já tem pedido nele continua vendo a situação. O quadro e o balanço do admin não mudam, e a lista de períodos marca “oculto na página Associe-se”. Serve para períodos de teste.
+- **Site:** o item “Associe-se” entrou no menu principal, visível também para quem não está logado (saiu do menu da conta, para não repetir).
+- **Site:** o assistente de inscrição avisa logo no passo 1 quando a pessoa já tem inscrição ativa na temporada, com o protocolo e o link para Minhas inscrições; dá para continuar só para pedir outra categoria.
+- **Teste:** o teste de ponta a ponta do assistente de inscrição deixou de depender do ano corrente (tinha o nascimento fixo em 1975 e falhou na virada para 2027).
+
 ## 2.30.0 — Fim da ficha “só associação” (etapa 4c)
 
 **Migration:** apaga a tabela `Adesoes`. Tem uma trava: se ainda houver ficha “só associação” sem converter, a migration para com uma mensagem e não apaga nada. **Antes de implantar**, rode “Converter fichas antigas” (versão 2.28.0) em Associados do período de cada período. Faça o backup antes (como sempre que há migration).

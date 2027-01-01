@@ -24,6 +24,9 @@ public class PeriodoDaAssociacao : Entity
     /// <summary>A gestão (mandato) a que o período pertence. Nulo = gestão ainda não definida (o período pode ser planejado antes da eleição).</summary>
     public Guid? MandatoId { get; private set; }
 
+    /// <summary>Esconde o período da página "Associe-se" do site (ex.: período de teste). Quem já tem pedido nele continua vendo a situação; o quadro do admin não muda.</summary>
+    public bool OcultoNoAssocieSe { get; private set; }
+
     public Associacao Associacao { get; private set; } = null!;
 
     protected PeriodoDaAssociacao() { Nome = string.Empty; }
@@ -56,6 +59,8 @@ public class PeriodoDaAssociacao : Entity
     {
         if (ContasFechadas) throw new DomainException("As contas deste período estão fechadas. Reabra as contas para alterar");
     }
+
+    public void DefinirOcultoNoAssocieSe(bool oculto) => OcultoNoAssocieSe = oculto;
 
     public void DefinirMandato(Guid? mandatoId) => MandatoId = mandatoId == Guid.Empty ? null : mandatoId;
 

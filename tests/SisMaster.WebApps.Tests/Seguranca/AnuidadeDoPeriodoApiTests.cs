@@ -902,6 +902,39 @@ public class AnuidadeDoPeriodoApiTests
     }
 
     [Fact]
+    public async Task Periodo_oculto_some_da_pagina_Associe_se_e_nao_aceita_pedido_mas_quem_ja_pediu_continua_vendo()
+    {
+        if (SemBanco) return;
+        var c = await NovoCenarioAsync("OcultoAssoc", 250m);
+        static JsonElement Dados(string corpo) { var r = JsonDocument.Parse(corpo).RootElement; return r.ValueKind == JsonValueKind.Object && r.TryGetProperty("data", out var d) ? d : r; }
+        var contaId = Guid.NewGuid();
+        var conta = _fabrica.ClienteCom(ApiFactory.TokenDoParticipante(contaId, $"conta.{contaId:N}@exemplo.com"));
+        (await conta.PostAsJsonAsync("/api/participante/vinculo", new { nome = "Ozias Periodo Oculto", cpf = CpfValido(98957), nascimento = "1970-05-10", sexo = "Masculino", telefone = "71999990000" }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        async Task<bool> Aparece() =>
+            Dados(await conta.GetStringAsync("/api/participante/associacao/periodos")).GetProperty("periodos").EnumerateArray().Any(p => p.GetProperty("periodoId").GetGuid() == c.PeriodoId);
+        Task<HttpResponseMessage> Definir(bool oculto) => c.Admin.PutAsJsonAsync($"/api/associacoes/{c.AssociacaoId}/periodos/{c.PeriodoId}",
+            new { nome = c.Ano.ToString(), inicio = $"{c.Ano}-01-01", fim = $"{c.Ano}-12-31", anuidade = 250m, ocultoNoAssocieSe = oculto });
+        var pedido = $"/api/participante/associacao/periodos/{c.PeriodoId}/pedido";
+
+        (await Aparece()).Should().BeTrue("por padrão o período aparece");
+
+        (await Definir(true)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Aparece()).Should().BeFalse("oculto pela diretoria");
+        (await conta.PostAsJsonAsync(pedido, new { aceiteDados = true })).StatusCode.Should().Be(HttpStatusCode.BadRequest, "oculto não recebe pedido pelo site");
+        var lista = Dados(await c.Admin.GetStringAsync($"/api/associacoes/{c.AssociacaoId}/periodos")).EnumerateArray().Single(p => p.GetProperty("id").GetGuid() == c.PeriodoId);
+        lista.GetProperty("ocultoNoAssocieSe").GetBoolean().Should().BeTrue("o admin continua vendo o período e a marca");
+
+        (await Definir(false)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Aparece()).Should().BeTrue();
+        (await conta.PostAsJsonAsync(pedido, new { aceiteDados = true })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // ocultado depois do pedido: a pessoa continua acompanhando a situação
+        (await Definir(true)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Aparece()).Should().BeTrue("quem já tem pedido continua vendo");
+    }
+
+    [Fact]
     public async Task A_anuidade_do_pedido_direto_e_paga_por_link_online_com_baixa_automatica_e_avisos_por_email()
     {
         if (SemBanco) return;

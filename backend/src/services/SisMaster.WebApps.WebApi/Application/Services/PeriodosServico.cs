@@ -25,7 +25,7 @@ public class PeriodosServico(CampeonatoDbContext contexto)
         {
             p.Id, p.Nome,
             Inicio = p.Inicio.ToString("yyyy-MM-dd"), Fim = p.Fim.ToString("yyyy-MM-dd"),
-            p.Anuidade,
+            p.Anuidade, p.OcultoNoAssocieSe,
             p.MandatoId, MandatoNome = p.MandatoId is { } mid ? mandatos.GetValueOrDefault(mid) : null,
             p.ContasFechadas, ContasFechadasEm = RelogioLocal.DeUtc(p.ContasFechadasEm),
             Temporadas = contagem.GetValueOrDefault(p.Id),
@@ -124,11 +124,12 @@ public class PeriodosServico(CampeonatoDbContext contexto)
         };
     }
 
-    public async Task<PeriodoDaAssociacao> CriarAsync(Guid associacaoId, string? nome, DateOnly inicio, DateOnly fim, decimal? anuidade, CancellationToken ct, Guid? mandatoId = null)
+    public async Task<PeriodoDaAssociacao> CriarAsync(Guid associacaoId, string? nome, DateOnly inicio, DateOnly fim, decimal? anuidade, CancellationToken ct, Guid? mandatoId = null, bool ocultoNoAssocieSe = false)
     {
         if (!await contexto.Associacoes.AnyAsync(a => a.Id == associacaoId, ct)) throw new DomainException("Associação não encontrada");
         var periodo = new PeriodoDaAssociacao(associacaoId, nome ?? string.Empty, inicio, fim, anuidade);
         periodo.DefinirMandato(mandatoId);
+        periodo.DefinirOcultoNoAssocieSe(ocultoNoAssocieSe);
         await ConferirSemSobreposicaoAsync(associacaoId, periodo.Id, inicio, fim, ct);
         await ConferirMandatoAsync(associacaoId, periodo.Id, periodo.Nome, periodo.MandatoId, inicio, fim, ct);
         contexto.PeriodosDaAssociacao.Add(periodo);
@@ -136,12 +137,13 @@ public class PeriodosServico(CampeonatoDbContext contexto)
         return periodo;
     }
 
-    public async Task<PeriodoDaAssociacao> AtualizarAsync(Guid associacaoId, Guid periodoId, string? nome, DateOnly inicio, DateOnly fim, decimal? anuidade, Guid? mandatoId, CancellationToken ct)
+    public async Task<PeriodoDaAssociacao> AtualizarAsync(Guid associacaoId, Guid periodoId, string? nome, DateOnly inicio, DateOnly fim, decimal? anuidade, Guid? mandatoId, CancellationToken ct, bool ocultoNoAssocieSe = false)
     {
         var periodo = await contexto.PeriodosDaAssociacao.FirstOrDefaultAsync(p => p.Id == periodoId && p.AssociacaoId == associacaoId, ct)
             ?? throw new DomainException("Período não encontrado");
         periodo.Definir(nome ?? string.Empty, inicio, fim, anuidade);
         periodo.DefinirMandato(mandatoId);
+        periodo.DefinirOcultoNoAssocieSe(ocultoNoAssocieSe);
         await ConferirSemSobreposicaoAsync(associacaoId, periodo.Id, inicio, fim, ct);
         await ConferirMandatoAsync(associacaoId, periodo.Id, periodo.Nome, periodo.MandatoId, inicio, fim, ct);
         await contexto.SaveChangesAsync(ct);

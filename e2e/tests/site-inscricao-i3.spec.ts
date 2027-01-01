@@ -70,6 +70,8 @@ async function conectar(page: Page, sessao: unknown) {
 
 test('I2/I3/I5: assistente de inscrição pela conta, com vínculo pelo CPF e protocolo', async ({ page, request }) => {
   const hoje = new Date();
+  // a idade na temporada é ano da temporada − ano de nascimento: o ano de nascimento acompanha o ano corrente para o teste não envelhecer
+  const anoNascimento = hoje.getFullYear() - 51;
   const token = await tokenDoAdministrador(request);
   const temporadas: string[] = [];
   const categorias: Record<string, string> = {};
@@ -105,20 +107,20 @@ test('I2/I3/I5: assistente de inscrição pela conta, com vínculo pelo CPF e pr
     await page.goto(`/inscricao/${temporadas[0]}`);
     await expect(page.getByRole('heading', { name: 'Seus dados' })).toBeVisible();
     await page.getByLabel('CPF').fill('123.456.789-00');
-    await page.getByLabel('Data de nascimento').fill('10/05/1975');
+    await page.getByLabel('Data de nascimento').fill(`10/05/${anoNascimento}`);
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByText('CPF inválido')).toBeVisible();
     await page.getByLabel('CPF').fill(mascara(cpf));
-    await page.getByLabel('Data de nascimento').fill('31/02/1975');
+    await page.getByLabel('Data de nascimento').fill(`31/02/${anoNascimento}`);
     await page.getByRole('button', { name: 'Continuar' }).click();
     await expect(page.getByText('data de nascimento válida')).toBeVisible();
     // calendário em português: mês e ano em listas, dia por toque
     await page.getByRole('button', { name: 'Abrir o calendário' }).click();
     await page.screenshot({ path: 'test-results/i3-calendario.png' });
-    await page.getByLabel('Ano', { exact: true }).selectOption('1975');
+    await page.getByLabel('Ano', { exact: true }).selectOption(String(anoNascimento));
     await page.getByLabel('Mês', { exact: true }).selectOption({ label: 'Maio' });
     await page.getByRole('dialog', { name: 'Calendário' }).getByRole('button', { name: '10', exact: true }).click();
-    await expect(page.getByLabel('Data de nascimento')).toHaveValue('10/05/1975');
+    await expect(page.getByLabel('Data de nascimento')).toHaveValue(`10/05/${anoNascimento}`);
     await expect(page.getByRole('dialog', { name: 'Calendário' })).toHaveCount(0);
     await page.getByLabel('Telefone', { exact: true }).fill('71988887777');
     await page.getByLabel('Apelido').fill('Dudu');
@@ -220,6 +222,11 @@ test('I2/I3/I5: assistente de inscrição pela conta, com vínculo pelo CPF e pr
 
   await test.step('abrir de novo: as categorias já pedidas ficam bloqueadas com o protocolo', async () => {
     await page.goto(`/inscricao/${temporadas[0]}`);
+    // logo no começo o site avisa que já há inscrição nesta temporada, com o protocolo e o caminho para acompanhar
+    const jaInscrito = page.getByTestId('ja-inscrito');
+    await expect(jaInscrito).toContainText('Você já tem inscrição neste campeonato');
+    await expect(jaInscrito).toContainText(new RegExp(`#[A-Z]+${String(hoje.getFullYear()).slice(2)}-0001`));
+    await expect(jaInscrito.getByRole('link', { name: 'Minhas inscrições' })).toHaveAttribute('href', '/minhas-inscricoes');
     await page.getByRole('button', { name: 'Continuar' }).click();   // passo 1 (conferência)
     await page.getByRole('button', { name: 'Continuar' }).click();   // passo 2 (ficha)
     const cat = page.locator('.cat', { hasText: categorias.master });
@@ -231,6 +238,7 @@ test('I2/I3/I5: assistente de inscrição pela conta, com vínculo pelo CPF e pr
   await test.step('quem já se inscreveu antes: dados só para leitura, ficha preenchida e protocolo próprio da temporada', async () => {
     await page.goto(`/inscricao/${temporadas[1]}`);
     await expect(page.getByText('Encontramos o seu cadastro')).toBeVisible();
+    await expect(page.getByTestId('ja-inscrito')).toHaveCount(0);   // nesta temporada ele ainda não tem ficha
     await expect(page.getByLabel('Nome completo')).toHaveAttribute('readonly', '');
     await expect(page.getByLabel('CPF')).toHaveValue(`***.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-**`);
     await expect(page.getByLabel('Telefone', { exact: true })).toHaveValue('(71) 98888-7777');

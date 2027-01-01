@@ -134,6 +134,8 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
   const titulo = `${t.campeonato} · ${t.ano}`;
   // Quem só quer se associar usa a página Associe-se. Torneio aberto não tem associação; quem já tem inscrição ativa na temporada, ou já é associado no período, não vê o aviso.
   const podeSoAssociacao = !t.aberta && !preparo.inscricaoAtiva && !preparo.jaAssociadoNoPeriodo;
+  // Quem já tem inscrição ativa nesta temporada é avisado logo no começo (os protocolos vêm dos pedidos de categoria ainda ativos).
+  const protocolosAtivos = Array.from(new Set(preparo.categorias.map(c => c.jaPedida).filter((p): p is string => !!p)));
 
   if (!t.abertas) {
     return (
@@ -284,6 +286,12 @@ export default function Assistente({ temporadaId, versaoTermos }: { temporadaId:
         {passo === 1 && (
           <>
             <h1>Seus dados</h1>
+            {preparo.inscricaoAtiva && (
+              <p className="aviso warn" data-testid="ja-inscrito">
+                <b>Você já tem inscrição neste campeonato{protocolosAtivos.length > 0 ? ` (protocolo ${protocolosAtivos.map(p => `#${p}`).join(', ')})` : ''}.</b>{' '}
+                Acompanhe em <Link href="/minhas-inscricoes">Minhas inscrições</Link>. Continue por aqui só se quiser pedir outra categoria.
+              </p>
+            )}
             {podeSoAssociacao && (
               <p className="aviso info">Quer apenas se associar, sem jogar? Use a página <Link href="/associe-se">Associe-se</Link>.</p>
             )}

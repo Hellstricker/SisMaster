@@ -12,7 +12,7 @@ const ESTILO: Record<SituacaoDoPeriodo, string> = { Futuro: base.stPlanejada, Em
 
 const isoParaDdmm = (iso: string) => formatarData(iso);
 
-interface Formulario { id: string | null; nome: string; inicio: string; fim: string; anuidade: string; mandatoId: string }
+interface Formulario { id: string | null; nome: string; inicio: string; fim: string; anuidade: string; mandatoId: string; ocultoNoAssocieSe: boolean }
 interface FormularioMandato { id: string | null; nome: string; inicio: string; fim: string }
 
 /**
@@ -62,12 +62,12 @@ export default function PeriodosDaAssociacao() {
     const ultimo = periodos[0];
     const ano = ultimo ? Number(ultimo.fim.slice(0, 4)) + 1 : new Date().getFullYear();
     setErroForm('');
-    setForm({ id: null, nome: String(ano), inicio: `01/01/${ano}`, fim: `31/12/${ano}`, anuidade: String(ultimo?.anuidade ?? 300).replace('.', ','), mandatoId: ultimo?.mandatoId ?? '' });
+    setForm({ id: null, nome: String(ano), inicio: `01/01/${ano}`, fim: `31/12/${ano}`, anuidade: String(ultimo?.anuidade ?? 300).replace('.', ','), mandatoId: ultimo?.mandatoId ?? '', ocultoNoAssocieSe: false });
   }
 
   function editar(p: PeriodoDaAssociacao) {
     setErroForm('');
-    setForm({ id: p.id, nome: p.nome, inicio: isoParaDdmm(p.inicio), fim: isoParaDdmm(p.fim), anuidade: p.anuidade == null ? '' : String(p.anuidade).replace('.', ','), mandatoId: p.mandatoId ?? '' });
+    setForm({ id: p.id, nome: p.nome, inicio: isoParaDdmm(p.inicio), fim: isoParaDdmm(p.fim), anuidade: p.anuidade == null ? '' : String(p.anuidade).replace('.', ','), mandatoId: p.mandatoId ?? '', ocultoNoAssocieSe: p.ocultoNoAssocieSe });
   }
 
   async function salvar() {
@@ -76,7 +76,7 @@ export default function PeriodosDaAssociacao() {
     if (!dataValida(form.inicio) || !dataValida(form.fim)) { setErroForm('Informe as datas de início e fim.'); return; }
     const anuidade = form.anuidade.trim() === '' ? null : paraNumero(form.anuidade);
     if (anuidade != null && (Number.isNaN(anuidade) || anuidade < 0)) { setErroForm('A anuidade deve ser um valor válido.'); return; }
-    const dados = { nome: form.nome.trim(), inicio: ddmmParaIso(form.inicio), fim: ddmmParaIso(form.fim), anuidade, mandatoId: form.mandatoId || null };
+    const dados = { nome: form.nome.trim(), inicio: ddmmParaIso(form.inicio), fim: ddmmParaIso(form.fim), anuidade, mandatoId: form.mandatoId || null, ocultoNoAssocieSe: form.ocultoNoAssocieSe };
     setSalvando(true); setErroForm('');
     try {
       if (form.id) await atualizarPeriodo(id, form.id, dados); else await criarPeriodo(id, dados);
@@ -190,7 +190,7 @@ export default function PeriodosDaAssociacao() {
             </span>
           </div>
           <p className={base.meta}>
-            {formatarData(p.inicio)} a {formatarData(p.fim)} · anuidade {p.anuidade == null ? 'não definida (sem cobrança)' : formatarMoeda(p.anuidade)} · {p.temporadas} {p.temporadas === 1 ? 'temporada' : 'temporadas'}
+            {formatarData(p.inicio)} a {formatarData(p.fim)} · anuidade {p.anuidade == null ? 'não definida (sem cobrança)' : formatarMoeda(p.anuidade)} · {p.temporadas} {p.temporadas === 1 ? 'temporada' : 'temporadas'}{p.ocultoNoAssocieSe ? ' · oculto na página Associe-se' : ''}
           </p>
         </section>
       ))}
@@ -222,6 +222,13 @@ export default function PeriodosDaAssociacao() {
             <div className={base.field}>
               <label htmlFor="per-anuidade">Anuidade (R$) <small>(taxa de associação, paga uma vez por pessoa; vazio = sem anuidade)</small></label>
               <input id="per-anuidade" className={base.input} inputMode="decimal" value={form.anuidade} onChange={e => setForm({ ...form, anuidade: e.target.value })} />
+            </div>
+            <div className={base.field}>
+              <label htmlFor="per-oculto" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input id="per-oculto" type="checkbox" checked={form.ocultoNoAssocieSe} onChange={e => setForm({ ...form, ocultoNoAssocieSe: e.target.checked })} />
+                Ocultar da página Associe-se do site
+              </label>
+              <small>Use em período de teste ou que ainda não deve receber pedidos. Quem já tem pedido nele continua vendo a situação.</small>
             </div>
             {erroForm && <p className={base.fieldErro} role="alert">{erroForm}</p>}
             <div className={base.modalFooter}>

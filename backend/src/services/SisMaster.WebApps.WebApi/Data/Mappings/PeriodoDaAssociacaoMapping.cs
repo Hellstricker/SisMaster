@@ -16,6 +16,7 @@ public class PeriodoDaAssociacaoMapping : IEntityTypeConfiguration<PeriodoDaAsso
         builder.Property(p => p.Anuidade).HasPrecision(10, 2);
         builder.Property(p => p.ContasFechadasPor).HasMaxLength(100);
         builder.Ignore(p => p.ContasFechadas);
+        builder.Property(p => p.OcultoNoAssocieSe).HasDefaultValue(false);
 
         builder.HasOne<Mandato>().WithMany().HasForeignKey(p => p.MandatoId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(p => p.MandatoId);

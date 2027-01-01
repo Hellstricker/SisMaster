@@ -36,11 +36,13 @@ public class MinhaAssociacaoController(CampeonatoDbContext contexto, IPessoaRepo
         if (acesso.Id is null) return Unauthorized();
         var hoje = RelogioLocal.Hoje;
         var pessoa = await PessoaAsync(ct);
-        var periodos = await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.Fim >= hoje).OrderBy(p => p.Inicio).ToListAsync(ct);
+        var todos = await contexto.PeriodosDaAssociacao.AsNoTracking().Where(p => p.Fim >= hoje).OrderBy(p => p.Inicio).ToListAsync(ct);
         var nomes = await contexto.Associacoes.AsNoTracking().Select(a => new { a.Id, a.Nome }).ToDictionaryAsync(a => a.Id, a => a.Nome, ct);
         var minhas = pessoa is null
             ? new Dictionary<Guid, AssociacaoDoPeriodo>()
             : (await contexto.AssociacoesDoPeriodo.AsNoTracking().Include(a => a.Pagamentos).Where(a => a.PessoaId == pessoa.Id).ToListAsync(ct)).ToDictionary(a => a.PeriodoId);
+        // período ocultado pela diretoria some da página, a não ser que a pessoa já tenha pedido nele (para acompanhar a situação)
+        var periodos = todos.Where(p => !p.OcultoNoAssocieSe || minhas.ContainsKey(p.Id)).ToList();
         var hojeLocal = RelogioLocal.Hoje;
         var idsMinhas = minhas.Values.Select(m => m.Id).ToList();
         var links = (await contexto.CobrancasOnline.AsNoTracking().Where(c => c.AssociacaoDoPeriodoId != null && idsMinhas.Contains(c.AssociacaoDoPeriodoId.Value)
@@ -99,6 +101,7 @@ public class MinhaAssociacaoController(CampeonatoDbContext contexto, IPessoaRepo
             var periodo = await contexto.PeriodosDaAssociacao.AsNoTracking().FirstOrDefaultAsync(p => p.Id == periodoId, ct)
                 ?? throw new DomainException("Período não encontrado");
             if (periodo.Fim < RelogioLocal.Hoje) throw new DomainException("Este período já terminou");
+            if (periodo.OcultoNoAssocieSe) throw new DomainException("Este período não está aberto para pedidos de associação pelo site. Fale com a diretoria");
             if (periodo.Anuidade is not > 0m) throw new DomainException("A anuidade deste período ainda não foi definida. Fale com a diretoria");
             if (!corpo.AceiteDados) throw new DomainException("É preciso autorizar o tratamento dos seus dados pessoais para pedir a associação");
 

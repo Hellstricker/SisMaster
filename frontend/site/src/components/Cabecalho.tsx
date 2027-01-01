@@ -10,6 +10,7 @@ const LINKS_DO_SITE: [string, string][] = [
   ['/campeonatos', 'Campeonatos'],
   ['/noticias', 'Notícias'],
   ['/a-associacao', 'A associação'],
+  ['/associe-se', 'Associe-se'],
   ['/contato', 'Contato'],
 ];
 
@@ -123,7 +124,6 @@ export default function Cabecalho({ sigla }: { sigla: string }) {
                   <div className="pop" id="menu-da-pessoa">
                     <div className="qm"><b>{sessao.usuario.nome}</b></div>
                     <ItemDoMenu href="/minhas-inscricoes" caminho={caminho} aoEscolher={() => setMenuDaPessoa(false)}>Minhas inscrições {aviso}</ItemDoMenu>
-                    <ItemDoMenu href="/associe-se" caminho={caminho} aoEscolher={() => setMenuDaPessoa(false)}>Associe-se</ItemDoMenu>
                     <ItemDoMenu href="/minha-conta#parcelas" caminho={caminho} aoEscolher={() => setMenuDaPessoa(false)}>Parcelas e pagamentos</ItemDoMenu>
                     <ItemDoMenu href="/minha-conta" caminho={caminho} aoEscolher={() => setMenuDaPessoa(false)}>Minha conta</ItemDoMenu>
                     <hr />
@@ -145,7 +145,6 @@ export default function Cabecalho({ sigla }: { sigla: string }) {
               <>
                 <p className="grupo">Minha área</p>
                 <ItemDoMenu href="/minhas-inscricoes" caminho={caminho} aoEscolher={() => setMenuDoCelular(false)}>Minhas inscrições {aviso}</ItemDoMenu>
-                <ItemDoMenu href="/associe-se" caminho={caminho} aoEscolher={() => setMenuDoCelular(false)}>Associe-se</ItemDoMenu>
                 <ItemDoMenu href="/minha-conta#parcelas" caminho={caminho} aoEscolher={() => setMenuDoCelular(false)}>Parcelas e pagamentos</ItemDoMenu>
                 <ItemDoMenu href="/minha-conta" caminho={caminho} aoEscolher={() => setMenuDoCelular(false)}>Minha conta</ItemDoMenu>
               </>
