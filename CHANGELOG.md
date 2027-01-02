@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.32.0 — Rede de proteção da arquitetura (etapa 0 da modularização)
+
+**Sem migration e sem mudança para quem usa o sistema.** Só testes e organização da solução.
+
+- **Teste de arquitetura:** o controller não pode depender de DbContext, mediator, repositório/entidade, comando nem consulta. As 58 violações de hoje ficam numa lista que só pode diminuir: violação nova falha o teste, e violação corrigida obriga a tirar a linha da lista.
+- **Solução (.slnx):** pastas lógicas `WebApps` (as duas APIs) e `Services` (com `Core`, pronta para os módulos). As pastas em disco não mudaram.
+
 ## 2.31.0 — Exportar a lista de Associados do período
 
 **Sem migration.**
