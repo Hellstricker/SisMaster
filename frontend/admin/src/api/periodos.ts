@@ -72,6 +72,21 @@ export interface QuadroDoPeriodo {
 export const obterQuadroDoPeriodo = (associacaoId: string, periodoId: string) =>
   obter<QuadroDoPeriodo>(`/api/associacoes/${associacaoId}/periodos/${periodoId}/associados`, 'Erro ao carregar os associados do período');
 
+/** Baixa o CSV do quadro de associados do período (CPF e contato só se pedidos; o servidor registra a exportação). */
+export async function exportarAssociadosDoPeriodo(associacaoId: string, periodoId: string, opcoes: { cpf: boolean; contato: boolean }, nomeDoArquivo: string): Promise<void> {
+  const q = new URLSearchParams({ cpf: String(opcoes.cpf), contato: String(opcoes.contato) });
+  const res = await fetch(`${BASE}/api/associacoes/${associacaoId}/periodos/${periodoId}/associados/exportar?${q}`);
+  if (!res.ok) throw await lerErro(res, 'Não foi possível exportar a lista');
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nomeDoArquivo;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 // ---- mandatos e diretoria
 
 /** A gestão eleita, de duração livre. A diretoria é dela; os períodos dela são seguidos e ficam dentro das suas datas. */

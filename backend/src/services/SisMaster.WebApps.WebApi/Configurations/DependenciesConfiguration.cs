@@ -115,6 +115,7 @@ public static class DependenciesConfiguration
         services.AddHostedService<Application.Visitas.GravadorDeVisitas>();
         services.AddScoped<ResumoDaTemporadaQuery>();
         services.AddScoped<ExportacaoDeInscricoesQuery>();
+        services.AddScoped<ExportacaoDeAssociadosDoPeriodoQuery>();
         services.AddScoped<Application.Services.ConsentimentosServico>();
         services.AddScoped<Application.Importacao.ImportacaoDeInscricoes>();
         services.AddScoped<PreparoSumulaQuery>();

@@ -1,4 +1,5 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
+import { promises as fs } from 'node:fs';
 
 /**
  * Quadro de associados com renovação: quem era associado no período anterior e ainda não está no período novo aparece em "A renovar"
@@ -112,6 +113,26 @@ test('a renovar: aparece quem era associado no período anterior e some quando a
     await page.goto(`/admin/associacoes/${assoc}/periodos/${periodoAnterior}/associados`);
     await expect(page.getByRole('row').filter({ hasText: renova.nome })).toContainText('Novo');
     await expect(page.getByTestId('a-renovar')).toHaveCount(0);
+  });
+
+  await test.step('exportar a lista: CSV só com o nome por padrão; CPF e contato só quando marcados', async () => {
+    await page.goto(`/admin/associacoes/${assoc}/periodos/${periodoAnterior}/associados`);
+    const baixar = async () => {
+      const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Exportar lista/ }).click()]);
+      return (await fs.readFile((await download.path())!, 'utf8')).replace(/^\uFEFF/, '');
+    };
+    const simples = await baixar();
+    expect(simples.split('\r\n')[0]).toBe('Nome;Situação;Associado desde;Primeiro período;Origem;Pago');
+    expect(simples).toContain(renova.nome);
+    expect(simples).not.toContain(renova.cpf);
+    expect(simples).not.toContain(renova.email);
+
+    await page.getByLabel('CPF', { exact: true }).check();
+    await page.getByLabel('E-mail e telefone').check();
+    const completo = await baixar();
+    expect(completo.split('\r\n')[0]).toContain('CPF;E-mail;Telefone;Telefone é WhatsApp');
+    expect(completo).toContain(renova.email);
+    expect(completo.split('\r\n').filter(l => l.includes(renova.nome) || l.includes(esquece.nome))).toHaveLength(2);
   });
 
   await test.step('quando uma pessoa se associa de novo, sai de "A renovar" e entra no quadro como "Renovou"', async () => {

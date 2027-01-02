@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   type AssociacaoDoPeriodo, type QuadroDoPeriodo, aprovarAssociacao, cancelarLinkDaAssociacao, gerarLinkDaAssociacao, criarPedidoDeAssociacao, desfazerAprovacaoDaAssociacao, estornarPagamentoDaAssociacao,
-  listarAssociacoesDoPeriodo, obterQuadroDoPeriodo, reabrirAssociacao, recusarAssociacao, registrarPagamentoDaAssociacao,
+  exportarAssociadosDoPeriodo, listarAssociacoesDoPeriodo, obterQuadroDoPeriodo, reabrirAssociacao, recusarAssociacao, registrarPagamentoDaAssociacao,
 } from '../../api/periodos';
 import { formatarData, formatarMoeda, aplicarMascaraCpf } from '../../utils/formatacao';
 import base from '../Fases/Fases.module.css';
@@ -17,6 +17,8 @@ export default function AssociadosDoPeriodo() {
   const [pedidos, setPedidos] = useState<AssociacaoDoPeriodo[]>([]);
   const [aviso, setAviso] = useState('');
   const [formAberto, setFormAberto] = useState(false);
+  const [exportando, setExportando] = useState(false);
+  const [incluir, setIncluir] = useState({ cpf: false, contato: false });
   const [novo, setNovo] = useState({ nome: '', cpf: '', nascimento: '', sexo: 'Masculino' as 'Masculino' | 'Feminino', email: '', telefone: '', lgpd: false });
 
   const carregar = () => {
@@ -30,6 +32,14 @@ export default function AssociadosDoPeriodo() {
   const agir = async (acao: () => Promise<void>) => {
     setAviso('');
     try { await acao(); carregar(); } catch (e) { setAviso(e instanceof Error ? e.message : 'Não foi possível concluir.'); }
+  };
+  const exportar = async () => {
+    if (!id || !periodoId || !quadro) return;
+    setAviso('');
+    setExportando(true);
+    try { await exportarAssociadosDoPeriodo(id, periodoId, incluir, `associados-${quadro.periodo.nome.replace(/[\s/]+/g, '-')}.csv`); }
+    catch (e) { setAviso(e instanceof Error ? e.message : 'Não foi possível exportar.'); }
+    finally { setExportando(false); }
   };
   const hoje = () => new Date().toISOString().slice(0, 10);
   const SITUACAO: Record<AssociacaoDoPeriodo['status'], string> = { Pendente: 'Pendente', AguardandoPagamento: 'Aguardando pagamento', Efetivada: 'Associado(a)', Recusada: 'Recusada' };
@@ -57,6 +67,13 @@ export default function AssociadosDoPeriodo() {
       <div className={base.toolbar}>
         <input className={base.input} style={{ maxWidth: 320 }} placeholder="Buscar por nome ou CPF" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar associado" />
         <span className={base.chip}><b>{quadro.associados.length}</b> associado{quadro.associados.length === 1 ? '' : 's'}</span>
+        {quadro.associados.length > 0 && (
+          <span data-testid="exportar-associados" style={{ display: 'inline-flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+            <label><input type="checkbox" checked={incluir.cpf} onChange={e => setIncluir({ ...incluir, cpf: e.target.checked })} /> CPF</label>
+            <label><input type="checkbox" checked={incluir.contato} onChange={e => setIncluir({ ...incluir, contato: e.target.checked })} /> E-mail e telefone</label>
+            <button className={base.btnSecondary} disabled={exportando} onClick={exportar}>{exportando ? 'Gerando...' : '⬇ Exportar lista (CSV)'}</button>
+          </span>
+        )}
       </div>
       {linhas.length === 0 ? (
         <div className={base.vazio}>{quadro.associados.length === 0 ? 'Ninguém se associou neste período ainda.' : 'Nenhum associado encontrado.'}</div>

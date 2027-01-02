@@ -211,6 +211,16 @@ public class AssociacoesController : MainController
         return r is null ? NotFound() : CustomResponse(r);
     }
 
+    /// <summary>CSV do quadro de associados do período. CPF e contato só saem se pedidos; cada exportação é registrada.</summary>
+    [Authorize(Policy = Politicas.Gestao)]
+    [HttpGet("{id:guid}/periodos/{periodoId:guid}/associados/exportar")]
+    public async Task<IActionResult> ExportarAssociadosDoPeriodo(Guid id, Guid periodoId, [FromServices] Application.Queries.ExportacaoDeAssociadosDoPeriodoQuery exportacao,
+        [FromQuery] bool cpf = false, [FromQuery] bool contato = false, CancellationToken ct = default)
+    {
+        var arquivo = await exportacao.ExecutarAsync(id, periodoId, new Application.Queries.ColunasDosAssociados(cpf, contato), ct);
+        return arquivo is null ? NotFound() : File(arquivo.Conteudo, "text/csv; charset=utf-8", arquivo.Nome);
+    }
+
     [Authorize(Policy = Politicas.Gestao)]
     [HttpPost("{id:guid}/periodos")]
     public async Task<ActionResult> CriarPeriodo(Guid id, [FromBody] PeriodoRequest c, [FromServices] Application.Services.PeriodosServico periodos, CancellationToken ct)

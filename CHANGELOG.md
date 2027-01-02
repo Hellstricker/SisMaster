@@ -3,6 +3,12 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.31.0 — Exportar a lista de Associados do período
+
+**Sem migration.**
+
+- **Associados do período:** novo botão "Exportar lista (CSV)" na tela (Associação > Períodos > Associados). O arquivo abre direto no Excel e traz nome, situação (Novo ou Renovou), associado desde, primeiro período, origem e valor pago. CPF e e-mail/telefone só saem se as caixas forem marcadas. A exportação fica registrada na auditoria e o arquivo sai do mesmo quadro que a tela mostra.
+
 ## 2.30.3 — Contador de fichas sem ficha vazia e trava de migration
 
 **Sem migration.**

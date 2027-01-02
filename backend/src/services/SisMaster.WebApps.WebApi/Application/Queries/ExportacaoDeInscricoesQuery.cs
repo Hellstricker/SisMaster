@@ -90,7 +90,7 @@ public class ExportacaoDeInscricoesQuery(IInscricaoRepository fichas, ITemporada
     private static string Dinheiro(decimal? v) => v is null ? "" : v.Value.ToString("0.00", Pt);
 
     /// <summary>Aspas quando preciso; e uma apóstrofo antes de =,+,-,@ para o Excel não executar o texto como fórmula.</summary>
-    private static string Texto(string? valor)
+    internal static string Texto(string? valor)
     {
         if (string.IsNullOrEmpty(valor)) return "";
         if (valor[0] is '=' or '+' or '-' or '@' or '\t' or '\r') valor = "'" + valor;
