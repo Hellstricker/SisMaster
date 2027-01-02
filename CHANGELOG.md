@@ -3,6 +3,13 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.30.3 — Contador de fichas sem ficha vazia e trava de migration
+
+**Sem migration.**
+
+- **Correção:** o contador "Fichas" do resumo da temporada não conta mais ficha sem nenhuma categoria (ficava "1 ficha" com a lista vazia).
+- **Teste:** novo teste que falha se o modelo mudar sem migration correspondente (não usa banco).
+
 ## 2.30.2 — Correção: inscrição falhava com protocolo repetido
 
 **Sem migration.**

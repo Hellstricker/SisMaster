@@ -29,6 +29,7 @@ public class ResumoDaTemporadaQuery
                 i.ValorTotal,
                 i.ValorDesconto,
                 Pago = i.Pagamentos.Sum(p => p.Valor),
+                TemPedido = i.Categorias.Any(),
                 TemPedidoAtivo = i.Categorias.Any(c => c.Status != StatusInscricaoCategoria.Recusada),
             })
             .ToList();
@@ -62,7 +63,7 @@ public class ResumoDaTemporadaQuery
             Pendentes: g.Where(x => x.Status == StatusInscricaoCategoria.Pendente).Sum(x => x.N)));
 
         return new ResumoDaTemporada(
-            Fichas: fichas.Count,
+            Fichas: fichas.Count(f => f.TemPedido), // ficha sem nenhuma categoria (vazia) não conta: a lista mostra uma linha por pedido
             PedidosPendentes: pedidos.Where(p => p.Status == StatusInscricaoCategoria.Pendente).Sum(p => p.N),
             Categorias: categorias,
             EquipesPorCategoria: equipes,
