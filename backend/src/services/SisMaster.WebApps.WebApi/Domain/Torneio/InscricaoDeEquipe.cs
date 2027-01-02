@@ -262,6 +262,9 @@ public interface IInscricaoDeEquipeRepository : IRepository<InscricaoDeEquipe>
 
     Task<int> ContarProtocolosAsync(Guid temporadaId, CancellationToken ct = default);
 
+    /// <summary>O próximo número de protocolo de equipe da temporada: o maior já usado + 1.</summary>
+    Task<int> ProximoNumeroDeProtocoloAsync(Guid temporadaId, CancellationToken ct = default);
+
     /// <summary>Já existe inscrição de equipe (não recusada) com este nome na temporada?</summary>
     Task<bool> ExisteNomeAsync(Guid temporadaId, string nome, CancellationToken ct = default);
 

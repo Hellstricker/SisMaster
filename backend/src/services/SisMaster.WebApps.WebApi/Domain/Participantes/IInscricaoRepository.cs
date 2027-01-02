@@ -51,8 +51,8 @@ public interface IInscricaoRepository : IRepository<Inscricao>
     /// <summary>Os pedidos ativos (não recusados) da pessoa na temporada, com o protocolo da ficha: categoria -> protocolo (ou "—" se sem protocolo).</summary>
     Task<IReadOnlyDictionary<Guid, string>> ListarCategoriasAtivasDaPessoaAsync(Guid pessoaId, Guid temporadaId, CancellationToken ct = default);
 
-    /// <summary>Quantas fichas a temporada já tem com protocolo (base do próximo número).</summary>
-    Task<int> ContarProtocolosAsync(Guid temporadaId, CancellationToken ct = default);
+    /// <summary>O próximo número de protocolo da temporada: o maior já usado + 1 (não a contagem, que repete número quando alguma ficha some).</summary>
+    Task<int> ProximoNumeroDeProtocoloAsync(Guid temporadaId, CancellationToken ct = default);
 
     void Adicionar(Inscricao inscricao);
     void AdicionarPagamento(PagamentoInscricao pagamento);

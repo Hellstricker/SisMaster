@@ -3,6 +3,12 @@
 O número segue `MAIOR.MENOR.CORREÇÃO` (ver `docs/producao.md`, seção "Versões"). Cada versão publicada em produção tem uma tag
 `vX.Y.Z` no Git. "Migration" indica mudança no banco, aplicada sozinha quando a API sobe (por isso o backup vem antes).
 
+## 2.30.2 — Correção: inscrição falhava com protocolo repetido
+
+**Sem migration.**
+
+- **Correção:** o site mostrava "Não foi possível concluir o envio agora" para todo mundo que tentava se inscrever. O próximo número de protocolo era calculado pela contagem de fichas da temporada; com uma ficha a menos que o maior número usado, o sistema repetia um protocolo existente (CBM27-0091) e o banco recusava. Agora o número parte do maior já usado. Vale para a inscrição individual, o convite de atleta e a inscrição de equipe.
+
 ## 2.30.1 — Ocultar período da página Associe-se, menu e aviso de inscrição
 
 **Migration:** acrescenta a coluna `OcultoNoAssocieSe` em `PeriodosDaAssociacao` (padrão: não oculto; nenhum período atual muda). Faça o backup antes (como sempre que há migration).

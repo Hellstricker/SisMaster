@@ -91,7 +91,7 @@ public class InscricaoDeEquipeServico
             if (await _inscricoes.ExisteAtivaPorCpfAsync(cpf, categoria.Id, ct))
                 throw new DomainException("Um dos atletas já tem inscrição ativa nesta categoria");
 
-        var numero = await _equipes.ContarProtocolosAsync(temporada.Id, ct) + 1;
+        var numero = await _equipes.ProximoNumeroDeProtocoloAsync(temporada.Id, ct);
         var inscricao = new InscricaoDeEquipe(temporada.Id, categoria.Id, contaId, d.ResponsavelNome, contaEmail, d.ResponsavelTelefone, nome,
             ProtocoloDeInscricao.GerarDeEquipe(temporada.Campeonato.Nome, temporada.Ano, numero), d.CodigoDeEnvio, Relogio.UtcAgora, temporada.Regras.MinimoAtletasPorEquipe, temporada.Regras.MaximoAtletasPorEquipe);
 

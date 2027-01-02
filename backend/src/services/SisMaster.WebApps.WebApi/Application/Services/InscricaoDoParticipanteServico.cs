@@ -394,7 +394,7 @@ public class InscricaoDoParticipanteServico
         foreach (var tc in categorias) inscricao.AdicionarCategoria(tc.Id);
         if (temporada.IndicacaoHabilitada) inscricao.InformarIndicacaoPorTexto(ficha.IndicadoPor);
 
-        var numero = await _inscricoes.ContarProtocolosAsync(temporada.Id, ct) + 1;
+        var numero = await _inscricoes.ProximoNumeroDeProtocoloAsync(temporada.Id, ct);
         inscricao.RegistrarEnvioPeloSite(ProtocoloDeInscricao.Gerar(temporada.Campeonato.Nome, temporada.Ano, numero), Relogio.UtcAgora, versaoTermos, codigoDeEnvio);
 
         _inscricoes.Adicionar(inscricao);

@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Application.Services;
 using Microsoft.EntityFrameworkCore;
 using SisMaster.Core.Data;
 using SisMaster.WebApps.WebApi.Domain.Torneio;
@@ -39,6 +40,10 @@ public class InscricaoDeEquipeRepository : IInscricaoDeEquipeRepository
 
     public async Task<int> ContarProtocolosAsync(Guid temporadaId, CancellationToken ct = default) =>
         await _context.InscricoesDeEquipe.CountAsync(i => i.TemporadaId == temporadaId, ct);
+
+    public async Task<int> ProximoNumeroDeProtocoloAsync(Guid temporadaId, CancellationToken ct = default) =>
+        ProtocoloDeInscricao.ProximoNumero(await _context.InscricoesDeEquipe.AsNoTracking()
+            .Where(i => i.TemporadaId == temporadaId && i.Protocolo != null).Select(i => i.Protocolo!).ToListAsync(ct));
 
     public async Task<bool> ExisteNomeAsync(Guid temporadaId, string nome, CancellationToken ct = default)
     {

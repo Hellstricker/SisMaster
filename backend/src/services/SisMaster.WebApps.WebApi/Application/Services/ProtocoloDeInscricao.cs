@@ -28,6 +28,10 @@ public static class ProtocoloDeInscricao
         return sigla.ToUpperInvariant();
     }
 
+    /// <summary>Próximo número: o maior já usado nos protocolos informados (o que vem depois do último hífen, com ou sem o E da equipe) + 1. A contagem não serve: se uma ficha some, repete número.</summary>
+    public static int ProximoNumero(IEnumerable<string> protocolos) =>
+        protocolos.Select(p => int.TryParse(p[(p.LastIndexOf('-') + 1)..].TrimStart('E'), out var n) ? n : 0).DefaultIfEmpty(0).Max() + 1;
+
     /// <summary>Protocolo da inscrição individual: <c>CBM27-0001</c>.</summary>
     public static string Gerar(string nomeDoCampeonato, int ano, int numero) => $"{Prefixo(nomeDoCampeonato, ano)}-{numero:D4}";
 

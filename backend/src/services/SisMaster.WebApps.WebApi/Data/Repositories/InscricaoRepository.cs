@@ -1,3 +1,4 @@
+using SisMaster.WebApps.WebApi.Application.Services;
 using Microsoft.EntityFrameworkCore;
 using SisMaster.Core.Data;
 using SisMaster.WebApps.WebApi.Domain.Participantes;
@@ -91,8 +92,9 @@ public class InscricaoRepository : IInscricaoRepository
         .GroupBy(x => x.TemporadaCategoriaId)
         .ToDictionary(g => g.Key, g => g.First().Protocolo ?? "—");
 
-    public async Task<int> ContarProtocolosAsync(Guid temporadaId, CancellationToken ct = default) =>
-        await _context.Inscricoes.CountAsync(i => i.TemporadaId == temporadaId && i.Protocolo != null, ct);
+    public async Task<int> ProximoNumeroDeProtocoloAsync(Guid temporadaId, CancellationToken ct = default) =>
+        ProtocoloDeInscricao.ProximoNumero(await _context.Inscricoes.AsNoTracking()
+            .Where(i => i.TemporadaId == temporadaId && i.Protocolo != null).Select(i => i.Protocolo!).ToListAsync(ct));
 
     public async Task<bool> ExisteInscricaoAtivaNaTemporadaAsync(Guid pessoaId, Guid temporadaId, CancellationToken ct = default) =>
         await _context.Inscricoes.AnyAsync(i => i.PessoaId == pessoaId && i.TemporadaId == temporadaId

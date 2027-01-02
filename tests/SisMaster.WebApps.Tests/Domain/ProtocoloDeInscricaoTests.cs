@@ -33,4 +33,15 @@ public class ProtocoloDeInscricaoTests
     [Fact]
     public void O_protocolo_cabe_na_coluna_de_20_caracteres_mesmo_com_numeros_grandes() =>
         ProtocoloDeInscricao.GerarDeEquipe("Liga Master de Basquete Veterano da Bahia", 2099, 99999).Length.Should().BeLessThanOrEqualTo(20);
+
+    [Fact]
+    public void Proximo_numero_parte_do_maior_ja_usado_e_nao_da_contagem() =>
+        ProtocoloDeInscricao.ProximoNumero(["CBM27-0001", "CBM27-0090", "CBM27-0002"]).Should().Be(91);
+
+    [Fact]
+    public void Proximo_numero_comeca_em_1_e_entende_o_E_da_equipe()
+    {
+        ProtocoloDeInscricao.ProximoNumero([]).Should().Be(1);
+        ProtocoloDeInscricao.ProximoNumero(["CBM27-E0007"]).Should().Be(8);
+    }
 }
